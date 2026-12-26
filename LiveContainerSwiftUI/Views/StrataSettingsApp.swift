@@ -12,6 +12,10 @@ enum StrataVersion {
 extension Notification.Name {
     /// Any interface posts this to open the Settings app.
     static let strataOpenSettings = Notification.Name("StrataOpenSettings")
+    /// Asks the interface on screen to open its Customize window.
+    static let strataOpenCustomize = Notification.Name("StrataOpenCustomize")
+    /// Opens the list of interfaces.
+    static let strataOpenInterface = Notification.Name("StrataOpenInterface")
     /// Settings posts this to show the app-management list.
     static let strataOpenAppManagement = Notification.Name("StrataOpenAppManagement")
 }
@@ -19,15 +23,12 @@ extension Notification.Name {
 /// One place for every Strata setting: quick tiles (the same ones as the iOS Home tools page), search,
 /// and grouped sections that open the existing settings screens.
 struct StrataSettingsApp: View {
-    let openInterface: () -> Void
+    let openCustomize: () -> Void
     let close: () -> Void
     @EnvironmentObject private var sharedModel: SharedModel
     @State private var query = ""
     @State private var errorInfo: String?
-    @AppStorage(LiveBoardSharedCategories.enabledKey, store: LCUtils.appGroupUserDefault) private var universalCategories = true
-    @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage(StrataExternalDisplay.key, store: LCUtils.appGroupUserDefault) private var externalDisplay = true
-    @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
     @AppStorage("StrataResumeAfterSystemClose", store: LCUtils.appGroupUserDefault) private var resumeAfterSystemClose = false
     @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault) private var keepGuestAlive = false
     @AppStorage("StrataSeamlessSwitching", store: LCUtils.appGroupUserDefault) private var seamlessSwitching = true
@@ -47,6 +48,7 @@ struct StrataSettingsApp: View {
 
     private var entries: [Entry] {
         [
+            Entry(id: "customize", title: "Customize", symbol: "paintbrush.fill", tint: .pink, section: "Interface", keywords: "customize interface sound style navigation silent mode previews background name rotation portrait landscape categories effect") { AnyView(EmptyView()) },
             Entry(id: "jit", title: "JIT", symbol: "bolt.fill", tint: .yellow, section: "Performance", keywords: "jit enabler stikjit debugger script universal localdevvpn pairing") { AnyView(LiveBoardJITSetup()) },
             Entry(id: "memory", title: "Memory & Signing", symbol: "memorychip", tint: .green, section: "Performance", keywords: "ram memory limit bypass entitlement increased capability apple id") { AnyView(StrataMemorySettings()) },
             Entry(id: "framegen", title: "Frame Generation", symbol: "square.3.layers.3d", tint: .purple, section: "Performance", keywords: "fps frame generation metal 120hz") { AnyView(StrataFrameGenSettings(apps: sharedModel.apps)) },
@@ -125,21 +127,7 @@ struct StrataSettingsApp: View {
             }
             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
         } header: { Text("Quick Settings") }
-        Section("Interface") {
-            actionRow("Choose Interface", symbol: "square.grid.3x3.fill", tint: .indigo, id: "settings.interface") { close(); openInterface() }
-            Toggle(isOn: Binding(get: { universalCategories }, set: { LiveBoardSharedCategories.setEnabled($0); universalCategories = $0 })) { row("Same categories everywhere", symbol: "tag.fill", tint: .orange) }
-            StrataInterfaceSplitSettings()
-            link("switcher")
-        }
-        Section {
-            StrataSoundModeToggle()
-            Toggle(isOn: $sounds) { row("Navigation sounds", symbol: "speaker.wave.2.fill", tint: .pink) }
-            if sounds { StrataSoundSettings() }
-            Toggle(isOn: $previews) { row("Game previews", symbol: "music.note", tint: .purple) }
-        } header: { Text("Sound") } footer: { Text("These are Strata’s own sounds, at the media volume. Your games’ sound isn’t affected.") }
-        Section {
-            StrataRotationPicker()
-        } footer: { Text("For Cinematic, Big Picture, Switchboard, Shelf and Arcade. Automatic follows your iPhone, including its rotation lock. Apps and iOS Home aren’t affected.") }
+        Section { link("customize") } footer: { Text("Interface, background, name and sound, all in one window.") }
         Section {
             Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Strata on external display", symbol: "tv", tint: .blue) }
         } header: { Text("External Display") } footer: { Text("Only Strata's own screens move to the external display. Apps and games you open are left as they are.\n\n" + StrataExternalDisplay.shared.status) }
@@ -149,6 +137,7 @@ struct StrataSettingsApp: View {
         }
         Section {
             Toggle(isOn: $seamlessSwitching) { row("Seamless app switching", symbol: "rectangle.stack.fill", tint: .indigo) }
+            link("switcher")
         } header: { Text("Multitasking") } footer: { Text("Each app runs in its own process, full screen. Switching returns to it where you left it instead of restarting it. Turn off for apps that misbehave; HostJIT, Classic Mode and Request Game Mode always run inside Strata.") }
         Section {
             Toggle(isOn: $keepGuestAlive) { row("Keep running app alive", symbol: "moon.zzz.fill", tint: .teal) }
@@ -178,7 +167,9 @@ struct StrataSettingsApp: View {
     }
     @ViewBuilder private func link(_ id: String) -> some View {
         if let entry = entries.first(where: { $0.id == id }) {
-            if #available(iOS 16.0, *) {
+            if id == "customize" {
+                actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.customize") { openCustomize() }
+            } else if #available(iOS 16.0, *) {
                 actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.row." + id, chevron: true) { open(id) }
             } else {
                 NavigationLink { entry.destination().navigationTitle(entry.title) } label: { row(entry.title, symbol: entry.symbol, tint: entry.tint) }

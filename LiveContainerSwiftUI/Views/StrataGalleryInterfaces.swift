@@ -72,7 +72,7 @@ struct StrataGalleryScreen: View {
         let keys = (max(0, index - radius)...min(items.count - 1, index + radius)).map { liveBoardAppKey(items[$0]) }
         artwork.prefetch(keys, kinds: [.portrait, .cover])
         let near = (max(0, index - 1)...min(items.count - 1, index + 1)).map { liveBoardAppKey(items[$0]) }
-        artwork.prefetch(near, kinds: [.background])
+        for key in near { _ = artwork.backdrop(for: key) }
     }
 
     // MARK: Body
@@ -89,6 +89,8 @@ struct StrataGalleryScreen: View {
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .background(StrataRotationLock())
+        .strataArtworkOrientation(artwork)
+        .onReceive(NotificationCenter.default.publisher(for: .strataOpenCustomize)) { _ in if visible { controller.stop(); customizing = true } }
         .onAppear { visible = true; if !filtered.contains(where: { liveBoardAppKey($0) == selectedKey }) { selectedKey = StrataLastSelection.key.flatMap { key in filtered.contains { liveBoardAppKey($0) == key } ? key : nil } ?? filtered.first.map(liveBoardAppKey) ?? "" }; prefetch(); bind() }
         .onDisappear { visible = false; controller.stop(); audio.stop() }
         .strataGamePreview(selectedKey.isEmpty ? nil : selectedKey, active: visible && !busy)
@@ -200,12 +202,12 @@ struct StrataGalleryScreen: View {
     private var gradientColors: [Color]? { selected.flatMap { StrataGameColors.gradient(artwork, app: $0) } }
     private func gameGradient() -> some View {
         let colors = gradientColors ?? lastGradient
-        let look = looks.backdrop(selected.map(liveBoardAppKey), video: selected.map { artwork.motionURL(for: liveBoardAppKey($0), kind: .background) != nil } ?? false)
+        let look = looks.backdrop(selected.map(liveBoardAppKey), video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false)
         return ZStack {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             if look.style != .artwork { StrataBackdropView(look: look, colors: StrataLooks.colors(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).transition(.opacity) }
             StrataGamePicture(app: selected, artwork: artwork, look: look, playing: phase == .active && visible && !busy)
-            StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: look.style == .artwork ? nil : StrataLooks.tint(StrataLooks.colors(look, app: selected, store: artwork)), playing: phase == .active && visible && !busy && !details)
+            StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: phase == .active && visible && !busy && !details)
             LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()

@@ -4,7 +4,13 @@ import AVFoundation
 
 /// User-owned artwork stays outside executable guest bundles.
 @MainActor final class LiveBoardArtworkStore: ObservableObject {
-    enum Kind: String { case cover, portrait, background }
+    enum Kind: String {
+        case cover, portrait, background
+        /// The background for an upright screen.
+        case tall = "backgroundPortrait"
+    }
+    /// Whether the interface showing this artwork is upright; decides which background it gets.
+    @Published var tall = false
     @Published private(set) var revision = 0
     private let defaults = LCUtils.appGroupUserDefault
     private let cache = NSCache<NSString, UIImage>()
@@ -55,13 +61,23 @@ import AVFoundation
     }
     func tile(for key: String, kind: Kind) -> UIImage? { image(for: key, kind: tileKind(key, kind)) }
     func tileMotion(for key: String, kind: Kind) -> URL? { motionURL(for: key, kind: tileKind(key, kind)) }
+    /// The background for the way the screen is held, or the other one when only that was chosen.
+    private func backdropKind(_ key: String) -> Kind {
+        let own: Kind = tall ? .tall : .background, other: Kind = tall ? .background : .tall
+        return !hasArtwork(for: key, kind: own) && hasArtwork(for: key, kind: other) ? other : own
+    }
+    func backdrop(for key: String) -> UIImage? { image(for: key, kind: backdropKind(key)) }
+    func backdropMotion(for key: String) -> URL? { motionURL(for: key, kind: backdropKind(key)) }
+    func hasBackdrop(for key: String) -> Bool { hasArtwork(for: key, kind: backdropKind(key)) }
+    /// The saved file itself, for adjusting it later.
+    func fileURL(for key: String, kind: Kind) -> URL? { assigned(key, kind).flatMap(files.existingURL) }
     func image(for key: String, kind: Kind) -> UIImage? {
         let id = kind.rawValue + ":" + key
         if let cached = cache.object(forKey: id as NSString) { return cached }
         guard !missing.contains(id), requests[id] == nil else { return nil }
         guard let filename = assigned(key, kind), let url = files.existingURL(filename) else { missing.insert(id); return nil }
         let token = UUID(); requests[id] = token
-        let maximum = kind == .background ? 1600 : 640
+        let maximum = kind == .background || kind == .tall ? 1600 : 640
         Task { [weak self] in
             let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
                 if LiveBoardArtworkFiles.videoExtensions.contains(url.pathExtension.lowercased()) {
@@ -164,5 +180,16 @@ import AVFoundation
         removeUnreferenced(removed, mappings: map)
         writeIndex()
         requests[id] = nil; missing.remove(id); cache.removeObject(forKey: id as NSString); revision += 1
+    }
+}
+
+extension View {
+    /// Tells the artwork whether this interface is upright, for its portrait or landscape backgrounds.
+    func strataArtworkOrientation(_ artwork: LiveBoardArtworkStore) -> some View {
+        background(GeometryReader { geo in
+            let tall = geo.size.height > geo.size.width
+            Color.clear.onAppear { if artwork.tall != tall { artwork.tall = tall } }
+                .onChange(of: tall) { artwork.tall = $0 }
+        }.ignoresSafeArea())
     }
 }

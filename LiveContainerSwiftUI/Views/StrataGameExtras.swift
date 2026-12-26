@@ -144,7 +144,8 @@ struct StrataArtworkBrowser: View {
     @StateObject private var page = StrataPicturePage()
     @State private var query = ""
     @State private var showingPage = false
-    @State private var chosen: StrataPicturePage.Found?
+    @State private var width: CGFloat = 380
+    @State private var chosen: StrataFoundPicture?
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -172,6 +173,7 @@ struct StrataArtworkBrowser: View {
                 StrataPictureWebView(web: page.web).opacity(showingPage ? 1 : 0).allowsHitTesting(showingPage)
                 if !showingPage { grid }
             }.padding(.horizontal, -16)
+            .background(GeometryReader { geo in Color.clear.onAppear { width = geo.size.width }.onChange(of: geo.size.width) { width = $0 } })
         }
         .padding(.horizontal, 16)
         .navigationTitle("Find online")
@@ -211,32 +213,70 @@ struct StrataArtworkBrowser: View {
                     else { Text("Nothing found here yet."); Text(emptyText).font(.footnote) }
                 }.multilineTextAlignment(.center).foregroundStyle(.secondary).padding(40)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                ForEach(page.found) { item in
-                    Button { chosen = item } label: { tile(item) }.buttonStyle(.strataPlain)
-                }
-            }.padding(.horizontal, 16)
+            columns.padding(.horizontal, 16)
             Text("These belong to their owners. The one you choose is saved only on this iPhone.").font(.caption).foregroundStyle(.secondary).padding(16)
         }
     }
-    private func tile(_ item: StrataPicturePage.Found) -> some View {
-        Color.white.opacity(0.06).aspectRatio(16 / 10, contentMode: .fit)
-            .overlay {
-                if let thumbnail = item.thumbnail { AsyncImage(url: thumbnail) { $0.resizable().scaledToFill() } placeholder: { ProgressView() } }
-                else { Image(systemName: "film").font(.title) }
+    /// Every picture keeps its own shape, so the rows don't line up on purpose.
+    private var columns: some View {
+        let count = max(2, Int(width / 190)), items = Array(page.found.enumerated())
+        return HStack(alignment: .top, spacing: 10) {
+            ForEach(0..<count, id: \.self) { column in
+                LazyVStack(spacing: 14) {
+                    ForEach(items.filter { $0.offset % count == column }, id: \.element.id) { entry in
+                        StrataResultTile(item: entry.element, referer: page.web.url) { size in
+                            var item = entry.element; item.size = item.size ?? size; chosen = item
+                        }
+                    }
+                }.frame(maxWidth: .infinity)
             }
-            .overlay(alignment: .bottomLeading) {
-                if let badge = item.badge {
-                    Text(badge).font(.system(size: 10, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).background(.black.opacity(0.65), in: Capsule()).padding(7)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(Rectangle())
+        }
+    }
+}
+
+/// One result in its own shape, with the original's size underneath.
+private struct StrataResultTile: View {
+    let item: StrataFoundPicture
+    let referer: URL?
+    let choose: (CGSize?) -> Void
+    @State private var preview: UIImage?
+    @State private var measured: CGSize?
+    private var original: CGSize? { item.size ?? measured }
+    private var ratio: CGFloat {
+        guard let size = original ?? preview?.size, size.height > 0 else { return 1.5 }
+        return min(4, max(0.3, size.width / size.height))
+    }
+    private var caption: String {
+        guard let size = original else { return item.badge == "VIDEO" ? "Video" : "Size not given" }
+        let shape = size.width > size.height * 1.1 ? "Landscape" : size.height > size.width * 1.1 ? "Portrait" : "Square"
+        return StrataPictureProbe.label(size) + " · " + shape
+    }
+    var body: some View {
+        Button { choose(original) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Color.white.opacity(0.06).aspectRatio(ratio, contentMode: .fit)
+                    .overlay {
+                        if let preview { Image(uiImage: preview).resizable().scaledToFit() }
+                        else if item.thumbnail != nil { ProgressView() } else { Image(systemName: "film").font(.title) }
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        if let badge = item.badge {
+                            Text(badge).font(.system(size: 10, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).background(.black.opacity(0.65), in: Capsule()).padding(7)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text(caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            }.contentShape(Rectangle())
+        }
+        .buttonStyle(.strataPlain)
+        .task(id: item.id) {
+            if preview == nil, let thumbnail = item.thumbnail, let (data, _) = try? await URLSession.shared.data(from: thumbnail) { preview = UIImage(data: data) }
+            if original == nil, item.badge != "VIDEO", !Task.isCancelled { measured = await StrataPictureProbe.size(item.full, referer: referer) }
+        }
     }
 }
 
 @MainActor private final class StrataPicturePage: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-    struct Found: Identifiable, Hashable { let id: String; let full: URL; let thumbnail: URL?; let badge: String? }
     enum Media: String, CaseIterable { case pictures = "Pictures", gifs = "GIFs", videos = "Videos" }
     enum Engine: String, CaseIterable {
         case bing = "Bing", google = "Google", duck = "DuckDuckGo"
@@ -266,13 +306,13 @@ struct StrataArtworkBrowser: View {
     }
     @Published var engine = Engine.bing
     @Published var media = Media.pictures
-    @Published private(set) var found: [Found] = []
+    @Published private(set) var found: [StrataFoundPicture] = []
     @Published private(set) var loading = false
     @Published private(set) var failure: String?
     @Published private(set) var downloading: String?
     @Published private(set) var problem: String?
     /// A file the user downloaded on a page.
-    @Published var caught: Found?
+    @Published var caught: StrataFoundPicture?
     private var target: URL?
     let web: WKWebView
     override init() {
@@ -338,7 +378,7 @@ struct StrataArtworkBrowser: View {
     }
     func downloadDidFinish(_ download: WKDownload) {
         downloading = nil
-        if let target { caught = Found(id: target.path, full: target, thumbnail: nil, badge: nil) }
+        if let target { caught = StrataFoundPicture.file(target) }
         target = nil
     }
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
@@ -352,11 +392,11 @@ struct StrataArtworkBrowser: View {
             guard let self, let text = value as? String,
                   let list = try? JSONDecoder().decode([[String]].self, from: Data(text.utf8)) else { return }
             let gifs = self.media == .gifs
-            var next = list.compactMap { item -> Found? in
-                guard item.count == 3, let full = URL(string: item[0]) else { return nil }
+            var next = list.compactMap { item -> StrataFoundPicture? in
+                guard item.count == 5, let full = URL(string: item[0]) else { return nil }
                 let video = item[2] == "video"
                 let gif = gifs || full.pathExtension.lowercased() == "gif"
-                return Found(id: item[0], full: full, thumbnail: URL(string: item[1]), badge: video ? "VIDEO" : gif ? "GIF" : nil)
+                return StrataFoundPicture(id: item[0], full: full, thumbnail: URL(string: item[1]), badge: video ? "VIDEO" : gif ? "GIF" : nil, size: Self.size(item[3], item[4]))
             }
             // While looking for videos, a page's ordinary pictures are only noise.
             if self.media == .videos { next = next.filter { $0.badge == "VIDEO" } }
@@ -364,25 +404,32 @@ struct StrataArtworkBrowser: View {
             if next != self.found { self.found = next }
         }
     }
+    private static func size(_ width: String, _ height: String) -> CGSize? {
+        guard let width = Double(width), let height = Double(height), width > 0, height > 0 else { return nil }
+        return CGSize(width: width, height: height)
+    }
     private static let script = """
     (function () {
       var out = [], seen = {};
-      function add(full, thumb, kind) { if (full && !seen[full]) { seen[full] = 1; out.push([full, thumb || '', kind]); } }
+      function add(full, thumb, kind, w, h) { if (full && !seen[full]) { seen[full] = 1; out.push([full, thumb || '', kind, String(w || ''), String(h || '')]); } }
       document.querySelectorAll('video').forEach(function (v) {
         var list = [v.currentSrc, v.src];
         v.querySelectorAll('source').forEach(function (s) { list.push(s.src); });
-        list.forEach(function (u) { if (u && u.indexOf('http') === 0 && !/\\.(webm|m3u8)(\\?|$)/i.test(u)) add(u, v.poster, 'video'); });
+        list.forEach(function (u) { if (u && u.indexOf('http') === 0 && !/\\.(webm|m3u8)(\\?|$)/i.test(u)) add(u, v.poster, 'video', v.videoWidth, v.videoHeight); });
       });
       document.querySelectorAll('a[href]').forEach(function (a) { if (/^http.*\\.(mp4|mov|m4v)(\\?|$)/i.test(a.href)) add(a.href, '', 'video'); });
       document.querySelectorAll('a.iusc[m]').forEach(function (a) {
-        try { var m = JSON.parse(a.getAttribute('m')); add(m.murl, m.turl, 'image'); } catch (e) {}
+        try {
+          var m = JSON.parse(a.getAttribute('m')), w = /[?&]expw=(\\d+)/.exec(a.href), h = /[?&]exph=(\\d+)/.exec(a.href);
+          add(m.murl, m.turl, 'image', w && w[1], h && h[1]);
+        } catch (e) {}
       });
       if (out.length < 4) {
         document.querySelectorAll('img').forEach(function (i) {
           var u = i.currentSrc || i.src || '';
           if (u.indexOf('http') !== 0 && u.indexOf('data:image/') !== 0) return;
           if (Math.max(i.naturalWidth, i.clientWidth) < 140 || Math.max(i.naturalHeight, i.clientHeight) < 90) return;
-          add(u, u, 'image');
+          add(u, u, 'image', i.naturalWidth, i.naturalHeight);
         });
       }
       return JSON.stringify(out.slice(0, 90));
@@ -395,115 +442,6 @@ private struct StrataPictureWebView: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {}
 }
 
-private struct StrataPictureUse: View {
-    let app: LCAppModel
-    let slot: StrataArtSlot
-    let picture: StrataPicturePage.Found
-    let referer: URL?
-    let artwork: LiveBoardArtworkStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var image: UIImage?
-    /// A GIF or video file, kept as it is so it stays animated.
-    @State private var motion: URL?
-    @State private var note: String?
-    var body: some View {
-        NavigationView {
-            Form {
-                Section {
-                    if let motion {
-                        StrataMotionView(url: motion, playing: true, maxPixels: 640).frame(maxWidth: .infinity).frame(height: 220).listRowInsets(EdgeInsets())
-                        Label(motion.pathExtension.lowercased() == "gif" ? "Animated GIF" : "Video, plays without sound", systemImage: "play.circle").font(.footnote).foregroundStyle(.secondary)
-                    } else if let image {
-                        Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).frame(maxHeight: 260)
-                        Text("\(Int(image.size.width * image.scale)) × \(Int(image.size.height * image.scale))").font(.footnote).foregroundStyle(.secondary)
-                    } else if note == nil { HStack { ProgressView(); Text("Downloading…") } }
-                    if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
-                }
-                if image != nil || motion != nil {
-                    Section { Button { use(slot) } label: { Label("Use as \(slot.title.lowercased())", systemImage: "checkmark.circle.fill").font(.headline) } }
-                    Section("Or use it as") {
-                        ForEach(StrataArtSlot.allCases.filter { $0 != slot }) { other in Button(other.title) { use(other) } }
-                    }
-                }
-            }
-            .navigationTitle("Use this").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        .navigationViewStyle(.stack)
-        .strataControllerPanel()
-        .task { await load() }
-        .onDisappear { if let motion { try? FileManager.default.removeItem(at: motion) } }
-    }
-    private func load() async {
-        guard image == nil, motion == nil else { return }
-        if await open(picture.full, followsPage: true) { return }
-        if let thumbnail = picture.thumbnail, await open(thumbnail) { note = "The original isn’t available, so this is the smaller still version."; return }
-        note = "This one couldn’t be downloaded. Check that the link opens a picture, GIF or MP4, or try another."
-    }
-    private func open(_ url: URL, followsPage: Bool = false) async -> Bool {
-        guard let file = await fetch(url) else { return false }
-        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        guard size > 0, size <= 100 * 1024 * 1024 else { try? FileManager.default.removeItem(at: file); return false }
-        // The first bytes tell what it really is; addresses often don't.
-        let head = (try? FileHandle(forReadingFrom: file))?.readData(ofLength: 12) ?? Data()
-        let gif = head.starts(with: Data("GIF8".utf8)), video = head.count >= 8 && head.dropFirst(4).starts(with: Data("ftyp".utf8)) && !["heic", "avif", "mif1"].contains(String(decoding: head.dropFirst(8), as: UTF8.self))
-        if gif || video {
-            let kept = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(gif ? "gif" : "mp4")
-            guard (try? FileManager.default.moveItem(at: file, to: kept)) != nil else { return false }
-            if video {
-                let playable = (try? await AVURLAsset(url: kept).load(.isPlayable)) ?? false
-                guard playable else { try? FileManager.default.removeItem(at: kept); return false }
-            }
-            motion = kept
-            return true
-        }
-        defer { try? FileManager.default.removeItem(at: file) }
-        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 3000] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
-            // Not a picture: perhaps a web page, which usually names its main video or picture.
-            guard followsPage, size < 4_000_000, let data = try? Data(contentsOf: file) else { return false }
-            for link in Self.mainMedia(String(decoding: data, as: UTF8.self), page: url) { if await open(link) { return true } }
-            return false
-        }
-        image = UIImage(cgImage: decoded)
-        return true
-    }
-    private static func mainMedia(_ page: String, page address: URL) -> [URL] {
-        var found: [URL] = []
-        for name in ["og:video:secure_url", "og:video:url", "og:video", "og:image:secure_url", "og:image", "twitter:image"] {
-            let quoted = NSRegularExpression.escapedPattern(for: name)
-            for pattern in ["<meta[^>]*[\"']\(quoted)[\"'][^>]*content=[\"']([^\"']+)", "<meta[^>]*content=[\"']([^\"']+)[\"'][^>]*[\"']\(quoted)[\"']"] {
-                guard let expression = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-                      let match = expression.firstMatch(in: page, range: NSRange(page.startIndex..., in: page)),
-                      let range = Range(match.range(at: 1), in: page),
-                      let url = URL(string: page[range].replacingOccurrences(of: "&amp;", with: "&"), relativeTo: address)?.absoluteURL else { continue }
-                if ["http", "https"].contains(url.scheme ?? ""), !found.contains(url) { found.append(url) }
-            }
-        }
-        return found
-    }
-    private func fetch(_ url: URL) async -> URL? {
-        if url.isFileURL { return url }
-        let kept = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        if url.scheme == "data" {
-            guard let data = try? Data(contentsOf: url), (try? data.write(to: kept)) != nil else { return nil }
-            return kept
-        }
-        var request = URLRequest(url: url, timeoutInterval: 40)
-        // Many sites only send pictures to a page that shows them.
-        if let referer { request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer") }
-        guard let (file, _) = try? await URLSession.shared.download(for: request), (try? FileManager.default.moveItem(at: file, to: kept)) != nil else { return nil }
-        return kept
-    }
-    private func use(_ slot: StrataArtSlot) {
-        do {
-            if let motion { try slot.saveMotion(motion, app, artwork) }
-            else if let image { try slot.save(image, app, artwork) }
-            note = "Saved as \(slot.title.lowercased()). Tap Done to go back."
-        } catch { note = error.localizedDescription }
-    }
-}
-
 /// Uses a picture, GIF or video straight from a copied link, or a copied picture.
 struct StrataLinkBar: View {
     let app: LCAppModel
@@ -511,7 +449,7 @@ struct StrataLinkBar: View {
     let slot: StrataArtSlot?
     let artwork: LiveBoardArtworkStore
     @State private var address = ""
-    @State private var chosen: StrataPicturePage.Found?
+    @State private var chosen: StrataFoundPicture?
     @State private var problem: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -525,9 +463,9 @@ struct StrataLinkBar: View {
             .padding(.leading, 14).padding(.trailing, 8).frame(minHeight: 52)
             .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
-            else if slot == nil { Text("You’ll see it first, then choose background, cover or icon.").font(.caption).foregroundStyle(.secondary) }
+            else if slot == nil { Text("You’ll see it first, then crop it and choose where it goes.").font(.caption).foregroundStyle(.secondary) }
         }
-        .sheet(item: $chosen, onDismiss: { address = "" }) { StrataPictureUse(app: app, slot: slot ?? .background, picture: $0, referer: nil, artwork: artwork) }
+        .sheet(item: $chosen, onDismiss: { address = "" }) { StrataPictureUse(app: app, slot: slot, picture: $0, referer: nil, artwork: artwork) }
     }
     private func pill(_ title: String, filled: Bool) -> some View {
         Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(height: 36)
@@ -540,7 +478,7 @@ struct StrataLinkBar: View {
         if let text = (board.url?.absoluteString ?? board.string)?.trimmingCharacters(in: .whitespacesAndNewlines), StrataGameLink.url(text) != nil { address = text; open(); return }
         if let data = board.image?.pngData() {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
-            if (try? data.write(to: file)) != nil { chosen = StrataPicturePage.Found(id: file.path, full: file, thumbnail: nil, badge: nil); return }
+            if (try? data.write(to: file)) != nil { chosen = StrataFoundPicture.file(file); return }
         }
         problem = "Copy a link or a picture first, then tap Paste."
     }
@@ -548,6 +486,6 @@ struct StrataLinkBar: View {
         guard let url = StrataGameLink.url(address), url.scheme != "discord" else { problem = "That doesn’t look like a link."; return }
         problem = nil
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        chosen = StrataPicturePage.Found(id: url.absoluteString, full: url, thumbnail: nil, badge: nil)
+        chosen = StrataFoundPicture(id: url.absoluteString, full: url)
     }
 }

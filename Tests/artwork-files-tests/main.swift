@@ -34,3 +34,5 @@ precondition(LiveBoardArtworkFiles.assigned(perMode, kind: "portrait", key: "loc
 var sharedMap = perMode; sharedMap[LiveBoardArtworkFiles.sharedID(kind: "cover", key: "local:A.app")] = "new.jpg"
 precondition(LiveBoardArtworkFiles.assigned(sharedMap, kind: "cover", key: "local:A.app") == "new.jpg")
 print("PASS: one picture per game serves every interface, with earlier per-interface pictures as fallback.")
+precondition(LiveBoardArtworkFiles.folder(mode: "shared", kind: "backgroundPortrait") == "All Interfaces/Portrait Backgrounds")
+precondition(LiveBoardArtworkFiles.folder(mode: "shared", kind: "background") == "All Interfaces/Backgrounds")

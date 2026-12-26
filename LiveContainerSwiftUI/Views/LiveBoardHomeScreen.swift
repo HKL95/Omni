@@ -192,6 +192,7 @@ struct LiveBoardHomeScreen: View {
         .sheet(isPresented: $refreshSetup) { NavigationView { StrataAutoRefreshSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { refreshSetup = false } } } } }
         .sheet(item: $gameSheet) { StrataGameSheetView(sheet: $0, artwork: artwork) }
         .sheet(isPresented: $jitSetup) { LiveBoardJITSetup() }
+        .onReceive(NotificationCenter.default.publisher(for: .strataOpenCustomize)) { _ in customizing = true }
         .sheet(isPresented: $addingGame) { StrataAddGameView() }
         .sheet(isPresented: $customizing, onDismiss: {
             if pendingHomeSheet == "widgets" { addingWidget = true }
@@ -777,6 +778,7 @@ struct LiveBoardHomeScreen: View {
                     VStack(alignment: .leading) { Text("Dim wallpaper"); Slider(value: $wallpaperDim, in: 0...0.7) }
                     Text("Imported photos and videos are saved in Files → On My iPhone → Strata → Artwork → Wallpapers. Live wallpapers loop silently; Reduce Motion pauses playback.").font(.caption).foregroundStyle(.secondary)
                 }
+                StrataCustomizeSections(app: nil, artwork: artwork) { customizing = false }
                 Section("App Switcher") { NavigationLink("Running and pinned apps") { StrataSwitcherSettings(apps: apps) } }
                 Section("Appearance") {
                     Toggle("Large icons", isOn: $largeIcons)
@@ -794,7 +796,7 @@ struct LiveBoardHomeScreen: View {
                 }
                 Section { StrataCreditsButton(location: "wallpaper.about") }
             }
-            .navigationTitle("Wallpaper").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { customizing = false } } }
         }.navigationViewStyle(.stack)
         .sheet(isPresented: $choosingWallpaper) {

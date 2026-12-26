@@ -8,11 +8,11 @@ struct LiveBoardArtworkFiles {
 
     func prepare() throws {
         for mode in ["All Interfaces"] {
-            for kind in ["Covers", "Portraits", "Backgrounds"] {
+            for kind in ["Covers", "Portraits", "Backgrounds", "Portrait Backgrounds"] {
                 try fm.createDirectory(at: directory.appendingPathComponent(mode).appendingPathComponent(kind), withIntermediateDirectories: true)
             }
         }
-        let help = "Imported artwork is stored here, in All Interfaces: Covers, Portraits and Backgrounds are used by every interface. Folders named after one interface hold artwork from earlier versions, which is still used until you replace it. Artwork Index.json lists the app assignments managed by Strata. Keep filenames and folders unchanged to retain those assignments. Replacing an assigned image with the same filename is picked up when you return to Strata. New files must be assigned through the app's artwork picker."
+        let help = "Imported artwork is stored here, in All Interfaces: Covers (landscape icons), Portraits (portrait icons), Backgrounds (landscape) and Portrait Backgrounds are used by every interface. Folders named after one interface hold artwork from earlier versions, which is still used until you replace it. Artwork Index.json lists the app assignments managed by Strata. Keep filenames and folders unchanged to retain those assignments. Replacing an assigned image with the same filename is picked up when you return to Strata. New files must be assigned through the app's artwork picker."
         try help.write(to: directory.appendingPathComponent("About Artwork.txt"), atomically: true, encoding: .utf8)
     }
     func visibleURL(_ filename: String) -> URL? {
@@ -27,9 +27,9 @@ struct LiveBoardArtworkFiles {
         return fm.fileExists(atPath: old.path) ? old : nil
     }
     static func folder(mode: String, kind: String) -> String? {
-        guard ["shared", "cinematic", "bigPicture", "switchboard"].contains(mode), ["cover", "portrait", "background"].contains(kind) else { return nil }
+        guard ["shared", "cinematic", "bigPicture", "switchboard"].contains(mode), ["cover", "portrait", "background", "backgroundPortrait"].contains(kind) else { return nil }
         let interface = mode == "shared" ? "All Interfaces" : mode == "cinematic" ? "Cinematic" : mode == "switchboard" ? "Switchboard" : "Big Picture"
-        let type = kind == "cover" ? "Covers" : kind == "portrait" ? "Portraits" : "Backgrounds"
+        let type = kind == "cover" ? "Covers" : kind == "portrait" ? "Portraits" : kind == "background" ? "Backgrounds" : "Portrait Backgrounds"
         return interface + "/" + type
     }
     static func sharedID(kind: String, key: String) -> String { "shared:" + kind + ":" + key }

@@ -25,7 +25,7 @@ struct LiveBoardConsoleScreen: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var savedHomeName = ""
     private var homeName: StrataHomeName { StrataConsoleCache.homeName(savedHomeName) }
     @ObservedObject private var looks = StrataLooks.shared
-    private var backgroundVideo: URL? { selected.flatMap { artwork.motionURL(for: liveBoardAppKey($0), kind: .background) } }
+    private var backgroundVideo: URL? { selected.flatMap { artwork.backdropMotion(for: liveBoardAppKey($0)) } }
     private var shownLook: StrataLook { looks.backdrop(selected.map(liveBoardAppKey), video: backgroundVideo != nil) }
     @AppStorage("StrataCinematicWideTiles", store: LCUtils.appGroupUserDefault) private var wideTiles = false
     private func layout(_ landscape: Bool) -> LiveBoardConsoleLayout {
@@ -165,6 +165,8 @@ struct LiveBoardConsoleScreen: View {
                 .accessibilityIdentifier("console.backdrop")
         }
         .background(StrataRotationLock(free: launching || launchReturned))
+        .strataArtworkOrientation(artwork)
+        .onReceive(NotificationCenter.default.publisher(for: .strataOpenCustomize)) { _ in if consoleVisible { controller.stop(); layoutSettings = true } }
         .preferredColorScheme(.dark)
     }
     private var panels: some View {
@@ -207,10 +209,10 @@ struct LiveBoardConsoleScreen: View {
     private var backdropTarget: BackdropTarget {
         guard let app = selected else { return .empty }
         let key = liveBoardAppKey(app)
-        if let image = artwork.image(for: key, kind: .background) {
+        if let image = artwork.backdrop(for: key) {
             return .layer(BackdropLayer(id: "art:\(key):\(ObjectIdentifier(image).hashValue)", image: image, iconApp: nil))
         }
-        if artwork.hasArtwork(for: key, kind: .background) { return .pending }
+        if artwork.hasBackdrop(for: key) { return .pending }
         if let image = LiveBoardIconStore.background(app, dark: darkIcons) {
             return .layer(BackdropLayer(id: "icon:\(key):\(ObjectIdentifier(image).hashValue)", image: image, iconApp: app))
         }
@@ -254,7 +256,7 @@ struct LiveBoardConsoleScreen: View {
                     // Appears at once over its own first frame; fading would show both.
                     .transition(.identity)
             }
-            StrataAmbientName(name: homeName, tint: StrataLooks.tint(colors), playing: playing && !details && !editing)
+            StrataAmbientName(name: homeName, tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: playing && !details && !editing)
                 .frame(width: size.width, height: size.height)
             LinearGradient(colors: [.black.opacity(top), .black.opacity(middle), .black.opacity(bottom)], startPoint: .top, endPoint: .bottom)
             LinearGradient(colors: [.black.opacity(side), .clear], startPoint: .leading, endPoint: .trailing)
@@ -276,7 +278,7 @@ struct LiveBoardConsoleScreen: View {
             (max(0, index - radius)...min(apps.count - 1, index + radius)).map { liveBoardAppKey(apps[$0]) }
         }
         artwork.prefetch(keys(3), kinds: [.cover, .portrait])
-        artwork.prefetch(keys(1), kinds: [.background])
+        for key in keys(1) { _ = artwork.backdrop(for: key) }
     }
     private func header(landscape: Bool) -> some View {
         HStack(spacing: landscape ? 18 : 6) {
@@ -476,7 +478,7 @@ struct LiveBoardConsoleScreen: View {
         for position in [index + 1, index - 1, index + 2, index - 2] where list.indices.contains(position) {
             guard !Task.isCancelled else { return }
             let app = list[position]
-            if !artwork.hasArtwork(for: liveBoardAppKey(app), kind: .background) { _ = LiveBoardIconStore.background(app, dark: darkIcons) }
+            if !artwork.hasBackdrop(for: liveBoardAppKey(app)) { _ = LiveBoardIconStore.background(app, dark: darkIcons) }
             try? await Task.sleep(nanoseconds: 30_000_000)
         }
     }

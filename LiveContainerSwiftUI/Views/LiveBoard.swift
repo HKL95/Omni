@@ -41,6 +41,7 @@ struct LiveBoardRootView: View {
     @AppStorage("LiveBoardMode", store: LCUtils.appGroupUserDefault) private var mode = "ios"
     @State private var interfacePresented = false
     @State private var settingsPresented = false
+    @State private var customizeNext = false
     @AppStorage("StrataResumeAfterSystemClose", store: LCUtils.appGroupUserDefault) private var resumeAfterSystemClose = false
     @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault) private var keepGuestAlive = false
     @State private var destinationPresented = false
@@ -129,8 +130,18 @@ struct LiveBoardRootView: View {
             NotificationCenter.default.post(name: LiveBoardControllerInput.pauseNotification, object: nil)
             if interfacePresented { interfacePresented = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { settingsPresented = true } } else { settingsPresented = true }
         }
-        .fullScreenCover(isPresented: $settingsPresented, onDismiss: { NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil) }) {
-            StrataSettingsApp(openInterface: { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { interfacePresented = true } }, close: { settingsPresented = false })
+        .onReceive(NotificationCenter.default.publisher(for: .strataOpenInterface)) { _ in
+            NotificationCenter.default.post(name: LiveBoardControllerInput.pauseNotification, object: nil)
+            interfacePresented = true
+        }
+        .fullScreenCover(isPresented: $settingsPresented, onDismiss: {
+            NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil)
+            guard customizeNext else { return }
+            customizeNext = false
+            // The interface underneath needs a moment to be on screen again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NotificationCenter.default.post(name: .strataOpenCustomize, object: nil) }
+        }) {
+            StrataSettingsApp(openCustomize: { customizeNext = true; settingsPresented = false }, close: { settingsPresented = false })
                 .environmentObject(sharedModel)
                 .strataControllerPanel(dismiss: { settingsPresented = false })
         }

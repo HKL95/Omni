@@ -25,6 +25,7 @@ These checks cover the 1–5 day bounds, exact due-time boundaries, initial refr
 R27 Tools layout persistence and recovery:
 
 ```sh
+swiftc LiveContainerSwiftUI/Views/StrataCrop.swift Tests/crop-tests/main.swift -o /tmp/strata-crop-check && /tmp/strata-crop-check
 swiftc LiveContainerSwiftUI/Views/StrataToolsLayout.swift Tests/tools-layout-tests/main.swift -o /tmp/strata-tools-check
 /tmp/strata-tools-check
 ```

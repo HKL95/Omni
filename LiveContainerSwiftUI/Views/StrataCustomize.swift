@@ -9,7 +9,35 @@ struct StrataHomeName: Codable, Equatable {
         var title: String { self == .match ? "Match background" : rawValue.capitalized }
     }
     enum Motion: String, Codable, CaseIterable { case none, shimmer, glow, wave }
+    /// How long the background rests between two appearances.
+    enum Frequency: String, Codable, CaseIterable { case rarely, sometimes, often, always
+        var title: String {
+            switch self {
+            case .rarely: return "Rarely"
+            case .sometimes: return "Sometimes"
+            case .often: return "Often"
+            case .always: return "Almost always"
+            }
+        }
+        var detail: String {
+            switch self {
+            case .rarely: return "Every 1 to 2 minutes"
+            case .sometimes: return "Every 15 to 30 seconds"
+            case .often: return "Every 4 to 8 seconds"
+            case .always: return "Every 1 to 2 seconds"
+            }
+        }
+        var pause: ClosedRange<Double> {
+            switch self {
+            case .rarely: return 60...120
+            case .sometimes: return 15...30
+            case .often: return 4...8
+            case .always: return 1...2
+            }
+        }
+    }
     var text = ""
+    var frequency: Frequency = .sometimes
     var font: Font = .modern
     var finish: Finish = .match
     var motion: Motion = .shimmer
@@ -47,6 +75,30 @@ struct StrataHomeName: Codable, Equatable {
         }
     }
 }
+extension StrataHomeName {
+    /// Names saved by earlier versions have no frequency.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        text = try values.decodeIfPresent(String.self, forKey: .text) ?? ""
+        frequency = (try? values.decode(Frequency.self, forKey: .frequency)) ?? .sometimes
+        font = (try? values.decode(Font.self, forKey: .font)) ?? .modern
+        finish = (try? values.decode(Finish.self, forKey: .finish)) ?? .match
+        motion = (try? values.decode(Motion.self, forKey: .motion)) ?? .shimmer
+    }
+}
+/// How often the name appears; also shown directly in Customize.
+struct StrataNameFrequencyPicker: View {
+    @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
+    var body: some View {
+        let name = StrataHomeName.decode(saved)
+        if !name.text.isEmpty {
+            StrataPicker("How often it appears", selection: Binding(get: { name.frequency }, set: { var next = name; next.frequency = $0; saved = next.encoded }),
+                         options: StrataHomeName.Frequency.allCases) { $0.title }
+            Text(name.frequency.detail + ", where there is free space.").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
 
 struct StrataHomeNameEditor: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
@@ -66,6 +118,7 @@ struct StrataHomeNameEditor: View {
                 TextField("e.g. Alex’s Arcade", text: Binding(get: { name.text }, set: { var next = name; next.text = String($0.prefix(32)); saved = next.encoded }))
                     .submitLabel(.done)
             } footer: { Text("It surfaces in the background now and then, in a free spot away from the games and buttons, and changes place each time. Leave it empty to show no name.") }
+            Section { StrataNameFrequencyPicker() }
             Section("Style") {
                 StrataPicker("Font", selection: binding(\.font), options: StrataHomeName.Font.allCases) { $0.rawValue.capitalized }
                 StrataPicker("Finish", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title }
@@ -127,7 +180,7 @@ struct StrataLookEditor: View {
         if look.style == .artwork {
             ZStack {
                 Color(white: 0.1)
-                if let app, let image = artwork.image(for: liveBoardAppKey(app), kind: .background) ?? LiveBoardIconStore.background(app, dark: false) {
+                if let app, let image = artwork.backdrop(for: liveBoardAppKey(app)) ?? LiveBoardIconStore.background(app, dark: false) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else { Label("Each game’s own picture", systemImage: "photo").foregroundStyle(.secondary) }
             }.frame(height: 190).clipped()
@@ -207,15 +260,50 @@ struct StrataInterfaceSplitSettings: View {
 
 // MARK: Customize panel
 
-/// The one place to change how an interface looks. Everything rarely needed sits under Advanced.
+/// Look, interface and sound: the same choices in every interface's Customize window.
+struct StrataCustomizeSections: View {
+    let app: LCAppModel?
+    let artwork: LiveBoardArtworkStore
+    let close: () -> Void
+    @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
+    @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
+    @AppStorage(LiveBoardSharedCategories.enabledKey, store: LCUtils.appGroupUserDefault) private var universalCategories = true
+    var body: some View {
+        Section("Look") {
+            StrataPageLink { StrataLookEditor(app: nil, artwork: artwork) } label: { Label("Background for all games", systemImage: "drop.fill") }
+            if let app {
+                StrataPageLink { StrataLookEditor(app: app, artwork: artwork) } label: { Label("Only for \(LiveBoardAppCustomization.shared.name(app))", systemImage: "gamecontroller.fill").lineLimit(1) }
+            }
+            StrataPageLink { StrataHomeNameEditor() } label: { Label("Name in the background", systemImage: "textformat") }
+            StrataNameFrequencyPicker()
+        }
+        Section("Interface") {
+            Button {
+                close()
+                // The list can only open once this window is gone.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
+            } label: { Label("Choose Interface", systemImage: "square.grid.3x3.fill").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .buttonStyle(.strataPlain).accessibilityIdentifier("customize.interface")
+            StrataInterfaceSplitSettings()
+            StrataRotationPicker()
+            Toggle("Same categories everywhere", isOn: Binding(get: { universalCategories }, set: { LiveBoardSharedCategories.setEnabled($0); universalCategories = $0 }))
+        }
+        Section {
+            StrataSoundModeToggle()
+            Toggle("Navigation sounds", isOn: $sounds)
+            Toggle("Game previews", isOn: $previews)
+            if sounds { StrataSoundSettings() }
+        } header: { Text("Sound") } footer: { Text("Strata’s own sounds, at the media volume. Your games’ sound isn’t affected.") }
+    }
+}
+
+/// The one place to change how Strata looks and sounds.
 struct StrataCustomizeView<Advanced: View>: View {
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
     /// Starts arranging on screen, where the interface supports it.
     var arrange: (() -> Void)?
     @ViewBuilder let advanced: () -> Advanced
-    @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
-    @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationView {
@@ -227,24 +315,13 @@ struct StrataCustomizeView<Advanced: View>: View {
                         }.buttonStyle(.strataPlain).accessibilityIdentifier("customize.arrange")
                     } footer: { Text("Drag things where you want them and pinch to resize. Portrait and landscape are saved separately.") }
                 }
-                Section("Look") {
-                    StrataPageLink { StrataLookEditor(app: nil, artwork: artwork) } label: { Label("Background for all games", systemImage: "drop.fill") }
-                    if let app {
-                        StrataPageLink { StrataLookEditor(app: app, artwork: artwork) } label: { Label("Only for \(LiveBoardAppCustomization.shared.name(app))", systemImage: "gamecontroller.fill").lineLimit(1) }
+                StrataCustomizeSections(app: app, artwork: artwork) { dismiss() }
+                if Advanced.self != EmptyView.self {
+                    Section {
+                        StrataPageLink {
+                            Form { advanced() }.navigationTitle("Sizes & layout").navigationBarTitleDisplayMode(.inline)
+                        } label: { Label("Sizes & layout", systemImage: "slider.horizontal.3") }
                     }
-                    StrataPageLink { StrataHomeNameEditor() } label: { Label("Name in the background", systemImage: "textformat") }
-                }
-                Section("Interface") { StrataInterfaceSplitSettings() }
-                Section("Sound") {
-                    StrataSoundModeToggle()
-                    Toggle("Navigation sounds", isOn: $sounds)
-                    Toggle("Game previews", isOn: $previews)
-                }
-                Section {
-                    StrataPageLink {
-                        Form { advanced(); Section { StrataRotationPicker(); if sounds { StrataSoundSettings() } } }
-                            .navigationTitle("Advanced").navigationBarTitleDisplayMode(.inline)
-                    } label: { Label("Advanced", systemImage: "slider.horizontal.3") }
                 }
             }
             .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)

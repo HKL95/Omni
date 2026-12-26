@@ -96,6 +96,12 @@ struct StrataLook: Codable, Equatable {
         guard let colors, colors.count == 3 else { return nil }
         return [colors[2] * 0.35 + 0.65, colors[2] * 0.75 + 0.25].map { Color(red: Double($0.x), green: Double($0.y), blue: Double($0.z)) }
     }
+    /// The colour of light for the name: the effect's own, or the game's when its picture is showing.
+    static func nameTint(_ look: StrataLook, app: LCAppModel?, store: LiveBoardArtworkStore) -> [Color]? {
+        var light = look
+        if light.style == .artwork { light.palette = .game; if app == nil { return nil } }
+        return tint(colors(light, app: app, store: store))
+    }
     static func colors(_ look: StrataLook, app: LCAppModel?, store: LiveBoardArtworkStore) -> [SIMD3<Float>]? {
         guard look.palette == .game, let app else { return look.palette.colors }
         // nil while artwork is still decoding: the effect keeps its current colours.
@@ -397,18 +403,18 @@ struct StrataGamePicture: View {
     private var key: String? { app.map(liveBoardAppKey) }
     private var target: Target {
         guard let key else { return .none }
-        if let image = artwork.image(for: key, kind: .background) { return .picture(Shown(id: "\(key):\(ObjectIdentifier(image).hashValue)", image: image)) }
-        return artwork.hasArtwork(for: key, kind: .background) ? .pending : .none
+        if let image = artwork.backdrop(for: key) { return .picture(Shown(id: "\(key):\(ObjectIdentifier(image).hashValue)", image: image)) }
+        return artwork.hasBackdrop(for: key) ? .pending : .none
     }
     private var targetID: String {
         switch target { case .none: return "none:" + (key ?? ""); case .pending: return "pending:" + (key ?? ""); case .picture(let item): return item.id }
     }
-    private var video: URL? { look.style == .artwork ? key.flatMap { artwork.motionURL(for: $0, kind: .background) } : nil }
+    private var video: URL? { look.style == .artwork ? key.flatMap { artwork.backdropMotion(for: $0) } : nil }
     /// Under an effect a still picture shows through as chosen; a video never does.
     private var strength: Double {
         guard shown != nil else { return 0 }
         if look.style == .artwork { return 1 }
-        return key.flatMap { artwork.motionURL(for: $0, kind: .background) } == nil ? look.artwork : 0
+        return key.flatMap { artwork.backdropMotion(for: $0) } == nil ? look.artwork : 0
     }
     var body: some View {
         Color.clear

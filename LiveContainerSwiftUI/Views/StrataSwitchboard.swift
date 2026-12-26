@@ -94,6 +94,8 @@ struct StrataSwitchboard: View {
             }
         }.foregroundStyle(.white)
         .background(StrataRotationLock())
+        .strataArtworkOrientation(artwork)
+        .onReceive(NotificationCenter.default.publisher(for: .strataOpenCustomize)) { _ in if visible { controller.stop(); customizing = true } }
         .onAppear { visible = true; restoreSelection(); bind() }
         .modifier(StrataSwitchboardPanels(customizing: $customizing, menuPanel: $menuPanel, gamePanel: $gamePanel, gameSheet: $gameSheet, app: selected, artwork: artwork, items: menuItems, gameItems: selected.map(gameItems) ?? [], dismissed: bind))
         .strataGamePreview(selectedKey.isEmpty ? nil : selectedKey, active: visible && !busy)
@@ -165,12 +167,12 @@ struct StrataSwitchboard: View {
     }
 
     @ViewBuilder private var liveBackdrop: some View {
-        let look = looks.backdrop(selected.map(liveBoardAppKey), video: selected.map { artwork.motionURL(for: liveBoardAppKey($0), kind: .background) != nil } ?? false)
+        let look = looks.backdrop(selected.map(liveBoardAppKey), video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false)
         if look.style != .artwork {
             StrataBackdropView(look: look, colors: StrataLooks.colors(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).ignoresSafeArea()
         }
         StrataGamePicture(app: selected, artwork: artwork, look: look, playing: phase == .active && visible && !busy).ignoresSafeArea()
-        StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: look.style == .artwork ? nil : StrataLooks.tint(StrataLooks.colors(look, app: selected, store: artwork)), playing: phase == .active && visible && !busy).ignoresSafeArea()
+        StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).ignoresSafeArea()
     }
     private func gameItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         let key = liveBoardAppKey(app)
