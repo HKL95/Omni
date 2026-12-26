@@ -14,6 +14,8 @@ struct StrataFoundPicture: Identifiable, Hashable {
     var size: CGSize? = nil
     /// Already loaded, from Photos.
     var image: UIImage? = nil
+    /// The part chosen last time.
+    var crop: StrataCrop? = nil
     static func file(_ url: URL) -> Self { Self(id: url.path, full: url) }
     static func photo(_ image: UIImage) -> Self { Self(id: UUID().uuidString, full: URL(fileURLWithPath: "/"), image: image) }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -48,7 +50,7 @@ struct StrataPictureUse: View {
                         if let still {
                             slotChips
                             frame(still, in: geo.size)
-                            Text("Drag to move · pinch to zoom").font(.caption).foregroundStyle(.secondary)
+                            Text("Drag the frame to the part you want · pinch to resize it").font(.caption).foregroundStyle(.secondary)
                             controls(still)
                         } else if note == nil { ProgressView("Downloading…").padding(60) }
                         if let note { Text(note).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
@@ -85,16 +87,15 @@ struct StrataPictureUse: View {
             .background(active ? Color.white : .white.opacity(0.12), in: Capsule()).contentShape(Capsule())
     }
     private func frame(_ still: UIImage, in space: CGSize) -> some View {
-        let widest = max(80, min(560, space.width - 32)), highest = max(170, space.height * 0.54)
-        let width = min(widest, highest * ratio)
-        return StrataCropFrame(image: still, motion: target == .icon ? nil : motion, ratio: ratio, showsSquare: target == .cover, crop: $crop)
-            .frame(width: width, height: width / ratio)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.7), lineWidth: 1.5).allowsHitTesting(false))
+        let widest = max(80, min(560, space.width - 32)), highest = max(170, space.height * 0.5)
+        let shape = still.size.width / max(1, still.size.height), width = min(widest, highest * shape)
+        return StrataCropFrame(image: still, motion: motion, ratio: ratio, crop: $crop)
+            .frame(width: width, height: width / shape)
     }
     private func controls(_ still: UIImage) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
+                if target == .icon { StrataCropSample(image: still, part: crop.rect(image: still.size, ratio: ratio)) }
                 Image(systemName: "minus.magnifyingglass").foregroundStyle(.secondary)
                 Slider(value: Binding(get: { Double(crop.zoom) }, set: { crop.magnify(by: CGFloat($0) / crop.zoom, image: still.size, ratio: ratio) }), in: 1...Double(StrataCrop.closest))
                 Image(systemName: "plus.magnifyingglass").foregroundStyle(.secondary)
@@ -103,7 +104,6 @@ struct StrataPictureUse: View {
             if target == .background {
                 Picker("Screen", selection: $forTV) { Text("Fit iPhone screen").tag(false); Text("Fit TV (16:9)").tag(true) }.pickerStyle(.segmented)
             }
-            if target == .cover { Text("Some interfaces show only the dashed square.").font(.caption).foregroundStyle(.secondary) }
             Text(sizes(still)).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button { Task { await save(target, still) } } label: {
                 HStack(spacing: 8) {
@@ -119,7 +119,7 @@ struct StrataPictureUse: View {
         let kind = motion == nil ? "" : motion?.pathExtension.lowercased() == "gif" ? " GIF" : " video"
         let full = picture.size ?? still.size
         let part = StrataCrop.pixels(crop.rect(image: still.size, ratio: ratio), in: full)
-        let soft = max(part.width, part.height) < (target == .background || target == .tall ? 1000 : 300)
+        let soft = max(part.width, part.height) < (target == .icon ? 300 : 1000)
         return "Original\(kind) \(original)\nSelected \(StrataPictureProbe.label(part.size))" + (soft ? " · may look soft" : "")
     }
 
@@ -129,17 +129,18 @@ struct StrataPictureUse: View {
         defer { saving = false }
         let part = crop.rect(image: still.size, ratio: ratio)
         do {
-            if let motion, slot != .icon {
+            guard let result = StrataMediaCrop.image(still, to: part) else { throw CocoaError(.fileReadCorruptFile) }
+            if let motion {
                 // The middle at full size is what the launcher shows anyway, so the file can stay as it is.
                 let file = crop == StrataCrop() ? motion : try await StrataMediaCrop.motion(motion, to: part)
                 defer { if file != motion { try? FileManager.default.removeItem(at: file) } }
-                try slot.saveMotion(file, app, artwork)
+                try slot.saveMotion(file, still: result, app, artwork)
             } else {
-                guard let result = StrataMediaCrop.image(still, to: part) else { throw CocoaError(.fileReadCorruptFile) }
                 try slot.save(result, app, artwork)
             }
+            StrataOriginals.keep(slot, liveBoardAppKey(app), motion: motion, still: still, crop: crop)
             saved.insert(slot)
-            note = "Saved. Choose another shape above to use it there too, or tap Done."
+            note = "Saved as \(slot.title.lowercased()) only. Choose another one above to use it there too, or tap Done."
         } catch { note = error.localizedDescription }
     }
 
@@ -153,6 +154,7 @@ struct StrataPictureUse: View {
     }
     private func show(_ image: UIImage) {
         if slot == nil, chosen == nil { chosen = image.size.width < image.size.height * 0.85 ? .tall : .background }
+        if let last = picture.crop { crop = last }
         still = image
     }
     private func open(_ url: URL, followsPage: Bool = false) async -> Bool {
@@ -210,40 +212,70 @@ struct StrataPictureUse: View {
     }
 }
 
-/// The picture under the crop frame. What the frame shows is what gets saved.
+/// The whole picture, with the part that will be saved in a bright frame that follows the finger.
 private struct StrataCropFrame: View {
     let image: UIImage
     let motion: URL?
     let ratio: CGFloat
-    let showsSquare: Bool
     @Binding var crop: StrataCrop
     var body: some View {
         GeometryReader { geo in
             let part = crop.rect(image: image.size, ratio: ratio)
-            let whole = CGSize(width: geo.size.width / part.width, height: geo.size.height / part.height)
-            media.frame(width: whole.width, height: whole.height)
-                .offset(x: -part.minX * whole.width, y: -part.minY * whole.height)
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                .clipped()
-                .overlay { if showsSquare { square } }
-                .overlay {
-                    StrataCropTouch(moved: { distance, frame in crop.move(by: distance, frame: frame, image: image.size, ratio: ratio) },
-                                    pinched: { factor, anchor in crop.magnify(by: factor, at: anchor, image: image.size, ratio: ratio) })
-                }
-        }.background(Color.black).accessibilityLabel("Picture. Drag to move, pinch to zoom.")
+            let window = CGRect(x: part.minX * geo.size.width, y: part.minY * geo.size.height, width: part.width * geo.size.width, height: part.height * geo.size.height)
+            ZStack(alignment: .topLeading) {
+                media.frame(width: geo.size.width, height: geo.size.height)
+                shade(geo.size, window)
+                outline.frame(width: window.width, height: window.height).offset(x: window.minX, y: window.minY)
+            }
+            .overlay {
+                StrataCropTouch(moved: { distance, size in crop.slide(by: distance, picture: size, image: image.size, ratio: ratio) },
+                                pinched: { factor in crop.magnify(by: 1 / max(0.01, factor), image: image.size, ratio: ratio) })
+            }
+        }.background(Color.black).accessibilityLabel("Picture. Drag the frame to move it, pinch to resize it.")
     }
     @ViewBuilder private var media: some View {
         if let motion { StrataMotionView(url: motion, playing: true, maxPixels: 640) } else { Image(uiImage: image).resizable() }
     }
-    private var square: some View {
-        Rectangle().strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [6, 5])).foregroundStyle(.white.opacity(0.6))
-            .aspectRatio(1, contentMode: .fit).allowsHitTesting(false)
+    private func shade(_ size: CGSize, _ window: CGRect) -> some View {
+        Path { path in
+            path.addRect(CGRect(origin: .zero, size: size))
+            path.addRect(window)
+        }.fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
+    }
+    private var outline: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack {
+                Path { path in
+                    for step in 1...2 {
+                        let x = w * CGFloat(step) / 3, y = h * CGFloat(step) / 3
+                        path.move(to: CGPoint(x: x, y: 0)); path.addLine(to: CGPoint(x: x, y: h))
+                        path.move(to: CGPoint(x: 0, y: y)); path.addLine(to: CGPoint(x: w, y: y))
+                    }
+                }.stroke(Color.white.opacity(0.35), lineWidth: 0.7)
+                Rectangle().strokeBorder(Color.white, lineWidth: 2.5)
+            }
+        }
+    }
+}
+/// How the icon will look.
+private struct StrataCropSample: View {
+    let image: UIImage
+    let part: CGRect
+    private let side: CGFloat = 60
+    var body: some View {
+        let whole = CGSize(width: side / max(0.01, part.width), height: side / max(0.01, part.height))
+        Image(uiImage: image).resizable().frame(width: whole.width, height: whole.height)
+            .offset(x: -part.minX * whole.width, y: -part.minY * whole.height)
+            .frame(width: side, height: side, alignment: .topLeading)
+            .strataIcon(radius: side * 0.2, size: side)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 /// UIKit gestures, so dragging the picture never drags the sheet or scrolls the page.
 private struct StrataCropTouch: UIViewRepresentable {
     let moved: (CGSize, CGSize) -> Void
-    let pinched: (CGFloat, CGPoint) -> Void
+    let pinched: (CGFloat) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -264,9 +296,8 @@ private struct StrataCropTouch: UIViewRepresentable {
             parent.moved(CGSize(width: distance.x, height: distance.y), view.bounds.size)
         }
         @objc func pinch(_ gesture: UIPinchGestureRecognizer) {
-            guard let view = gesture.view, view.bounds.width > 0, view.bounds.height > 0, gesture.numberOfTouches > 1 else { return }
-            let spot = gesture.location(in: view)
-            parent.pinched(gesture.scale, CGPoint(x: spot.x / view.bounds.width, y: spot.y / view.bounds.height))
+            guard gesture.numberOfTouches > 1 else { return }
+            parent.pinched(gesture.scale)
             gesture.scale = 1
         }
         func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gesture.view === other.view }
@@ -282,6 +313,7 @@ enum StrataMediaCrop {
         let factor = min(1, 3000 / max(pixels.width, pixels.height, 1))
         let size = CGSize(width: max(1, (pixels.width * factor).rounded()), height: max(1, (pixels.height * factor).rounded()))
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        format.opaque = image.cgImage.map { [CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains($0.alphaInfo) } ?? false
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
     }
     static func image(_ image: UIImage, to part: CGRect) -> UIImage? {

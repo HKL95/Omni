@@ -12,7 +12,7 @@ struct LiveBoardArtworkFiles {
                 try fm.createDirectory(at: directory.appendingPathComponent(mode).appendingPathComponent(kind), withIntermediateDirectories: true)
             }
         }
-        let help = "Imported artwork is stored here, in All Interfaces: Covers (landscape icons), Portraits (portrait icons), Backgrounds (landscape) and Portrait Backgrounds are used by every interface. Folders named after one interface hold artwork from earlier versions, which is still used until you replace it. Artwork Index.json lists the app assignments managed by Strata. Keep filenames and folders unchanged to retain those assignments. Replacing an assigned image with the same filename is picked up when you return to Strata. New files must be assigned through the app's artwork picker."
+        let help = "Imported artwork is stored here. All Interfaces holds what every interface uses: Backgrounds (landscape), Portrait Backgrounds, and Covers (animated game icons). Other folders hold artwork from earlier versions. Artwork Index.json lists the app assignments managed by Strata. Keep filenames and folders unchanged to retain those assignments. Replacing an assigned image with the same filename is picked up when you return to Strata. New files must be assigned through the app's artwork picker."
         try help.write(to: directory.appendingPathComponent("About Artwork.txt"), atomically: true, encoding: .utf8)
     }
     func visibleURL(_ filename: String) -> URL? {
@@ -40,6 +40,18 @@ struct LiveBoardArtworkFiles {
     static func assigned(_ map: [String: String], kind: String, key: String) -> String? {
         for id in ids(kind: kind, key: key) { if let file = map[id] { return file } }
         return nil
+    }
+    /// Games that have a landscape or portrait icon from an earlier version, and which kind to use: landscape first.
+    static func oldIcons(_ map: [String: String]) -> [String: String] {
+        var result: [String: String] = [:]
+        for id in map.keys {
+            let parts = id.split(separator: ":", maxSplits: 2).map(String.init)
+            let named = parts.count == 3 && ["shared", "cinematic", "bigPicture", "switchboard"].contains(parts[0])
+            guard let kind = named ? parts[1] : parts.first, ["cover", "portrait"].contains(kind) else { continue }
+            let key = named ? parts[2] : String(id.dropFirst(kind.count + 1))
+            if result[key] != "cover" { result[key] = kind }
+        }
+        return result
     }
     static let videoExtensions = ["mp4", "mov", "m4v"]
     static let motionExtensions = ["gif"] + videoExtensions

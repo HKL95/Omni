@@ -28,7 +28,7 @@ import AVFoundation
             directory: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Artwork", isDirectory: true),
             legacyDirectory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LiveBoard/Artwork", isDirectory: true))
     }
-    init() { cache.totalCostLimit = 64 * 1024 * 1024; reloadFromDisk() }
+    init() { cache.totalCostLimit = 64 * 1024 * 1024; reloadFromDisk(); unifyIcons() }
     func reloadFromDisk() {
         // Coming back to Strata with nothing changed keeps the decoded images, so nothing reloads or flickers.
         let previous = mappingCache
@@ -54,18 +54,38 @@ import AVFoundation
         }
     }
     private func assigned(_ key: String, _ kind: Kind) -> String? { LiveBoardArtworkFiles.assigned(mappings, kind: kind.rawValue, key: key) }
-    /// The kind a tile should use: its own, or the other cover when only that one was chosen.
-    private func tileKind(_ key: String, _ kind: Kind) -> Kind {
-        let other: Kind = kind == .portrait ? .cover : .portrait
-        return !hasArtwork(for: key, kind: kind) && hasArtwork(for: key, kind: other) ? other : kind
+    /// The game icon's GIF or video, if it has one. The still icon lives in `LiveBoardAppCustomization`.
+    func iconMotion(for key: String) -> URL? { motionURL(for: key, kind: assigned(key, .cover) == nil ? .portrait : .cover) }
+    func saveIcon(_ image: UIImage, for key: String) throws {
+        try LiveBoardAppCustomization.shared.saveIcon(image, key: key)
+        remove(for: key, kind: .cover); remove(for: key, kind: .portrait)
     }
-    func tile(for key: String, kind: Kind) -> UIImage? { image(for: key, kind: tileKind(key, kind)) }
-    func tileMotion(for key: String, kind: Kind) -> URL? { motionURL(for: key, kind: tileKind(key, kind)) }
-    /// The background for the way the screen is held, or the other one when only that was chosen.
-    private func backdropKind(_ key: String) -> Kind {
-        let own: Kind = tall ? .tall : .background, other: Kind = tall ? .background : .tall
-        return !hasArtwork(for: key, kind: own) && hasArtwork(for: key, kind: other) ? other : own
+    func saveIconMotion(_ url: URL, still: UIImage, for key: String) throws {
+        try saveMotion(url, for: key, kind: .cover)
+        remove(for: key, kind: .portrait)
+        try LiveBoardAppCustomization.shared.saveIcon(still, key: key)
     }
+    /// Earlier versions had a landscape and a portrait icon besides the app icon. Each game keeps one: what its tile showed.
+    private static var unifying = false
+    private func unifyIcons() {
+        let done = "StrataOneGameIcon"
+        guard !Self.unifying, !defaults.bool(forKey: done) else { return }
+        Self.unifying = true
+        var jobs: [(key: String, url: URL)] = []
+        for (key, kind) in LiveBoardArtworkFiles.oldIcons(mappings) {
+            if let name = LiveBoardArtworkFiles.assigned(mappings, kind: kind, key: key), let url = files.existingURL(name) { jobs.append((key: key, url: url)) }
+        }
+        let defaults = defaults
+        Task {
+            for job in jobs {
+                let image = await Task.detached(priority: .userInitiated) { Self.decode(job.url, maximum: 1200) }.value
+                if let image { try? LiveBoardAppCustomization.shared.saveIcon(image, key: job.key, keepsPrevious: true) }
+            }
+            defaults.set(true, forKey: done)
+        }
+    }
+    /// Portrait and landscape are separate: neither ever stands in for the other.
+    private func backdropKind(_ key: String) -> Kind { tall ? .tall : .background }
     func backdrop(for key: String) -> UIImage? { image(for: key, kind: backdropKind(key)) }
     func backdropMotion(for key: String) -> URL? { motionURL(for: key, kind: backdropKind(key)) }
     func hasBackdrop(for key: String) -> Bool { hasArtwork(for: key, kind: backdropKind(key)) }
@@ -79,17 +99,7 @@ import AVFoundation
         let token = UUID(); requests[id] = token
         let maximum = kind == .background || kind == .tall ? 1600 : 640
         Task { [weak self] in
-            let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-                if LiveBoardArtworkFiles.videoExtensions.contains(url.pathExtension.lowercased()) {
-                    // Still frame shown while the video is not playing.
-                    let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-                    generator.appliesPreferredTrackTransform = true
-                    generator.maximumSize = CGSize(width: maximum, height: maximum)
-                    return (try? generator.copyCGImage(at: .zero, actualTime: nil)).map { UIImage(cgImage: $0) }
-                }
-                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: maximum] as CFDictionary) else { return nil }
-                return UIImage(cgImage: cg)
-            }.value
+            let image = await Task.detached(priority: .userInitiated) { Self.decode(url, maximum: maximum) }.value
             guard let self, self.requests[id] == token else { return }
             self.requests[id] = nil
             if let image { self.cache.setObject(image, forKey: id as NSString, cost: Int(image.size.width * image.size.height * 4)) }
@@ -97,6 +107,18 @@ import AVFoundation
             self.publishSoon()
         }
         return nil
+    }
+
+    nonisolated private static func decode(_ url: URL, maximum: Int) -> UIImage? {
+        if LiveBoardArtworkFiles.videoExtensions.contains(url.pathExtension.lowercased()) {
+            // Still frame shown while the video is not playing.
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: maximum, height: maximum)
+            return (try? generator.copyCGImage(at: .zero, actualTime: nil)).map { UIImage(cgImage: $0) }
+        }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: maximum] as CFDictionary) else { return nil }
+        return UIImage(cgImage: cg)
     }
 
     /// Neighbouring covers finish decoding together; redraw once for all of them.
@@ -107,10 +129,6 @@ import AVFoundation
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in self?.publishing = false; self?.revision += 1 }
     }
 
-    /// Cache-only lookup; never starts a decode. Used for same-frame fallbacks.
-    func cachedImage(for key: String, kind: Kind) -> UIImage? {
-        cache.object(forKey: (kind.rawValue + ":" + key) as NSString)
-    }
     /// True when user artwork is assigned (and not known to be unreadable), even if it is still decoding.
     /// Lets the backdrop keep the outgoing image instead of flashing the icon-derived fallback.
     func hasArtwork(for key: String, kind: Kind) -> Bool {
@@ -119,11 +137,6 @@ import AVFoundation
         guard !missing.contains(id) else { return false }
         return assigned(key, kind) != nil
     }
-    /// Starts background decodes so neighbouring selections are ready before the user reaches them.
-    func prefetch(_ keys: [String], kinds: [Kind]) {
-        for key in keys { for kind in kinds { _ = image(for: key, kind: kind) } }
-    }
-
     /// The assigned GIF or video for this slot, if it has one.
     func motionURL(for key: String, kind: Kind) -> URL? {
         guard let filename = assigned(key, kind),
@@ -173,6 +186,7 @@ import AVFoundation
     }
     func remove(for key: String, kind: Kind) {
         let id = kind.rawValue + ":" + key
+        guard assigned(key, kind) != nil else { return }
         var map = mappings
         let removed = LiveBoardArtworkFiles.ids(kind: kind.rawValue, key: key).compactMap { map.removeValue(forKey: $0) }
         mappingCache = map

@@ -5,6 +5,10 @@ import MetalKit
 struct StrataLook: Codable, Equatable {
     enum Style: String, Codable, CaseIterable, Identifiable {
         case artwork, flow, water, silk, glass, aurora, dust
+        /// Chosen for each game from its picture and colours.
+        case smart
+        /// As offered to the user.
+        static let choices: [Self] = [.smart, .artwork, .flow, .water, .silk, .glass, .aurora, .dust]
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -15,6 +19,7 @@ struct StrataLook: Codable, Equatable {
             case .glass: return "Fluted glass"
             case .aurora: return "Aurora"
             case .dust: return "Stardust"
+            case .smart: return "Smart"
             }
         }
         var index: Float { Float((Self.allCases.firstIndex(of: self) ?? 1) - 1) }
@@ -80,10 +85,45 @@ struct StrataLook: Codable, Equatable {
     func own(_ key: String) -> StrataLook? { saved.games[key] }
     func look(for key: String?) -> StrataLook { key.flatMap { saved.games[$0] } ?? saved.common }
     /// What to draw behind a game. A video is never mixed with an effect: that looked like ghosting.
-    func backdrop(_ key: String?, video: Bool) -> StrataLook {
+    func backdrop(_ app: LCAppModel?, video: Bool, store: LiveBoardArtworkStore) -> StrataLook {
+        let key = app.map(liveBoardAppKey)
         var look = look(for: key)
+        if look.style == .smart {
+            if !video { return smart(look, app: app, store: store) }
+            look.style = .artwork
+            return look
+        }
         if video, key.flatMap({ own($0) }).map({ $0.style == .artwork }) ?? true { look.style = .artwork }
         return look
+    }
+    /// The effect, colours and strength that suit this game's picture, or its icon when it has none.
+    func smart(_ base: StrataLook, app: LCAppModel?, store: LiveBoardArtworkStore) -> StrataLook {
+        var look = base
+        look.style = .flow; look.palette = .game
+        guard let app else { return look }
+        let key = liveBoardAppKey(app), source = StrataGameColors.artworkSource(store, key: key)
+        // Keeps the current effect while the next picture is still loading.
+        if source.pending { return lastSmart.map { var last = $0; last.motion = base.motion; return last } ?? look }
+        guard let image = source.image ?? LiveBoardIconStore.image(app, dark: false), let mood = mood(image, key: key) else { return look }
+        look.style = StrataLook.Style(rawValue: mood.effect.rawValue) ?? .flow
+        look.palette = mood.grey ? .graphite : .game
+        look.artwork = source.image == nil ? 0 : mood.strength
+        lastSmart = look
+        return look
+    }
+    private var lastSmart: StrataLook?
+    private var moods: [String: (image: ObjectIdentifier, mood: StrataPictureMood)] = [:]
+    private func mood(_ image: UIImage, key: String) -> StrataPictureMood? {
+        let id = ObjectIdentifier(image)
+        if let known = moods[key], known.image == id { return known.mood }
+        let side = 32
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let picture = image.cgImage, let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
+        guard let mood = StrataPictureMood(pixels: pixels, side: side) else { return nil }
+        moods[key] = (image: id, mood: mood)
+        return mood
     }
     /// `key` nil changes the common look; `look` nil makes a game follow the common look again.
     func set(_ look: StrataLook?, for key: String?) {

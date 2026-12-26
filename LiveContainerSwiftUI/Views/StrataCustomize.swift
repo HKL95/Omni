@@ -9,7 +9,7 @@ struct StrataHomeName: Codable, Equatable {
         var title: String { self == .match ? "Match background" : rawValue.capitalized }
     }
     enum Motion: String, Codable, CaseIterable { case none, shimmer, glow, wave }
-    /// How long the background rests between two appearances.
+    /// How many names there are, and how quickly they follow each other.
     enum Frequency: String, Codable, CaseIterable { case rarely, sometimes, often, always
         var title: String {
             switch self {
@@ -21,18 +21,28 @@ struct StrataHomeName: Codable, Equatable {
         }
         var detail: String {
             switch self {
-            case .rarely: return "Every 1 to 2 minutes"
-            case .sometimes: return "Every 15 to 30 seconds"
-            case .often: return "Every 4 to 8 seconds"
-            case .always: return "Every 1 to 2 seconds"
+            case .rarely: return "One at a time, now and then"
+            case .sometimes: return "Up to 3 at once"
+            case .often: return "Up to 5 at once"
+            case .always: return "Up to 7 at once"
             }
         }
-        var pause: ClosedRange<Double> {
+        /// How many may show together.
+        var most: Int {
             switch self {
-            case .rarely: return 60...120
-            case .sometimes: return 15...30
-            case .often: return 4...8
-            case .always: return 1...2
+            case .rarely: return 1
+            case .sometimes: return 3
+            case .often: return 5
+            case .always: return 7
+            }
+        }
+        /// Seconds between two arrivals.
+        var gap: ClosedRange<Double> {
+            switch self {
+            case .rarely: return 25...50
+            case .sometimes: return 4...9
+            case .often: return 1.6...4
+            case .always: return 0.6...1.8
             }
         }
     }
@@ -103,7 +113,7 @@ struct StrataNameFrequencyPicker: View {
 struct StrataHomeNameEditor: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
     private var name: StrataHomeName { StrataHomeName.decode(saved) }
-    private var previewLook: StrataLook { var look = StrataLooks.shared.common; if look.style == .artwork { look.style = .flow }; return look }
+    private var previewLook: StrataLook { var look = StrataLooks.shared.common; if look.style == .artwork || look.style == .smart { look.style = .flow }; return look }
     private func binding<Value>(_ path: WritableKeyPath<StrataHomeName, Value>) -> Binding<Value> {
         Binding(get: { name[keyPath: path] }, set: { value in var next = name; next[keyPath: path] = value; saved = next.encoded })
     }
@@ -117,7 +127,7 @@ struct StrataHomeNameEditor: View {
                 }.frame(height: 190).clipped().listRowInsets(EdgeInsets())
                 TextField("e.g. Alex’s Arcade", text: Binding(get: { name.text }, set: { var next = name; next.text = String($0.prefix(32)); saved = next.encoded }))
                     .submitLabel(.done)
-            } footer: { Text("It surfaces in the background now and then, in a free spot away from the games and buttons, and changes place each time. Leave it empty to show no name.") }
+            } footer: { Text("It appears in several sizes, angles and directions across the background, away from the games and buttons. Leave it empty to show no name.") }
             Section { StrataNameFrequencyPicker() }
             Section("Style") {
                 StrataPicker("Font", selection: binding(\.font), options: StrataHomeName.Font.allCases) { $0.rawValue.capitalized }
@@ -150,20 +160,25 @@ struct StrataLookEditor: View {
             if !follows {
                 Section("Effect") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
-                        ForEach(StrataLook.Style.allCases) { style in styleTile(style) }
+                        ForEach(StrataLook.Style.choices) { style in styleTile(style) }
                     }.padding(.vertical, 6)
+                    if look.style == .smart { Text("Strata looks at each game’s background, or its icon, and picks the effect, colours and strength that suit it.").font(.footnote).foregroundStyle(.secondary) }
                 }
-                if look.style != .artwork {
+                if look.style != .artwork, look.style != .smart {
                     Section("Colours") {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 58), spacing: 10)], spacing: 12) {
                             ForEach(StrataLook.Palette.allCases) { palette in swatch(palette) }
                         }.padding(.vertical, 6)
                     }
+                }
+                if look.style != .artwork {
                     Section("Movement") {
                         Picker("Movement", selection: Binding(get: { look.motion }, set: { value in change { $0.motion = value } })) {
                             ForEach(StrataLook.Motion.allCases) { Text($0.title).tag($0) }
                         }.pickerStyle(.segmented)
                     }
+                }
+                if look.style != .artwork, look.style != .smart {
                     Section { Slider(value: Binding(get: { look.artwork }, set: { value in change { $0.artwork = value } }), in: 0...1) } header: { Text("Game artwork showing through") } footer: { Text("For games with their own background picture. A video background always plays on its own, unless you give that game its own effect.") }
                 }
             }
@@ -184,7 +199,10 @@ struct StrataLookEditor: View {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else { Label("Each game’s own picture", systemImage: "photo").foregroundStyle(.secondary) }
             }.frame(height: 190).clipped()
-        } else { StrataBackdropView(look: look, colors: StrataLooks.colors(look, app: app, store: artwork)) }
+        } else {
+            let shown = look.style == .smart ? looks.smart(look, app: app, store: artwork) : look
+            StrataBackdropView(look: shown, colors: StrataLooks.colors(shown, app: app, store: artwork))
+        }
     }
     private func styleTile(_ style: StrataLook.Style) -> some View {
         var sample = look; sample.style = style; sample.motion = .still
@@ -193,7 +211,10 @@ struct StrataLookEditor: View {
             VStack(spacing: 6) {
                 ZStack {
                     if style == .artwork { Color(white: 0.2); Image(systemName: "photo").font(.title2) }
-                    else { StrataBackdropView(look: sample, colors: StrataLooks.colors(sample, app: app, store: artwork)) }
+                    else if style == .smart {
+                        LinearGradient(colors: [.blue, .purple, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Image(systemName: "sparkles").font(.title2)
+                    } else { StrataBackdropView(look: sample, colors: StrataLooks.colors(sample, app: app, store: artwork)) }
                 }.frame(height: 62).clipShape(shape)
                     .overlay(shape.strokeBorder(look.style == style ? Color.white : Color.white.opacity(0.12), lineWidth: look.style == style ? 2.5 : 1))
                 Text(style.title).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
@@ -265,17 +286,31 @@ struct StrataCustomizeSections: View {
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
     let close: () -> Void
+    @ObservedObject private var looks = StrataLooks.shared
+    @ObservedObject private var icons = StrataIcons.shared
+    private var smart: Binding<Bool> {
+        Binding(get: { looks.common.style == .smart }, set: { on in
+            var next = looks.common
+            next.style = on ? .smart : .artwork
+            looks.set(next, for: nil)
+        })
+    }
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
-    @AppStorage(LiveBoardSharedCategories.enabledKey, store: LCUtils.appGroupUserDefault) private var universalCategories = true
     var body: some View {
         Section("Look") {
+            Toggle(isOn: smart) { Label("Smart background", systemImage: "sparkles") }.accessibilityIdentifier("customize.smart")
+            Text("Picks the effect and colours for each game from its background.").font(.footnote).foregroundStyle(.secondary)
             StrataPageLink { StrataLookEditor(app: nil, artwork: artwork) } label: { Label("Background for all games", systemImage: "drop.fill") }
             if let app {
                 StrataPageLink { StrataLookEditor(app: app, artwork: artwork) } label: { Label("Only for \(LiveBoardAppCustomization.shared.name(app))", systemImage: "gamecontroller.fill").lineLimit(1) }
             }
             StrataPageLink { StrataHomeNameEditor() } label: { Label("Name in the background", systemImage: "textformat") }
             StrataNameFrequencyPicker()
+        }
+        Section("Icons") {
+            StrataPicker("Icon style", selection: $icons.style.preset, options: StrataIconStyle.Preset.allCases) { $0.title }
+            StrataPageLink { StrataIconEditor(app: app) } label: { Label("Depth, corners & 3D", systemImage: "cube.fill") }
         }
         Section("Interface") {
             Button {
@@ -286,7 +321,6 @@ struct StrataCustomizeSections: View {
                 .buttonStyle(.strataPlain).accessibilityIdentifier("customize.interface")
             StrataInterfaceSplitSettings()
             StrataRotationPicker()
-            Toggle("Same categories everywhere", isOn: Binding(get: { universalCategories }, set: { LiveBoardSharedCategories.setEnabled($0); universalCategories = $0 }))
         }
         Section {
             StrataSoundModeToggle()

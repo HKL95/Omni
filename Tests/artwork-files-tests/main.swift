@@ -36,3 +36,7 @@ precondition(LiveBoardArtworkFiles.assigned(sharedMap, kind: "cover", key: "loca
 print("PASS: one picture per game serves every interface, with earlier per-interface pictures as fallback.")
 precondition(LiveBoardArtworkFiles.folder(mode: "shared", kind: "backgroundPortrait") == "All Interfaces/Portrait Backgrounds")
 precondition(LiveBoardArtworkFiles.folder(mode: "shared", kind: "background") == "All Interfaces/Backgrounds")
+
+let icons = LiveBoardArtworkFiles.oldIcons(["shared:portrait:local:A.app": "p.jpg", "cinematic:cover:local:A.app": "c.jpg", "portrait:local:B.app": "b.jpg", "shared:background:local:C.app": "x.jpg"])
+precondition(icons == ["local:A.app": "cover", "local:B.app": "portrait"])
+print("PASS: earlier landscape and portrait icons become one icon, the landscape one first.")

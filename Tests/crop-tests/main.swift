@@ -11,8 +11,10 @@ for (image, ratio) in [(wide, 0.46), (wide, 1), (tall, 16 / 9), (tall, 0.68)] as
     precondition(near(part.width, 1) || near(part.height, 1), "it uses as much as possible")
     precondition(near(part.midX, 0.5) && near(part.midY, 0.5))
 }
-crop.move(by: CGSize(width: 5000, height: 5000), frame: CGSize(width: 300, height: 300), image: wide, ratio: 1)
+crop.slide(by: CGSize(width: -5000, height: 5000), picture: CGSize(width: 320, height: 180), image: wide, ratio: 1)
 precondition(near(crop.rect(image: wide, ratio: 1).minX, 0), "never leaves the picture")
+crop.slide(by: CGSize(width: 32, height: 0), picture: CGSize(width: 320, height: 180), image: wide, ratio: 1)
+precondition(near(crop.rect(image: wide, ratio: 1).minX, 0.1), "the frame follows the finger")
 var pinched = StrataCrop()
 let anchor = CGPoint(x: 0.25, y: 0.75), before = pinched.rect(image: wide, ratio: 1)
 pinched.magnify(by: 2, at: anchor, image: wide, ratio: 1)

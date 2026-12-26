@@ -21,10 +21,10 @@ struct StrataGalleryScreen: View {
 
     @StateObject private var controller = LiveBoardControllerInput()
     @StateObject private var artwork = LiveBoardArtworkStore()
+    @ObservedObject private var icons = StrataIcons.shared
     @StateObject private var audio = LiveBoardNavigationAudio()
     @ObservedObject private var customization = LiveBoardAppCustomization.shared
     @AppStorage("LiveBoardModeLibraries", store: LCUtils.appGroupUserDefault) private var savedLibrary = "{}"
-    @AppStorage(LiveBoardSharedCategories.enabledKey, store: LCUtils.appGroupUserDefault) private var universalCategories = true
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage("LiveBoardFavorites", store: LCUtils.appGroupUserDefault) private var favorites = "[]"
     @Environment(\.scenePhase) private var phase
@@ -51,7 +51,7 @@ struct StrataGalleryScreen: View {
 
 
     private var libraries: [String: LiveBoardModeLibrary] { LiveBoardLibraryCache.decode(savedLibrary) }
-    private var library: LiveBoardModeLibrary { _ = universalCategories; return LiveBoardSharedCategories.library(libraries, mode: style.rawValue) }
+    private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(libraries, mode: style.rawValue) }
     private func update(_ change: (inout LiveBoardModeLibrary) -> Void) {
         var all = libraries; var state = library; change(&state); LiveBoardSharedCategories.store(state, mode: style.rawValue, into: &all)
         if let data = try? JSONEncoder().encode(all), let value = String(data: data, encoding: .utf8) { savedLibrary = value }
@@ -68,9 +68,7 @@ struct StrataGalleryScreen: View {
     // MARK: Artwork reuse
     private func prefetch() {
         let items = filtered; guard !items.isEmpty else { return }
-        let index = selectedIndex, radius = style.isGrid ? gridColumns : 3
-        let keys = (max(0, index - radius)...min(items.count - 1, index + radius)).map { liveBoardAppKey(items[$0]) }
-        artwork.prefetch(keys, kinds: [.portrait, .cover])
+        let index = selectedIndex
         let near = (max(0, index - 1)...min(items.count - 1, index + 1)).map { liveBoardAppKey(items[$0]) }
         for key in near { _ = artwork.backdrop(for: key) }
     }
@@ -112,15 +110,11 @@ struct StrataGalleryScreen: View {
     }
 
     // MARK: Shared pieces
-    private func tileImage(_ app: LCAppModel, kind: LiveBoardArtworkStore.Kind, width: CGFloat, height: CGFloat, radius: CGFloat, iconFill: Bool = false) -> some View {
-        ZStack {
-            Color(white: 0.16)
-            if let image = artwork.tile(for: liveBoardAppKey(app), kind: kind) { Image(uiImage: image).resizable().scaledToFill() }
-            else if iconFill { LiveBoardIconImage(app: app, dark: false).scaledToFill() }
-            else { LiveBoardIconImage(app: app, dark: false).scaledToFit().padding(min(width, height) * 0.14) }
-        }
-        .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    private func tileImage(_ app: LCAppModel, side: CGFloat, radius: CGFloat) -> some View {
+        ZStack { Color(white: 0.16); LiveBoardIconImage(app: app, dark: false) }
+            .frame(width: side, height: side)
+            .strataIcon(radius: radius, size: side)
+            .contentShape(.interaction, Rectangle())
     }
     private func tileButton<Label: View>(_ app: LCAppModel, visible items: [LCAppModel], state: LiveBoardModeLibrary, @ViewBuilder label: () -> Label) -> some View {
         let key = liveBoardAppKey(app)
@@ -202,7 +196,7 @@ struct StrataGalleryScreen: View {
     private var gradientColors: [Color]? { selected.flatMap { StrataGameColors.gradient(artwork, app: $0) } }
     private func gameGradient() -> some View {
         let colors = gradientColors ?? lastGradient
-        let look = looks.backdrop(selected.map(liveBoardAppKey), video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false)
+        let look = looks.backdrop(selected, video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false, store: artwork)
         return ZStack {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             if look.style != .artwork { StrataBackdropView(look: look, colors: StrataLooks.colors(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).transition(.opacity) }
@@ -260,8 +254,8 @@ struct StrataGalleryScreen: View {
             StrataStatusPill().padding(.leading, 6)
         }
     }
-    /// Eight columns across the whole screen width, including the landscape safe-area margins; fewer in portrait.
-    private func columnCount(_ geo: GeometryProxy) -> Int { geo.size.height > geo.size.width ? (style == .shelf ? 3 : 4) : 8 }
+    /// Six or eight columns across the whole screen width, including the landscape safe-area margins; fewer in portrait.
+    private func columnCount(_ geo: GeometryProxy) -> Int { geo.size.height > geo.size.width ? (style == .shelf ? 3 : 4) : (style == .shelf ? 6 : 8) }
     private func cellWidth(_ geo: GeometryProxy, spacing: CGFloat) -> CGFloat {
         let fullWidth = geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
         return max(40, (fullWidth - 32 - spacing * CGFloat(columnCount(geo) - 1)) / CGFloat(columnCount(geo)))
@@ -288,21 +282,17 @@ struct StrataGalleryScreen: View {
         }
     }
 
-    // MARK: Shelf — full-screen poster grid, no categories
+    // MARK: Shelf — full-screen grid of large tiles, no categories
     private func shelf(_ geo: GeometryProxy) -> some View {
-        let posterWidth = cellWidth(geo, spacing: 12)
-        let posterHeight = posterWidth / 0.68
+        let side = cellWidth(geo, spacing: 12)
         return ZStack(alignment: .topLeading) {
             gameGradient()
             VStack(alignment: .leading, spacing: 6) {
                 header(geo, tabs: false).padding(.top, 8)
                 fullGrid(geo, spacing: 12) { app, isSelected in
-                    // One fixed, soft shadow for every poster (animating its radius looked jittery);
-                    // the selected poster is marked by its frame and scale only.
-                    tileImage(app, kind: .portrait, width: posterWidth, height: posterHeight, radius: 6)
-                        .compositingGroup()
-                        .shadow(color: .black.opacity(0.35), radius: 5, x: 0, y: 3)
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white, lineWidth: isSelected ? 3 : 0).padding(-3))
+                    // The selected tile is marked by its frame and scale only.
+                    tileImage(app, side: side, radius: 8)
+                        .overlay(RoundedRectangle(cornerRadius: icons.style.radius(8, size: side) + 2, style: .continuous).strokeBorder(.white, lineWidth: isSelected ? 3 : 0).padding(-3))
                         .scaleEffect(isSelected ? 1.05 : 1)
                         .zIndex(isSelected ? 1 : 0)
                         .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85), value: isSelected)
@@ -320,10 +310,9 @@ struct StrataGalleryScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 header(geo, tabs: true).padding(.top, 8)
                 fullGrid(geo, spacing: 14) { app, isSelected in
-                    tileImage(app, kind: .cover, width: cell, height: cell, radius: cell * 0.22, iconFill: true)
-                        .overlay(RoundedRectangle(cornerRadius: cell * 0.22 + 4, style: .continuous).strokeBorder(.white, lineWidth: isSelected ? 3 : 0).padding(-5))
+                    tileImage(app, side: cell, radius: cell * 0.22)
+                        .overlay(RoundedRectangle(cornerRadius: icons.style.radius(cell * 0.22, size: cell) + 4, style: .continuous).strokeBorder(.white, lineWidth: isSelected ? 3 : 0).padding(-5))
                         .scaleEffect(isSelected ? 1.08 : 1)
-                        .shadow(color: .black.opacity(0.35), radius: isSelected ? 10 : 4, y: 3)
                         .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: isSelected)
                 }
                 if controller.connected { hints.padding(.bottom, 4) }
@@ -378,10 +367,9 @@ struct StrataGalleryScreen: View {
                     ForEach(library.categories, id: \.self) { value in HStack { Text(value); Spacer(); Button("Remove") { update { $0.removeCategory(value) }; if category == value { category = nil } } } }
                 }
                 Section {
-                    Toggle("Same categories in every interface", isOn: Binding(get: { universalCategories }, set: { LiveBoardSharedCategories.setEnabled($0); universalCategories = $0 }))
                     Toggle("Navigation sounds", isOn: $sounds)
                 }
-                Section("Shown in this interface") {
+                Section("Shown games") {
                     ForEach(apps, id: \.self) { app in
                         let key = liveBoardAppKey(app)
                         Toggle(customization.name(app), isOn: Binding(get: { !library.hidden.contains(key) }, set: { show in update { if show { $0.hidden.remove(key) } else { $0.hidden.insert(key) } } }))

@@ -256,7 +256,7 @@ struct LiveBoardHomeScreen: View {
     /// The common background effect; Home has no single game to take a picture from.
     private var homeLook: StrataLook {
         var look = looks.common
-        if look.style == .artwork { look.style = .flow }
+        if look.style == .artwork || look.style == .smart { look.style = .flow }
         return look
     }
     private func wallpaperSurface(animate: Bool) -> some View {
@@ -894,7 +894,7 @@ struct LiveBoardHomeScreen: View {
     @ViewBuilder private func libraryLargeIcon(_ app: LCAppModel?, size: CGFloat) -> some View {
         if let app {
             Button { launch(app) } label: {
-                LiveBoardIconImage(app: app, dark: darkIcons).frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size * 0.23))
+                LiveBoardIconImage(app: app, dark: darkIcons).frame(width: size, height: size).strataIcon(radius: size * 0.23, size: size)
             }.buttonStyle(.plain).accessibilityLabel(appCustomization.name(app)).contextMenu { appMenu(liveBoardAppKey(app), app: app) }
         } else { Color.clear.frame(width: size, height: size).allowsHitTesting(false) }
     }
@@ -917,7 +917,7 @@ struct LiveBoardHomeScreen: View {
                             ForEach(members, id: \.self) { app in
                                 Button { launch(app) } label: {
                                     LiveBoardIconImage(app: app, dark: darkIcons).frame(width: icon, height: icon)
-                                        .clipShape(RoundedRectangle(cornerRadius: icon * 0.23))
+                                        .strataIcon(radius: icon * 0.23, size: icon)
                                 }.buttonStyle(.plain).accessibilityLabel(appCustomization.name(app))
                                     .contextMenu { appMenu(liveBoardAppKey(app), app: app) }
                             }
@@ -1083,7 +1083,7 @@ private struct LiveBoardHomeIcon: View {
             VStack(spacing: 5) {
                 LiveBoardIconImage(app: app, dark: dark)
                     .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
+                    .strataIcon(radius: size * 0.23, size: size)
                     .overlay { if app.isSigningInProgress { ProgressView(value: app.signProgress).padding(8).background(.ultraThinMaterial) } }
                     .modifier(LiveBoardEditWobble(active: editing && !reduceMotion))
                 if showLabel {

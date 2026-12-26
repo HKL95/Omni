@@ -31,26 +31,31 @@ import SwiftUI
     func image(_ app: LCAppModel) -> UIImage? {
         guard let file = icons[liveBoardAppKey(app)] else { return nil }
         if let image = cache.object(forKey: file as NSString) { return image }
-        guard let image = UIImage(contentsOfFile: directory.appendingPathComponent(file).path) else { return nil }
+        guard let read = UIImage(contentsOfFile: directory.appendingPathComponent(file).path) else { return nil }
+        // Decoded once here, not again while a tile scrolls in.
+        let image = read.preparingForDisplay() ?? read
         cache.setObject(image, forKey: file as NSString)
         return image
     }
-    func saveIcon(_ image: UIImage, app: LCAppModel) throws {
+    /// The saved file itself, for adjusting it later.
+    func iconFile(_ key: String) -> URL? { icons[key].map { directory.appendingPathComponent($0) } }
+    func saveIcon(_ image: UIImage, key: String, keepsPrevious: Bool = false) throws {
         guard image.size.width > 0, image.size.height > 0 else { throw CocoaError(.fileReadCorruptFile) }
-        let side: CGFloat = 512
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let side: CGFloat = 640
+        let solid = image.cgImage.map { [CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains($0.alphaInfo) } ?? false
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = solid
         let result = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
             let scale = side / min(image.size.width, image.size.height)
             let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
             image.draw(in: CGRect(x: (side - size.width)/2, y: (side - size.height)/2, width: size.width, height: size.height))
         }
-        guard let data = result.pngData() else { throw CocoaError(.fileWriteUnknown) }
+        guard let data = solid ? result.jpegData(compressionQuality: 0.93) : result.pngData() else { throw CocoaError(.fileWriteUnknown) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let file = UUID().uuidString + ".png"
+        let file = UUID().uuidString + (solid ? ".jpg" : ".png")
         try data.write(to: directory.appendingPathComponent(file), options: .atomic)
-        var map = icons; let old = map.updateValue(file, forKey: liveBoardAppKey(app))
+        var map = icons; let old = map.updateValue(file, forKey: key)
         defaults.set(map, forKey: "StrataAppIcons")
-        if let old { try? FileManager.default.removeItem(at: directory.appendingPathComponent(old)) }
+        if let old, !keepsPrevious { try? FileManager.default.removeItem(at: directory.appendingPathComponent(old)) }
         cache.setObject(result, forKey: file as NSString)
         revision += 1
     }

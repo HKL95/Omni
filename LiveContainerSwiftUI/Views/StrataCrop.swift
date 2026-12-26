@@ -16,11 +16,11 @@ struct StrataCrop: Equatable {
         let x = min(1 - width / 2, max(width / 2, center.x)), y = min(1 - height / 2, max(height / 2, center.y))
         return CGRect(x: x - width / 2, y: y - height / 2, width: width, height: height)
     }
-    /// Moves the picture with a finger, inside a frame of this size.
-    mutating func move(by distance: CGSize, frame: CGSize, image: CGSize, ratio: CGFloat) {
-        guard frame.width > 0, frame.height > 0 else { return }
+    /// Moves the frame itself across a picture shown whole at this size.
+    mutating func slide(by distance: CGSize, picture: CGSize, image: CGSize, ratio: CGFloat) {
+        guard picture.width > 0, picture.height > 0 else { return }
         let now = rect(image: image, ratio: ratio)
-        center = CGPoint(x: now.midX - distance.width / frame.width * now.width, y: now.midY - distance.height / frame.height * now.height)
+        center = CGPoint(x: now.midX + distance.width / picture.width, y: now.midY + distance.height / picture.height)
         settle(image: image, ratio: ratio)
     }
     /// Zooms while the spot under the fingers stays where it is. `anchor` runs from 0 to 1 across the frame.

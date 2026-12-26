@@ -32,14 +32,23 @@ struct LiveBoardModeLibrary: Codable, Equatable {
 /// Optional universal categories: one category list and app assignments shared by Cinematic, Big Picture,
 /// Switchboard and iOS Home. Hidden apps stay per mode. Seeded from the existing per-mode setups.
 @MainActor enum LiveBoardSharedCategories {
-    static let enabledKey = "StrataUniversalCategories"
     static let sharedKey = "_universal"
     private static var defaults: UserDefaults { LCUtils.appGroupUserDefault }
-    static var enabled: Bool { defaults.object(forKey: enabledKey) as? Bool ?? true }
+    /// Earlier versions could keep separate categories for each interface. Those are joined once.
+    private static let joined: Void = {
+        let old = "StrataUniversalCategories"
+        guard defaults.object(forKey: old) as? Bool == false else { return }
+        var all = LiveBoardLibraryCache.decode(defaults.string(forKey: "LiveBoardModeLibraries") ?? "{}")
+        let shared = seed(all)
+        all[sharedKey] = shared
+        if let data = try? JSONEncoder().encode(all), let text = String(data: data, encoding: .utf8) { defaults.set(text, forKey: "LiveBoardModeLibraries") }
+        mirrorToHome(shared)
+        defaults.removeObject(forKey: old)
+    }()
 
     static func library(_ all: [String: LiveBoardModeLibrary], mode: String) -> LiveBoardModeLibrary {
+        _ = joined
         var state = all[mode] ?? .init()
-        guard enabled else { return state }
         let shared = all[sharedKey] ?? seed(all)
         state.categories = shared.categories; state.assignments = shared.assignments
         // Hidden apps follow the shared library too: hidden in one interface means hidden in all of them.
@@ -47,7 +56,6 @@ struct LiveBoardModeLibrary: Codable, Equatable {
         return state
     }
     static func store(_ state: LiveBoardModeLibrary, mode: String, into all: inout [String: LiveBoardModeLibrary]) {
-        guard enabled else { all[mode] = state; return }
         var shared = all[sharedKey] ?? seed(all)
         shared.categories = state.categories; shared.assignments = state.assignments; shared.hidden = state.hidden
         all[sharedKey] = shared
@@ -68,20 +76,9 @@ struct LiveBoardModeLibrary: Codable, Equatable {
     /// Category for automatic Game Mode and other mode-independent decisions.
     static func category(forKey key: String) -> String? {
         let all = LiveBoardLibraryCache.decode(defaults.string(forKey: "LiveBoardModeLibraries") ?? "{}")
-        if enabled { return library(all, mode: "cinematic").assignments[key] }
-        for mode in ["cinematic", "bigPicture", "switchboard"] { if let value = all[mode]?.assignments[key] { return value } }
-        return homeLibrary().assignments[key]
+        return library(all, mode: "cinematic").assignments[key]
     }
-    static func setEnabled(_ value: Bool) {
-        if value {
-            var all = LiveBoardLibraryCache.decode(defaults.string(forKey: "LiveBoardModeLibraries") ?? "{}")
-            if all[sharedKey] == nil { all[sharedKey] = seed(all) }
-            if let data = try? JSONEncoder().encode(all), let text = String(data: data, encoding: .utf8) { defaults.set(text, forKey: "LiveBoardModeLibraries") }
-            if let shared = all[sharedKey] { mirrorToHome(shared) }
-        }
-        defaults.set(value, forKey: enabledKey)
-    }
-    /// iOS Home keeps its own keys; keep them equal to the shared library while universal is on.
+    /// iOS Home keeps its own keys; keep them equal to the shared library.
     static func homeLibrary() -> LiveBoardModeLibrary {
         var state = LiveBoardModeLibrary()
         if let data = defaults.string(forKey: "LiveBoardHomeCategories")?.data(using: .utf8), let list = try? JSONDecoder().decode([String].self, from: data) { state.categories = list }
@@ -94,7 +91,6 @@ struct LiveBoardModeLibrary: Codable, Equatable {
     }
     /// Called when iOS Home edits its own keys.
     static func importFromHome() {
-        guard enabled else { return }
         var all = LiveBoardLibraryCache.decode(defaults.string(forKey: "LiveBoardModeLibraries") ?? "{}")
         let home = homeLibrary()
         var shared = all[sharedKey] ?? seed(all)
@@ -231,15 +227,13 @@ extension View {
         cache.setObject(sampled as NSArray, forKey: cacheKey)
         return sampled.map { Color($0) }
     }
-    /// Artwork first (background, poster, then cover from any interface); `pending` while assigned artwork
-    /// is still decoding so callers keep their current colours instead of flashing the icon's.
+    /// The background for the way the screen is held; `pending` while it is still decoding, so callers keep
+    /// their current colours instead of flashing the icon's.
     static func artworkSource(_ store: LiveBoardArtworkStore, key: String) -> (image: UIImage?, pending: Bool) {
-        let kinds: [LiveBoardArtworkStore.Kind] = [.background, .tall, .portrait, .cover]
-        for kind in kinds { if let image = store.image(for: key, kind: kind) { return (image, false) } }
-        if kinds.contains(where: { store.hasArtwork(for: key, kind: $0) }) { return (nil, true) }
-        return (nil, false)
+        if let image = store.backdrop(for: key) { return (image, false) }
+        return (nil, store.hasBackdrop(for: key))
     }
-    /// Colours for an app: from its artwork, or its icon only when it has no artwork. nil while artwork loads.
+    /// Colours for an app: from its background, or its icon when it has none. nil while artwork loads.
     static func gradient(_ store: LiveBoardArtworkStore, app: LCAppModel) -> [Color]? {
         let key = liveBoardAppKey(app)
         let source = artworkSource(store, key: key)

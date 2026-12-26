@@ -26,8 +26,8 @@ struct LiveBoardConsoleScreen: View {
     private var homeName: StrataHomeName { StrataConsoleCache.homeName(savedHomeName) }
     @ObservedObject private var looks = StrataLooks.shared
     private var backgroundVideo: URL? { selected.flatMap { artwork.backdropMotion(for: liveBoardAppKey($0)) } }
-    private var shownLook: StrataLook { looks.backdrop(selected.map(liveBoardAppKey), video: backgroundVideo != nil) }
-    @AppStorage("StrataCinematicWideTiles", store: LCUtils.appGroupUserDefault) private var wideTiles = false
+    private var shownLook: StrataLook { looks.backdrop(selected, video: backgroundVideo != nil, store: artwork) }
+    @ObservedObject private var icons = StrataIcons.shared
     private func layout(_ landscape: Bool) -> LiveBoardConsoleLayout {
         let key = LiveBoardConsoleLayout.key(mode, landscape: landscape)
         if let draft, draft.key == key { return draft.value }
@@ -61,8 +61,7 @@ struct LiveBoardConsoleScreen: View {
     @State private var newCategory = ""
     @StateObject private var audio = LiveBoardNavigationAudio()
     private var libraries: [String: LiveBoardModeLibrary] { LiveBoardLibraryCache.decode(modeLibraries) }
-    @AppStorage(LiveBoardSharedCategories.enabledKey, store: LCUtils.appGroupUserDefault) private var universalCategories = true
-    private var library: LiveBoardModeLibrary { _ = universalCategories; return LiveBoardSharedCategories.library(libraries, mode: mode) }
+    private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(libraries, mode: mode) }
     private func updateLibrary(_ action: (inout LiveBoardModeLibrary) -> Void) {
         var all = libraries; var state = library; action(&state); LiveBoardSharedCategories.store(state, mode: mode, into: &all)
         if let data = try? JSONEncoder().encode(all), let text = String(data: data, encoding: .utf8) { modeLibraries = text }
@@ -117,7 +116,7 @@ struct LiveBoardConsoleScreen: View {
                 if shownLook.style == .artwork, let app = backdropTop?.iconApp {
                     LiveBoardIconImage(app: app, dark: darkIcons)
                         .frame(width: landscape ? 190 : 148, height: landscape ? 190 : 148)
-                        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                        .strataIcon(radius: 34, size: landscape ? 190 : 148)
                         .shadow(color: .black.opacity(0.5), radius: 40)
                         .opacity(0.75)
                         .position(x: geometry.size.width * (landscape ? 0.78 : 0.5), y: geometry.size.height * 0.5)
@@ -230,7 +229,7 @@ struct LiveBoardConsoleScreen: View {
     }
     private func backdrop(size: CGSize) -> some View {
         let video = backgroundVideo
-        let look = looks.backdrop(selected.map(liveBoardAppKey), video: video != nil)
+        let look = looks.backdrop(selected, video: video != nil, store: artwork)
         let effect = look.style != .artwork
         let colors = effect ? StrataLooks.colors(look, app: selected, store: artwork) : nil
         let playing = scenePhase == .active && consoleVisible && !launching
@@ -277,7 +276,6 @@ struct LiveBoardConsoleScreen: View {
         func keys(_ radius: Int) -> [String] {
             (max(0, index - radius)...min(apps.count - 1, index + radius)).map { liveBoardAppKey(apps[$0]) }
         }
-        artwork.prefetch(keys(3), kinds: [.cover, .portrait])
         for key in keys(1) { _ = artwork.backdrop(for: key) }
     }
     private func header(landscape: Bool) -> some View {
@@ -353,13 +351,13 @@ struct LiveBoardConsoleScreen: View {
     private var categoryManager: some View {
         NavigationView {
             Form {
-                Section("Categories for this mode") {
+                Section("Categories") {
                     HStack { TextField("New category", text: $newCategory).accessibilityIdentifier("console.category.name"); Button("Add") { updateLibrary { _ = $0.addCategory(newCategory) }; newCategory = "" }.accessibilityIdentifier("console.category.add").disabled(newCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
                     ForEach(library.categories, id: \.self) { name in
                         HStack { Text(name); Spacer(); Button(role: .destructive) { updateLibrary { $0.removeCategory(name) }; if activeCategory == name { activeCategory = nil } } label: { Image(systemName: "trash") } }
                     }
                 }
-                Section("Apps in this mode") {
+                Section("Shown games") {
                     ForEach(apps, id: \.self) { app in
                         VStack(alignment: .leading) {
                             Toggle(appCustomization.name(app), isOn: Binding(get: { !library.hidden.contains(liveBoardAppKey(app)) }, set: { show in updateLibrary { if show { $0.hidden.remove(liveBoardAppKey(app)) } else { $0.hidden.insert(liveBoardAppKey(app)) } } }))
@@ -370,7 +368,6 @@ struct LiveBoardConsoleScreen: View {
                         }
                     }
                 }
-                Section { Toggle("Same categories in every interface", isOn: Binding(get: { universalCategories }, set: { LiveBoardSharedCategories.setEnabled($0); universalCategories = $0 })) } footer: { Text("Hidden apps stay separate for each interface.") }
                 Section { Toggle("Navigation sounds", isOn: $sounds) }
             }.navigationTitle("Categories & visibility")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { managingCategories = false } } }
@@ -388,18 +385,17 @@ struct LiveBoardConsoleScreen: View {
         let current = list.indices.contains(navigation.selectedIndex) ? list[navigation.selectedIndex] : list.first
         let state = library
         let selectedIndex = list.indices.contains(navigation.selectedIndex) ? navigation.selectedIndex : 0
-        let spread = bigPicture ? 0 : railTile(landscape: landscape, scale: scale).spread
+        let tile = railTile(landscape: landscape, scale: scale)
         return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: bigPicture ? 14 : 12) {
+                LazyHStack(alignment: .top, spacing: Self.railGap) {
                     ForEach(Array(list.enumerated()), id: \.element) { index, app in
                         let focused = current == app
                         let side = index == selectedIndex ? 0 : (index < selectedIndex ? -1 : 1)
                         Button {
                             navigation.selectedIndex = index; navigation.focus = .rail
                         } label: {
-                            if bigPicture { cover(app, selected: focused, landscape: landscape, scale: scale) }
-                            else { cinematicTile(app, side: side, landscape: landscape, scale: scale) }
+                            railSlot(app, side: side, tile: tile)
                         }
                         .buttonStyle(StrataTileStyle())
                         .id(liveBoardAppKey(app))
@@ -423,17 +419,12 @@ struct LiveBoardConsoleScreen: View {
                         .accessibilityIdentifier("console.tile.\(liveBoardAppKey(app))")
                         .accessibilityAddTraits(focused ? .isSelected : [])
                     }
-                }.padding(.vertical, 5).padding(.horizontal, 24 + spread)
+                }.padding(.top, 5).padding(.bottom, 13).padding(.horizontal, 24 + tile.spread)
             }
-            .frame(height: (bigPicture ? (landscape ? 126 : 196) : (landscape ? 116 : 142)) * scale)
+            .frame(height: tile.large.height + 18)
             .task(id: current.map(liveBoardAppKey)) {
                 guard let app = current else { return }
                 prefetchArtwork(around: min(navigation.selectedIndex, visibleApps.count - 1))
-                // Big Picture's selected cover changes width; let it settle before calculating the scroll position.
-                if bigPicture {
-                    try? await Task.sleep(nanoseconds: 20_000_000)
-                    guard !Task.isCancelled else { return }
-                }
                 withAnimation(motion(.spring(response: 0.36, dampingFraction: 0.9))) { proxy.scrollTo(liveBoardAppKey(app), anchor: .center) }
                 // Animated artwork waits until the selection settles, so fast browsing never decodes it.
                 try? await Task.sleep(nanoseconds: 450_000_000)
@@ -451,25 +442,29 @@ struct LiveBoardConsoleScreen: View {
     private func railScale(_ size: CGSize, landscape: Bool) -> CGFloat {
         let wanted = CGFloat(layout(landscape).iconScale)
         let byHeight = max(0.65, (size.height - 180) / 126)
-        let selectedWidth: CGFloat
-        if bigPicture { selectedWidth = (landscape ? 112 : 180) * 1.7 }
-        else { selectedWidth = (landscape ? 106 : 128) * (wideTiles ? 16 / 9 : 1) }
-        return min(wanted, byHeight, max(0.5, size.width * 0.86 / selectedWidth))
+        return min(wanted, byHeight, max(0.5, size.width * 0.86 / railSide(landscape)))
     }
-    /// Cinematic's tile sizes. `spread` is how far the neighbours step aside for the selected tile.
-    private func railTile(landscape: Bool, scale: CGFloat) -> (large: CGSize, ratio: CGFloat, spread: CGFloat) {
-        let height: CGFloat = (landscape ? 106 : 128) * scale
-        let width = wideTiles ? height * 16 / 9 : height
-        let ratio: CGFloat = landscape ? 78 / 106 : 88 / 128
-        return (CGSize(width: width, height: height), ratio, width * (1 - ratio) / 2)
+    private typealias RailTile = (large: CGSize, ratio: CGFloat, spread: CGFloat)
+    private static let railGap: CGFloat = 12
+    private func railSide(_ landscape: Bool) -> CGFloat { bigPicture ? (landscape ? 112 : 150) : (landscape ? 106 : 128) }
+    /// Tile sizes: always the game's one square icon. `spread` is how far the neighbours step aside for the selected tile.
+    private func railTile(landscape: Bool, scale: CGFloat) -> RailTile {
+        let side = railSide(landscape) * scale
+        let ratio: CGFloat = bigPicture ? 0.84 : landscape ? 78 / 106 : 88 / 128
+        return (CGSize(width: side, height: side), ratio, side * (1 - ratio) / 2)
     }
-    /// Every tile keeps a fixed slot and is only scaled and shifted, so moving the selection never lays the
-    /// row out again: the GPU does the whole animation.
-    private func cinematicTile(_ app: LCAppModel, side: Int, landscape: Bool, scale: CGFloat) -> some View {
-        let tile = railTile(landscape: landscape, scale: scale)
-        return tileArt(app, selected: side == 0, width: tile.large.width, height: tile.large.height)
-            .scaleEffect(side == 0 ? 1 : tile.ratio, anchor: .top)
-            .frame(width: tile.large.width * tile.ratio, height: tile.large.height, alignment: .top)
+    /// Every tile keeps a fixed slot and is only scaled, turned and shifted, so moving the selection never lays
+    /// the row out again: the GPU does the whole animation.
+    private func railSlot(_ app: LCAppModel, side: Int, tile: RailTile) -> some View {
+        let turn = icons.style.turned ? Double(side) * -14 : 0
+        // Touches follow what is drawn: the whole selected tile, or the slot and half the gap around it.
+        // Without this a picture's clipped-away parts also took the taps meant for its neighbours.
+        let reach = side == 0 ? tile.spread : Self.railGap / 2
+        return tileArt(app, selected: side == 0, size: tile.large.width)
+            .rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+            .scaleEffect(side == 0 ? 1 : tile.ratio, anchor: bigPicture ? .bottom : .top)
+            .frame(width: tile.large.width * tile.ratio, height: tile.large.height, alignment: bigPicture ? .bottom : .top)
+            .contentShape(.interaction, Rectangle().inset(by: -reach))
             .offset(x: CGFloat(side) * tile.spread)
             .animation(motion(.spring(response: 0.34, dampingFraction: 0.86)), value: side)
     }
@@ -482,36 +477,20 @@ struct LiveBoardConsoleScreen: View {
             try? await Task.sleep(nanoseconds: 30_000_000)
         }
     }
-    private func cover(_ app: LCAppModel, selected: Bool, landscape: Bool, scale: CGFloat) -> some View {
-        let h: CGFloat = (landscape ? 112 : 180) * scale
-        let w: CGFloat = selected ? h * 1.7 : h * 0.68
-        return tileArt(app, selected: selected, width: w, height: h)
-            .animation(motion(.spring(response: 0.28, dampingFraction: 0.86)), value: selected)
-    }
-    private func tileArt(_ app: LCAppModel, selected: Bool, width w: CGFloat, height h: CGFloat) -> some View {
-        let key = liveBoardAppKey(app)
-        let primary: LiveBoardArtworkStore.Kind = bigPicture && !selected ? .portrait : .cover
-        let secondary: LiveBoardArtworkStore.Kind = primary == .cover ? .portrait : .cover
-        // While the newly needed kind decodes, show the other already-cached kind instead of a dark tile.
-        let image = artwork.tile(for: key, kind: primary) ?? (bigPicture ? artwork.cachedImage(for: key, kind: secondary) : nil)
-        let shape = RoundedRectangle(cornerRadius: bigPicture ? 5 : 18, style: .continuous)
+    private func tileArt(_ app: LCAppModel, selected: Bool, size: CGFloat) -> some View {
+        let key = liveBoardAppKey(app), radius: CGFloat = bigPicture ? 8 : 18
         return ZStack {
             Color(white: 0.08)
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill().frame(width: w, height: h).clipped()
-            } else {
-                LiveBoardIconImage(app: app, dark: darkIcons).frame(width: bigPicture ? h * 0.65 : h, height: bigPicture ? h * 0.65 : h)
-            }
+            LiveBoardIconImage(app: app, dark: darkIcons)
             // Only the selected tile animates, to keep scrolling smooth.
-            if selected, motionKey == key, !reduceMotion, !launching, let url = artwork.tileMotion(for: key, kind: primary) {
-                StrataMotionView(url: url, playing: scenePhase == .active && consoleVisible, maxPixels: 480)
-                    .frame(width: w, height: h).allowsHitTesting(false).id(url)
+            if selected, motionKey == key, !reduceMotion, !launching, let url = artwork.iconMotion(for: key) {
+                StrataMotionView(url: url, playing: scenePhase == .active && consoleVisible, maxPixels: 480).allowsHitTesting(false).id(url)
             }
         }
-        .frame(width: w, height: h)
-        .clipShape(shape)
-        // Border lives inside the animated geometry so it grows with the cover.
-        .overlay(shape.strokeBorder(.white, lineWidth: 2).opacity(selected ? 0.9 : 0))
+        .frame(width: size, height: size)
+        .strataIcon(radius: radius, size: size)
+        // Border lives inside the animated geometry so it grows with the tile.
+        .overlay(RoundedRectangle(cornerRadius: icons.style.radius(radius, size: size), style: .continuous).strokeBorder(.white, lineWidth: 2).opacity(selected ? 0.9 : 0))
     }
     private func placedRail(_ geometry: GeometryProxy, landscape: Bool, scale: CGFloat) -> some View {
         carousel(landscape: landscape, scale: scale).strataOccupied()
@@ -710,7 +689,6 @@ struct LiveBoardConsoleScreen: View {
                 sizeSlider("Title", \.titleScale, 0.6...2.5)
                 sizeSlider("Play button", \.launchScale, 0.75...2)
             }
-            if !bigPicture { Section { Toggle("Wide game tiles (16:9)", isOn: $wideTiles).accessibilityIdentifier("console.layout.wide") } }
             Section { Button("Reset portrait and landscape layout", role: .destructive) { resetLayout(landscape: true); resetLayout(landscape: false) } } footer: { Text("Cinematic and Big Picture keep separate layouts.") }
         })
     }

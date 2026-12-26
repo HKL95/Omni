@@ -10,6 +10,7 @@ struct StrataSwitchboard: View {
     var launchWithMetalHUD: ((LCAppModel) -> Void)? = nil
     @StateObject private var controller = LiveBoardControllerInput()
     @StateObject private var artwork = LiveBoardArtworkStore()
+    @ObservedObject private var icons = StrataIcons.shared
     @ObservedObject private var customization = LiveBoardAppCustomization.shared
     @AppStorage("LiveBoardModeLibraries", store: LCUtils.appGroupUserDefault) private var savedLibrary = "{}"
     @State private var selectedKey = ""
@@ -31,10 +32,9 @@ struct StrataSwitchboard: View {
     @State private var busy = false
     @Environment(\.scenePhase) private var phase
     private var libraries: [String: LiveBoardModeLibrary] { LiveBoardLibraryCache.decode(savedLibrary) }
-    @AppStorage(LiveBoardSharedCategories.enabledKey, store: LCUtils.appGroupUserDefault) private var universalCategories = true
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @StateObject private var audio = LiveBoardNavigationAudio()
-    private var library: LiveBoardModeLibrary { _ = universalCategories; return LiveBoardSharedCategories.library(libraries, mode: "switchboard") }
+    private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(libraries, mode: "switchboard") }
     private var filtered: [LCAppModel] { let state = library; return apps.filter { !state.hidden.contains(liveBoardAppKey($0)) && (category == nil || state.assignments[liveBoardAppKey($0)] == category) } }
     private var selected: LCAppModel? { filtered.first { liveBoardAppKey($0) == selectedKey } ?? filtered.first }
     private func update(_ change: (inout LiveBoardModeLibrary) -> Void) {
@@ -112,8 +112,8 @@ struct StrataSwitchboard: View {
                         HStack { TextField("New category", text: $newCategory); Button("Add") { update { _ = $0.addCategory(newCategory) }; newCategory = "" } }
                         ForEach(library.categories, id: \.self) { value in HStack { Text(value); Spacer(); Button("Remove") { update { $0.removeCategory(value) }; if category == value { category = nil } } } }
                     }
-                    Section { Toggle("Same categories in every interface", isOn: Binding(get: { universalCategories }, set: { LiveBoardSharedCategories.setEnabled($0); universalCategories = $0 })); Toggle("Navigation sounds", isOn: $sounds) }
-                Section("Shown in this interface") {
+                    Section { Toggle("Navigation sounds", isOn: $sounds) }
+                Section("Shown games") {
                     ForEach(apps, id: \.self) { app in
                         let key = liveBoardAppKey(app)
                         Toggle(customization.name(app), isOn: Binding(get: { !library.hidden.contains(key) }, set: { show in update { if show { $0.hidden.remove(key) } else { $0.hidden.insert(key) } } }))
@@ -140,17 +140,14 @@ struct StrataSwitchboard: View {
                                                 .minimumScaleFactor(0.6).frame(width: tile + 10).opacity(isSelected ? 1 : 0)
                                             ZStack {
                                                 Color(white: 0.2)
-                                                if let cover = artwork.tile(for: key, kind: .cover) {
-                                                    Image(uiImage: cover).resizable().scaledToFill()
-                                                } else { LiveBoardIconImage(app: app, dark: false).scaledToFit() }
+                                                LiveBoardIconImage(app: app, dark: false)
                                             }
                                             .frame(width: tile, height: tile)
-                                            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                                            .strataIcon(radius: radius, size: tile)
                                             .padding(5)
-                                            .overlay(RoundedRectangle(cornerRadius: radius + 5, style: .continuous)
+                                            .overlay(RoundedRectangle(cornerRadius: icons.style.radius(radius, size: tile) + 5, style: .continuous)
                                                 .strokeBorder(Color(red: 0.25, green: 0.85, blue: 1), lineWidth: isSelected ? 4 : 0))
-                                            .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
-                                        }.frame(width: tile + 10)
+                                        }.frame(width: tile + 10).contentShape(.interaction, Rectangle())
                                     }.buttonStyle(.plain).id(key)
                                     .strataReorderable(key, all: apps)
                                     .accessibilityLabel(customization.name(app))
@@ -167,7 +164,7 @@ struct StrataSwitchboard: View {
     }
 
     @ViewBuilder private var liveBackdrop: some View {
-        let look = looks.backdrop(selected.map(liveBoardAppKey), video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false)
+        let look = looks.backdrop(selected, video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false, store: artwork)
         if look.style != .artwork {
             StrataBackdropView(look: look, colors: StrataLooks.colors(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).ignoresSafeArea()
         }

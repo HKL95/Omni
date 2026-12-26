@@ -136,6 +136,27 @@ struct StrataPreviewSoundView: View {
 
 // MARK: Artwork search
 
+/// The shape of pictures to look for.
+enum StrataPictureShape: String, CaseIterable, Identifiable {
+    case any = "Any shape", landscape = "Landscape", portrait = "Portrait", square = "Square"
+    var id: String { rawValue }
+    func fits(_ size: CGSize) -> Bool {
+        guard size.width > 0, size.height > 0 else { return false }
+        let ratio = size.width / size.height
+        switch self {
+        case .any: return true
+        case .landscape: return ratio >= 1.25
+        case .portrait: return ratio <= 0.8
+        case .square: return ratio > 0.8 && ratio < 1.25
+        }
+    }
+    /// Lower is better: right shape and sharp, right shape, not known yet.
+    func rank(_ size: CGSize?) -> Int {
+        guard let size else { return 2 }
+        return max(size.width, size.height) >= (self == .square ? 500 : 1200) ? 0 : 1
+    }
+}
+
 /// Searches the web for a game's pictures, GIFs and videos, and saves the chosen one as its artwork.
 struct StrataArtworkBrowser: View {
     let app: LCAppModel
@@ -146,6 +167,21 @@ struct StrataArtworkBrowser: View {
     @State private var showingPage = false
     @State private var width: CGFloat = 380
     @State private var chosen: StrataFoundPicture?
+    @State private var shape: StrataPictureShape?
+    /// Sizes the results' pages didn't give, measured from the files.
+    @State private var measured: [String: CGSize] = [:]
+    private var wanted: StrataPictureShape { shape ?? slot.shape }
+    /// Only the wanted shape, the sharpest first; those of unknown size last.
+    private var results: [StrataFoundPicture] {
+        guard page.media != .videos else { return page.found }
+        let fitting = page.found.compactMap { item -> StrataFoundPicture? in
+            var item = item; item.size = item.size ?? measured[item.id]
+            if let size = item.size, !wanted.fits(size) { return nil }
+            return item
+        }
+        guard wanted != .any else { return fitting }
+        return (0...2).flatMap { rank in fitting.filter { wanted.rank($0.size) == rank } }
+    }
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
@@ -161,7 +197,12 @@ struct StrataArtworkBrowser: View {
             }
             .padding(12).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14)).padding(.top, 8)
             Picker("Kind", selection: $page.media) { ForEach(StrataPicturePage.Media.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-            Picker("View", selection: $showingPage) { Text(page.found.isEmpty ? "Results" : "Results (\(page.found.count))").tag(false); Text("Web page").tag(true) }.pickerStyle(.segmented)
+            if page.media != .videos {
+                Picker("Shape", selection: Binding(get: { wanted }, set: { shape = $0; search() })) { ForEach(StrataPictureShape.allCases) { Text($0 == .any ? "Any" : $0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).accessibilityIdentifier("browser.shape")
+            }
+            if page.media == .pictures { ideas }
+            Picker("View", selection: $showingPage) { Text(results.isEmpty ? "Results" : "Results (\(results.count))").tag(false); Text("Web page").tag(true) }.pickerStyle(.segmented)
             if page.media == .videos, showingPage {
                 Text("Open a result and tap the site’s own Download button. Strata catches the file. Videos up to 100 MB; MP4 or MOV.")
                     .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -192,21 +233,36 @@ struct StrataArtworkBrowser: View {
         .onChange(of: page.caught) { file in if let file { page.caught = nil; chosen = file } }
         .sheet(item: $chosen) { found in StrataPictureUse(app: app, slot: slot, picture: found, referer: page.web.url, artwork: artwork) }
     }
-    private func search() { page.search(query) }
+    private func search() { measured = [:]; page.shape = wanted; page.search(query) }
+    /// Other ways to look for the same game.
+    private var ideas: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(slot.searches, id: \.title) { idea in
+                    let next = LiveBoardAppCustomization.shared.name(app) + " " + idea.words, active = query == next
+                    Button { query = next; search() } label: {
+                        Text(idea.title).font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(height: 32)
+                            .foregroundStyle(active ? Color.black : .white).background(active ? Color.white : .white.opacity(0.12), in: Capsule()).contentShape(Capsule())
+                    }.buttonStyle(.strataPlain)
+                }
+            }.padding(.horizontal, 16)
+        }.padding(.horizontal, -16)
+    }
     private var suggestion: String {
         let name = LiveBoardAppCustomization.shared.name(app)
         switch page.media {
-        case .pictures: return name + " " + slot.searchWords
-        case .gifs: return name + " game gif"
-        case .videos: return name + " live wallpaper mp4 download"
+        case .pictures: return name + " " + (slot.searches.first?.words ?? "game")
+        case .gifs: return name + (slot == .tall ? " game gif vertical" : " game gif")
+        case .videos: return name + (slot == .tall ? " phone live wallpaper vertical mp4 download" : " live wallpaper mp4 download")
         }
     }
     private var emptyText: String {
-        page.media == .videos ? "Video files appear here after you open a page that has them. Use Web page to browse." : "Try another search, or open Web page, browse to a picture and come back."
+        if page.media != .videos, !page.found.isEmpty { return "None of these pictures is \(wanted.rawValue.lowercased()). Choose Any, or try another search." }
+        return page.media == .videos ? "Video files appear here after you open a page that has them. Use Web page to browse." : "Try another search, or open Web page, browse to a picture and come back."
     }
     private var grid: some View {
         ScrollView {
-            if page.found.isEmpty {
+            if results.isEmpty {
                 VStack(spacing: 12) {
                     if page.loading { ProgressView(); Text("Searching…") }
                     else if let failure = page.failure { Text(failure) }
@@ -214,17 +270,23 @@ struct StrataArtworkBrowser: View {
                 }.multilineTextAlignment(.center).foregroundStyle(.secondary).padding(40)
             }
             columns.padding(.horizontal, 16)
+            if page.media != .videos, !page.found.isEmpty {
+                Button { page.more() } label: {
+                    HStack(spacing: 8) { if page.loading { ProgressView() }; Text("More results").font(.subheadline.weight(.semibold)) }
+                        .frame(maxWidth: .infinity, minHeight: 46).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+                }.buttonStyle(.strataPlain).disabled(page.loading).padding(.horizontal, 16).padding(.top, 14)
+            }
             Text("These belong to their owners. The one you choose is saved only on this iPhone.").font(.caption).foregroundStyle(.secondary).padding(16)
         }
     }
     /// Every picture keeps its own shape, so the rows don't line up on purpose.
     private var columns: some View {
-        let count = max(2, Int(width / 190)), items = Array(page.found.enumerated())
+        let count = max(2, Int(width / 190)), items = Array(results.enumerated())
         return HStack(alignment: .top, spacing: 10) {
             ForEach(0..<count, id: \.self) { column in
                 LazyVStack(spacing: 14) {
                     ForEach(items.filter { $0.offset % count == column }, id: \.element.id) { entry in
-                        StrataResultTile(item: entry.element, referer: page.web.url) { size in
+                        StrataResultTile(item: entry.element, referer: page.web.url, found: { measured[entry.element.id] = $0 }) { size in
                             var item = entry.element; item.size = item.size ?? size; chosen = item
                         }
                     }
@@ -238,6 +300,7 @@ struct StrataArtworkBrowser: View {
 private struct StrataResultTile: View {
     let item: StrataFoundPicture
     let referer: URL?
+    let found: (CGSize) -> Void
     let choose: (CGSize?) -> Void
     @State private var preview: UIImage?
     @State private var measured: CGSize?
@@ -271,7 +334,10 @@ private struct StrataResultTile: View {
         .buttonStyle(.strataPlain)
         .task(id: item.id) {
             if preview == nil, let thumbnail = item.thumbnail, let (data, _) = try? await URLSession.shared.data(from: thumbnail) { preview = UIImage(data: data) }
-            if original == nil, item.badge != "VIDEO", !Task.isCancelled { measured = await StrataPictureProbe.size(item.full, referer: referer) }
+            if original == nil, item.badge != "VIDEO", !Task.isCancelled {
+                measured = await StrataPictureProbe.size(item.full, referer: referer)
+                if let measured, !Task.isCancelled { found(measured) }
+            }
         }
     }
 }
@@ -280,7 +346,7 @@ private struct StrataResultTile: View {
     enum Media: String, CaseIterable { case pictures = "Pictures", gifs = "GIFs", videos = "Videos" }
     enum Engine: String, CaseIterable {
         case bing = "Bing", google = "Google", duck = "DuckDuckGo"
-        func url(_ query: String, _ media: Media) -> URL? {
+        func url(_ query: String, _ media: Media, _ shape: StrataPictureShape) -> URL? {
             var parts: URLComponents?
             switch self {
             case .bing: parts = URLComponents(string: media == .videos ? "https://www.bing.com/search" : "https://www.bing.com/images/search")
@@ -293,11 +359,30 @@ private struct StrataResultTile: View {
                 if self == .google { items.append(URLQueryItem(name: "tbm", value: "isch")) }
                 if self == .duck { items += [URLQueryItem(name: "iax", value: "images"), URLQueryItem(name: "ia", value: "images")] }
             }
-            if media == .gifs {
+            if media != .videos {
+                var filters: [String] = []
                 switch self {
-                case .bing: items.append(URLQueryItem(name: "qft", value: " filterui:photo-animatedgif"))
-                case .google: items.append(URLQueryItem(name: "tbs", value: "itp:animated"))
-                case .duck: items.append(URLQueryItem(name: "iaf", value: "type:gif"))
+                case .bing:
+                    if media == .gifs { filters.append("filterui:photo-animatedgif") }
+                    switch shape {
+                    case .any: break
+                    case .landscape: filters.append("filterui:aspect-wide")
+                    case .portrait: filters.append("filterui:aspect-tall")
+                    case .square: filters.append("filterui:aspect-square")
+                    }
+                    if !filters.isEmpty { items.append(URLQueryItem(name: "qft", value: filters.map { " " + $0 }.joined())) }
+                case .google:
+                    // Google no longer has a dependable shape filter; Strata sorts its results by size instead.
+                    if media == .gifs { items.append(URLQueryItem(name: "tbs", value: "itp:animated")) }
+                case .duck:
+                    if media == .gifs { filters.append("type:gif") }
+                    switch shape {
+                    case .any: break
+                    case .landscape: filters.append("layout:Wide")
+                    case .portrait: filters.append("layout:Tall")
+                    case .square: filters.append("layout:Square")
+                    }
+                    if !filters.isEmpty { items.append(URLQueryItem(name: "iaf", value: filters.joined(separator: ","))) }
                 }
             }
             parts?.queryItems = items
@@ -306,6 +391,7 @@ private struct StrataResultTile: View {
     }
     @Published var engine = Engine.bing
     @Published var media = Media.pictures
+    var shape = StrataPictureShape.any
     @Published private(set) var found: [StrataFoundPicture] = []
     @Published private(set) var loading = false
     @Published private(set) var failure: String?
@@ -327,9 +413,15 @@ private struct StrataResultTile: View {
         web.allowsBackForwardNavigationGestures = true
     }
     func search(_ query: String) {
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty, let url = engine.url(query, media) else { return }
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty, let url = engine.url(query, media, shape) else { return }
         found = []; failure = nil; problem = nil; loading = true
         web.load(URLRequest(url: url))
+    }
+    /// Result pages add more as they are scrolled.
+    func more() {
+        loading = true
+        web.evaluateJavaScript("window.scrollTo(0, document.body.scrollHeight); var b = document.querySelector('a.btn_seemore, .mm_seemore a'); if (b) { b.click(); } 0")
+        for delay in [1.0, 2.2, 3.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.collect(); if delay > 3 { self?.loading = false } } }
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { loading = true; failure = nil }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -432,7 +524,7 @@ private struct StrataResultTile: View {
           add(u, u, 'image', i.naturalWidth, i.naturalHeight);
         });
       }
-      return JSON.stringify(out.slice(0, 90));
+      return JSON.stringify(out.slice(0, 300));
     })()
     """
 }
