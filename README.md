@@ -8,8 +8,9 @@ Omni was previously called **Strata**. It is a modified version of [huzaifahshah
 ## What it does
 
 - **Six interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade. You can use one in portrait and another in landscape.
-- **One design per game:** its icon, backgrounds, covers, sound and links are set once in Game Design and used everywhere. Pictures can be GIFs or videos, and you can search for them online.
+- **One design per game:** its icon, backgrounds, covers, music and links are set once in Game Design and used everywhere. Pictures can be GIFs or videos, and you can search for them online.
 - **Your look:** live backgrounds, 3D icon styles, a home name that appears in the background, widgets and folders.
+- **Game music:** a game's own theme plays when you select it. Choose another track, use your own file, or turn it off.
 - **Controller support** in the interfaces, menus and settings.
 - **External display:** Omni fills a TV or monitor at its own shape. Your games are left as they are.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
@@ -21,14 +22,14 @@ The [user guide](docs/USER-GUIDE.md) covers each of these.
 
 You need an iPhone or iPad on iOS 15 or later and a way to sign the app, such as SideStore. Some features need a newer iOS: keeping games open needs iOS 16 or later.
 
-1. Open [the builds page](../../actions/workflows/build.yml) while signed in to GitHub, and choose the newest build with a green tick.
-2. Under **Artifacts**, download **Omni+SideStore.ipa**. GitHub wraps it in a zip, so unzip it in Files. Builds made before the rename call it `LiveContainer+SideStore.ipa`.
+1. Open the [latest release](../../releases/latest).
+2. Under **Assets**, download **Omni+SideStore.ipa**.
 3. Install the IPA with SideStore. When updating, install over the current app and **keep the app extensions**.
 
 > [!IMPORTANT]
 > Never delete the old app to update. Deleting it deletes your games and their saves.
 
-GitHub deletes old build downloads after a while. If the newest one has expired, run the build again; see [Building](docs/BUILDING.md).
+For a build newer than the release, see [Building](docs/BUILDING.md).
 
 ## Good to know
 

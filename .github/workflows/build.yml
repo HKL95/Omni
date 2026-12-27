@@ -84,3 +84,44 @@ jobs:
         with:
           name: Omni+SideStore.ipa
           path: Omni+SideStore.ipa
+
+  # Publishes the version in RELEASE.json once, when it has no release yet.
+  release:
+    name: Publish release
+    needs: build
+    if: github.ref == 'refs/heads/strata-mods'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Is there a new version?
+        id: version
+        run: |
+          version=$(jq -r .version RELEASE.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1
+          then echo "new=false" >> "$GITHUB_OUTPUT"
+          else echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Get the apps
+        if: steps.version.outputs.new == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: 'Omni*.ipa'
+          path: apps
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        env:
+          version: ${{ steps.version.outputs.version }}
+        run: |
+          find apps -type f
+          # The part of the changelog about this version
+          awk -v v="## $version " 'index($0, "## ") == 1 { on = index($0 " ", v) == 1; next } on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "v$version" "$(find apps -type f -name 'Omni+SideStore.ipa')" "$(find apps -type f -name Omni.ipa)" \
+            --target "$GITHUB_SHA" --title "Omni $version" --notes-file notes.md --latest

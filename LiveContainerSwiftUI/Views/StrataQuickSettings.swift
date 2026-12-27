@@ -57,7 +57,7 @@ struct StrataQuickSettings: View {
         return [toggle("external", "External display", "tv", .blue, display),
                 toggle("smart", "Smart background", "sparkles", .purple, smart),
                 toggle("sounds", "Navigation sounds", "speaker.wave.2.fill", .orange, $sounds),
-                toggle("previews", "Game previews", "music.note", .pink, $previews),
+                toggle("previews", "Game music", "music.note", .pink, $previews),
                 toggle("always", "Always play sound", "bell.fill", .red, always),
                 toggle("dark", "Dark icons", "moon.fill", .indigo, $darkIcons),
                 toggle("games", "Keep games open", "rectangle.stack.fill", .teal, $keepsGames),
@@ -69,7 +69,7 @@ struct StrataQuickSettings: View {
         func item(_ kind: LiveBoardHomeLayout.Widget.Kind, _ tint: Color, _ action: @escaping () -> Void) -> StrataQuickItem {
             StrataQuickItem(id: "gauge." + kind.rawValue, title: kind.title, symbol: kind.symbol, tint: tint, detail: kind.detail, kind: .widget(kind, action))
         }
-        return [item(.memory, .green) { open("memory") }, item(.storage, .gray) { open("storage") }, item(.refresh, .cyan) { open("refresh") },
+        return [item(.status, .indigo) { open("about") }, item(.memory, .green) { open("memory") }, item(.storage, .gray) { open("storage") }, item(.refresh, .cyan) { open("refresh") },
                 item(.battery, .green) {}, item(.interface, .indigo, openInterface), item(.clock, .orange) {}, item(.calendar, .red) {}]
     }
     private var items: [StrataQuickItem] { pages + switches + live }
@@ -98,7 +98,6 @@ struct StrataQuickSettings: View {
     private func editorContent(_ tiles: [StrataQuickTile], _ map: [String: StrataQuickItem]) -> some View {
         VStack(spacing: 18) {
             grid(tiles, map)
-            Text("Tap a tile for its size, colour and style. Drag to move it.").font(.footnote).foregroundStyle(.secondary)
             addButton
             Button("Reset to standard", role: .destructive) { change { state in state = .standard } }.buttonStyle(.strataDefault)
         }

@@ -203,7 +203,7 @@ struct StrataIconEditor: View {
             Section {
                 StrataPicker("Corners", selection: $icons.style.corners, options: StrataIconStyle.Corners.allCases) { $0.title }
                 Toggle("Turn side icons in 3D", isOn: $icons.style.turned)
-            } footer: { Text("Side icons turn towards the selected game in Cinematic and Big Picture. The style applies to every interface.") }
+            }
         }.navigationTitle("Icons").navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private var sample: some View {

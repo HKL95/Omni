@@ -164,9 +164,8 @@ struct StrataMemorySettings: View {
                             UIPasteboard.general.string = String(data: data, encoding: .utf8)
                         }
                     }
-                    Text("This is a saved sample from the process running the app, not a live reservation or a fixed memory limit. Samples update every five seconds while that process can run.").font(.footnote).foregroundStyle(.secondary)
                 } else {
-                    Text("Launch an app, let it run briefly, then return here and tap Refresh status. Launches with and without JIT are both measured.")
+                    Text("Run an app for a moment, then refresh.")
                 }
             }
             Section {
@@ -190,16 +189,16 @@ struct StrataMemorySettings: View {
                             Text(registration.name + " — " + registration.bundleIdentifier).tag(registration.identifier)
                         }
                     }
-                    Text("Select only the Omni and LiveProcess IDs belonging to your SideStore installation. If SideStore uses one shared registration for both, select it in both fields. No IDs are created or changed until you tap Apply.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Choose only your own SideStore IDs. One shared ID goes in both.").font(.footnote).foregroundStyle(.secondary)
                     Button("Apply extra memory to selected registrations") { capability.apply() }.disabled(!capability.canApply)
                     Button("Apply RAM bypass (experimental)") { capability.apply(bypass: true) }.disabled(!capability.canApply)
-                    Text("RAM bypass adds Apple's Increased Debugging Memory Limit. It only raises the limit while a debugger is attached, so use it for games with Launch with JIT turned on; ordinary launches stay at the regular extra-memory limit. Apple may refuse it for some accounts. iOS still decides the final amount.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Works only with Launch with JIT on.").font(.footnote).foregroundStyle(.secondary)
                     Button("Sign out") { capability.signOut() }
                 }
                 if capability.busy { ProgressView("Working…"); Button("Cancel") { capability.cancel() } }
                 if !capability.status.isEmpty { Text(capability.status).font(.footnote).textSelection(.enabled) }
             } header: { Text("Enable extra memory") } footer: {
-                Text("Use the same Apple ID and trusted anisette server as SideStore. Credentials stay in memory for this session. After applying, reinstall through SideStore and keep all extensions. iOS decides the memory available on your device.")
+                Text("Use your SideStore Apple ID and server. After applying, reinstall through SideStore.")
             }
         }
         .navigationTitle("Memory").navigationBarTitleDisplayMode(.inline)

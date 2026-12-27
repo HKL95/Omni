@@ -8,7 +8,9 @@ The first release under the name Omni. Changes are compared with Strata 4.0.
 - New name and icon.
 - A different interface for portrait and landscape, and Cinematic works in portrait.
 - Live backgrounds: Liquid gradient, Water, Silk, Fluted glass, Aurora and Stardust. Smart background picks one for each game.
-- A home name that drifts in and out of the background, with its own finish, animation and frequency.
+- A home name that drifts in and out of the background. Ten kinds of letters, four ways to blend in, and its own size, colour, angle and frequency.
+- Choose Interface shows a picture of each interface, for portrait and landscape.
+- Sort games by last opened, name, favorites, date added or size.
 - Seven icon styles, with depth, corners and 3D.
 - Sizes and positions can be changed directly on the screen in Customize.
 - Interface, background, name, icons and sound are together in Customize.
@@ -16,7 +18,8 @@ The first release under the name Omni. Changes are compared with Strata 4.0.
 ### Games
 - Game Design: one icon, landscape and portrait background and cover per game, shared by every interface.
 - Pictures from Photos, Files, a pasted link or an online search, including GIF and video, with cropping.
-- A sound and links, such as Discord or a forum, for each game.
+- Game music: a game's theme plays when you select it, found in the game's own files. Choose another track, a file or a link, or turn it off.
+- Links, such as Discord or a forum, for each game.
 - Long press and "..." show the same menu: Launch, Game Design, Favorite, Category, Open Game Folder and App Settings.
 - Add web games and games already installed on the iPhone.
 
@@ -27,6 +30,11 @@ The first release under the name Omni. Changes are compared with Strata 4.0.
 
 ### Home Screen, widgets and settings
 - More widgets, sizes and layouts. Anything removed can be added again.
+- Combined widgets: Omni (version, refresh time left, memory, storage), Today and Game Hub.
+- The page left of the first one uses the same widgets as every other page.
+- A shorter Edit menu, dragging straight to the dock, steady widgets while arranging, and a dependable long press.
+- Rotating the phone switches the interface reliably.
+- Much shorter texts in settings.
 - Quick Settings made of tiles you choose, resize and recolour.
 - Menus and settings work with a controller.
 - Navigation sounds with several styles or your own files. Omni's sounds no longer interrupt Bluetooth speakers.

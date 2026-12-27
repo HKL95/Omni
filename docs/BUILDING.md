@@ -14,6 +14,10 @@ A finished build has three downloads:
 | `Omni.ipa` | Omni alone |
 | `archive.xcarchive.tar` | The Xcode archive, for looking into crashes |
 
+## Releases
+
+When a build finishes and the version in [RELEASE.json](../RELEASE.json) has no release yet, GitHub publishes one as `v<version>` with both IPAs and that version's part of the changelog. To release again, raise the version there, in `StrataVersion` and in the changelog.
+
 The IPAs are unsigned. SideStore signs them when you install.
 
 ## On a Mac

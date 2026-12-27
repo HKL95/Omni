@@ -183,7 +183,11 @@ struct LiveBoardConsoleScreen: View {
             if phase == .active { bindController() } else { controller.stop() }
         }
         .onChange(of: mode) { _ in activeCategory = nil; favoritesOnly = false; navigation = LiveBoardConsoleNavigation(); bindController() }
-        .onChange(of: keys) { _ in navigation.selectedIndex = min(navigation.selectedIndex, max(0, visibleApps.count - 1)) }
+        .onChange(of: keys) { [keys] next in
+            // The same game stays selected when the order changes.
+            let old = keys.indices.contains(navigation.selectedIndex) ? keys[navigation.selectedIndex] : nil
+            navigation.selectedIndex = old.flatMap { next.firstIndex(of: $0) } ?? min(navigation.selectedIndex, max(0, next.count - 1))
+        }
     }
 
     private func backdrop(size: CGSize) -> some View {
@@ -621,7 +625,7 @@ struct LiveBoardConsoleScreen: View {
                 sizeSlider("Title", \.titleScale, 0.6...2.5)
                 sizeSlider("Play button", \.launchScale, 0.75...2)
             }
-            Section { Button("Reset portrait and landscape layout", role: .destructive) { resetLayout(landscape: true); resetLayout(landscape: false) } } footer: { Text("Cinematic and Big Picture keep separate layouts.") }
+            Section { Button("Reset portrait and landscape layout", role: .destructive) { resetLayout(landscape: true); resetLayout(landscape: false) } }
         })
     }
     private func sizeSlider(_ title: String, _ path: WritableKeyPath<LiveBoardConsoleLayout, Double>, _ range: ClosedRange<Double>) -> some View {
@@ -731,7 +735,7 @@ struct LiveBoardConsoleScreen: View {
         guard !launching, !editing else { return }
         let launcherWindow = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .flatMap { $0.windows }.first { $0.isKeyWindow }
-        LiveBoardOrientation.release(window: launcherWindow)
+        LiveBoardOrientation.release(window: launcherWindow, opening: true)
         controller.stop(); cue(.select); launching = true
         Task { @MainActor in
             await launch(app)

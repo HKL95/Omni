@@ -21,14 +21,22 @@ Open the Layout menu and pick **Choose Interface**.
 | Shelf | A full-screen grid of portrait covers |
 | Arcade | A full-screen grid of rounded icons with category tabs |
 
-In Customize you can use a different interface in portrait and landscape, and lock the screen rotation.
+Pick one picture for portrait and one for landscape, or let Omni stay in portrait. Customize › Interface has the rest: sort games by last opened, name, favorites, date added or size, lock the rotation, and choose which interfaces are offered.
+
+## iOS Home
+
+Hold an empty spot to arrange. The **Edit** menu then has Add Widget, Add Apps, Edit Pages and Customize.
+
+- Drag an app to move it, onto another to make a folder, or down to the dock.
+- Swipe right on the first page for the left page. It holds the same widgets as the other pages, and scrolls.
+- **Omni**, **Today** and **Game Hub** each combine several things in one widget. Omni shows the version, refresh time left, memory and storage.
 
 ## The game menu
 
 Hold a game, or tap **...**:
 
 - **Launch**, or **Resume** if the game is still open.
-- **Game Design:** its icon, backgrounds, covers, look, sound and links.
+- **Game Design:** its icon, backgrounds, covers, look, music and links.
 - **Favorite** and **Category:** the same in every interface.
 - **Open Game Folder:** its files in the Files app.
 - **App Settings:** JIT, language, data folders and more.
@@ -40,15 +48,21 @@ On iOS Home the menu also has **Edit Home Screen** and adding or removing the ic
 
 Every picture is set once and used in all interfaces. Choose one from Photos or Files, paste a link, or search online with Bing, Google or DuckDuckGo. GIFs and videos work too. You can crop before saving. Online pictures belong to their owners and are saved only on your iPhone.
 
+## Game music
+
+Select a game and its music fades in after a moment. On iOS Home the last played game's music plays, and holding an icon plays that game's.
+
+Omni looks for the theme in the game's own files. Many games pack their sound so that no other app can read it; for those, choose a file or paste a link in Game Design › **Music**. There you can also pick another track from the game or turn it off. Volume, length and delay are in Customize › Sound › **Game music**. Music from another app is never interrupted.
+
 ## Customize
 
 Open **Customize** from the Layout menu or Settings:
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
 - **Look:** the background effect, colours and movement for all games or just one. **Smart background** chooses for you.
-- **Name in the background:** your own text, its style and how often it appears.
+- **Home name:** your own text in the background. Choose its letters, size, how it blends in (Natural, Frosted, Solid or Glow), colour, angle and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
-- **Sound:** always play or follow silent mode, navigation sounds and game previews. This never changes your games' sound.
+- **Sound:** always play or follow silent mode, navigation sounds and game music. This never changes your games' sound.
 
 ## Return to Omni from a game
 

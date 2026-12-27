@@ -83,6 +83,9 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .refresh: return "Refresh"
         case .storage: return "Storage"
         case .memory: return "Memory"
+        case .status: return "Omni"
+        case .today: return "Today"
+        case .hub: return "Game Hub"
         }
     }
     var symbol: String {
@@ -103,26 +106,32 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .refresh: return "arrow.triangle.2.circlepath"
         case .storage: return "internaldrive"
         case .memory: return "memorychip"
+        case .status: return "circle.grid.2x2.fill"
+        case .today: return "sun.max.fill"
+        case .hub: return "gamecontroller.fill"
         }
     }
     var detail: String {
         switch self {
-        case .photo: return "Your own picture"
-        case .motion: return "Plays silently in a loop"
-        case .clock: return "Analog, digital or big"
-        case .calendar: return "Today or the whole month"
-        case .battery: return "This iPhone’s charge"
-        case .interface: return "Change interface with a tap"
-        case .game: return "One game, ready to play"
-        case .recent: return "Carry on where you left off"
-        case .favorites: return "Your starred games"
-        case .tool: return "Any tool or Settings"
-        case .search: return "Find a game quickly"
-        case .name: return "Your Home name over a live effect"
-        case .note: return "A few words of your own"
-        case .refresh: return "Days left before refreshing"
-        case .storage: return "Free space on this iPhone"
-        case .memory: return "Memory free for games"
+        case .photo: return "Your picture"
+        case .motion: return "Loops silently"
+        case .clock: return "Three faces"
+        case .calendar: return "Day or month"
+        case .battery: return "Charge"
+        case .interface: return "Switch interface"
+        case .game: return "One game"
+        case .recent: return "Last opened"
+        case .favorites: return "Starred games"
+        case .tool: return "Any tool"
+        case .search: return "Find a game"
+        case .name: return "Your Home name"
+        case .note: return "Your words"
+        case .refresh: return "Time left"
+        case .storage: return "Free space"
+        case .memory: return "Free for games"
+        case .status: return "Version, refresh, memory, storage"
+        case .today: return "Time, date, battery, refresh"
+        case .hub: return "Last game, recent, storage"
         }
     }
     static let picks: [Self] = [.photo, .motion]
@@ -178,6 +187,9 @@ struct LiveBoardHomeWidgetCard: View {
             }.padding(18)
         case .name: StrataNameWidget(corner: design == "Corner", small: small)
         case .note: noteCard
+        case .status: StrataStatusWidget(design: design, size: widget.size)
+        case .today: StrataTodayWidget(month: design == "Calendar", size: widget.size)
+        case .hub: StrataHubWidget(poster: design == "Poster", size: widget.size, context: context)
         }
     }
     @ViewBuilder private var toolCard: some View {
@@ -189,7 +201,7 @@ struct LiveBoardHomeWidgetCard: View {
                 Image(systemName: tool?.symbol ?? "wrench.and.screwdriver.fill").font(.system(size: 26))
                 Spacer(minLength: 0)
                 Text(tool?.title ?? "Choose a tool").font(.system(size: 17, weight: .semibold)).lineLimit(2)
-                Text(tool?.detail ?? "Touch and hold, then Edit Widget").font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).lineLimit(3)
+                Text(tool?.detail ?? "Hold to edit").font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).lineLimit(3)
             }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
@@ -333,7 +345,7 @@ private struct StrataGaugeWidget: View {
     let kind: LiveBoardHomeLayout.Widget.Kind
     let design: String
     let small: Bool
-    private struct Reading { var part = 0.0, value = "—", detail = "", warns = false, symbol = "" }
+    typealias Reading = StrataReading
     @State private var reading = Reading()
     private var color: Color { reading.warns ? .orange : .green }
     var body: some View {
@@ -341,12 +353,12 @@ private struct StrataGaugeWidget: View {
             .task(id: kind) {
                 UIDevice.current.isBatteryMonitoringEnabled = true
                 while !Task.isCancelled {
-                    reading = read()
+                    reading = StrataReading.read(kind)
                     try? await Task.sleep(nanoseconds: kind == .memory ? 5_000_000_000 : 60_000_000_000)
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in if kind == .battery { reading = read() } }
-            .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in if kind == .battery { reading = read() } }
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in if kind == .battery { reading = StrataReading.read(kind) } }
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in if kind == .battery { reading = StrataReading.read(kind) } }
     }
     private var heading: some View {
         HStack(spacing: 6) {
@@ -392,30 +404,254 @@ private struct StrataGaugeWidget: View {
             }.padding(16)
         }
     }
-    private func read() -> Reading {
+}
+
+/// One live value: how full it is, in words, and whether it needs attention.
+struct StrataReading {
+    var part = 0.0, value = "—", detail = "", warns = false, symbol = ""
+    @MainActor static func read(_ kind: LiveBoardHomeLayout.Widget.Kind) -> StrataReading {
         switch kind {
         case .battery:
             let level = Double(UIDevice.current.batteryLevel), state = UIDevice.current.batteryState
             let charging = state == .charging || state == .full
-            guard level >= 0 else { return Reading(detail: "Not available") }
-            return Reading(part: level, value: "\(Int((level * 100).rounded()))%", detail: charging ? "Charging" : "On battery", warns: level < 0.2 && !charging, symbol: charging ? "bolt.fill" : "")
+            guard level >= 0 else { return StrataReading(detail: "Not available") }
+            return StrataReading(part: level, value: "\(Int((level * 100).rounded()))%", detail: charging ? "Charging" : "On battery", warns: level < 0.2 && !charging, symbol: charging ? "bolt.fill" : "")
         case .storage:
             let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
-            guard let values = try? LCPath.docPath.resourceValues(forKeys: keys), let total = values.volumeTotalCapacity, total > 0, let free = values.volumeAvailableCapacityForImportantUsage else { return Reading(detail: "Not available") }
+            guard let values = try? LCPath.docPath.resourceValues(forKeys: keys), let total = values.volumeTotalCapacity, total > 0, let free = values.volumeAvailableCapacityForImportantUsage else { return StrataReading(detail: "Not available") }
             let used = min(1, max(0, 1 - Double(free) / Double(total)))
-            return Reading(part: used, value: ByteCountFormatter.string(fromByteCount: free, countStyle: .file), detail: "free of " + ByteCountFormatter.string(fromByteCount: Int64(total), countStyle: .file), warns: used > 0.92)
+            return StrataReading(part: used, value: ByteCountFormatter.string(fromByteCount: free, countStyle: .file), detail: "free of " + ByteCountFormatter.string(fromByteCount: Int64(total), countStyle: .file), warns: used > 0.92)
         case .memory:
             let status = LCUtils.strataMemoryStatus() as? [String: Any] ?? [:]
             let free = (status["availableMB"] as? NSNumber)?.doubleValue ?? 0, used = (status["usedMB"] as? NSNumber)?.doubleValue ?? 0
-            guard free > 0 else { return Reading(detail: "Not available") }
+            guard free > 0 else { return StrataReading(detail: "Not available") }
             let value = free >= 1024 ? String(format: "%.1f GB", free / 1024) : "\(Int(free)) MB"
-            return Reading(part: min(1, used / (used + free)), value: value, detail: "free · \(Int(used)) MB used", warns: free < 400)
+            return StrataReading(part: min(1, used / (used + free)), value: value, detail: "free · \(Int(used)) MB used", warns: free < 400)
         default:
-            guard let expiry = StrataRefreshExpiry.installedExpiry() else { return Reading(detail: "No expiry found") }
+            guard let expiry = StrataRefreshExpiry.installedExpiry() else { return StrataReading(detail: "No expiry found") }
             let left = max(0, expiry.timeIntervalSinceNow), days = Int(left / 86400)
             let value = left <= 0 ? "Expired" : days > 0 ? "\(days) d" : "\(max(1, Int(left / 3600))) h"
-            return Reading(part: min(1, left / (7 * 86400)), value: value, detail: "until " + expiry.formatted(date: .abbreviated, time: .shortened), warns: left < 2 * 86400)
+            return StrataReading(part: min(1, left / (7 * 86400)), value: value, detail: "until " + expiry.formatted(date: .abbreviated, time: .shortened), warns: left < 2 * 86400)
         }
+    }
+}
+
+
+struct StrataLive: Identifiable {
+    let kind: LiveBoardHomeLayout.Widget.Kind
+    let reading: StrataReading
+    var id: String { kind.rawValue }
+}
+/// Several live values that refresh together, for the widgets that combine them.
+private struct StrataReadings<Content: View>: View {
+    let kinds: [LiveBoardHomeLayout.Widget.Kind]
+    @ViewBuilder let content: ([StrataLive]) -> Content
+    @State private var readings: [StrataReading] = []
+    var body: some View {
+        content(kinds.indices.map { StrataLive(kind: kinds[$0], reading: readings.indices.contains($0) ? readings[$0] : StrataReading()) })
+            .task(id: kinds) {
+                UIDevice.current.isBatteryMonitoringEnabled = true
+                while !Task.isCancelled {
+                    readings = kinds.map { StrataReading.read($0) }
+                    try? await Task.sleep(nanoseconds: 15_000_000_000)
+                }
+            }
+    }
+}
+
+private struct StrataRing: View {
+    let kind: LiveBoardHomeLayout.Widget.Kind
+    let reading: StrataReading
+    var line: CGFloat = 6
+    var body: some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.18), lineWidth: line)
+            Circle().trim(from: 0, to: CGFloat(reading.part)).stroke(reading.color(kind), style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
+            Image(systemName: reading.symbol.isEmpty ? kind.symbol : reading.symbol).font(.system(size: line * 2.4, weight: .semibold))
+        }.padding(line / 2).aspectRatio(1, contentMode: .fit)
+    }
+}
+extension StrataReading {
+    func color(_ kind: LiveBoardHomeLayout.Widget.Kind) -> Color {
+        if warns { return .orange }
+        switch kind {
+        case .refresh: return .cyan
+        case .memory: return .green
+        case .storage: return .purple
+        default: return .mint
+        }
+    }
+}
+
+/// Everything about Omni at a glance: version, refresh time left, memory and storage.
+private struct StrataStatusWidget: View {
+    let design: String
+    let size: LiveBoardHomeLayout.Widget.Size
+    typealias Item = StrataLive
+    private var small: Bool { size == .small }
+    private var tall: Bool { size == .large || size == .extraLarge }
+    private var kinds: [LiveBoardHomeLayout.Widget.Kind] { small && design != "Rings" ? [.refresh, .memory, .storage] : [.refresh, .memory, .storage, .battery] }
+    var body: some View {
+        StrataReadings(kinds: kinds) { items in
+            VStack(alignment: .leading, spacing: tall ? 14 : 8) {
+                if !(small && design == "Rings") { heading }
+                switch design {
+                case "Bars": bars(items)
+                case "Numbers": numbers(items)
+                default: rings(items)
+                }
+            }.padding(small ? 13 : 15).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+    private var heading: some View {
+        HStack(spacing: 6) {
+            Text(StrataName.app).font(.system(size: tall ? 20 : 13, weight: .bold))
+            Text(small ? StrataVersion.marketing : StrataVersion.full).font(.system(size: tall ? 14 : 11, weight: .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+    }
+    @ViewBuilder private func rings(_ items: [Item]) -> some View {
+        if small {
+            let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+            LazyVGrid(columns: columns, spacing: 6) { ForEach(items) { item in ring(item, font: 10, line: 5) } }.frame(maxHeight: .infinity)
+        } else if tall {
+            let columns = [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)]
+            LazyVGrid(columns: columns, spacing: 14) { ForEach(items) { item in ring(item, font: 15, line: 11) } }.frame(maxHeight: .infinity)
+        } else {
+            HStack(spacing: 14) { ForEach(items) { item in ring(item, font: 12, line: 6) } }.frame(maxHeight: .infinity)
+        }
+    }
+    private func ring(_ item: Item, font: CGFloat, line: CGFloat) -> some View {
+        VStack(spacing: 4) {
+            StrataRing(kind: item.kind, reading: item.reading, line: line)
+            Text(item.reading.value).font(.system(size: font, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+        }.frame(maxWidth: .infinity)
+    }
+    private func bars(_ items: [Item]) -> some View {
+        VStack(spacing: small ? 7 : tall ? 16 : 6) {
+            ForEach(items) { item in
+                VStack(spacing: 3) {
+                    HStack(spacing: 5) {
+                        Image(systemName: item.kind.symbol).frame(width: small ? 13 : 18)
+                        if !small { Text(item.kind.title) }
+                        Spacer(minLength: 2)
+                        Text(item.reading.value).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.6)
+                    }.font(.system(size: small ? 11 : tall ? 15 : 11))
+                    GeometryReader { geometry in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.18))
+                            Capsule().fill(item.reading.color(item.kind)).frame(width: geometry.size.width * CGFloat(item.reading.part))
+                        }
+                    }.frame(height: tall ? 8 : 4)
+                }
+            }
+        }.frame(maxHeight: .infinity)
+    }
+    private func numbers(_ items: [Item]) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: small ? 1 : 2)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: small ? 4 : tall ? 26 : 8) {
+            ForEach(items) { item in
+                HStack(spacing: 7) {
+                    Image(systemName: item.kind.symbol).font(.system(size: tall ? 20 : 13)).foregroundStyle(item.reading.color(item.kind)).frame(width: tall ? 26 : 18)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(item.reading.value).font(.system(size: tall ? 26 : small ? 15 : 18, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
+                        if !small { Text(item.kind.title).font(.system(size: tall ? 13 : 10)).foregroundStyle(.white.opacity(0.65)) }
+                    }
+                }
+            }
+        }.frame(maxHeight: .infinity)
+    }
+}
+
+/// Time and date with the battery and the refresh time left.
+private struct StrataTodayWidget: View {
+    let month: Bool
+    let size: LiveBoardHomeLayout.Widget.Size
+    private var small: Bool { size == .small }
+    private var tall: Bool { size == .large || size == .extraLarge }
+    var body: some View {
+        StrataReadings(kinds: [.battery, .refresh]) { items in
+            VStack(alignment: .leading, spacing: 8) {
+                if tall {
+                    clock(80)
+                    StrataCalendarWidget(month: true, small: false).frame(maxHeight: .infinity)
+                } else if month && !small {
+                    HStack(spacing: 6) { StrataCalendarWidget(month: true, small: true); clock(34) }.frame(maxHeight: .infinity)
+                } else {
+                    clock(small ? 38 : 58).frame(maxHeight: .infinity)
+                }
+                HStack(spacing: small ? 8 : 18) {
+                    ForEach(items) { item in
+                        Label { Text(item.reading.value).lineLimit(1).minimumScaleFactor(0.7) } icon: { Image(systemName: item.reading.symbol.isEmpty ? item.kind.symbol : item.reading.symbol).foregroundStyle(item.reading.color(item.kind)) }
+                    }
+                }.font(.system(size: small ? 11 : 14, weight: .semibold, design: .rounded))
+            }.padding(15).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+    }
+    private func clock(_ font: CGFloat) -> some View {
+        TimelineView(.everyMinute) { timeline in
+            VStack(alignment: .leading, spacing: 0) {
+                Text(timeline.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated)).font(.system(size: small ? 12 : 15, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                Text(timeline.date, style: .time).font(.system(size: font, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.4)
+            }
+        }
+    }
+}
+
+/// The last game, the ones before it, and the room left for more.
+private struct StrataHubWidget: View {
+    let poster: Bool
+    let size: LiveBoardHomeLayout.Widget.Size
+    let context: StrataWidgetContext
+    @ObservedObject private var names = LiveBoardAppCustomization.shared
+    private var small: Bool { size == .small }
+    private var tall: Bool { size == .large || size == .extraLarge }
+    var body: some View {
+        StrataReadings(kinds: [.memory, .storage]) { items in
+            VStack(alignment: .leading, spacing: 9) {
+                if poster && !small { lead } else { plain }
+                if !small { others }
+                footer(items)
+            }.padding(poster && !small ? 0 : 13).padding(.bottom, poster && !small ? 12 : 0).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+    @ViewBuilder private var lead: some View {
+        if let app = context.recent.first {
+            Button { context.launch(app) } label: { StrataGameWidget(app: app, poster: true, context: context).frame(maxWidth: .infinity, maxHeight: .infinity) }.buttonStyle(.plain)
+        } else { empty }
+    }
+    @ViewBuilder private var plain: some View {
+        if let app = context.recent.first {
+            Button { context.launch(app) } label: {
+                HStack(spacing: 10) {
+                    icon(app, small ? 44 : 50)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Continue").font(.system(size: 11)).foregroundStyle(.white.opacity(0.65))
+                        Text(names.name(app)).font(.system(size: small ? 13 : 17, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
+                    }
+                    Spacer(minLength: 0)
+                }.frame(maxHeight: .infinity).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        } else { empty }
+    }
+    private var empty: some View { Label("No game yet", systemImage: "gamecontroller").font(.caption).frame(maxWidth: .infinity, maxHeight: .infinity) }
+    private var others: some View {
+        let side: CGFloat = tall ? 54 : 34
+        return HStack(spacing: 10) {
+            ForEach(Array(context.recent.dropFirst().prefix(tall ? 4 : 5)), id: \.self) { app in
+                Button { context.launch(app) } label: { icon(app, side) }.buttonStyle(.plain).accessibilityLabel(names.name(app))
+            }
+        }.padding(.horizontal, poster ? 13 : 0)
+    }
+    private func footer(_ items: [StrataLive]) -> some View {
+        HStack(spacing: small ? 6 : 16) {
+            ForEach(items) { item in
+                HStack(spacing: 4) { Image(systemName: item.kind.symbol).foregroundStyle(item.reading.color(item.kind)); Text(item.reading.value).lineLimit(1).minimumScaleFactor(0.6) }
+            }
+        }.font(.system(size: small ? 10 : 12, weight: .semibold, design: .rounded)).padding(.horizontal, poster && !small ? 13 : 0)
+    }
+    private func icon(_ app: LCAppModel, _ side: CGFloat) -> some View {
+        LiveBoardIconImage(app: app, dark: context.dark).frame(width: side, height: side).strataIcon(radius: side * 0.23, size: side)
     }
 }
 
@@ -442,8 +678,7 @@ private struct StrataInterfaceWidget: View {
                 Image(systemName: current.symbol).font(.system(size: 28))
                 Spacer(minLength: 0)
                 Text(current.title).font(.system(size: 18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                Text("Tap to change interface").font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
-            }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                            }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
     private func choice(_ item: LiveBoardMode) -> some View {
@@ -549,7 +784,9 @@ private struct StrataNameWidget: View {
     let small: Bool
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
     var body: some View {
-        Text(StrataName.shown(saved)).font(.system(size: small ? 30 : 52, weight: .bold, design: .rounded))
+        let name = StrataHomeName.decode(saved), shown = StrataName.shown(saved)
+        Text(name.capitals ? shown.uppercased() : shown).font(name.uiFont(small ? 30 : 52))
+            .foregroundStyle(LinearGradient(colors: name.finish == .match ? [.white] : name.colors(nil), startPoint: .top, endPoint: .bottom))
             .multilineTextAlignment(corner ? .leading : .center).lineLimit(2).minimumScaleFactor(0.3)
             .shadow(color: .black.opacity(0.35), radius: 8)
             .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner ? .bottomLeading : .center)

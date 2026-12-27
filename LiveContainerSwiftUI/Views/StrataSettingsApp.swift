@@ -150,27 +150,27 @@ struct StrataSettingsApp: View {
                 Button("Edit") { open("quick") }.buttonStyle(.strataPlain).font(.subheadline.weight(.semibold)).foregroundStyle(.blue).accessibilityIdentifier("settings.quick.edit")
             }.textCase(nil)
         }
-        Section { link("customize") } footer: { Text("Interface, background, name and sound, all in one window.") }
+        Section { link("customize") }
         Section {
-            Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Omni on external display", symbol: "tv", tint: .blue) }
-        } header: { Text("External Display") } footer: { Text("Only Omni's own screens move to the external display. Apps and games you open are left as they are.\n\n" + StrataExternalDisplay.shared.status) }
+            Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Omni on external display", symbol: "tv", tint: .blue, note: StrataExternalDisplay.shared.status) }
+        } header: { Text("External Display") }
         Section("Apps") {
             actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }
             link("iphone"); link("extensions"); link("sources"); link("tweaks")
         }
         Section {
-            Toggle(isOn: $seamlessSwitching) { row("Keep games open", symbol: "rectangle.stack.fill", tint: .indigo) }
+            Toggle(isOn: $seamlessSwitching) { row("Keep games open", symbol: "rectangle.stack.fill", tint: .indigo, note: "Continue where you left off") }
             link("return")
-        } header: { Text("Playing") } footer: { Text("Each app runs in its own process, full screen, and waits behind Omni when you return. Opening it again continues where you left it instead of restarting it. Turn off for apps that misbehave; HostJIT, Classic Mode and Request Game Mode always run inside Omni.") }
+        } header: { Text("Playing") }
         Section {
-            Toggle(isOn: $keepGuestAlive) { row("Keep running app alive", symbol: "moon.zzz.fill", tint: .teal) }
+            Toggle(isOn: $keepGuestAlive) { row("Keep running app alive", symbol: "moon.zzz.fill", tint: .teal, note: "Uses more battery") }
             Toggle(isOn: $resumeAfterSystemClose) { row("Reopen app after iOS closes it", symbol: "arrow.uturn.backward.circle.fill", tint: .green) }
-        } header: { Text("Background") } footer: { Text("Keep alive plays silent audio while you're in another app so the game isn't suspended. Uses more battery.") }
+        } header: { Text("Background") }
         Section {
             link("jit"); link("memory")
             Toggle(isOn: Binding(get: { memoryOverlay }, set: { memoryOverlay = $0; StrataMemoryOverlay.shared.apply() })) { row("Memory overlay", symbol: "gauge.with.needle", tint: .green) }
             link("framegen"); link("storage")
-        } header: { Text("Performance") } footer: { Text("The overlay shows memory used and the limit for Omni, each app and each helper (RAM donor) process, with peaks.") }
+        } header: { Text("Performance") }
         Section("System") { link("runtime"); link("refresh"); link("identity"); link("advanced") }
         Section("About") {
             link("about")
@@ -216,11 +216,14 @@ struct StrataSettingsApp: View {
     private func valueRow(_ title: String, _ value: String) -> some View {
         HStack { Text(title); Spacer(minLength: 12); Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
     }
-    private func row(_ title: String, symbol: String, tint: Color) -> some View {
+    private func row(_ title: String, symbol: String, tint: Color, note: String? = nil) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 29, height: 29).background(tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            Text(title).foregroundStyle(.primary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).foregroundStyle(.primary)
+                if let note, !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary) }
+            }
         }
     }
 }

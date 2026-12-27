@@ -14,10 +14,10 @@ struct StrataExtensionsView: View {
         List {
             Section("Omni integration") {
                 Label("Share and import files into Omni", systemImage: "square.and.arrow.down")
-                Text("Use Share → Omni from Files or Safari for supported imports. Keep Omni's extensions when signing the update.").font(.footnote)
+                Text("Share › Omni in Files or Safari").font(.footnote)
             }
             Section("Imported app extensions") {
-                Text("Guest extensions are listed for inspection. They are not registered with iOS by importing a guest app, so system widgets, Safari extensions and guest Share actions are not enabled here.").font(.footnote).foregroundStyle(.secondary)
+                Text("For viewing only; iOS doesn’t run them.").font(.footnote).foregroundStyle(.secondary)
                 if loading { ProgressView() }
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 5) { Text(row.name); Text(row.app).font(.caption); Text(row.point).font(.caption2).foregroundStyle(.secondary) }

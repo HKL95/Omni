@@ -28,11 +28,10 @@ struct StrataInstalledAppPicker: View {
                 HStack { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("App name", text: $query).autocapitalization(.none).disableAutocorrection(true).submitLabel(.search) }
             }
             if query.isEmpty { Section {
-                Text("Tap an app to add it to Omni. No Shortcut is created.").font(.footnote)
-                if importedCatalog { Text("Showing the app list exported from your Mac" + (catalogDate.map { " on " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "") + ". iOS doesn't let Omni see apps installed since then: search the App Store below, or export again from your Mac.").font(.caption).foregroundStyle(.secondary) }
+                if importedCatalog { Text("List from your Mac" + (catalogDate.map { " on " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "") + ".").font(.caption).foregroundStyle(.secondary) }
                 if loading { ProgressView("Reading installed apps…") }
                 if !loading && apps.isEmpty {
-                    Text("iOS has restricted the installed-app list. Import an app list from a paired Mac to choose apps by name.").font(.footnote)
+                    Text("iOS hides the app list. Search by name instead.").font(.footnote)
                 }
             }
             }
@@ -60,7 +59,7 @@ struct StrataInstalledAppPicker: View {
                                 Spacer(); Image(systemName: added ? "checkmark.circle.fill" : "plus.circle").foregroundStyle(added ? .green : .blue) }
                         }.disabled(added)
                     }
-                } header: { Text("Not in the list?") } footer: { Text("Adds the app with its App Store name and icon. If iOS blocks opening it directly and it has no known app link, set an App URL or Shortcut for it under Advanced.") }
+                } header: { Text("Not in the list?") }
             }
             Section {
                 Button("Reload installed apps") { Task { await reload() } }

@@ -25,8 +25,9 @@ enum StrataRotation: String, CaseIterable, Identifiable {
 @MainActor enum LiveBoardOrientation {
     static var mask: UIInterfaceOrientationMask = .allButUpsideDown
     static var owner: UUID?
-    /// When an app last started opening; its rotation must not switch interfaces behind it.
-    static var releasedAt = Date.distantPast
+    /// While an app is opening, its rotation must not switch interfaces behind it.
+    static var openingUntil = Date.distantPast
+    static var opening: Bool { Date() < openingUntil }
     static func allows(_ mask: UIInterfaceOrientationMask, _ orientation: UIInterfaceOrientation) -> Bool {
         switch orientation {
         case .portrait: return mask.contains(.portrait)
@@ -52,10 +53,10 @@ enum StrataRotation: String, CaseIterable, Identifiable {
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: next)) { _ in }
         } else { UIViewController.attemptRotationToDeviceOrientation() }
     }
-    /// Lets an app that is about to open rotate freely.
-    static func release(window: UIWindow?) {
+    /// Lets the screen rotate freely. `opening` when an app is about to appear; changing interface is not that.
+    static func release(window: UIWindow?, opening: Bool = false) {
         owner = nil
-        releasedAt = Date()
+        if opening { openingUntil = Date().addingTimeInterval(6) }
         apply(.allButUpsideDown, window: window)
     }
 }

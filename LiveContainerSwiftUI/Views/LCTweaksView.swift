@@ -129,11 +129,11 @@ struct LCTweakFolderView : View {
                 }
             } footer: {
                 if isRoot {
-                    Text("lc.tweakView.globalFolderDesc".loc)
+                    StrataHint("lc.tweakView.globalFolderDesc".loc)
                         .foregroundStyle(.gray)
                         .font(.system(size: 12))
                 } else {
-                    Text("lc.tweakView.appFolderDesc".loc)
+                    StrataHint("lc.tweakView.appFolderDesc".loc)
                         .foregroundStyle(.gray)
                         .font(.system(size: 12))
                 }

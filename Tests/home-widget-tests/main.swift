@@ -107,3 +107,27 @@ future["widgets"] = [["id": "widget:new", "kind": "hologram"], ["id": "widget:ol
 let read = LiveBoardHomeLayout.decode(String(data: try JSONSerialization.data(withJSONObject: future), encoding: .utf8)!)
 precondition(read.widgets.map(\.id) == ["widget:old"] && read.pages == row.pages)
 print("PASS: removed items return, unknown widgets are skipped.")
+
+// The left page holds the same widgets, in order, and survives saving, reconciling and moving.
+var left = LiveBoardHomeLayout(); left.initialized = true; left.reconcile(few, favorites: [])
+let trio = (0..<3).map { _ in LiveBoardHomeLayout.Widget(kind: .clock, size: .small) }
+for widget in trio { left.addSide(widget) }
+left.reconcile(few, favorites: [])
+precondition(left.side == trio.map(\.id) && !left.pages.joined().contains { $0?.hasPrefix("widget:") == true })
+left.placeSide(trio[0].id, before: trio[2].id); precondition(left.side == [trio[1].id, trio[2].id, trio[0].id])
+left.placeSide(trio[0].id, before: trio[1].id); precondition(left.side == [trio[0].id, trio[1].id, trio[2].id])
+left.resizeWidget(trio[1].id, to: .large); precondition(left.side.count == 3 && !left.pages.joined().contains(trio[1].id))
+precondition(LiveBoardHomeLayout.decode(left.encoded) == left)
+left.place(trio[0].id, on: 0); precondition(!left.side.contains(trio[0].id) && left.pages[0].contains(trio[0].id))
+left.placeSide(trio[0].id); precondition(left.side.last == trio[0].id && !left.pages[0].contains(trio[0].id))
+left.removeWidget(trio[1].id); left.reconcile(few, favorites: [])
+precondition(left.side == [trio[2].id, trio[0].id]); assertValid(left, keys: few)
+for sizes in [[.small, .medium, .small], [.large, .small, .extraLarge, .small], []] as [[LiveBoardHomeLayout.Widget.Size]] {
+    let plan = LiveBoardHomeLayout.flow(sizes)
+    var cells = Set<Int>()
+    for (size, origin) in zip(sizes, plan.origins) {
+        precondition(origin.column + size.columns <= 4 && origin.row + size.rows <= plan.rows)
+        for y in 0..<size.rows { for x in 0..<size.columns { precondition(cells.insert((origin.row + y) * 4 + origin.column + x).inserted) } }
+    }
+}
+print("PASS: the left page.")

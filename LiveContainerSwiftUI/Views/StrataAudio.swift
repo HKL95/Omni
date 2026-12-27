@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// Plays Strata's clicks and game previews as ordinary media. System sounds, used before, are muted by silent
+/// Plays Strata's clicks and game music as ordinary media. System sounds, used before, are muted by silent
 /// mode, follow the ringer volume, and only ever come from the iPhone's own speaker.
 final class StrataAudio: @unchecked Sendable {
     static let shared = StrataAudio()
@@ -45,7 +45,8 @@ final class StrataAudio: @unchecked Sendable {
     }
     func forget(_ id: String) { queue.async { self.cues[id] = nil } }
 
-    func playPreview(_ url: URL) {
+    /// `seconds` nil plays the whole track and repeats it.
+    func playPreview(_ url: URL, volume: Float = 0.6, seconds: Double? = 30) {
         queue.async { [self] in
             previewToken += 1
             let token = previewToken
@@ -54,69 +55,20 @@ final class StrataAudio: @unchecked Sendable {
             guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
             preview = player
             player.volume = 0
+            player.numberOfLoops = seconds == nil ? -1 : 0
             guard player.play() else { ready = false; return }
-            player.setVolume(0.6, fadeDuration: 0.5)
-            // Long tracks fade out after half a minute.
-            queue.asyncAfter(deadline: .now() + 30) { if self.previewToken == token { self.fade() } }
+            player.setVolume(volume, fadeDuration: 0.9)
+            guard let seconds else { return }
+            queue.asyncAfter(deadline: .now() + seconds) { if self.previewToken == token { self.fade(1.5) } }
         }
     }
     func stopPreview() { queue.async { self.previewToken += 1; self.fade() } }
-    private func fade() {
+    private func fade(_ time: Double = 0.35) {
         guard let player = preview else { return }
         preview = nil
-        player.setVolume(0, fadeDuration: 0.25)
-        queue.asyncAfter(deadline: .now() + 0.3) { player.stop() }
+        player.setVolume(0, fadeDuration: time)
+        queue.asyncAfter(deadline: .now() + time + 0.05) { player.stop() }
     }
-}
-
-/// A sound of the user's choice for each game, played when the game is highlighted.
-@MainActor final class StrataGameSounds: ObservableObject {
-    static let shared = StrataGameSounds()
-    static let enabledKey = "StrataGamePreviewSounds"
-    private static let mapKey = "StrataGamePreviews"
-    @Published private(set) var revision = 0
-    private var waiting: Task<Void, Never>?
-    private var map: [String: String] {
-        get { LCUtils.appGroupUserDefault.dictionary(forKey: Self.mapKey) as? [String: String] ?? [:] }
-        set { LCUtils.appGroupUserDefault.set(newValue, forKey: Self.mapKey) }
-    }
-    private var folder: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Sounds/Games", isDirectory: true)
-    }
-    func url(_ key: String) -> URL? {
-        guard let name = map[key] else { return nil }
-        let url = folder.appendingPathComponent(name)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
-    func set(_ source: URL, for key: String) throws {
-        let scoped = source.startAccessingSecurityScopedResource()
-        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-        let size = (try source.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
-        guard size <= 50 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
-        // Refuse a file that can't be played, instead of staying silent later.
-        _ = try AVAudioPlayer(contentsOf: source)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = LiveBoardArtworkFiles.filename(key: key, ext: source.pathExtension.isEmpty ? "m4a" : source.pathExtension)
-        try FileManager.default.copyItem(at: source, to: folder.appendingPathComponent(name))
-        remove(key)
-        map[key] = name; revision += 1
-    }
-    func remove(_ key: String) {
-        if let old = map[key] { try? FileManager.default.removeItem(at: folder.appendingPathComponent(old)) }
-        map[key] = nil; revision += 1
-    }
-    /// Waits until the selection settles, so quick browsing stays quiet.
-    func highlight(_ key: String?) {
-        waiting?.cancel()
-        StrataAudio.shared.stopPreview()
-        guard LCUtils.appGroupUserDefault.object(forKey: Self.enabledKey) as? Bool ?? true, let key, let url = url(key) else { return }
-        waiting = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 700_000_000)
-            guard !Task.isCancelled else { return }
-            StrataAudio.shared.playPreview(url)
-        }
-    }
-    func stop() { waiting?.cancel(); StrataAudio.shared.stopPreview() }
 }
 
 extension View {

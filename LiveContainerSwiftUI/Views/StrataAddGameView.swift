@@ -15,7 +15,7 @@ struct StrataAddGameView: View {
             Form {
                 Section {
                     StrataPageLink { StrataInstalledAppPicker() } label: { Label("Choose iPhone games", systemImage: "iphone") }
-                } header: { Text("iPhone game") } footer: { Text("Adds a game already installed on this iPhone. It opens normally in iOS. If it isn't listed, search for it by name.") }
+                } header: { Text("iPhone game") }
                 Section {
                     TextField("Game name", text: $name)
                     TextField("Web address, e.g. example.com/game", text: $address)
@@ -25,7 +25,7 @@ struct StrataAddGameView: View {
                     Button(saving ? "Adding…" : "Add web game") { Task { await addWebGame() } }
                         .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty || url == nil)
                         .accessibilityIdentifier("addGame.web")
-                } header: { Text("Web game") } footer: { Text("Plays full screen inside Omni. Most games need an internet connection.") }
+                } header: { Text("Web game") }
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle("Add game")

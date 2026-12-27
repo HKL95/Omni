@@ -150,9 +150,7 @@ struct StrataAutoRefreshSettings: View {
                 Picker("Refresh every", selection: $days) {
                     ForEach(1...5, id: \.self) { value in Text(value == 1 ? "1 day" : "\(value) days").tag(value) }
                 }
-                Toggle("Allow cellular attempts", isOn: $cellular)
-            } footer: {
-                Text("When Omni opens, it checks your signing expiry and selected interval. You choose Refresh or Later. Refresh uses the supplied Set VPN Shortcut; a daily automation is optional.")
+                StrataNotedToggle(title: "Refresh on mobile data", note: "If SideStore supports it", isOn: $cellular)
             }
             Section("Refresh status") {
                 Text(refresh.status).textSelection(.enabled).accessibilityIdentifier("refresh.status")
@@ -161,9 +159,6 @@ struct StrataAutoRefreshSettings: View {
                 if enabled { LabeledContentCompat(title: "Next requested refresh", date: max(refresh.nextDue, .now)) }
                 Button(refresh.busy ? "Refreshing…" : "Refresh now") { refresh.launchRefreshShortcut() }.disabled(refresh.busy)
                 if refresh.busy { Button("Cancel refresh", role: .cancel) { refresh.cancel(message: "Refresh cancelled.") } }
-            }
-            Section("Mobile data") {
-                Text("Cellular attempts are passed to SideStore without a Wi-Fi restriction. SideStore's installed version and connection setup must support cellular refresh. Configure its Cellular Refresh feature and required Shortcuts in SideStore when available; this switch does not change those settings or your VPN addresses.")
             }
         }
         .navigationTitle("Refresh").navigationBarTitleDisplayMode(.inline)

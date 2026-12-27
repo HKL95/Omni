@@ -148,7 +148,6 @@ struct LCAppSettingsView: View {
                     Text("lc.appSettings.helperProcessesSupport".loc)
                 }
                 .disabled(model.uiIs32bit)
-                Text("Launch in Game Mode declares support and requests a fullscreen launch. iOS controls activation; check Game Overlay in Control Center. This does not grant extra RAM.").font(.footnote).foregroundStyle(.secondary)
                 Toggle(isOn: $model.uiIsJITNeeded) {
                     Text("lc.appSettings.launchWithJit".loc)
                 }
@@ -157,7 +156,7 @@ struct LCAppSettingsView: View {
                     Picker("JIT script", selection: Binding(get: { model.strataJITScriptMode }, set: { model.strataJITScriptMode = $0 })) {
                         ForEach(StrataJITScriptMode.allCases) { mode in Text(mode.title).tag(mode) }
                     }
-                    Text("Automatic preserves your imported script and selects Universal only for verified compatible apps. Other apps need the script recommended by their developer. Switching modes does not delete an imported script.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Your imported script is kept.").font(.footnote).foregroundStyle(.secondary)
                     HStack {
                         Text("lc.appSettings.jit26.script".loc)
                         Spacer()
@@ -216,10 +215,10 @@ struct LCAppSettingsView: View {
                 }
             } footer: {
                     if #available(iOS 26.0, *), model.uiIsJITNeeded {
-                        Text("lc.appSettings.launchWithJitDesc".loc + "\n" + "lc.appSettings.jit26.scriptDesc".loc)
+                        StrataHint("lc.appSettings.launchWithJitDesc".loc + "\n" + "lc.appSettings.jit26.scriptDesc".loc)
 
                     } else {
-                        Text("lc.appSettings.launchWithJitDesc".loc)
+                        StrataHint("lc.appSettings.launchWithJitDesc".loc)
                     }
             }
 
@@ -242,7 +241,7 @@ struct LCAppSettingsView: View {
                 }
             } footer: {
                 if model.uiIsLocked {
-                    Text("lc.appSettings.hideAppDesc".loc)
+                    StrataHint("lc.appSettings.hideAppDesc".loc)
                         .transition(.opacity.combined(with: .slide))
                 }
             }
@@ -324,7 +323,7 @@ struct LCAppSettingsView: View {
             } header: {
                 Text("lc.appSettings.fixes".loc)
             } footer: {
-                Text("lc.appSettings.useLCBundleIdDesc".loc)
+                StrataHint("lc.appSettings.useLCBundleIdDesc".loc)
             }
             
             if SharedModel.isPhone {
@@ -355,7 +354,7 @@ struct LCAppSettingsView: View {
                 }
                 
             } footer: {
-                Text("lc.appSettings.hideLiveContainerDesc".loc)
+                StrataHint("lc.appSettings.hideLiveContainerDesc".loc)
             }
             
             if #available(iOS 16.0, *) {
@@ -364,7 +363,7 @@ struct LCAppSettingsView: View {
                         Text("lc.appSettings.classicMode".loc)
                     }
                 } footer: {
-                    Text("lc.appSettings.classicModeDesc".loc)
+                    StrataHint("lc.appSettings.classicModeDesc".loc)
                 }
             }
             
@@ -373,7 +372,7 @@ struct LCAppSettingsView: View {
                     Text("lc.appSettings.spoofSDKVersion".loc)
                 }
             } footer: {
-                Text("lc.appSettings.fspoofSDKVersionDesc".loc)
+                StrataHint("lc.appSettings.fspoofSDKVersionDesc".loc)
             }
 
             
@@ -382,7 +381,7 @@ struct LCAppSettingsView: View {
                     Text("lc.appSettings.fixFilePicker".loc)
                 }
             } footer: {
-                Text("lc.appSettings.fixFilePickerDesc".loc)
+                StrataHint("lc.appSettings.fixFilePickerDesc".loc)
             }
             
             Section {
@@ -391,7 +390,7 @@ struct LCAppSettingsView: View {
                 }
                 .disabled(model.isAppRunning)
             } footer: {
-                Text("lc.appSettings.forceSignDesc".loc)
+                StrataHint("lc.appSettings.forceSignDesc".loc)
             }
             
             Section {

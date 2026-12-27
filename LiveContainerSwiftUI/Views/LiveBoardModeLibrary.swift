@@ -180,11 +180,14 @@ struct StrataReorderDropDelegate: DropDelegate {
 
 extension View {
     /// Long-press-and-drag reordering for launcher tiles.
-    func strataReorderable(_ key: String, all: [LCAppModel], lift: StrataLiftShape) -> some View {
-        strataLift(lift)
-            .onDrag { StrataReorderDropDelegate.dragging = key; return NSItemProvider(object: key as NSString) }
-            .onDrop(of: [UTType.plainText], delegate: StrataReorderDropDelegate(targetKey: key, all: all))
-            .strataLift(lift)
+    /// Only in "My order": the other orders arrange themselves.
+    @ViewBuilder func strataReorderable(_ key: String, all: [LCAppModel], lift: StrataLiftShape) -> some View {
+        if StrataLauncherSort.current == .custom {
+            strataLift(lift)
+                .onDrag { StrataReorderDropDelegate.dragging = key; return NSItemProvider(object: key as NSString) }
+                .onDrop(of: [UTType.plainText], delegate: StrataReorderDropDelegate(targetKey: key, all: all))
+                .strataLift(lift)
+        } else { strataLift(lift) }
     }
     /// What is lifted by a long press or a drag: only the icon, in its own shape.
     func strataLift(_ shape: StrataLiftShape) -> some View { contentShape([.dragPreview, .contextMenuPreview], shape) }

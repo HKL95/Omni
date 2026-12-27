@@ -148,7 +148,6 @@ struct StrataPhoneAppsView: View {
                 HStack { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("Added app name", text: $addedQuery).autocapitalization(.none).disableAutocorrection(true).submitLabel(.search) }
             }
             if addedQuery.isEmpty { Section {
-                Text("Choose the iPhone apps you want in Omni. They open normally in iOS; guest JIT, RAM and multitasking options do not apply.").font(.footnote)
                 Button { browsing = true } label: { Label("Choose installed apps", systemImage: "plus.circle.fill") }
                 Button { addingGame = true } label: { Label("Add web game", systemImage: "globe") }
                 Button("Advanced: App URL or Shortcut") { adding = true }
@@ -161,7 +160,6 @@ struct StrataPhoneAppsView: View {
                     }
                 }.onDelete { offsets in let ids = offsets.map { visibleEntries[$0].id }; ids.forEach(store.remove) }
             }
-            Section { Text("Only apps you select are added. Removing an entry never uninstalls the iPhone app. Advanced URL and Shortcut entries remain available for apps that cannot open directly.").font(.footnote) }
         }.navigationTitle("iPhone Apps")
         .onAppear { store.reloadIcons() }
 
@@ -184,7 +182,7 @@ private struct StrataPhoneAppEditor: View {
                 Section {
                     Picker("Open using", selection: $entry.shortcut) { Text("Shortcut").tag(true); Text("App URL").tag(false) }
                     TextField(entry.shortcut ? "Exact Shortcut name" : "App URL, e.g. music://", text: $entry.target).autocapitalization(.none).disableAutocorrection(true)
-                } header: { Text("If it won’t open") } footer: { Text("iOS often blocks opening apps directly. In the Shortcuts app, make a shortcut with the Open App action, enter its exact name here, then tap Save. Leave this empty to open the app directly.") }
+                } header: { Text("If it won’t open") }
             }
             Section("Launcher entry") {
                 TextField("App name", text: $entry.name)

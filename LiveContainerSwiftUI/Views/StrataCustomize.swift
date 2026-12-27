@@ -4,11 +4,31 @@ import SwiftUI
 
 /// A name that appears now and then in the background, with a finish and an animation.
 struct StrataHomeName: Codable, Equatable {
-    enum Font: String, Codable, CaseIterable { case modern, rounded, serif, mono }
-    enum Finish: String, Codable, CaseIterable { case match, white, gold, chrome, neon, sunset, ice
+    enum Font: String, Codable, CaseIterable { case modern, light, rounded, serif, mono, elegant, geometric, engraved, script, typewriter
+        var title: String { rawValue.capitalized }
+        /// Fonts that come with iOS; the first five are Apple's system designs.
+        var family: String? {
+            switch self {
+            case .elegant: return "Didot"
+            case .geometric: return "Futura-Medium"
+            case .engraved: return "Copperplate"
+            case .script: return "SnellRoundhand-Bold"
+            case .typewriter: return "AmericanTypewriter"
+            default: return nil
+            }
+        }
+    }
+    /// How the letters sit in the picture behind them.
+    enum Blend: String, Codable, CaseIterable { case natural, frosted, solid, glow
+        var title: String { rawValue.capitalized }
+    }
+    enum Finish: String, Codable, CaseIterable { case match, white, black, gold, chrome, neon, sunset, ice
         var title: String { self == .match ? "Match background" : rawValue.capitalized }
     }
     enum Motion: String, Codable, CaseIterable { case none, shimmer, glow, wave }
+    enum Tilt: String, Codable, CaseIterable { case straight, slight, free
+        var title: String { rawValue.capitalized }
+    }
     /// How many names there are, and how quickly they follow each other.
     enum Frequency: String, Codable, CaseIterable { case rarely, sometimes, often, always
         var title: String {
@@ -17,14 +37,6 @@ struct StrataHomeName: Codable, Equatable {
             case .sometimes: return "Sometimes"
             case .often: return "Often"
             case .always: return "Almost always"
-            }
-        }
-        var detail: String {
-            switch self {
-            case .rarely: return "One at a time, now and then"
-            case .sometimes: return "Up to 3 at once"
-            case .often: return "Up to 5 at once"
-            case .always: return "Up to 7 at once"
             }
         }
         /// How many may show together.
@@ -50,14 +62,22 @@ struct StrataHomeName: Codable, Equatable {
     var frequency: Frequency = .sometimes
     var font: Font = .modern
     var finish: Finish = .match
-    var motion: Motion = .shimmer
+    var motion: Motion = .none
+    var blend: Blend = .natural
+    var tilt: Tilt = .slight
+    /// 1 is the usual size and strength.
+    var size: Double = 1
+    var strength: Double = 1
+    var spacing: Double = 0.07
+    var capitals = false
     static let key = "StrataHomeName"
     static func decode(_ text: String) -> StrataHomeName { (try? JSONDecoder().decode(Self.self, from: Data(text.utf8))) ?? .init() }
     var encoded: String { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
     func colors(_ tint: [Color]?) -> [Color] {
         switch finish {
         case .match: return tint ?? [.white, .white.opacity(0.8)]
-        case .white: return [.white, .white.opacity(0.85)]
+        case .white: return [.white]
+        case .black: return [Color(white: 0.04)]
         case .gold: return [Color(red: 1, green: 0.93, blue: 0.70), Color(red: 0.93, green: 0.70, blue: 0.32), Color(red: 0.74, green: 0.50, blue: 0.18)]
         case .chrome: return [.white, Color(white: 0.62), Color(white: 0.92), Color(white: 0.5)]
         case .neon: return [Color(red: 0.45, green: 1, blue: 0.95), Color(red: 0.35, green: 0.65, blue: 1)]
@@ -65,36 +85,43 @@ struct StrataHomeName: Codable, Equatable {
         case .ice: return [Color(red: 0.88, green: 0.97, blue: 1), Color(red: 0.55, green: 0.80, blue: 1)]
         }
     }
+    var shownText: String { capitals ? text.uppercased() : text }
     /// Letters, so each can move on its own. Scripts with joined letters stay whole.
     var pieces: [String] {
-        let joined = text.unicodeScalars.contains { (0x0590...0x10FF).contains($0.value) }
-        return joined ? [text] : text.map(String.init)
+        let joined = font == .script || text.unicodeScalars.contains { (0x0590...0x10FF).contains($0.value) }
+        return joined ? [shownText] : shownText.map(String.init)
+    }
+    private func measuring(_ size: CGFloat) -> UIFont {
+        if let family = font.family, let named = UIFont(name: family, size: size) { return named }
+        let base = UIFont.systemFont(ofSize: size, weight: font == .light ? .light : .bold)
+        let design: UIFontDescriptor.SystemDesign = font == .serif ? .serif : font == .mono ? .monospaced : font == .rounded ? .rounded : .default
+        return base.fontDescriptor.withDesign(design).map { UIFont(descriptor: $0, size: size) } ?? base
     }
     func width(_ size: CGFloat) -> CGFloat {
-        let base = UIFont.systemFont(ofSize: size, weight: .bold)
-        let design: UIFontDescriptor.SystemDesign = font == .serif ? .serif : font == .mono ? .monospaced : font == .rounded ? .rounded : .default
-        let measured = base.fontDescriptor.withDesign(design).map { UIFont(descriptor: $0, size: size) } ?? base
-        return pieces.reduce(0) { $0 + ($1 as NSString).size(withAttributes: [.font: measured]).width }
+        let font = measuring(size)
+        return pieces.reduce(0) { $0 + ($1 as NSString).size(withAttributes: [.font: font]).width }
     }
     func uiFont(_ size: CGFloat) -> SwiftUI.Font {
+        if let family = font.family { return .custom(family, fixedSize: size) }
         switch font {
-        case .modern: return .system(size: size, weight: .semibold)
+        case .light: return .system(size: size, weight: .light)
         case .rounded: return .system(size: size, weight: .bold, design: .rounded)
         case .serif: return .system(size: size, weight: .semibold, design: .serif)
         case .mono: return .system(size: size, weight: .semibold, design: .monospaced)
+        default: return .system(size: size, weight: .semibold)
         }
     }
 }
 extension StrataHomeName {
-    /// Names saved by earlier versions have no frequency.
+    /// Anything an earlier version didn't save keeps its usual value.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
-        text = try values.decodeIfPresent(String.self, forKey: .text) ?? ""
-        frequency = (try? values.decode(Frequency.self, forKey: .frequency)) ?? .sometimes
-        font = (try? values.decode(Font.self, forKey: .font)) ?? .modern
-        finish = (try? values.decode(Finish.self, forKey: .finish)) ?? .match
-        motion = (try? values.decode(Motion.self, forKey: .motion)) ?? .shimmer
+        func read<Value: Decodable>(_ key: CodingKeys, _ usual: Value) -> Value { (try? values.decode(Value.self, forKey: key)) ?? usual }
+        text = read(.text, text); frequency = read(.frequency, frequency); font = read(.font, font)
+        finish = read(.finish, finish); motion = read(.motion, motion); blend = read(.blend, blend); tilt = read(.tilt, tilt)
+        size = min(2, max(0.5, read(.size, size))); strength = min(1.6, max(0.3, read(.strength, strength)))
+        spacing = min(0.5, max(0, read(.spacing, spacing))); capitals = read(.capitals, capitals)
     }
 }
 /// How often the name appears; also shown directly in Customize.
@@ -105,36 +132,72 @@ struct StrataNameFrequencyPicker: View {
         if !name.text.isEmpty {
             StrataPicker("How often it appears", selection: Binding(get: { name.frequency }, set: { var next = name; next.frequency = $0; saved = next.encoded }),
                          options: StrataHomeName.Frequency.allCases) { $0.title }
-            Text(name.frequency.detail + ", where there is free space.").font(.footnote).foregroundStyle(.secondary)
         }
     }
 }
 
 struct StrataHomeNameEditor: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
+    @StateObject private var artwork = LiveBoardArtworkStore()
     private var name: StrataHomeName { StrataHomeName.decode(saved) }
     private var previewLook: StrataLook { var look = StrataLooks.shared.common; if look.style == .artwork || look.style == .smart { look.style = .flow }; return look }
     private func binding<Value>(_ path: WritableKeyPath<StrataHomeName, Value>) -> Binding<Value> {
         Binding(get: { name[keyPath: path] }, set: { value in var next = name; next[keyPath: path] = value; saved = next.encoded })
     }
+    private var typed: Binding<String> { Binding(get: { name.text }, set: { var next = name; next.text = String($0.prefix(32)); saved = next.encoded }) }
     var body: some View {
         Form {
             Section {
-                ZStack {
-                    StrataBackdropView(look: previewLook, colors: previewLook.palette.colors)
-                    if name.text.isEmpty { Text("Your name appears here").foregroundStyle(.white.opacity(0.7)) }
-                    else { StrataAmbientName(name: name, tint: StrataLooks.tint(previewLook.palette.colors), avoidsControls: false) }
-                }.frame(height: 190).clipped().listRowInsets(EdgeInsets())
-                TextField("e.g. Alex’s Arcade", text: Binding(get: { name.text }, set: { var next = name; next.text = String($0.prefix(32)); saved = next.encoded }))
-                    .submitLabel(.done)
-            } footer: { Text("It appears in several sizes, angles and directions across the background, away from the games and buttons. Leave it empty to show no name.") }
-            Section { StrataNameFrequencyPicker() }
-            Section("Style") {
-                StrataPicker("Font", selection: binding(\.font), options: StrataHomeName.Font.allCases) { $0.rawValue.capitalized }
-                StrataPicker("Finish", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title }
-                StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized }
+                preview.frame(height: 210).clipped().listRowInsets(EdgeInsets())
+                TextField("Your name, e.g. Alex’s Arcade", text: typed).submitLabel(.done)
+                StrataNameFrequencyPicker()
             }
+            if !name.text.isEmpty { letters; look }
         }.navigationTitle("Home name").navigationBarTitleDisplayMode(.inline)
+    }
+    private var letters: some View {
+        Section("Letters") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) { ForEach(StrataHomeName.Font.allCases, id: \.self) { font in fontTile(font) } }.padding(.vertical, 4)
+            }
+            Toggle("Capitals", isOn: binding(\.capitals))
+            slider("Size", \.size, 0.5...2)
+            slider("Spacing", \.spacing, 0...0.5)
+        }
+    }
+    private var look: some View {
+        Section("Look") {
+            Picker("Blend", selection: binding(\.blend)) { ForEach(StrataHomeName.Blend.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+            if name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
+            slider("Strength", \.strength, 0.3...1.6)
+            StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
+            StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized }
+        }
+    }
+    private func slider(_ title: String, _ path: WritableKeyPath<StrataHomeName, Double>, _ range: ClosedRange<Double>) -> some View {
+        HStack(spacing: 14) { Text(title).frame(width: 74, alignment: .leading); Slider(value: binding(path), in: range).accessibilityLabel(title) }
+    }
+    private func fontTile(_ font: StrataHomeName.Font) -> some View {
+        var sample = name; sample.font = font
+        let chosen = name.font == font
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button { binding(\.font).wrappedValue = font } label: {
+            VStack(spacing: 4) {
+                Text(String(sample.shownText.prefix(6))).font(sample.uiFont(21)).lineLimit(1).minimumScaleFactor(0.5).frame(width: 82, height: 40)
+                Text(font.title).font(.caption2).foregroundStyle(.secondary)
+            }.padding(8).background(Color.white.opacity(0.07), in: shape)
+                .overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2 : 0)).contentShape(Rectangle())
+        }.buttonStyle(.strataPlain).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+    /// Over the picture of the game last selected, so it looks as it will in the launcher.
+    @ViewBuilder private var preview: some View {
+        let picture = StrataLooks.shared.common.style == .artwork || StrataLooks.shared.common.style == .smart ? StrataLastSelection.key.flatMap { artwork.backdrop(for: $0) } : nil
+        ZStack {
+            if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() }
+            else { StrataBackdropView(look: previewLook, colors: previewLook.palette.colors) }
+            if name.text.isEmpty { Text("Your name appears here").foregroundStyle(.white.opacity(0.7)) }
+            else { StrataAmbientName(name: name, tint: StrataLooks.tint(previewLook.palette.colors), avoidsControls: false) }
+        }
     }
 }
 
@@ -162,7 +225,6 @@ struct StrataLookEditor: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
                         ForEach(StrataLook.Style.choices) { style in styleTile(style) }
                     }.padding(.vertical, 6)
-                    if look.style == .smart { Text("Omni looks at each game’s background, or its icon, and picks the effect, colours and strength that suit it.").font(.footnote).foregroundStyle(.secondary) }
                 }
                 if look.style != .artwork, look.style != .smart {
                     Section("Colours") {
@@ -179,11 +241,11 @@ struct StrataLookEditor: View {
                     }
                 }
                 if look.style != .artwork, look.style != .smart {
-                    Section { Slider(value: Binding(get: { look.artwork }, set: { value in change { $0.artwork = value } }), in: 0...1) } header: { Text("Game artwork showing through") } footer: { Text("For games with their own background picture. A video background always plays on its own, unless you give that game its own effect.") }
+                    Section { Slider(value: Binding(get: { look.artwork }, set: { value in change { $0.artwork = value } }), in: 0...1) } header: { Text("Game picture showing through") }
                 }
             }
             if app == nil {
-                Section("When you change game, the picture") {
+                Section("Change of game") {
                     Picker("Transition", selection: $transition) { ForEach(StrataArtworkTransition.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) } }
                         .pickerStyle(.segmented)
                 }
@@ -252,33 +314,6 @@ enum StrataInterfaceSplit {
     static let landscapeKey = "StrataLandscapeMode"
     static var isOn: Bool { LCUtils.appGroupUserDefault.bool(forKey: key) }
 }
-struct StrataInterfaceSplitSettings: View {
-    @AppStorage("LiveBoardMode", store: LCUtils.appGroupUserDefault) private var mode = "ios"
-    @AppStorage(StrataInterfaceSplit.key, store: LCUtils.appGroupUserDefault) private var split = false
-    @AppStorage(StrataInterfaceSplit.portraitKey, store: LCUtils.appGroupUserDefault) private var portrait = ""
-    @AppStorage(StrataInterfaceSplit.landscapeKey, store: LCUtils.appGroupUserDefault) private var landscape = ""
-    @AppStorage(StrataRotation.key, store: LCUtils.appGroupUserDefault) private var rotation = StrataRotation.automatic
-    private let all = LiveBoardMode.allCases.map(\.rawValue)
-    private func title(_ id: String) -> String { LiveBoardMode(rawValue: id)?.title ?? "Cinematic" }
-    var body: some View {
-        Toggle("Different in portrait and landscape", isOn: Binding(get: { split }, set: { on in
-            if on {
-                if portrait.isEmpty { portrait = mode }
-                if landscape.isEmpty { landscape = mode == "ios" ? "cinematic" : mode }
-                // Both can only appear if Strata is allowed to rotate.
-                rotation = .automatic
-            }
-            split = on
-        })).accessibilityIdentifier("interface.split")
-        if split {
-            StrataPicker("Portrait", selection: $portrait, options: all, name: title)
-            // iOS Home is laid out for portrait only.
-            StrataPicker("Landscape", selection: $landscape, options: all.filter { $0 != "ios" }, name: title)
-            if rotation != .automatic { Text("Screen rotation is set to \(rotation.title), so only that interface appears.").font(.footnote).foregroundStyle(.secondary) }
-        }
-    }
-}
-
 // MARK: Customize panel
 
 /// Look, interface and sound: the same choices in every interface's Customize window.
@@ -299,14 +334,12 @@ struct StrataCustomizeSections: View {
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
     var body: some View {
         Section("Look") {
-            Toggle(isOn: smart) { Label("Smart background", systemImage: "sparkles") }.accessibilityIdentifier("customize.smart")
-            Text("Picks the effect and colours for each game from its background.").font(.footnote).foregroundStyle(.secondary)
+            Toggle(isOn: smart) { Label("Smart background for each game", systemImage: "sparkles") }.accessibilityIdentifier("customize.smart")
             StrataPageLink { StrataLookEditor(app: nil, artwork: artwork) } label: { Label("Background for all games", systemImage: "drop.fill") }
             if let app {
                 StrataPageLink { StrataLookEditor(app: app, artwork: artwork) } label: { Label("Only for \(LiveBoardAppCustomization.shared.name(app))", systemImage: "gamecontroller.fill").lineLimit(1) }
             }
-            StrataPageLink { StrataHomeNameEditor() } label: { Label("Name in the background", systemImage: "textformat") }
-            StrataNameFrequencyPicker()
+            StrataPageLink { StrataHomeNameEditor() } label: { Label("Home name", systemImage: "textformat") }
         }
         Section("Icons") {
             StrataPicker("Icon style", selection: $icons.style.preset, options: StrataIconStyle.Preset.allCases) { $0.title }
@@ -319,15 +352,16 @@ struct StrataCustomizeSections: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
             } label: { Label("Choose Interface", systemImage: "square.grid.3x3.fill").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                 .buttonStyle(.strataPlain).accessibilityIdentifier("customize.interface")
-            StrataInterfaceSplitSettings()
+            StrataSortPicker()
             StrataRotationPicker()
+            StrataPageLink { StrataShownInterfaces() } label: { Label("Shown interfaces", systemImage: "eye") }
         }
-        Section {
+        Section("Sound") {
             StrataSoundModeToggle()
             Toggle("Navigation sounds", isOn: $sounds)
-            Toggle("Game previews", isOn: $previews)
             if sounds { StrataSoundSettings() }
-        } header: { Text("Sound") } footer: { Text("Omni’s own sounds, at the media volume. Your games’ sound isn’t affected.") }
+            StrataPageLink { StrataMusicSettings() } label: { HStack { Label("Game music", systemImage: "music.note"); Spacer(minLength: 8); Text(previews ? "On" : "Off").foregroundStyle(.secondary) } }
+        }
     }
 }
 
@@ -347,7 +381,7 @@ struct StrataCustomizeView<Advanced: View>: View {
                         Button { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: arrange) } label: {
                             Label("Arrange on screen", systemImage: "hand.draw.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34).contentShape(Rectangle())
                         }.buttonStyle(.strataPlain).accessibilityIdentifier("customize.arrange")
-                    } footer: { Text("Drag things where you want them and pinch to resize. Portrait and landscape are saved separately.") }
+                    }
                 }
                 if Advanced.self != EmptyView.self {
                     Section {

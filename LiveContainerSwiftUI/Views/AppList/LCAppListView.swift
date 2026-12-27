@@ -42,6 +42,18 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @AppStorage(StrataInterfaceSplit.portraitKey, store: LCUtils.appGroupUserDefault) private var portraitInterface = ""
     @AppStorage(StrataInterfaceSplit.landscapeKey, store: LCUtils.appGroupUserDefault) private var landscapeInterface = ""
     @State private var wideScreen = false
+    @State private var rotationCheck: Task<Void, Never>?
+    /// Changes when Omni comes back, so "Recently opened" is up to date.
+    @State private var lastReturn = Date()
+    @AppStorage(StrataLauncherSort.key, store: LCUtils.appGroupUserDefault) private var launcherSort = StrataLauncherSort.custom
+    @AppStorage("LiveBoardFavorites", store: LCUtils.appGroupUserDefault) private var launcherFavorites = "[]"
+    @ObservedObject private var gameSizes = StrataGameSizes.shared
+    /// Every interface but iOS Home shows games in the chosen order.
+    private var orderedApps: [LCAppModel] {
+        _ = lastReturn
+        return launcherSort.apply(launcherApps, favorites: launcherFavorites, sizes: gameSizes.sizes)
+    }
+    private struct SizeRequest: Equatable { let sort: StrataLauncherSort; let count: Int }
     /// The interface on screen: one for both orientations, or one for each.
     private var liveBoardMode: String {
         guard splitInterfaces else { return savedLiveBoardMode }
@@ -56,19 +68,34 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         // An open panel belongs to the interface under it, so swap once it closes.
         var open = StrataControllerScope.isOpen
         if #available(iOS 16.0, *) { open = open || MultitaskDockManager.immersiveOrientationActive }
-        if !open && Date().timeIntervalSince(LiveBoardOrientation.releasedAt) > 6 { wideScreen = wide }
+        if !open && !LiveBoardOrientation.opening { withAnimation(.easeInOut(duration: 0.22)) { wideScreen = wide } }
+    }
+    /// Follows a rotation to its end: whatever held it back, such as an open panel, may take a while to go.
+    private func followRotation(_ size: CGSize) {
+        screenChanged(size)
+        rotationCheck?.cancel()
+        rotationCheck = Task { @MainActor in
+            for step in 0..<40 {
+                try? await Task.sleep(nanoseconds: step < 6 ? 250_000_000 : 1_000_000_000)
+                guard !Task.isCancelled, let now = UIScreen.strataLauncherSize else { return }
+                screenChanged(now)
+                if step >= 6 && (now.width > now.height) == wideScreen { return }
+            }
+        }
     }
     private var orientationReader: some View {
         GeometryReader { proxy in
             Color.clear
                 .onAppear { wideScreen = proxy.size.width > proxy.size.height }
-                .onChange(of: proxy.size) { size in
-                    screenChanged(size)
-                    // Look again once an opening app has settled or failed to open.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) { screenChanged(UIScreen.strataLauncherSize ?? size) }
-                }
+                .onChange(of: proxy.size) { size in followRotation(size) }
                 .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.resumeNotification)) { _ in
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { screenChanged(UIScreen.strataLauncherSize ?? proxy.size) }
+                    LiveBoardOrientation.openingUntil = .distantPast
+                    lastReturn = Date()
+                    followRotation(UIScreen.strataLauncherSize ?? proxy.size)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                    lastReturn = Date()
+                    followRotation(UIScreen.strataLauncherSize ?? proxy.size)
                 }
         }.ignoresSafeArea()
     }
@@ -188,15 +215,18 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     
     var body: some View {
         launcherBody.background(orientationReader)
+            .task(id: SizeRequest(sort: launcherSort, count: sortedApps.count)) {
+                if launcherSort == .largest || launcherSort == .smallest { gameSizes.measure(launcherApps) }
+            }
     }
     private var launcherBody: some View {
         NavigationView {
             ZStack {
                 NavigationLink(destination: navigateTo?.strataControllerPanel(dismiss: closeNavigationView), isActive: $isNavigationActive) { EmptyView() }.hidden()
                 if liveBoardMode == "switchboard" && !manageLibrary {
-                    StrataSwitchboard(apps: launcherApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true })
+                    StrataSwitchboard(apps: orderedApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true })
                 } else if let style = StrataGalleryStyle(rawValue: liveBoardMode), !manageLibrary {
-                    StrataGalleryScreen(style: style, apps: launcherApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true })
+                    StrataGalleryScreen(style: style, apps: orderedApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true })
                         .id(style.rawValue)
                 } else if liveBoardMode == "ios" && !manageLibrary {
                     LiveBoardHomeScreen(apps: launcherApps,
@@ -207,7 +237,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                                         openTab: { sharedModel.selectedTab = $0 },
                                         secondaryInstance: sharedModel.multiLCStatus == 2)
                 } else if !manageLibrary {
-                    LiveBoardConsoleScreen(apps: launcherApps, mode: liveBoardMode,
+                    LiveBoardConsoleScreen(apps: orderedApps, mode: liveBoardMode,
                                            launch: { app in await launchFromLiveBoard(app) },
                                            manage: manageLauncherApp,
                                            openInterface: openInterface,
@@ -627,7 +657,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
         StrataControlsLibrary.publish(launcherApps)
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }.first { $0.isKeyWindow }
-        LiveBoardOrientation.release(window: window)
+        LiveBoardOrientation.release(window: window, opening: true)
+        StrataGameSounds.shared.stop()
         if app.appInfo is BuiltInSideStoreAppInfo {
             LCUtils.openSideStore(delegate: self)
             return
@@ -641,6 +672,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         do {
             try await app.launchFromLibrary(multitask: multitask, forceJIT: forceJIT, gameMode: gameMode || automaticGameMode, metalHUD: metalHUD)
         } catch {
+            LiveBoardOrientation.openingUntil = .distantPast
             errorInfo = error.localizedDescription
             errorShow = true
         }

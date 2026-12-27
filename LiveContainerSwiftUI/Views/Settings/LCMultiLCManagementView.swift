@@ -99,7 +99,7 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
             } header: {
                 Text("lc.settings.multiLCLaunchPriority".loc)
             } footer: {
-                Text("lc.settings.multiLCLaunchPriorityDesc".loc)
+                StrataHint("lc.settings.multiLCLaunchPriorityDesc".loc)
             }
             Section {
                 Toggle(isOn: $useGameCategory) {

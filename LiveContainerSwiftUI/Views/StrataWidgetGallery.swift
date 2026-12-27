@@ -9,6 +9,7 @@ struct StrataWidgetGallery: View {
     let close: () -> Void
     private struct Group: Identifiable { let id: String; let kinds: [Widget.Kind] }
     private let groups = [
+        Group(id: "Combined", kinds: [.status, .today, .hub]),
         Group(id: "Games", kinds: [.recent, .favorites, .game, .search]),
         Group(id: "Pictures & Style", kinds: [.photo, .motion, .name, .note]),
         Group(id: "Omni", kinds: [.interface, .tool, .refresh, .memory, .storage]),
@@ -37,16 +38,21 @@ struct StrataWidgetGallery: View {
             StrataWidgetChooser(widget: Self.sample(kind, tools: context.tools), context: context, action: "Add Widget", done: add)
         } label: {
             VStack(spacing: 7) {
-                LiveBoardHomeWidgetCard(widget: Self.sample(kind, tools: context.tools), context: still).frame(height: 146).allowsHitTesting(false)
+                LiveBoardHomeWidgetCard(widget: picture(kind), context: still).frame(height: 146).allowsHitTesting(false)
                 Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                 Text(kind.detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).lineLimit(2)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("home.addWidget.\(kind.rawValue)")
     }
+    /// The gallery's squares always show the small size.
+    private func picture(_ kind: Widget.Kind) -> Widget { var value = Self.sample(kind, tools: context.tools); value.size = .small; return value }
     private var still: StrataWidgetContext { var value = context; value.active = false; return value }
     static func sample(_ kind: Widget.Kind, tools: [StrataToolsPage.Tool]) -> Widget {
         var widget = Widget(kind: kind)
         switch kind {
+        case .status: widget.size = .medium; widget.appearance = .glass
+        case .today: widget.appearance = .color; widget.tint = StrataLook.Palette.ocean.rawValue
+        case .hub: widget.size = .medium
         case .name: widget.appearance = .live; widget.tint = StrataLook.Palette.violet.rawValue
         case .note: widget.appearance = .color; widget.tint = StrataLook.Palette.gold.rawValue
         case .interface, .search: widget.appearance = .glass
@@ -118,8 +124,6 @@ struct StrataWidgetChooser: View {
         case .photo, .motion:
             if let change { Section { Button("Change Picture", systemImage: "photo") { change() } } }
             if widget.shownDesign == "Caption" { Section("Caption") { TextField("Caption", text: text) } }
-        case .name:
-            Section { Text("Shows the name set in Customize › Name.").font(.footnote).foregroundStyle(.secondary) }
         default: EmptyView()
         }
     }

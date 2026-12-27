@@ -12,18 +12,35 @@ struct StrataHomePager: UIViewControllerRepresentable {
     let motion: StrataHomePagerMotion
     var scrollingEnabled: Bool = true
     var reduceMotion: Bool
+    /// A long press: the page, the place on it, and whether the finger just went down or has left again.
+    var held: (Int, CGPoint, Bool) -> Void = { _, _, _ in }
     func makeUIViewController(context: Context) -> Controller { Controller() }
     func updateUIViewController(_ vc: Controller, context: Context) {
         vc.loadViewIfNeeded(); vc.scroll.isScrollEnabled = scrollingEnabled
         vc.selected = { selection = $0 }
+        vc.held = held
         vc.motion = motion
         vc.update(pages, selected: selection, animate: !reduceMotion)
         motion.scrub = { [weak vc] fraction, finished in vc?.scrub(fraction, finished: finished) }
     }
-    final class Controller: UIViewController, UIScrollViewDelegate {
+    final class Controller: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let scroll = UIScrollView()
         var childrenViews: [UIHostingController<AnyView>] = []
         var selected: ((Int) -> Void)?
+        var held: ((Int, CGPoint, Bool) -> Void)?
+        private lazy var hold: UILongPressGestureRecognizer = {
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
+            press.minimumPressDuration = 0.45; press.allowableMovement = 16
+            // Watches only: icons, menus and drags keep working as they are.
+            press.cancelsTouchesInView = false; press.delegate = self
+            return press
+        }()
+        @objc private func pressed(_ press: UILongPressGestureRecognizer) {
+            guard press.state != .changed, childrenViews.indices.contains(target) else { return }
+            if press.state == .began && scroll.isDragging { return }
+            held?(target, press.location(in: childrenViews[target].view), press.state == .began)
+        }
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gestureRecognizer === hold }
         weak var motion: StrataHomePagerMotion?
         var target = 1
         var laidOutWidth: CGFloat = 0
@@ -35,6 +52,7 @@ struct StrataHomePager: UIViewControllerRepresentable {
             scroll.showsVerticalScrollIndicator = false; scroll.isDirectionalLockEnabled = true
             scroll.scrollsToTop = false; scroll.decelerationRate = .fast
             view.addSubview(scroll)
+            scroll.addGestureRecognizer(hold)
         }
         func update(_ pages: [AnyView], selected: Int, animate: Bool) {
             loadViewIfNeeded()

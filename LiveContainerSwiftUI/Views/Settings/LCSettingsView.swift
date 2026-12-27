@@ -133,7 +133,7 @@ struct LCSettingsView: View {
                     } header: {
                         Text("lc.settings.jitLess".loc)
                     } footer: {
-                        Text("lc.settings.jitLessDesc".loc)
+                        StrataHint("lc.settings.jitLessDesc".loc)
                     }
                 }
                 if (store != .Unknown && store != .ADP) || LCUtils.isAppGroupAltStoreLike() {
@@ -158,7 +158,7 @@ struct LCSettingsView: View {
                             }
                         }
                     } footer: {
-                        Text("lc.settings.multiLCDesc".loc)
+                        StrataHint("lc.settings.multiLCDesc".loc)
                     }
                 }
                 
@@ -170,7 +170,7 @@ struct LCSettingsView: View {
                             Text("lc.appBanner.multitask".loc)
                         }
                     } footer: {
-                        Text("lc.settings.multitaskDesc".loc)
+                        StrataHint("lc.settings.multitaskDesc".loc)
                     }
                 }
                 
@@ -202,7 +202,7 @@ struct LCSettingsView: View {
                 } header: {
                     Text("JIT")
                 } footer: {
-                    Text("lc.settings.JitDesc".loc)
+                    StrataHint("lc.settings.JitDesc".loc)
                 }
                 
                 Section { NavigationLink("Automatic refresh") { StrataAutoRefreshSettings() }
@@ -231,7 +231,7 @@ struct LCSettingsView: View {
                 } header: {
                     Text("lc.settings.interface".loc)
                 } footer: {
-                    Text("lc.settings.dynamicColors.desc".loc)
+                    StrataHint("lc.settings.dynamicColors.desc".loc)
                 }
                 Section{
                     Toggle(isOn: $frameShortIcon) {
@@ -240,7 +240,7 @@ struct LCSettingsView: View {
                 } header: {
                     Text("lc.common.miscellaneous".loc)
                 } footer: {
-                    Text("lc.settings.FrameIconDesc".loc)
+                    StrataHint("lc.settings.FrameIconDesc".loc)
                 }
                 
                 Section {
@@ -248,7 +248,7 @@ struct LCSettingsView: View {
                         Text("lc.settings.silentSwitchApp".loc)
                     }
                 } footer: {
-                    Text("lc.settings.silentSwitchAppDesc".loc)
+                    StrataHint("lc.settings.silentSwitchAppDesc".loc)
                 }
                 
                 Section {
@@ -256,7 +256,7 @@ struct LCSettingsView: View {
                         Text("lc.settings.silentOpenWebPage".loc)
                     }
                 } footer: {
-                    Text("lc.settings.silentOpenWebPageDesc".loc)
+                    StrataHint("lc.settings.silentOpenWebPageDesc".loc)
                 }
                 
                 if sharedModel.isHiddenAppUnlocked {
@@ -265,7 +265,7 @@ struct LCSettingsView: View {
                             Text("lc.settings.strictHiding".loc)
                         }
                     } footer: {
-                        Text("lc.settings.strictHidingDesc".loc)
+                        StrataHint("lc.settings.strictHidingDesc".loc)
                     }
                 }
                 
@@ -274,7 +274,7 @@ struct LCSettingsView: View {
                         Text("lc.settings.dontSign".loc)
                     }
                 } footer: {
-                    Text("lc.settings.dontSignDesc".loc)
+                    StrataHint("lc.settings.dontSignDesc".loc)
                 }
 
                 Section {
@@ -317,7 +317,7 @@ struct LCSettingsView: View {
                 } header: {
                     Text("lc.settings.about".loc)
                 } footer: {
-                    Text("lc.settings.warning".loc)
+                    StrataHint("lc.settings.warning".loc)
                 }
                 
                 VStack{
@@ -385,7 +385,7 @@ struct LCSettingsView: View {
                     } header: {
                         Text("Developer Settings")
                     } footer: {
-                        Text("lc.settings.injectLCItselfDesc".loc)
+                        StrataHint("lc.settings.injectLCItselfDesc".loc)
                     }
                 }
             }

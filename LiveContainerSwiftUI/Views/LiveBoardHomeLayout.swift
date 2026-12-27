@@ -12,6 +12,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
             case photo, motion, clock, calendar, battery
             case interface, game, recent, favorites, tool, search
             case name, note, refresh, storage, memory
+            case status, today, hub
             /// Layouts to choose from, the first being the usual one.
             var designs: [String] {
                 switch self {
@@ -26,6 +27,9 @@ struct LiveBoardHomeLayout: Codable, Equatable {
                 case .note: return ["Text", "Quote"]
                 case .tool: return ["Card", "Icon"]
                 case .search: return ["Bar"]
+                case .status: return ["Rings", "Bars", "Numbers"]
+                case .today: return ["Clock", "Calendar"]
+                case .hub: return ["Poster", "Icons"]
                 }
             }
         }
@@ -82,9 +86,13 @@ struct LiveBoardHomeLayout: Codable, Equatable {
     var hidden: [String] = []
     var aliases: [String: String] = [:]
     var widgets: [Widget] = []
+    /// Widgets on the page left of the first one, in order. They are ordinary widgets, kept in `widgets` with the rest.
+    var side: [String] = []
+    /// False until that page was filled from what an earlier version showed there.
+    var sideReady = false
 
     init() { }
-    enum CodingKeys: String, CodingKey { case initialized, pages, dock, folders, hidden, aliases, widgets }
+    enum CodingKeys: String, CodingKey { case initialized, pages, dock, folders, hidden, aliases, widgets, side, sideReady }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         initialized = try c.decodeIfPresent(Bool.self, forKey: .initialized) ?? false
@@ -94,6 +102,8 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
         aliases = try c.decodeIfPresent([String: String].self, forKey: .aliases) ?? [:]
         widgets = ((try? c.decode([Lenient].self, forKey: .widgets)) ?? []).compactMap(\.widget)
+        side = (try? c.decode([String].self, forKey: .side)) ?? []
+        sideReady = (try? c.decode(Bool.self, forKey: .sideReady)) ?? false
     }
     static func decode(_ value: String) -> Self {
         (try? JSONDecoder().decode(Self.self, from: Data(value.utf8))) ?? Self()
@@ -130,6 +140,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         var unique = Set<String>()
         widgets = widgets.filter { $0.id.hasPrefix("widget:") && unique.insert($0.id).inserted }
         let folderIDs = Set(folders.map { $0.id }), widgetIDs = Set(widgets.map { $0.id })
+        side = side.filter { widgetIDs.contains($0) && seen.insert($0).inserted }
         let oldPages = pages.isEmpty ? [Array<String?>(repeating: nil, count: Self.capacity)] : pages
         pages = oldPages.map { _ in Array(repeating: nil, count: Self.capacity) }
         if !initialized && !keys.isEmpty {
@@ -154,6 +165,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
     mutating func removePlacement(_ key: String) {
         for p in pages.indices { for s in pages[p].indices where pages[p][s] == key { pages[p][s] = nil } }
         dock.removeAll { $0 == key }
+        side.removeAll { $0 == key }
         hidden.removeAll { $0 == key }
         for i in folders.indices { folders[i].apps.removeAll { $0 == key } }
     }
@@ -187,10 +199,40 @@ struct LiveBoardHomeLayout: Codable, Equatable {
     mutating func addWidget(_ widget: Widget, on page: Int) { widgets.append(widget); place(widget.id, on: page) }
     mutating func resizeWidget(_ id: String, to size: Widget.Size) {
         guard let index = widgets.firstIndex(where: { $0.id == id }) else { return }
+        widgets[index].size = size
+        guard !side.contains(id) else { return }
         let page = pages.firstIndex { $0.contains(id) } ?? 0
         let slot = pages[page].firstIndex(of: id)
-        widgets[index].size = size
         place(id, on: page, slot: slot)
+    }
+    /// Puts a widget on the left page: before another one, or last.
+    mutating func placeSide(_ id: String, before target: String? = nil) {
+        guard id != target, widgets.contains(where: { $0.id == id }) else { return }
+        let to = target.flatMap { side.firstIndex(of: $0) }
+        removePlacement(id)
+        guard let to else { side.append(id); return }
+        // Dragged forwards it takes the other's place, so it can also reach the end.
+        side.insert(id, at: min(to, side.count))
+    }
+    mutating func addSide(_ widget: Widget) { widgets.append(widget); side.append(widget.id) }
+    /// Fills rows of four cells in order; a small widget may slip into a gap a bigger one left.
+    static func flow(_ sizes: [Widget.Size]) -> (origins: [(column: Int, row: Int)], rows: Int) {
+        var taken = Set<Int>(), origins: [(column: Int, row: Int)] = [], height = 0
+        for size in sizes {
+            var slot = 0
+            while true {
+                let column = (slot % 2) * 2, row = (slot / 2) * 2
+                if column + size.columns <= 4 {
+                    let cells = (0..<size.rows).flatMap { y in (0..<size.columns).map { x in (row + y) * 4 + column + x } }
+                    if taken.isDisjoint(with: cells) {
+                        taken.formUnion(cells); origins.append((column, row)); height = max(height, row + size.rows)
+                        break
+                    }
+                }
+                slot += 1
+            }
+        }
+        return (origins, height)
     }
     mutating func removeWidget(_ id: String) { removePlacement(id); widgets.removeAll { $0.id == id } }
     /// Match Home Screen removal: apps return to the library, rather than being uninstalled.

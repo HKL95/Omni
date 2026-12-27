@@ -87,7 +87,7 @@ struct StrataCommunityView: View {
                 TextField("discord.gg/… or a forum address", text: $address)
                     .keyboardType(.URL).autocapitalization(.none).disableAutocorrection(true)
                 Button("Add link") { add() }.disabled(StrataGameLink.url(address) == nil)
-            } header: { Text("Add a link") } footer: { Text("Discord invites open in the Discord app if it’s installed.") }
+            } header: { Text("Add a link") }
         }
         .navigationTitle("Discord & forums")
         .onAppear { links = StrataGameLink.all(key) }
@@ -102,40 +102,6 @@ struct StrataCommunityView: View {
     }
     private func save(_ next: [StrataGameLink]) { links = next; StrataGameLink.store(next, for: key) }
     private func open(_ link: StrataGameLink) { if let url = StrataGameLink.url(link.address) { UIApplication.shared.open(url) } }
-}
-
-// MARK: Preview sound
-
-struct StrataPreviewSoundView: View {
-    let app: LCAppModel
-    @ObservedObject private var sounds = StrataGameSounds.shared
-    @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var enabled = true
-    @State private var importing = false
-    @State private var failure: String?
-    private var key: String { liveBoardAppKey(app) }
-    var body: some View {
-        let current = sounds.url(key)
-        Form {
-            Section {
-                Button(current == nil ? "Choose a sound…" : "Replace sound…") { importing = true }
-                if let current {
-                    Button("Play") { StrataAudio.shared.playPreview(current) }
-                    Button("Stop") { sounds.stop() }
-                    Button("Remove sound", role: .destructive) { sounds.stop(); sounds.remove(key) }
-                }
-            } footer: { Text("Plays when you stop on this game. Pick any audio file from Files, up to 50 MB; long tracks fade out after 30 seconds.") }
-            Section { Toggle("Play game previews", isOn: $enabled) }
-            if let failure { Text(failure).foregroundStyle(.red) }
-        }
-        .navigationTitle("Preview sound")
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
-            do {
-                try sounds.set(try result.get(), for: key); failure = nil
-                if let url = sounds.url(key) { StrataAudio.shared.playPreview(url) }
-            } catch { failure = error.localizedDescription }
-        }
-        .onDisappear { sounds.stop() }
-    }
 }
 
 // MARK: Artwork search
@@ -208,7 +174,7 @@ struct StrataArtworkBrowser: View {
             if page.media == .pictures { ideas }
             Picker("View", selection: $showingPage) { Text(results.isEmpty ? "Results" : "Results (\(results.count))").tag(false); Text("Web page").tag(true) }.pickerStyle(.segmented)
             if page.media == .videos, showingPage {
-                Text("Open a result and tap the site’s own Download button. Omni catches the file. Videos up to 100 MB; MP4 or MOV.")
+                Text("Tap Download on a site. MP4 or MOV, up to 100 MB.")
                     .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             if let progress = page.downloading { HStack(spacing: 8) { ProgressView(); Text("Downloading \(progress)…").font(.caption).lineLimit(1) } }
@@ -280,7 +246,7 @@ struct StrataArtworkBrowser: View {
                         .frame(maxWidth: .infinity, minHeight: 46).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
                 }.buttonStyle(.strataPlain).disabled(page.loading).padding(.horizontal, 16).padding(.top, 14)
             }
-            Text("These belong to their owners. The one you choose is saved only on this iPhone.").font(.caption).foregroundStyle(.secondary).padding(16)
+            Text("Saved only on this iPhone").font(.caption).foregroundStyle(.secondary).padding(16)
         }
     }
     /// Every picture keeps its own shape, so the rows don't line up on purpose.

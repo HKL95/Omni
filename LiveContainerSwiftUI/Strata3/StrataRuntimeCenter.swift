@@ -19,15 +19,13 @@ struct StrataRuntimeCenter: View {
             }
             Section("Execution engines") {
                 Label("LiveContainer · Ready", systemImage: "shippingbox.fill")
-                Text("Existing iOS launch, guest-extension JIT and multitasking paths are retained.").font(.caption).foregroundStyle(.secondary)
                 if let runtime = guests.first(where: { $0.uiIs32bitEmulator }) {
                     NavigationLink("LiveExec32 · Installed") { StrataGuestDetail(app: runtime, launch: launch, manage: manage) }
                 } else { Text("LiveExec32 · prepared on first 32-bit launch").foregroundStyle(.secondary) }
                 NavigationLink("HostJIT-InProcess · Experimental") {
                     Form {
-                        Section { Text("An opt-in cold-start host attachment is included. Enable the experiment per game below, prepare the device in JIT setup, then turn on Launch with JIT in the game’s App Settings.")
-                            Text("The comparison screenshot reports different host and extension memory budgets. It does not demonstrate in-process JIT. JIT permission is process-specific; attaching to a helper does not grant it to the host.") }
-                        Section("Current fallback") { Text("The existing guest-extension path remains the default and is always used for Multitask. Experimental host startup waits at most 12 seconds for debugger attachment, then returns to the launcher on failure. EspressoU/Pong has verified in-process recompiler operation with a reported 6 GiB budget on the test iPhone 15 Pro. Other guests and devices still require testing.") }
+                        Section { Text("Turn it on per game, prepare the device in JIT setup, then turn on Launch with JIT.") }
+                        Section("Current fallback") { Text("Off by default. If it can’t attach within 12 seconds, you return to the launcher.") }
                     }.navigationTitle("HostJIT")
                 }
             }
@@ -87,14 +85,14 @@ struct StrataGuestDetail: View {
             }
             Section("Experimental execution") {
                 Toggle("HostJIT-InProcess", isOn: hostEnabled)
-                Text("Applies to games with Launch with JIT turned on, using the built-in provider. Prepare device first with LocalDevVPN connected. Host startup has a 12-second attachment deadline. Disable this to return to guest-extension JIT. Multitask always uses the existing extension path.").font(.caption).foregroundStyle(.secondary)
+                Text("Needs Launch with JIT. Prepare the device in JIT setup first.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Data containers") {
                 ForEach(app.uiContainers, id: \.self) { container in
                     NavigationLink(container.name) { StrataContainerManager(app: app, container: container) }
                 }
                 if app.uiContainers.isEmpty { Text("Launch this app once to create its data container.").foregroundStyle(.secondary) }
-                Text("Backups contain this guest's selected data container. App-group data and Keychain are separate and are not included.").font(.caption).foregroundStyle(.secondary)
+                Text("Without app-group data and Keychain").font(.caption).foregroundStyle(.secondary)
             }
         }.navigationTitle(app.displayName).navigationBarTitleDisplayMode(.inline)
     }
@@ -123,12 +121,12 @@ struct StrataContainerManager: View {
             Section("Files") {
                 NavigationLink("Browse guest data") { StrataGuestFiles(root: root, directory: root, containerName: container.folderName) }
                     .disabled(busy || inUse)
-                Text("Close the guest before browsing, importing or restoring data.").font(.caption).foregroundStyle(.secondary)
+                Text("Close the game first").font(.caption).foregroundStyle(.secondary)
             }
             Section("Portable backups") {
                 Button("Create backup") { createBackup() }.disabled(busy || inUse)
                 Button("Import backup to restore…") { importing = true }.disabled(busy || inUse)
-                Text("Backups are stored in Files → Omni → Strata3 → Backups. Restoring keeps the previous container as a hidden .strata-rollback folder beside it for recovery.").font(.caption).foregroundStyle(.secondary)
+                Text("Saved in Files › Omni › Strata3 › Backups").font(.caption).foregroundStyle(.secondary)
                 ForEach(backups, id: \.self) { url in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(url.lastPathComponent).font(.caption)
@@ -272,7 +270,7 @@ struct StrataDiagnosticsView: View {
     var body: some View {
         Form {
             Section {
-                Text("Exports current host memory, the latest saved guest memory/Metal sample and guest identifiers. Pairing files, signing identities, Apple credentials, arbitrary guest files and raw JIT logs are excluded.").font(.footnote)
+                Text("No passwords, certificates or game files.").font(.footnote)
                 Button("Create diagnostic report") { create() }
                 if let report { ShareLink("Export diagnostic report", item: report) }
                 if !message.isEmpty { Text(message).font(.caption) }

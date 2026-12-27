@@ -7,8 +7,7 @@ struct StrataFrameGenSettings: View {
     var body: some View {
         Form {
             Section {
-                Text("Experimental 2× optical-flow frame generation for compatible Metal surfaces. Other rendering paths continue normally. Restart a guest after changing its settings.")
-                Text("Displayed mode requests a doubled cadence within the screen limit. Uncapped benchmark computes extra frames offscreen and counts completed GPU work; it does not disable iOS display synchronization or make a 120 Hz screen show 240 distinct frames.").font(.footnote).foregroundStyle(.secondary)
+                Text("Experimental. Restart the game after a change.")
             }
             if let selected { StrataFrameGenAppOptions(app: selected) }
             else {
@@ -24,8 +23,7 @@ struct StrataFrameGenSettings: View {
                     Text("Native GPU: \(number("nativeGPUFPS")) FPS\nGenerated GPU: \(number("generatedGPUFPS")) FPS\nComputed total: \(number("computedFPS")) FPS\nPresented: \(number("presentedFPS")) FPS")
                         .font(.system(.footnote, design: .monospaced))
                     if let stamp = sample["sampledAt"] as? Double { Text(Date(timeIntervalSince1970: stamp), style: .relative).font(.caption).foregroundStyle(.secondary) }
-                    Text("Latest sample across guests; presented counts use Metal presentation callbacks. This is not a panel scanout measurement.").font(.caption).foregroundStyle(.secondary)
-                } else { Text("Launch an enabled guest to collect measurements. Non-Metal or unsupported presentation paths do not generate frames.").foregroundStyle(.secondary) }
+                } else { Text("Start a game with this on to measure.").foregroundStyle(.secondary) }
             }
             Section { Link("MetalFG — upstream project", destination: URL(string: "https://github.com/dnullptr/MetalFG")!) }
         }
@@ -56,7 +54,7 @@ private struct StrataFrameGenAppOptions: View {
                 Text("30 fps source").tag("30"); Text("40 fps source").tag("40"); Text("45 fps source").tag("45"); Text("60 fps source").tag("60")
                 Text("120 → 240 computed (benchmark)").tag("120")
             }
-            Text("3× and 4× add two or three generated frames per real frame and are capped by the display: on 120 Hz, 30 fps → 4× (120), 40 fps → 3× (120), 60 fps → 2× (120). More generated frames add latency and artifacts. Cadence requests apply to CADisplayLink-based loops and may be ignored by a game's own renderer. Actual rates depend on GPU headroom, thermal conditions and the display. Offscreen benchmark frames are not displayed.").font(.caption).foregroundStyle(.secondary)
+            Text("More generated frames add delay and artifacts.").font(.caption).foregroundStyle(.secondary)
         }
     }
     private func set(_ field: String, _ value: String) {

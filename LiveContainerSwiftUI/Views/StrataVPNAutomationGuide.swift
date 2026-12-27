@@ -8,11 +8,11 @@ struct StrataVPNAutomationGuide: View {
         NavigationView {
             Form {
                 Section("One-time setup") {
-                    Text("Install LocalDevVPN and connect it once to add its VPN configuration. Keep its working addresses unchanged.")
-                    Text("Add your Set VPN shortcut, optionally create the automation below. It uses the native Set VPN action and the existing Refresh All Apps action. Review the selected VPN and app before first use.")
+                    Text("Install LocalDevVPN and connect it once.")
+                    Text("Add the Set VPN shortcut. The daily automation is optional.")
                     if #available(iOS 16, *), let url = premadeURL {
                         ShareLink(item: url) { Label("Add premade Shortcut", systemImage: "plus.app") }
-                        Text("Choose Shortcuts from the share sheet, then Add Shortcut. A daily Personal Automation is optional. If an action is unavailable, use the manual recipe below.").font(.caption).foregroundStyle(.secondary)
+                        Text("Share › Shortcuts › Add Shortcut").font(.caption).foregroundStyle(.secondary)
                     }
                     Link("Open Shortcuts", destination: URL(string: "shortcuts://")!)
                 }
@@ -24,13 +24,13 @@ struct StrataVPNAutomationGuide: View {
                     step(5, "Disconnect LocalDevVPN", "If refresh errors or iOS interrupts the shortcut, this action may not run. Disconnect manually afterward if necessary.")
                 }
                 Section("Optional daily automation") {
-                    Text("Create a daily Time of Day Personal Automation. Add Is Omni Refresh Due? → If Yes → Run Shortcut: Set VPN → End If. Choose Run Immediately where available. This outer check applies your selected 1–5 day interval; Set VPN itself stays simple.")
+                    Text("Daily automation: Is Omni Refresh Due? › If Yes › Run Shortcut: Set VPN › End If. Choose Run Immediately.")
                     Link("Apple's automation instructions", destination: URL(string: "https://support.apple.com/guide/shortcuts/apdfbdbd7123/ios")!)
                     Link("Run Set VPN", destination: URL(string: "shortcuts://run-shortcut?name=Set%20VPN")!)
                 }
                 Section("Before enabling") {
-                    Text("The simple shortcut disconnects LocalDevVPN at the end without checking for other users. If a JIT session or another app still needs the VPN, omit Disconnect or wait until that session finishes.")
-                    Text("If iOS interrupts Shortcuts, requires unlocking, or replaces Omni during its own refresh, cleanup may not run and the VPN can remain connected. Check the result and expiry date. An app-open automation alone does not schedule refreshes.")
+                    Text("It disconnects the VPN at the end. Leave that out if you use JIT.")
+                    Text("If iOS interrupts it, check the VPN and the expiry date.")
                     Toggle("I added and checked the Set VPN Shortcut", isOn: $tested).accessibilityIdentifier("vpn.setup.confirmed")
                     Button("Finish setup") { confirm() }.disabled(!tested).accessibilityIdentifier("vpn.setup.enable")
                 }

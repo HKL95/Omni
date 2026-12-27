@@ -152,16 +152,16 @@ struct StrataGameDesign: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    heading("Pictures", "One icon for every interface, and a background for each way of holding the screen.")
+                    heading("Pictures")
                     slotCard(.icon)
                     HStack(spacing: 12) { slotCard(.background); slotCard(.tall) }
                     StrataLinkBar(app: app, slot: nil, artwork: artwork)
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    heading("Style", "Give this game its own mood.")
+                    heading("Style")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                         StrataDesignLink(title: "Background effect", detail: effectDetail, symbol: "drop.fill", tint: .cyan) { StrataLookEditor(app: app, artwork: artwork) }
-                        StrataDesignLink(title: "Preview sound", detail: sounds.url(key) == nil ? "None" : "Added", symbol: "music.note", tint: .pink) { StrataPreviewSoundView(app: app) }
+                        StrataDesignLink(title: "Music", detail: sounds.detail(key), symbol: "music.note", tint: .pink) { StrataGameMusicView(app: app) }
                         StrataDesignLink(title: "Name", detail: customization.name(app), symbol: "character.cursor.ibeam", tint: .orange) { StrataNameView(app: app) }
                         StrataDesignLink(title: "Discord & forums", detail: links == 0 ? "None" : links == 1 ? "1 link" : "\(links) links", symbol: "bubble.left.and.bubble.right.fill", tint: .indigo) { StrataCommunityView(app: app) }
                     }
@@ -176,12 +176,7 @@ struct StrataGameDesign: View {
         guard let own = looks.own(key) else { return "Same as other games" }
         return own.style.title
     }
-    private func heading(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.title3.weight(.semibold))
-            Text(detail).font(.footnote).foregroundStyle(.secondary)
-        }
-    }
+    private func heading(_ title: String) -> some View { Text(title).font(.title3.weight(.semibold)) }
     private func slotCard(_ slot: StrataArtSlot) -> some View {
         StrataDesignPageButton { StrataArtSlotView(app: app, slot: slot, artwork: artwork) } label: {
             VStack(alignment: .leading, spacing: 8) {
@@ -206,7 +201,6 @@ struct StrataGameDesign: View {
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.red).frame(maxWidth: .infinity, minHeight: 46)
                     .background(Color.red.opacity(confirmingReset ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
             }.buttonStyle(.strataPlain).disabled(!StrataArtSlot.allCases.contains { $0.isSet(app, artwork) })
-            Text("Goes back to the original icon and automatic backgrounds. The effect, sound and name stay.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -405,7 +399,7 @@ struct StrataCategoryPicker: View {
             Section {
                 row("None", value: nil)
                 ForEach(library.categories, id: \.self) { value in row(value, value: value) }
-            } footer: { Text("Categories are the same in every interface.") }
+            }
             Section("New category") {
                 TextField("Name", text: $name).submitLabel(.done).onSubmit(add)
                 Button("Add and use", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

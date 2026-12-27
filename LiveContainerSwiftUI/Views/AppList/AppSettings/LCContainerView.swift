@@ -91,7 +91,7 @@ struct LCContainerView : View {
                         }
                     }
                 } footer: {
-                    Text("lc.container.defaultContainerDesc".loc)
+                    StrataHint("lc.container.defaultContainerDesc".loc)
                 }
                 
                 Section {

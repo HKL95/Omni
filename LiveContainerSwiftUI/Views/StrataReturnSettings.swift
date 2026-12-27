@@ -26,18 +26,18 @@ struct StrataReturnSettings: View {
         Form {
             Section {
                 StrataPicker("Fingers", selection: $touch, options: StrataReturn.touches, name: StrataReturn.touchTitle)
-            } header: { Text("Touch") } footer: { Text("Works anywhere in a game. A change applies the next time a game opens.") }
+            } header: { Text("Touch") }
             Section {
-                Toggle("Home button", isOn: $home)
+                StrataNotedToggle(title: "Home button", note: "If iOS doesn’t use it itself", isOn: $home)
                 StrataPicker("Hold for a second", selection: $combo, options: StrataReturn.combos, name: StrataReturn.comboTitle)
                 Button("iPhone’s Home button setting") { unavailable = !LCUtils.strataOpenHomeButtonSettings() }
-            } header: { Text("Controller") } footer: { Text("iOS can keep the Home button for itself. If it still opens something else, change it in iPhone Settings › General › Game Controller, or hold the buttons above instead.") }
+            } header: { Text("Controller") }
             Section {
-                Toggle("Keep games open", isOn: $keepsGames)
+                StrataNotedToggle(title: "Keep games open", note: "Continue where you left off", isOn: $keepsGames)
                 Toggle("Ask before closing a game", isOn: $confirm)
-            } footer: { Text("Kept open, a game waits behind Omni and continues where you left it. Close it from its menu with Close Game. Games that can’t be kept open, such as HostJIT or Classic Mode, close when you return, so unsaved progress is lost.") }
+            }
         }
         .navigationTitle("Return to Omni").navigationBarTitleDisplayMode(.inline)
-        .alert("Couldn’t open that setting", isPresented: $unavailable) { Button("OK") {} } message: { Text("It needs iOS 27 and a connected controller. You can also open iPhone Settings › General › Game Controller.") }
+        .alert("Couldn’t open that setting", isPresented: $unavailable) { Button("OK") {} } message: { Text("Needs iOS 27 and a connected controller.") }
     }
 }

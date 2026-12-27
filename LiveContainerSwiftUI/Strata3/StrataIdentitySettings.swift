@@ -17,7 +17,6 @@ struct StrataIdentitySettings: View {
     var body: some View {
         Form {
             Section("LocalSigner · Signing identity") {
-                Text("One local signing identity for Omni's existing signer and future engine adapters. Certificates do not extend provisioning expiration or grant new permissions.").font(.footnote)
                 if !fingerprint.isEmpty {
                     LabeledContent("Storage", value: secured ? "Shared device-only Keychain" : "Legacy preferences")
                     LabeledContent("Team", value: metadata["teamID"] as? String ?? "Unknown")
@@ -25,16 +24,16 @@ struct StrataIdentitySettings: View {
                         LabeledContent("Certificate expiry", value: expiry.formatted(date: .abbreviated, time: .omitted))
                         if expiry < Date() { Label("Expired — import a current identity", systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                     }
-                    if metadata["expires"] == nil { Text("Certificate expiry could not be read by the native parser. Verify validity in SideStore before use.").font(.caption).foregroundStyle(.secondary) }
+                    if metadata["expires"] == nil { Text("Expiry unknown. Check it in SideStore.").font(.caption).foregroundStyle(.secondary) }
                     Text("Identity fingerprint\n\(fingerprint)").font(.caption.monospaced()).textSelection(.enabled)
                     if !secured { Button("Move existing identity to Keychain") { adoptExisting() } }
                     Button("Remove signing identity", role: .destructive) { removing = true }
                 } else { Text("No signing identity imported.").foregroundStyle(.secondary) }
                 Button("Import .p12 identity") { selecting = true }
-                Text("Use the identity that signed the executing app. Passwords are kept exactly as entered, including empty passwords and spaces. The vault is not included in guest backups.").font(.caption).foregroundStyle(.secondary)
+                Text("Use the one that signed Omni.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Provisioning") {
-                Text("Apple account permissions and profile renewal remain in bundled SideStore. Local signing can reuse a valid identity; it cannot renew an expired profile offline.").font(.footnote)
+                Text("Renewal stays in SideStore.").font(.footnote)
             }
             if !status.isEmpty { Section { Text(status).accessibilityIdentifier("identity.status") } }
         }

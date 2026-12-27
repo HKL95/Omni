@@ -20,6 +20,7 @@ check() { # up to four at a time
 
 check quick-settings   swiftc $V/StrataQuickLayout.swift Tests/quick-settings-tests/main.swift
 check home-widgets     swiftc $V/LiveBoardHomeLayout.swift Tests/home-widget-tests/main.swift
+check launcher         swiftc $V/StrataLauncherSort.swift $V/StrataTrackScore.swift Tests/launcher-tests/main.swift
 check folder-merge     swiftc $V/LiveBoardHomeLayout.swift Tests/folder-merge-tests/main.swift
 check layout           swiftc $V/LiveBoardConsoleLayout.swift Tests/layout-tests/main.swift
 check tools-layout     swiftc $V/StrataToolsLayout.swift Tests/tools-layout-tests/main.swift
