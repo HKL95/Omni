@@ -91,6 +91,12 @@ Settings › **Return to Omni** has every choice.
 | L1 / R1 | Previous or next category |
 | Menu | Layout menu |
 
+## Launch links
+
+`omni://launch?bundleId=com.example.game` opens a game, for example from a Shortcut on the iPhone's Home Screen. Add `&jit=true` to start it with JIT. To copy a game's link, hold it in **Manage Apps** and choose Add to Home Screen › **Copy omni:// Link**.
+
+If **Keep games open** is off and a game is running, return to Omni before using a link.
+
 ## Game Saves
 
 Settings › **Game Saves** keeps saves in a folder you choose, usually in iCloud Drive. Pick **LiveContainer Sync** to continue with the backups of the Scriptable save manager.
@@ -135,7 +141,7 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 
 ## Memory and frame generation
 
-- **Memory & Signing** asks Apple to allow more memory for Omni. Refresh or reinstall afterwards. iOS decides how much a game really gets.
+- **Memory & Signing** asks Apple to allow more memory for Omni. Reinstall afterwards; a refresh may not be enough. Omni tells you once if the permission is missing. iOS decides how much a game really gets.
 - **Frame Generation** is experimental and only for compatible Metal games.
 
 ## Refresh

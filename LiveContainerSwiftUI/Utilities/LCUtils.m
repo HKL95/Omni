@@ -535,7 +535,8 @@
     infoDict[@"CFBundleDisplayName"] = newBundleName;
     infoDict[@"CFBundleName"] = newBundleName;
     infoDict[@"CFBundleIdentifier"] = [NSString stringWithFormat:@"com.kdt.%@", newBundleName];
-    infoDict[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"][0] = [newBundleName lowercaseString];
+    // omni:// stays with the first installation.
+    infoDict[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"] = [NSMutableArray arrayWithObject:[newBundleName lowercaseString]];
     while([infoDict[@"CFBundleURLTypes"] count] > 1) {
         [infoDict[@"CFBundleURLTypes"] removeLastObject];
     }

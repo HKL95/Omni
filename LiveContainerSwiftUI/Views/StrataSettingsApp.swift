@@ -32,6 +32,8 @@ extension Notification.Name {
 /// One place for every Strata setting: quick tiles (the same ones as the iOS Home tools page), search,
 /// and grouped sections that open the existing settings screens.
 struct StrataSettingsApp: View {
+    /// Opens on this page, if set.
+    @Binding var start: String?
     let openCustomize: () -> Void
     let close: () -> Void
     @EnvironmentObject private var sharedModel: SharedModel
@@ -105,6 +107,7 @@ struct StrataSettingsApp: View {
     }
 
     @State private var path: [String] = []
+    @State private var started = false
 
     var body: some View {
         if #available(iOS 16.0, *) {
@@ -113,6 +116,7 @@ struct StrataSettingsApp: View {
             NavigationStack(path: $path) {
                 content.navigationDestination(for: String.self) { id in destination(id) }
             }
+            .onAppear { if let start, path.isEmpty, !started { path = [start] }; started = true }
         } else {
             NavigationView { content }.navigationViewStyle(.stack)
         }
@@ -194,6 +198,7 @@ struct StrataSettingsApp: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { close() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { StrataControlsLibrary.select(key) }
     }
+    private func note(_ id: String) -> String? { id == "memory" && !StrataMemoryNotice.allowed ? "Extra memory is off" : nil }
     private func openManagement() {
         close()
         NotificationCenter.default.post(name: .strataOpenAppManagement, object: nil)
@@ -203,7 +208,7 @@ struct StrataSettingsApp: View {
             if id == "customize" {
                 actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.customize") { openCustomize() }
             } else if #available(iOS 16.0, *) {
-                actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.row." + id, chevron: true) { open(id) }
+                actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.row." + id, chevron: true, note: note(id)) { open(id) }
             } else {
                 NavigationLink { entry.destination().navigationTitle(entry.title) } label: { row(entry.title, symbol: entry.symbol, tint: entry.tint) }
                     .accessibilityIdentifier("settings.row." + id)
@@ -211,10 +216,10 @@ struct StrataSettingsApp: View {
         }
     }
     /// A full-width row that looks like a settings cell (no blue link text).
-    private func actionRow(_ title: String, symbol: String, tint: Color, id: String, chevron: Bool = true, action: @escaping () -> Void) -> some View {
+    private func actionRow(_ title: String, symbol: String, tint: Color, id: String, chevron: Bool = true, note: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                row(title, symbol: symbol, tint: tint)
+                row(title, symbol: symbol, tint: tint, note: note)
                 Spacer(minLength: 8)
                 if chevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
             }.contentShape(Rectangle())

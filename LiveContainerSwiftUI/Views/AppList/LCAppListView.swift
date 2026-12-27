@@ -619,6 +619,16 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         
     }
     /// Reopens the guest iOS terminated while it was in the background (one shot, max 6 hours old).
+    /// Opens a game from an omni:// link exactly as if it was tapped in Omni.
+    @MainActor private func open(_ link: StrataLaunchLink) async {
+        // The link can arrive before the games are loaded.
+        for _ in 0..<50 where sharedModel.registryLoading { try? await Task.sleep(nanoseconds: 200_000_000) }
+        func match(_ app: LCAppModel) -> Bool { app.bundleIdentifier == link.bundle || app.appInfo.relativeBundlePath == link.bundle }
+        if let app = sharedModel.apps.first(where: match) { await launchFromLiveBoard(app, forceJIT: link.jit); return }
+        // Hidden games ask for Face ID first, or stay unknown with strict hiding.
+        let hidden = sharedModel.hiddenApps.first(where: match)?.appInfo.relativeBundlePath
+        await launchAppWithBundleId(bundleId: hidden ?? link.bundle, container: nil, forceJIT: link.jit ? true : nil)
+    }
     /// Uses the normal launch path so JIT, Game Mode and signing checks still apply.
     @MainActor private func consumeResumeLaunch() {
         guard !sharedModel.registryLoading, let value = UserDefaults.standard.dictionary(forKey: "StrataResumeGuest") else { return }
@@ -1437,7 +1447,9 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             return
         }
         
-        if url.host == "open-web-page" || url.host == "open-url" {
+        if let link = StrataLaunchLink(url) {
+            Task { await open(link) }
+        } else if url.host == "open-web-page" || url.host == "open-url" {
             if let urlComponent = URLComponents(url: url, resolvingAgainstBaseURL: false), let queryItem = urlComponent.queryItems?.first {
                 if queryItem.value?.isEmpty ?? true {
                     return

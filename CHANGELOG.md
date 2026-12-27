@@ -4,6 +4,8 @@
 
 - Playtime: hours played per game, counted automatically, with a weekly chart, a widget and a "Most played" order.
 - Game Saves: back up, sync and restore saves through iCloud Drive, automatically after playing. It reads and continues the backups of the Scriptable save manager.
+- Omni tells you once when it was installed without extra memory, and opens the page that fixes it.
+- `omni://launch?bundleId=…` links open a game directly.
 - Play Together: find another iPhone with Omni nearby, choose a game you both have and open it on both.
 
 ## 1.0 (r01)

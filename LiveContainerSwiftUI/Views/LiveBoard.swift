@@ -33,11 +33,22 @@ struct LiveBoardRootView: View {
     @State private var settingsPresented = false
     @State private var customizeNext = false
     @State private var destinationPresented = false
+    @State private var settingsStart: String?
+    @State private var memoryNotice = false
 
     var body: some View {
         LCAppListView(openInterface: { interfacePresented = true })
         .onAppear { if mode == "dashboard" || mode == "spotlight" { mode = "cinematic" }; StrataMemoryOverlay.shared.apply(); StrataPlaytime.shared.reload() }
         .task { while sharedModel.registryLoading { try? await Task.sleep(nanoseconds: 300_000_000) }; StrataSaves.shared.start() }
+        .task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !settingsPresented, !interfacePresented, !destinationPresented, UIApplication.shared.applicationState == .active, StrataMemoryNotice.due() else { return }
+            memoryNotice = true
+        }
+        .alert("Extra memory is off", isPresented: $memoryNotice) {
+            Button("Fix") { settingsStart = "memory"; NotificationCenter.default.post(name: .strataOpenSettings, object: nil) }
+            Button("Not now", role: .cancel) {}
+        } message: { Text("Large games may close by themselves. You can turn it on later in Settings › Memory & Signing.") }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $interfacePresented, onDismiss: { NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil) }) {
             StrataInterfaceChooser(apps: Array(sharedModel.apps.prefix(12)), close: { interfacePresented = false })
@@ -63,13 +74,14 @@ struct LiveBoardRootView: View {
             interfacePresented = true
         }
         .fullScreenCover(isPresented: $settingsPresented, onDismiss: {
+            settingsStart = nil
             NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil)
             guard customizeNext else { return }
             customizeNext = false
             // The interface underneath needs a moment to be on screen again.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NotificationCenter.default.post(name: .strataOpenCustomize, object: nil) }
         }) {
-            StrataSettingsApp(openCustomize: { customizeNext = true; settingsPresented = false }, close: { settingsPresented = false })
+            StrataSettingsApp(start: $settingsStart, openCustomize: { customizeNext = true; settingsPresented = false }, close: { settingsPresented = false })
                 .environmentObject(sharedModel)
                 .strataControllerPanel(dismiss: { settingsPresented = false })
         }

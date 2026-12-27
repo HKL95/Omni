@@ -27,4 +27,8 @@ let files: [(path: String, bytes: Int64)] = [
 let best = StrataTrackScore.best(files, limit: 3)
 precondition(best.first == "b/Music/MainTheme.m4a" && best.count == 3)
 precondition(!best.contains("b/theme.png") && !best.contains("b/tiny_theme.caf"))
+let link = StrataLaunchLink(URL(string: "omni://launch?bundleId=com.example.game&jit=true")!)
+precondition(link == StrataLaunchLink(bundle: "com.example.game", jit: true) && StrataLaunchLink(URL(string: link!.text)!) == link)
+precondition(StrataLaunchLink(URL(string: StrataLaunchLink(bundle: "My Game.app").text)!)?.bundle == "My Game.app")
+for bad in ["omni://launch", "omni://launch?bundleId=", "omni://install?bundleId=a", "livecontainer://launch?bundleId=a"] { precondition(StrataLaunchLink(URL(string: bad)!) == nil) }
 print("PASS: sorting and theme choice.")

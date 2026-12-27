@@ -112,6 +112,8 @@ struct LCTabView: View {
             }
             
             switch host {
+            case "launch" where url.scheme?.lowercased() == "omni":
+                sharedModel.selectedTab = .apps
             case "livecontainer-launch", "install", "open-web-page", "open-url":
                 sharedModel.selectedTab = .apps
             case "certificate":

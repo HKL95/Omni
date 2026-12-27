@@ -160,6 +160,10 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
                 UIAction(title: "lc.appBanner.copyLaunchUrl".loc, image: UIImage(systemName: "link")) { [weak self] _ in
                     self?.copyLaunchUrl()
                 },
+                UIAction(title: "Copy omni:// Link", image: UIImage(systemName: "link")) { [weak self] _ in
+                    guard let bundle = self?.configuration.model.bundleIdentifier else { return }
+                    UIPasteboard.general.string = StrataLaunchLink(bundle: bundle).text
+                },
                 UIAction(title: "lc.appBanner.saveAppIcon".loc, image: UIImage(systemName: "square.and.arrow.down")) { [weak self] _ in
                     Task { [weak self] in
                         await self?.saveIcon()
