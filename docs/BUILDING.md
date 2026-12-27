@@ -25,8 +25,8 @@ The IPAs are unsigned. SideStore signs them when you install.
 You need Xcode 26 or later.
 
 ```sh
-git clone --recurse-submodules --branch strata-mods https://github.com/HKL95/Strata.git
-cd Strata
+git clone --recurse-submodules --branch strata-mods https://github.com/HKL95/Omni.git
+cd Omni
 python3 Scripts/fetch-bundled-dependencies.py
 xcodebuild archive -archivePath archive -project LiveContainer.xcodeproj -scheme LiveContainer \
   -sdk iphoneos -arch arm64 -configuration Release

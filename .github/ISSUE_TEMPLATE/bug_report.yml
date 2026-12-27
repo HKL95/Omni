@@ -5,7 +5,7 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Please check the [user guide](https://github.com/HKL95/Strata/blob/HEAD/docs/USER-GUIDE.md) first. Never share your pairing file, certificate or Apple ID.
+      value: Please check the [user guide](https://github.com/HKL95/Omni/blob/HEAD/docs/USER-GUIDE.md) first. Never share your pairing file, certificate or Apple ID.
   - type: textarea
     id: description
     attributes:

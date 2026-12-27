@@ -2,7 +2,7 @@ import SwiftUI
 
 struct StrataAboutView: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var homeName = ""
-    private let repository = URL(string: "https://github.com/HKL95/Strata")!
+    private let repository = URL(string: "https://github.com/HKL95/Omni")!
     var body: some View {
         List {
             Section {

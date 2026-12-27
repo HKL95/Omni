@@ -25,7 +25,14 @@ enum StrataTrackScore {
     }
     /// The best candidates, best first.
     static func best(_ files: [(path: String, bytes: Int64)], limit: Int) -> [String] {
-        files.compactMap { file in score(path: file.path, bytes: file.bytes).map { (file.path, $0) } }.filter { $0.1 > 0 }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.prefix(limit).map { $0.0 }
+        var rows: [(path: String, points: Double)] = []
+        for file in files {
+            if let points = score(path: file.path, bytes: file.bytes), points > 0 { rows.append((path: file.path, points: points)) }
+        }
+        rows.sort { (a: (path: String, points: Double), b: (path: String, points: Double)) -> Bool in
+            if a.points != b.points { return a.points > b.points }
+            return a.path < b.path
+        }
+        return rows.prefix(limit).map { $0.path }
     }
 }
