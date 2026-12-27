@@ -1,7 +1,8 @@
 import Foundation
 import GameController
-/// Stands in for the app's setting, so this check needs only the controller code.
+/// Stand-ins for the rest of the app, so this check needs only the controller code.
 enum StrataReturn { static let homeButton = true }
+enum StrataControllerScope { static func allows(_ input: LiveBoardControllerInput) -> Bool { true } }
 @main struct Check {
     @MainActor static func main() async {
         let pad = GCController.withExtendedGamepad()

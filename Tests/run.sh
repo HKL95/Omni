@@ -1,16 +1,21 @@
 #!/bin/sh
 # Builds and runs every check on a Mac with Xcode. Usage: sh Tests/run.sh
 cd "$(dirname "$0")/.." || exit 1
-out=$(mktemp -d); failed=0
+out=$(mktemp -d); running=0
 trap 'rm -rf "$out"' EXIT
 V=LiveContainerSwiftUI/Views
 
-check() { # name, then the command that builds it to "$out/name"
+run() { # name, then the command that builds it to "$out/name"
   name=$1; shift
   if "$@" -o "$out/$name" >"$out/$name.log" 2>&1 && "$out/$name" >>"$out/$name.log" 2>&1
   then echo "PASS  $name"
-  else echo "FAIL  $name"; tail -20 "$out/$name.log"; failed=1
+  else touch "$out/failed"; printf 'FAIL  %s\n%s\n' "$name" "$(tail -20 "$out/$name.log")"
   fi
+}
+check() { # up to four at a time
+  run "$@" &
+  running=$((running + 1))
+  if [ $running -eq 4 ]; then wait; running=0; fi
 }
 
 check quick-settings   swiftc $V/StrataQuickLayout.swift Tests/quick-settings-tests/main.swift
@@ -32,5 +37,6 @@ check jit-handoff      swiftc $V/StrataJITHandoff.swift Tests/jit-handoff-tests/
 check jit-policy       swiftc $V/StrataJITScriptPolicy.swift Tests/jit-script-policy-tests/main.swift
 check jit-script       swiftc -framework JavaScriptCore ShareExtension/StrataJITScriptSafety.swift Tests/jit-script-tests/main.swift
 check guest-gate       clang -fobjc-arc -fblocks -framework Foundation -I LiveProcess -I MultitaskSupport LiveProcess/StrataJITGuestGate.m Tests/guest-gate-tests/main.m
-check process-memory   clang -fobjc-arc -framework Foundation LiveContainer/StrataProcessMemory.m Tests/process-memory-tests/main.m
-exit $failed
+check process-memory   clang -fobjc-arc -framework Foundation -include Tests/process-memory-tests/mac-shim.h LiveContainer/StrataProcessMemory.m Tests/process-memory-tests/main.m
+wait
+[ ! -e "$out/failed" ]
