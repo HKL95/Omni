@@ -2,9 +2,9 @@
 
 ## With GitHub
 
-Every push to the `strata-mods` branch that changes the app builds it, which takes about 30 minutes. A newer push cancels an older build. Changes to documentation alone don't start one.
+Every push to the `main` branch that changes the app builds it, which takes about 30 minutes. A newer push cancels an older build. Changes to documentation alone don't start one.
 
-To build without a change, open [the Build Omni workflow](../../../actions/workflows/build.yml), choose **Run workflow** and pick `strata-mods`.
+To build without a change, open [the Build Omni workflow](../../../actions/workflows/build.yml), choose **Run workflow** and pick `main`.
 
 A finished build has three downloads:
 
@@ -25,7 +25,7 @@ The IPAs are unsigned. SideStore signs them when you install.
 You need Xcode 26 or later.
 
 ```sh
-git clone --recurse-submodules --branch strata-mods https://github.com/HKL95/Omni.git
+git clone --recurse-submodules https://github.com/HKL95/Omni.git
 cd Omni
 python3 Scripts/fetch-bundled-dependencies.py
 xcodebuild archive -archivePath archive -project LiveContainer.xcodeproj -scheme LiveContainer \

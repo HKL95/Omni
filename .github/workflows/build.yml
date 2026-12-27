@@ -2,7 +2,7 @@ name: Build Omni
 
 on:
   push:
-    branches: [strata-mods]
+    branches: [main]
     # A change to documentation alone doesn't need a new app.
     paths-ignore: ['**.md', 'docs/**', 'screenshots/**', 'Tests/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/checks.yml', 'RELEASE.json']
   workflow_dispatch:
@@ -89,7 +89,7 @@ jobs:
   release:
     name: Publish release
     needs: build
-    if: github.ref == 'refs/heads/strata-mods'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

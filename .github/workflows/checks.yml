@@ -2,7 +2,7 @@ name: Checks
 
 on:
   push:
-    branches: [strata-mods]
+    branches: [main]
     paths: ['Tests/**', 'LiveContainerSwiftUI/Views/**', 'SideStoreSupport/**', 'LiveContainer/**', 'LiveProcess/**', 'ShareExtension/**', '.github/workflows/checks.yml']
   workflow_dispatch:
 
