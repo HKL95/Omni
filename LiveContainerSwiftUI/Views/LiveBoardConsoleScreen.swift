@@ -473,6 +473,7 @@ struct LiveBoardConsoleScreen: View {
                     Text(category(app).uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.5)
                         .padding(.horizontal, 8).padding(.vertical, 4).background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
                     if favoriteKeys.contains(liveBoardAppKey(app)) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
+                    StrataPlaytimeLabel(key: liveBoardAppKey(app))
                 }
                 Text(appCustomization.name(app)).font(.system(size: landscape ? 28 : 38, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                     .shadow(color: .black.opacity(0.35), radius: 8)

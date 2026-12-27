@@ -465,7 +465,7 @@ struct LiveBoardHomeScreen: View {
         case .photo, .motion: if widget.photo == nil { widgetPhotoID = widget.id; choosingWidgetPhoto = true }
         case .note: if widget.option == nil { configuringWidget = widget }
         case .status: refreshSetup = true
-        case .clock, .calendar, .battery, .recent, .favorites, .today, .hub: break
+        case .clock, .calendar, .battery, .recent, .favorites, .today, .hub, .playtime: break
         }
     }
     private func homeWidget(_ widget: LiveBoardHomeLayout.Widget, cellWidth: CGFloat, pitch: CGFloat) -> some View {

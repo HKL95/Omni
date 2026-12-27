@@ -12,7 +12,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
             case photo, motion, clock, calendar, battery
             case interface, game, recent, favorites, tool, search
             case name, note, refresh, storage, memory
-            case status, today, hub
+            case status, today, hub, playtime
             /// Layouts to choose from, the first being the usual one.
             var designs: [String] {
                 switch self {
@@ -30,6 +30,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
                 case .status: return ["Rings", "Bars", "Numbers"]
                 case .today: return ["Clock", "Calendar"]
                 case .hub: return ["Poster", "Icons"]
+                case .playtime: return ["Games", "Week"]
                 }
             }
         }

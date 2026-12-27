@@ -10,7 +10,7 @@ struct StrataWidgetGallery: View {
     private struct Group: Identifiable { let id: String; let kinds: [Widget.Kind] }
     private let groups = [
         Group(id: "Combined", kinds: [.status, .today, .hub]),
-        Group(id: "Games", kinds: [.recent, .favorites, .game, .search]),
+        Group(id: "Games", kinds: [.recent, .favorites, .game, .playtime, .search]),
         Group(id: "Pictures & Style", kinds: [.photo, .motion, .name, .note]),
         Group(id: "Omni", kinds: [.interface, .tool, .refresh, .memory, .storage]),
         Group(id: "iPhone", kinds: [.clock, .calendar, .battery])

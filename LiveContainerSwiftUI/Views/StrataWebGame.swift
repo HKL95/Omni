@@ -8,13 +8,14 @@ import WebKit
 
     static func isWebAddress(_ url: URL) -> Bool { ["http", "https"].contains(url.scheme?.lowercased() ?? "") }
 
-    static func open(_ url: URL) throws {
+    static func open(_ url: URL, key: String? = nil) throws {
         StrataExternalDisplay.shared.yieldToApp()
         let window = StrataExternalDisplay.appWindow
         var top = window?.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
         guard let top, !isOpen else { throw "Close the current window before opening this game." }
         isOpen = true
+        StrataPlaytime.shared.web = key
         LiveBoardControllerInput.suspended = true
         // Release the gamepad so the game receives it.
         NotificationCenter.default.post(name: LiveBoardControllerInput.pauseNotification, object: nil)
@@ -22,6 +23,7 @@ import WebKit
         LiveBoardOrientation.apply(.allButUpsideDown, window: window)
         let game = StrataWebGameController(url: url) {
             isOpen = false
+            StrataPlaytime.shared.web = nil
             LiveBoardControllerInput.suspended = false
             LiveBoardOrientation.apply(previous, window: window)
             NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil)

@@ -91,6 +91,18 @@ Settings › **Return to Omni** has every choice.
 | L1 / R1 | Previous or next category |
 | Menu | Layout menu |
 
+## Playtime
+
+Omni counts how long each game is on screen. See it in Settings › **Playtime**, beside the game's name, in the Playtime widget, or sort games by **Most played**. Swipe a game to reset it. Games opened outside Omni, such as iPhone apps, can't be counted.
+
+## Play Together
+
+Open Settings › **Play Together** on two iPhones, choose a game you both have and tap **Invite**. When the other person joins, it opens on both. Then start local multiplayer inside the game.
+
+- The game needs its own local multiplayer. Omni can't add it.
+- iOS may stop a game inside Omni from finding the other iPhone by itself. If the game can join by address, copy it from this page. The iPhones must then be on the same Wi-Fi or hotspot.
+- Only your chosen name, this iPhone's local address and the names of your visible games are shared, and only while the page is open.
+
 ## Quick Settings
 
 Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can open a page, be a switch, or show live information such as memory, storage or days until refresh.

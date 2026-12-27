@@ -155,12 +155,44 @@ void StrataWatchReturnButtons(BOOL (^active)(void), void (^pressed)(void)) {
 }
 @end
 
+/// Counts how long an app that shares Omni's process is played, in a small file Omni adds up later.
+/// Apps in their own process are counted by Omni itself. Only listens; nothing in the app is changed.
+static void StrataCountPlaytime(NSString *group, NSString *key) {
+    NSURL *root = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
+    if (!root || [key isEqualToString:@"builtin:sidestore"] || !StrataReturnFlag(@"StrataPlaytime")) return;
+    NSURL *folder = [root URLByAppendingPathComponent:@"Library/StrataPlaytime/Sessions"];
+    [NSFileManager.defaultManager createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
+    __block NSString *identifier = nil;
+    __block CFTimeInterval began = 0;
+    __block NSTimeInterval start = 0;
+    void (^save)(BOOL) = ^(BOOL done) {
+        if (!identifier) return;
+        NSDictionary *stretch = @{@"id": identifier, @"key": key, @"start": @(start), @"updated": @(NSDate.date.timeIntervalSince1970),
+                                  @"seconds": @(CACurrentMediaTime() - began), @"done": @(done)};
+        NSData *data = [NSJSONSerialization dataWithJSONObject:stretch options:0 error:nil];
+        [data writeToURL:[folder URLByAppendingPathComponent:[identifier stringByAppendingString:@".json"]] options:NSDataWritingAtomic error:nil];
+        if (done) identifier = nil;
+    };
+    void (^begin)(void) = ^{
+        if (identifier) return;
+        identifier = NSUUID.UUID.UUIDString; began = CACurrentMediaTime(); start = NSDate.date.timeIntervalSince1970;
+    };
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { begin(); }];
+    for (NSString *name in @[UIApplicationWillResignActiveNotification, UIApplicationWillTerminateNotification])
+        [center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { save(YES); }];
+    NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:30 repeats:YES block:^(NSTimer *timer) { save(NO); }];
+    timer.tolerance = 5;
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) begin();
+}
+
 void StrataStartGuestControlsWithIdentity(NSString *group, NSString *appName, BOOL separateProcess, NSString *key) {
     static StrataGuestControls *controls;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (controls) return;
         controls = [StrataGuestControls new];
         controls.group = group;
+        if (!separateProcess && key) StrataCountPlaytime(group, key);
         controls.separateProcess = separateProcess;
         controls.installedWindows = [NSHashTable weakObjectsHashTable];
         [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeVisibleNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {

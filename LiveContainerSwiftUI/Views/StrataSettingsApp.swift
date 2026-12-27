@@ -64,6 +64,8 @@ struct StrataSettingsApp: View {
             Entry(id: "framegen", title: "Frame Generation", symbol: "square.3.layers.3d", tint: .purple, section: "Performance", keywords: "fps frame generation metal 120hz") { AnyView(StrataFrameGenSettings(apps: sharedModel.apps)) },
             Entry(id: "storage", title: "Storage", symbol: "internaldrive", tint: .gray, section: "Performance", keywords: "storage space size cache data") { AnyView(LCStorageManagementView()) },
             Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Interface", keywords: "return home button controller three finger tap gesture leave game close menu combination multitask") { AnyView(StrataReturnSettings()) },
+            Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
+            Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Playing", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
             Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView()) },
@@ -160,7 +162,7 @@ struct StrataSettingsApp: View {
         }
         Section {
             Toggle(isOn: $seamlessSwitching) { row("Keep games open", symbol: "rectangle.stack.fill", tint: .indigo, note: "Continue where you left off") }
-            link("return")
+            link("return"); link("playtime"); link("together")
         } header: { Text("Playing") }
         Section {
             Toggle(isOn: $keepGuestAlive) { row("Keep running app alive", symbol: "moon.zzz.fill", tint: .teal, note: "Uses more battery") }
@@ -185,6 +187,12 @@ struct StrataSettingsApp: View {
     }
     private func open(_ id: String) { path.append(id) }
 
+    private func playTogether(_ app: LCAppModel) {
+        let key = liveBoardAppKey(app)
+        // The answer has to leave first, and this window has to close.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { close() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { StrataControlsLibrary.select(key) }
+    }
     private func openManagement() {
         close()
         NotificationCenter.default.post(name: .strataOpenAppManagement, object: nil)

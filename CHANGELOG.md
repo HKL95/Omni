@@ -1,5 +1,10 @@
 # What's new in Omni
 
+## Next
+
+- Playtime: hours played per game, counted automatically, with a weekly chart, a widget and a "Most played" order.
+- Play Together: find another iPhone with Omni nearby, choose a game you both have and open it on both.
+
 ## 1.0 (r01)
 
 The first release under the name Omni. Changes are compared with Strata 4.0.

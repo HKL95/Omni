@@ -177,6 +177,7 @@ struct StrataGalleryScreen: View {
                 Text(categoryName(app).uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.5)
                     .padding(.horizontal, 8).padding(.vertical, 4).background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
                 if favoriteKeys.contains(liveBoardAppKey(app)) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
+                StrataPlaytimeLabel(key: liveBoardAppKey(app))
             }
             Text(customization.name(app)).font(.system(size: size, weight: .bold)).lineLimit(2).minimumScaleFactor(0.5)
                 .shadow(color: .black.opacity(0.5), radius: 10)

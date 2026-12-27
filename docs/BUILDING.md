@@ -59,7 +59,7 @@ This installs `ldid` with Homebrew, uses `wget`, and downloads SideStore. It lea
 | `Vendor` | Other projects' code |
 | `Tests` | [Automated checks](../Tests/README.md) |
 
-Changes to the code that runs inside games can break them. Keep it as it is in Strata 4.0 unless a feature can't work any other way. At the moment only `LiveContainer/StrataGuestControls`, which returns to Omni, and the app's name in `LiveContainer/Info.plist` differ.
+Changes to the code that runs inside games can break them. Keep it as it is in Strata 4.0 unless a feature can't work any other way. At the moment only `LiveContainer/StrataGuestControls`, which returns to Omni and counts playtime, and the app's name in `LiveContainer/Info.plist` differ.
 
 ## Names that stay
 

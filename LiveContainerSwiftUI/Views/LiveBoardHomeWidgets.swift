@@ -86,6 +86,7 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .status: return "Omni"
         case .today: return "Today"
         case .hub: return "Game Hub"
+        case .playtime: return "Playtime"
         }
     }
     var symbol: String {
@@ -109,6 +110,7 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .status: return "circle.grid.2x2.fill"
         case .today: return "sun.max.fill"
         case .hub: return "gamecontroller.fill"
+        case .playtime: return "clock.fill"
         }
     }
     var detail: String {
@@ -132,6 +134,7 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .status: return "Version, refresh, memory, storage"
         case .today: return "Time, date, battery, refresh"
         case .hub: return "Last game, recent, storage"
+        case .playtime: return "Hours played"
         }
     }
     static let picks: [Self] = [.photo, .motion]
@@ -190,6 +193,7 @@ struct LiveBoardHomeWidgetCard: View {
         case .status: StrataStatusWidget(design: design, size: widget.size)
         case .today: StrataTodayWidget(month: design == "Calendar", size: widget.size)
         case .hub: StrataHubWidget(poster: design == "Poster", size: widget.size, context: context)
+        case .playtime: StrataPlaytimeWidget(week: design == "Week", size: widget.size, context: context)
         }
     }
     @ViewBuilder private var toolCard: some View {

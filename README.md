@@ -11,6 +11,7 @@ Omni was previously called **Strata**. It is a modified version of [huzaifahshah
 - **One design per game:** its icon, backgrounds, covers, music and links are set once in Game Design and used everywhere. Pictures can be GIFs or videos, and you can search for them online.
 - **Your look:** live backgrounds, 3D icon styles, a home name that appears in the background, widgets and folders.
 - **Game music:** a game's own theme plays when you select it. Choose another track, use your own file, or turn it off.
+- **Playtime** for every game, and **Play Together** to open a game on two nearby iPhones.
 - **Controller support** in the interfaces, menus and settings.
 - **External display:** Omni fills a TV or monitor at its own shape. Your games are left as they are.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.

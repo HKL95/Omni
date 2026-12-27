@@ -319,6 +319,7 @@ class AppInfoProvider {
         LCUtils.strataWatchReturnButtonsWhile({ [weak self] in self?.presentedImmersiveApp() != nil }, pressed: { [weak self] in
             if let front = self?.presentedImmersiveApp()?.1 { self?.stepBack(front) }
         })
+        DispatchQueue.main.async { StrataPlaytime.shared.front = { MultitaskDockManager.shared.frontKey() } }
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(userDefaultsDidChange),
@@ -1280,6 +1281,11 @@ struct LoadingIconView: View {
 // MARK: Returning to Omni
 @available(iOS 16.0, *)
 extension MultitaskDockManager {
+    /// The game in front, named as in liveBoardAppKey.
+    func frontKey() -> String? {
+        guard let info = presentedImmersiveApp()?.0.appInfo else { return nil }
+        return (info.isShared ? "shared:" : "local:") + (info.relativeBundlePath ?? info.bundleIdentifier() ?? "")
+    }
     fileprivate func presentedImmersiveApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
         for app in apps { if let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController, vc.immersivePresented { return (app, vc) } }
         return nil

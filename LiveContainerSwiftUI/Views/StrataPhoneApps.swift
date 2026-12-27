@@ -129,7 +129,7 @@ class StrataPhoneAppInfo: LCAppInfo {
         }
         var linked = entry; linked.bundleIdentifier = nil
         guard let url = Self.launchURL(linked) else { throw "Invalid app URL or Shortcut name." }
-        if !entry.shortcut && StrataWebGame.isWebAddress(url) { try StrataWebGame.open(url); return }
+        if !entry.shortcut && StrataWebGame.isWebAddress(url) { try StrataWebGame.open(url, key: "phone:" + entry.id.uuidString); return }
         let opened = await UIApplication.shared.open(url)
         if !opened { throw "iOS could not open this app. Check its URL, or create a Shortcut with Open App and use that Shortcut's name." }
     }
