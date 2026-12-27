@@ -74,82 +74,103 @@ struct StrataQuickSettings: View {
     }
     private var items: [StrataQuickItem] { pages + switches + live }
 
+    private func remove(_ id: String) { change { state in state.tiles.removeAll { $0.id == id } } }
+    private func replace(_ value: StrataQuickTile) {
+        change { state in if let index = state.tiles.firstIndex(where: { $0.id == value.id }) { state.tiles[index] = value } }
+    }
+    private func append(_ item: StrataQuickItem) {
+        let tile = StrataQuickTile(item: item.id, size: item.isWidget ? .square : .medium)
+        change { state in state.tiles.append(tile) }
+    }
     var body: some View {
-        let all = items
-        let map = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let tiles = layout.tiles.filter { map[$0.item] != nil }
-        if editing {
-            ScrollView {
-                VStack(spacing: 18) {
-                    grid(tiles, map)
-                    Text("Tap a tile for its size, colour and style. Drag to move it.").font(.footnote).foregroundStyle(.secondary)
-                    Button { adding = true } label: { Label("Add Tile", systemImage: "plus").font(.headline).frame(maxWidth: .infinity, minHeight: 48).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous)) }
-                        .buttonStyle(.strataPlain).accessibilityIdentifier("quick.add")
-                    Button("Reset to standard", role: .destructive) { change { $0 = .standard } }.buttonStyle(.strataDefault)
-                }.padding(16)
-            }
+        let all: [StrataQuickItem] = items
+        let map: [String: StrataQuickItem] = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let tiles: [StrataQuickTile] = layout.tiles.filter { map[$0.item] != nil }
+        if editing { editor(all, map, tiles) } else { grid(tiles, map) }
+    }
+    private func editor(_ all: [StrataQuickItem], _ map: [String: StrataQuickItem], _ tiles: [StrataQuickTile]) -> some View {
+        ScrollView { editorContent(tiles, map).padding(16) }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("Quick Settings").navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $chosen) { tile in
-                if let item = map[tile.item] {
-                    StrataQuickTileEditor(tile: tile, item: item, preview: { AnyView(face($0, item)) }, save: { value in change { state in if let index = state.tiles.firstIndex(where: { $0.id == value.id }) { state.tiles[index] = value } } },
-                                          shift: { offset in change { $0.shift(tile.id, by: offset) } }, remove: { change { $0.tiles.removeAll { $0.id == tile.id } } })
-                }
-            }
-            .sheet(isPresented: $adding) {
-                StrataQuickCatalogue(items: all, used: Set(tiles.map(\.item))) { item in
-                    change { $0.tiles.append(StrataQuickTile(item: item.id, size: item.isWidget ? .square : .medium)) }
-                }
-            }
-        } else { grid(tiles, map) }
+            .sheet(item: $chosen) { tile in options(tile, map) }
+            .sheet(isPresented: $adding) { StrataQuickCatalogue(items: all, used: Set(tiles.map { $0.item }), add: { append($0) }) }
+    }
+    private func editorContent(_ tiles: [StrataQuickTile], _ map: [String: StrataQuickItem]) -> some View {
+        VStack(spacing: 18) {
+            grid(tiles, map)
+            Text("Tap a tile for its size, colour and style. Drag to move it.").font(.footnote).foregroundStyle(.secondary)
+            addButton
+            Button("Reset to standard", role: .destructive) { change { state in state = .standard } }.buttonStyle(.strataDefault)
+        }
+    }
+    private var addButton: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return Button { adding = true } label: {
+            Label("Add Tile", systemImage: "plus").font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+                .background(Color(.secondarySystemGroupedBackground), in: shape)
+        }.buttonStyle(.strataPlain).accessibilityIdentifier("quick.add")
+    }
+    @ViewBuilder private func options(_ tile: StrataQuickTile, _ map: [String: StrataQuickItem]) -> some View {
+        if let item = map[tile.item] {
+            StrataQuickTileEditor(tile: tile, item: item, preview: { value in AnyView(face(value, item)) }, save: { value in replace(value) },
+                                  shift: { offset in change { state in state.shift(tile.id, by: offset) } }, remove: { remove(tile.id) })
+        }
     }
     private func grid(_ tiles: [StrataQuickTile], _ map: [String: StrataQuickItem]) -> some View {
         let plan = StrataQuickLayout.places(tiles.map(\.size))
         let height = CGFloat(max(1, plan.rows)) * (unit + gap) - gap
         return GeometryReader { geometry in
-            let side = (geometry.size.width - gap * 3) / 4
+            let side: CGFloat = (geometry.size.width - gap * 3) / 4
             ZStack(alignment: .topLeading) {
                 ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
-                    if let item = map[tile.item] {
-                        let origin = plan.origins[index]
-                        let width = side * CGFloat(tile.size.columns) + gap * CGFloat(tile.size.columns - 1)
-                        let tall = unit * CGFloat(tile.size.rows) + gap * CGFloat(tile.size.rows - 1)
-                        cell(tile, item).frame(width: width, height: tall)
-                            .offset(x: CGFloat(origin.column) * (side + gap), y: CGFloat(origin.row) * (unit + gap))
-                    }
+                    if let item = map[tile.item] { placed(tile, item, column: plan.origins[index].column, row: plan.origins[index].row, side: side) }
                 }
             }
         }.frame(height: height)
     }
+    private func placed(_ tile: StrataQuickTile, _ item: StrataQuickItem, column: Int, row: Int, side: CGFloat) -> some View {
+        let columns = CGFloat(tile.size.columns), rows = CGFloat(tile.size.rows)
+        let width: CGFloat = side * columns + gap * (columns - 1)
+        let height: CGFloat = unit * rows + gap * (rows - 1)
+        let x: CGFloat = CGFloat(column) * (side + gap), y: CGFloat = CGFloat(row) * (unit + gap)
+        return cell(tile, item).frame(width: width, height: height).offset(x: x, y: y)
+    }
     @ViewBuilder private func cell(_ tile: StrataQuickTile, _ item: StrataQuickItem) -> some View {
+        if editing { editingCell(tile, item) } else { liveCell(tile, item) }
+    }
+    private func editingCell(_ tile: StrataQuickTile, _ item: StrataQuickItem) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        if editing {
-            Button { chosen = tile } label: { face(tile, item).allowsHitTesting(false).contentShape(shape) }
-                .buttonStyle(.strataPlain)
-                .overlay(alignment: .topLeading) {
-                    Button { change { $0.tiles.removeAll { $0.id == tile.id } } } label: {
-                        Image(systemName: "minus.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(.white, .red)
-                    }.buttonStyle(.plain).offset(x: -7, y: -7).accessibilityLabel("Remove \(item.title)")
-                }
-                .contentShape(.dragPreview, shape)
-                .onDrag { dragged = tile.id; return NSItemProvider(object: ("quick:" + tile.id) as NSString) }
-                .onDrop(of: [UTType.text], delegate: StrataQuickDrop(target: tile.id, dragged: $dragged) { source, target in change { $0.move(source, to: target) } })
-        } else {
-            switch item.kind {
-            case .page(let action): Button(action: action) { face(tile, item).contentShape(shape) }.buttonStyle(.strataPlain).accessibilityIdentifier("settings.tile." + item.id)
-            case .toggle(let value):
-                Button { value.wrappedValue.toggle() } label: { face(tile, item).contentShape(shape) }.buttonStyle(.strataPlain)
-                    .accessibilityLabel(item.title).accessibilityValue(item.detail)
-            case .widget(let kind, let action):
-                // The interfaces are buttons themselves; the other live tiles open their page.
-                if kind == .interface { face(tile, item) } else { Button(action: action) { face(tile, item).contentShape(shape) }.buttonStyle(.strataPlain).accessibilityLabel(item.title) }
-            }
+        let drop = StrataQuickDrop(target: tile.id, dragged: $dragged, move: { source, target in change { state in state.move(source, to: target) } })
+        return Button { chosen = tile } label: { face(tile, item).allowsHitTesting(false).contentShape(shape) }
+            .buttonStyle(.strataPlain)
+            .overlay(alignment: .topLeading) { removeButton(tile, item) }
+            .contentShape(.dragPreview, shape)
+            .onDrag { dragged = tile.id; return NSItemProvider(object: ("quick:" + tile.id) as NSString) }
+            .onDrop(of: [UTType.text], delegate: drop)
+    }
+    private func removeButton(_ tile: StrataQuickTile, _ item: StrataQuickItem) -> some View {
+        Button { remove(tile.id) } label: {
+            Image(systemName: "minus.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette).foregroundStyle(Color.white, Color.red)
+        }.buttonStyle(.plain).offset(x: -7, y: -7).accessibilityLabel("Remove \(item.title)")
+    }
+    @ViewBuilder private func liveCell(_ tile: StrataQuickTile, _ item: StrataQuickItem) -> some View {
+        switch item.kind {
+        case .page(let action): tapTile(tile, item, action: action).accessibilityIdentifier("settings.tile." + item.id)
+        case .toggle(let value): tapTile(tile, item) { value.wrappedValue.toggle() }.accessibilityLabel(item.title).accessibilityValue(item.detail)
+        case .widget(let kind, let action):
+            // The interfaces are buttons themselves; the other live tiles open their page.
+            if kind == .interface { face(tile, item) } else { tapTile(tile, item, action: action).accessibilityLabel(item.title) }
         }
+    }
+    private func tapTile(_ tile: StrataQuickTile, _ item: StrataQuickItem, action: @escaping () -> Void) -> some View {
+        Button(action: action) { face(tile, item).contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous)) }.buttonStyle(.strataPlain)
     }
     @ViewBuilder private func face(_ tile: StrataQuickTile, _ item: StrataQuickItem) -> some View {
         if case .widget(let kind, let action) = item.kind {
-            LiveBoardHomeWidgetCard(widget: .init(kind: kind, size: tile.size == .large ? .medium : .small, appearance: .clear, design: tile.design), context: StrataWidgetContext(active: false, openInterface: action))
-                .background(StrataQuickSurface(tile: tile, tint: item.tint, active: true, dark: true)).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            let widget = LiveBoardHomeLayout.Widget(kind: kind, size: tile.size == .large ? .medium : .small, appearance: .clear, design: tile.design)
+            LiveBoardHomeWidgetCard(widget: widget, context: StrataWidgetContext(active: false, openInterface: action))
+                .background { StrataQuickSurface(tile: tile, tint: item.tint, active: true, dark: true) }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         } else { StrataQuickFace(tile: tile, item: item) }
     }
 }
@@ -192,31 +213,42 @@ private struct StrataQuickFace: View {
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
     private func icon(_ side: CGFloat) -> some View {
-        Image(systemName: item.symbol).font(.system(size: side * 0.46, weight: .semibold)).foregroundStyle(active ? Color.white : Color.secondary)
-            .frame(width: side, height: side)
-            .background(bright ? Color.white.opacity(0.22) : active ? color : Color(.tertiarySystemFill), in: Circle())
+        let fill: Color = bright ? Color.white.opacity(0.22) : (active ? color : Color(.tertiarySystemFill))
+        let ink: Color = active ? .white : .secondary
+        return Image(systemName: item.symbol).font(.system(size: side * 0.46, weight: .semibold)).foregroundStyle(ink)
+            .frame(width: side, height: side).background(fill, in: Circle())
     }
     @ViewBuilder private var content: some View {
         switch tile.size {
-        case .small:
-            VStack(spacing: 5) { icon(36); Text(item.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7) }.padding(4)
-        case .medium, .wide:
-            HStack(spacing: 10) {
-                icon(40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
-                    if !item.detail.isEmpty && (tile.size == .wide || item.isOn != nil) { Text(item.detail).font(.caption).opacity(0.65).lineLimit(1) }
-                }
-                Spacer(minLength: 0)
-            }.padding(.horizontal, 12)
-        case .square, .large:
-            VStack(alignment: .leading, spacing: 3) {
-                icon(46)
-                Spacer(minLength: 0)
-                Text(item.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
-                if !item.detail.isEmpty { Text(item.detail).font(.caption).opacity(0.65).lineLimit(2) }
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        case .small: smallFace
+        case .medium, .wide: rowFace
+        case .square, .large: tallFace
         }
+    }
+    private var smallFace: some View {
+        VStack(spacing: 5) {
+            icon(36)
+            Text(item.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+        }.padding(4)
+    }
+    private var rowFace: some View {
+        let detailed = !item.detail.isEmpty && (tile.size == .wide || item.isOn != nil)
+        return HStack(spacing: 10) {
+            icon(40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                if detailed { Text(item.detail).font(.caption).opacity(0.65).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+        }.padding(.horizontal, 12)
+    }
+    private var tallFace: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            icon(46)
+            Spacer(minLength: 0)
+            Text(item.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+            if !item.detail.isEmpty { Text(item.detail).font(.caption).opacity(0.65).lineLimit(2) }
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -239,34 +271,52 @@ private struct StrataQuickTileEditor: View {
     let remove: () -> Void
     @Environment(\.dismiss) private var dismiss
     private var designs: [String] { if case .widget(let kind, _) = item.kind { return kind.designs }; return [] }
+    private var design: Binding<String> {
+        Binding<String>(get: { tile.design ?? designs.first ?? "" }, set: { (value: String) in tile.design = value })
+    }
+    private var color: Binding<String> {
+        Binding<String>(get: { tile.color ?? "auto" }, set: { (value: String) in tile.color = value == "auto" ? nil : value })
+    }
+    private var colors: [String] { ["auto"] + StrataQuickColor.all.map { $0.id } }
+    private func colorTitle(_ id: String) -> String { id == "auto" ? "Automatic" : id.capitalized }
+    private func sizeTitle(_ size: StrataQuickTile.Size) -> String { size.title }
+    private func styleTitle(_ style: StrataQuickTile.Style) -> String { style.title }
+    private func designTitle(_ name: String) -> String { name }
     var body: some View {
         NavigationView {
-            Form {
-                Section {
-                    preview(tile).allowsHitTesting(false)
-                        .frame(width: CGFloat(tile.size.columns) * 80 - 8, height: CGFloat(tile.size.rows) * 86 - 10)
-                        .frame(maxWidth: .infinity).frame(height: 170).listRowBackground(Color.clear)
-                }
-                Section {
-                    StrataPicker("Size", selection: $tile.size, options: item.sizes) { $0.title }
-                    if designs.count > 1 {
-                        StrataPicker("Layout", selection: Binding(get: { tile.design ?? designs[0] }, set: { tile.design = $0 }), options: designs) { $0 }
-                    }
-                    StrataPicker("Style", selection: $tile.style, options: StrataQuickTile.Style.allCases) { $0.title }
-                    StrataPicker("Colour", selection: Binding(get: { tile.color ?? "auto" }, set: { tile.color = $0 == "auto" ? nil : $0 }), options: ["auto"] + StrataQuickColor.all.map(\.id)) { $0 == "auto" ? "Automatic" : $0.capitalized }
-                }
-                Section {
-                    Button("Move earlier", systemImage: "arrow.up") { shift(-1) }
-                    Button("Move later", systemImage: "arrow.down") { shift(1) }
-                    Button("Remove", systemImage: "minus.circle", role: .destructive) { remove(); dismiss() }
-                }
-            }
-            .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            form
+                .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .navigationViewStyle(.stack)
-        .onChange(of: tile) { save($0) }
+        .onChange(of: tile) { (value: StrataQuickTile) in save(value) }
         .strataControllerPanel()
+    }
+    private var form: some View {
+        Form {
+            Section { sample }
+            Section { looks }
+            Section { actions }
+        }
+    }
+    private var sample: some View {
+        let width: CGFloat = CGFloat(tile.size.columns) * 80 - 8
+        let height: CGFloat = CGFloat(tile.size.rows) * 86 - 10
+        return preview(tile).allowsHitTesting(false)
+            .frame(width: width, height: height)
+            .frame(maxWidth: .infinity).frame(height: 170)
+            .listRowBackground(Color.clear)
+    }
+    @ViewBuilder private var looks: some View {
+        StrataPicker("Size", selection: $tile.size, options: item.sizes, name: sizeTitle)
+        if designs.count > 1 { StrataPicker("Layout", selection: design, options: designs, name: designTitle) }
+        StrataPicker("Style", selection: $tile.style, options: StrataQuickTile.Style.allCases, name: styleTitle)
+        StrataPicker("Colour", selection: color, options: colors, name: colorTitle)
+    }
+    @ViewBuilder private var actions: some View {
+        Button("Move earlier", systemImage: "arrow.up") { shift(-1) }
+        Button("Move later", systemImage: "arrow.down") { shift(1) }
+        Button("Remove", systemImage: "minus.circle", role: .destructive) { remove(); dismiss() }
     }
 }
 
