@@ -16,8 +16,6 @@ struct LiveBoardHomeScreen: View {
     let openManagement: () -> Void
     let openTab: (LCTabIdentifier) -> Void
     let secondaryInstance: Bool
-    var launchWithMetalHUD: ((LCAppModel) -> Void)? = nil
-    var launchMultitask: ((LCAppModel) -> Void)? = nil
     @ObservedObject private var appCustomization = LiveBoardAppCustomization.shared
     @State private var jitSetup = false
     @State private var addingGame = false
@@ -39,9 +37,6 @@ struct LiveBoardHomeScreen: View {
     @EnvironmentObject private var toolsSharedModel: SharedModel
     @State private var toolsMemory: [String: Any] = [:]
     @AppStorage("LiveBoardHomeCategories", store: LCUtils.appGroupUserDefault) private var homeCategories = "[\"Games\",\"Ports\",\"Tools\"]"
-    @State private var addingCategory = false
-    @State private var categoryName = ""
-    @State private var categoryApp: String?
 
     @AppStorage("LiveBoardHomeLayout", store: LCUtils.appGroupUserDefault) private var savedLayout = ""
     @AppStorage("LiveBoardFavorites", store: LCUtils.appGroupUserDefault) private var favorites = "[]"
@@ -107,8 +102,6 @@ struct LiveBoardHomeScreen: View {
     @State private var folderPage = 0
     @State private var renameKey: String?
     @State private var renameValue = ""
-    @State private var newFolderApp: String?
-    @State private var folderName = ""
     @State private var wallpaperError: String?
 
     private var appKeys: [String] { apps.map(liveBoardAppKey) }
@@ -198,18 +191,6 @@ struct LiveBoardHomeScreen: View {
         .onChange(of: categories) { _ in LiveBoardSharedCategories.importFromHome() }
         .onChange(of: homeCategories) { _ in LiveBoardSharedCategories.importFromHome() }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .alert("New Home category", isPresented: $addingCategory) {
-            TextField("Category name", text: $categoryName)
-            Button("Add") {
-                let value = categoryName.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !value.isEmpty, value.count <= 30 else { return }
-                var names = (try? JSONDecoder().decode([String].self, from: Data(homeCategories.utf8))) ?? []
-                if !names.contains(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) { names.append(value) }
-                if let data = try? JSONEncoder().encode(names), let text = String(data: data, encoding: .utf8) { homeCategories = text }
-                if let key = categoryApp { setCategory(value, key: key) }
-            }
-            Button("Cancel", role: .cancel) { }
-        }
         .sheet(isPresented: $storageSetup) {
             NavigationView { LCStorageManagementView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { storageSetup = false } } } }
         }
@@ -268,17 +249,6 @@ struct LiveBoardHomeScreen: View {
                     } else if let app = appMap[key] { appCustomization.rename(app, to: name); layout.aliases[key] = nil }
                 }
                 renameKey = nil
-            }
-        }
-        .alert("New Folder", isPresented: Binding(get: { newFolderApp != nil }, set: { if !$0 { newFolderApp = nil } })) {
-            TextField("Folder name", text: $folderName)
-            Button("Cancel", role: .cancel) { newFolderApp = nil }
-            Button("Create") {
-                if let key = newFolderApp {
-                    layout.createFolder(name: folderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Apps" : folderName, app: key)
-                    reconcile()
-                }
-                newFolderApp = nil
             }
         }
         .alert("Picture", isPresented: Binding(get: { wallpaperError != nil }, set: { if !$0 { wallpaperError = nil } })) {
@@ -564,52 +534,14 @@ struct LiveBoardHomeScreen: View {
     }
 
     @ViewBuilder private func appMenu(_ key: String, app: LCAppModel) -> some View {
-        Button("Launch", systemImage: "play.fill") { launch(app) }.disabled(app.isAppRunning || app.isSigningInProgress)
-        Button("Game Design", systemImage: "paintpalette.fill") { searching = false; gameSheet = StrataGameSheet(app: app) }
-        Button(favoriteKeys.contains(key) ? "Remove Favorite" : "Add Favorite", systemImage: favoriteKeys.contains(key) ? "star.slash" : "star") {
-            var values = favoriteKeys
-            if values.contains(key) { values.removeAll { $0 == key } } else { values.append(key) }
-            if let data = try? JSONEncoder().encode(values), let string = String(data: data, encoding: .utf8) { favorites = string }
+        let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { launch(app) },
+                                         design: { searching = false; gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
+                                         category: { searching = false; gameSheet = StrataGameSheet(app: app, page: .category) }, settings: { searching = false; manage(app) })
+        ForEach(items) { item in
+            Button(item.title, systemImage: item.symbol, action: item.action).disabled(item.id == "Launch" && (app.isAppRunning || app.isSigningInProgress))
         }
-        if StrataGameFolder.url(app) != nil { Button(StrataGameFolder.title, systemImage: "folder") { StrataGameFolder.open(app) } }
-        Button("App Settings", systemImage: "gearshape") { searching = false; manage(app) }
         Divider()
         Button("Edit Home Screen", systemImage: "square.grid.3x3") { searching = false; expandedCategory = nil; page = min(max(1, page), layout.pages.count); startEditing() }
-        if !(app.appInfo is StrataPhoneAppInfo) && !(app.appInfo is BuiltInSideStoreAppInfo) {
-        Menu("More launch tools", systemImage: "wrench.and.screwdriver") {
-            if let launchMultitask { Button("Multitask", systemImage: "rectangle.on.rectangle") { launchMultitask(app) } }
-            if let launchWithMetalHUD { Button("Launch with Metal HUD", systemImage: "gauge.with.dots.needle.67percent") { launchWithMetalHUD(app) } }
-            Button("Frame Generation", systemImage: "square.3.layers.3d") { frameGenApp = app; frameGenSetup = true }
-        }
-        }
-        Menu("Organize", systemImage: "folder") {
-        Button(app.strataSwitcherPinned ? "Unpin from app switcher" : "Pin to app switcher", systemImage: "pin") { app.strataSwitcherPinned.toggle() }
-        if layout.dock.contains(key) {
-            Button("Remove from Dock", systemImage: "rectangle.bottomthird.inset.filled") { layout.place(key, on: max(0, page - 1)); reconcile() }
-        } else {
-            Button("Add to Dock", systemImage: "rectangle.bottomthird.inset.filled") { layout.putInDock(key, overflow: max(0, min(page, layout.pages.count) - 1)); reconcile() }
-        }
-        Menu("Move to Page", systemImage: "rectangle.on.rectangle") {
-            ForEach(layout.pages.indices, id: \.self) { index in
-                Button("Page \(index + 1)") { layout.place(key, on: index); reconcile() }
-            }
-            Button("New Page") { let target = layout.pages.count; layout.place(key, on: target); page = target + 1; reconcile() }
-        }
-        Menu("Folder", systemImage: "folder") {
-            Button("New Folder") { newFolderApp = key; folderName = "Apps" }
-            ForEach(layout.folders) { folder in
-                Button(folder.name) { layout.put(key, in: folder.id); reconcile() }
-            }
-            if layout.folders.contains(where: { $0.apps.contains(key) }) {
-                Button("Move out of Folder") { layout.place(key, on: max(0, page - 1)); reconcile() }
-            }
-        }
-        Menu("Category", systemImage: "tag") {
-            ForEach((try? JSONDecoder().decode([String].self, from: Data(homeCategories.utf8))) ?? ["Games", "Ports", "Tools"], id: \.self) { value in Button(value) { setCategory(value, key: key) } }
-            Button("New Category…") { categoryApp = key; categoryName = ""; addingCategory = true }
-            Button("Uncategorized") { setCategory(nil, key: key) }
-        }
-        }
         if layout.shows(key) {
             Button("Remove from Home Screen", systemImage: "minus.circle", role: .destructive) { layout.hide(key); reconcile() }
         } else {
@@ -975,7 +907,7 @@ struct LiveBoardHomeScreen: View {
                     Text("Imported photos and videos are saved in Files → On My iPhone → Omni → Artwork → Wallpapers. Live wallpapers loop silently; Reduce Motion pauses playback.").font(.caption).foregroundStyle(.secondary)
                 }
                 StrataCustomizeSections(app: nil, artwork: artwork) { customizing = false }
-                Section("App Switcher") { NavigationLink("Running and pinned apps") { StrataSwitcherSettings(apps: apps) } }
+                Section("Playing") { NavigationLink("Return to Omni") { StrataReturnSettings() } }
                 Section("Appearance") {
                     Toggle("Large icons", isOn: $largeIcons)
                     Toggle("Reduce motion", isOn: $customReduceMotion)
@@ -1205,10 +1137,10 @@ struct LiveBoardHomeScreen: View {
     private func reconcile() { appMap = Dictionary(apps.map { (liveBoardAppKey($0), $0) }, uniquingKeysWith: { first, _ in first }); layout.reconcile(appKeys, favorites: favoriteKeys) }
     private func title(_ key: String) -> String { appMap[key].map { appCustomization.name($0) } ?? "App" }
     private func addPage() { layout.pages.append(Array(repeating: nil, count: LiveBoardHomeLayout.capacity)); page = layout.pages.count }
-    private func setCategory(_ value: String?, key: String) {
-        var map = (try? JSONDecoder().decode([String: String].self, from: Data(categories.utf8))) ?? [:]
-        map[key] = value
-        if let data = try? JSONEncoder().encode(map), let string = String(data: data, encoding: .utf8) { categories = string }
+    private func toggleFavorite(_ key: String) {
+        var values = favoriteKeys
+        if values.contains(key) { values.removeAll { $0 == key } } else { values.append(key) }
+        if let data = try? JSONEncoder().encode(values), let string = String(data: data, encoding: .utf8) { favorites = string }
     }
     private func acceptDrop(_ providers: [NSItemProvider], apply: @escaping (String) -> Void) -> Bool {
         guard let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return false }

@@ -16,8 +16,6 @@ struct StrataGalleryScreen: View {
     let manage: (LCAppModel) -> Void
     let openInterface: () -> Void
     let openManagement: () -> Void
-    var launchMultitask: ((LCAppModel) -> Void)? = nil
-    var launchWithMetalHUD: ((LCAppModel) -> Void)? = nil
 
     @StateObject private var controller = LiveBoardControllerInput()
     @StateObject private var artwork = LiveBoardArtworkStore()
@@ -126,12 +124,6 @@ struct StrataGalleryScreen: View {
             .strataReorderable(key, all: apps, lift: StrataLiftShape(size: side, radius: icons.style.radius(radius, size: side)))
             .contextMenu {
                 ForEach(actions(app)) { item in Button(item.title, systemImage: item.symbol, action: item.action) }
-                Divider()
-                if !(app.appInfo is StrataPhoneAppInfo) && !(app.appInfo is BuiltInSideStoreAppInfo) {
-                    if let launchMultitask { Button("Multitask", systemImage: "rectangle.on.rectangle") { controller.stop(); launchMultitask(app) } }
-                    if let launchWithMetalHUD { Button("Launch with Metal HUD", systemImage: "gauge.with.dots.needle.67percent") { controller.stop(); launchWithMetalHUD(app) } }
-                }
-                StrataArrangeMenus(app: app, visible: items, all: apps, categories: state.categories, current: state.assignments[key]) { value in update { $0.assignments[key] = value } }
             }
     }
     private func categoryTabs(selectedStyle: Bool = false) -> some View {
@@ -325,6 +317,7 @@ struct StrataGalleryScreen: View {
         return StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { details = false; activate(app) },
                                     design: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app) },
                                     toggleFavorite: { details = false; toggleFavorite(key) },
+                                    category: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                                     settings: { details = false; controller.stop(); manage(app) })
     }
     private func detailsPanel(_ app: LCAppModel, height: CGFloat) -> some View {

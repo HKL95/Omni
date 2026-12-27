@@ -63,7 +63,7 @@ struct StrataSettingsApp: View {
             Entry(id: "memory", title: "Memory & Signing", symbol: "memorychip", tint: .green, section: "Performance", keywords: "ram memory limit bypass entitlement increased capability apple id") { AnyView(StrataMemorySettings()) },
             Entry(id: "framegen", title: "Frame Generation", symbol: "square.3.layers.3d", tint: .purple, section: "Performance", keywords: "fps frame generation metal 120hz") { AnyView(StrataFrameGenSettings(apps: sharedModel.apps)) },
             Entry(id: "storage", title: "Storage", symbol: "internaldrive", tint: .gray, section: "Performance", keywords: "storage space size cache data") { AnyView(LCStorageManagementView()) },
-            Entry(id: "switcher", title: "App Switcher", symbol: "rectangle.stack", tint: .indigo, section: "Interface", keywords: "switcher three finger multitask pinned running cards") { AnyView(StrataSwitcherSettings(apps: allApps)) },
+            Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Interface", keywords: "return home button controller three finger tap gesture leave game close menu combination multitask") { AnyView(StrataReturnSettings()) },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
             Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView()) },
@@ -84,7 +84,17 @@ struct StrataSettingsApp: View {
         } catch { errorInfo = error.localizedDescription } } }, manage: { _ in openManagement() })
     }
 
-    private var quickTiles: [Entry] { ["jit", "memory", "storage", "refresh", "framegen", "switcher", "iphone", "runtime"].compactMap { id in entries.first { $0.id == id } } }
+    private func quick(editing: Bool) -> some View {
+        var pages = entries.map { entry in
+            StrataQuickItem(id: entry.id, title: entry.title, symbol: entry.symbol, tint: entry.tint, detail: entry.section, kind: .page { if entry.id == "customize" { openCustomize() } else { open(entry.id) } })
+        }
+        pages.append(StrataQuickItem(id: "manage", title: "Manage Apps", symbol: "square.stack.3d.up", tint: .blue, detail: "Apps", kind: .page { openManagement() }))
+        return StrataQuickSettings(pages: pages, openInterface: {
+            close()
+            // The list can only open once this window is gone.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
+        }, open: { open($0) }, editing: editing)
+    }
     private var matches: [Entry] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return entries }
@@ -132,11 +142,14 @@ struct StrataSettingsApp: View {
 
     @ViewBuilder private var mainSections: some View {
         Section {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(quickTiles) { entry in tile(entry) }
-            }
-            .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-        } header: { Text("Quick Settings") }
+            quick(editing: false).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        } header: {
+            HStack {
+                Text("Quick Settings")
+                Spacer()
+                Button("Edit") { open("quick") }.buttonStyle(.strataPlain).font(.subheadline.weight(.semibold)).foregroundStyle(.blue).accessibilityIdentifier("settings.quick.edit")
+            }.textCase(nil)
+        }
         Section { link("customize") } footer: { Text("Interface, background, name and sound, all in one window.") }
         Section {
             Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Omni on external display", symbol: "tv", tint: .blue) }
@@ -146,9 +159,9 @@ struct StrataSettingsApp: View {
             link("iphone"); link("extensions"); link("sources"); link("tweaks")
         }
         Section {
-            Toggle(isOn: $seamlessSwitching) { row("Seamless app switching", symbol: "rectangle.stack.fill", tint: .indigo) }
-            link("switcher")
-        } header: { Text("Multitasking") } footer: { Text("Each app runs in its own process, full screen. Switching returns to it where you left it instead of restarting it. Turn off for apps that misbehave; HostJIT, Classic Mode and Request Game Mode always run inside Omni.") }
+            Toggle(isOn: $seamlessSwitching) { row("Keep games open", symbol: "rectangle.stack.fill", tint: .indigo) }
+            link("return")
+        } header: { Text("Playing") } footer: { Text("Each app runs in its own process, full screen, and waits behind Omni when you return. Opening it again continues where you left it instead of restarting it. Turn off for apps that misbehave; HostJIT, Classic Mode and Request Game Mode always run inside Omni.") }
         Section {
             Toggle(isOn: $keepGuestAlive) { row("Keep running app alive", symbol: "moon.zzz.fill", tint: .teal) }
             Toggle(isOn: $resumeAfterSystemClose) { row("Reopen app after iOS closes it", symbol: "arrow.uturn.backward.circle.fill", tint: .green) }
@@ -167,7 +180,8 @@ struct StrataSettingsApp: View {
     }
 
     @ViewBuilder private func destination(_ id: String) -> some View {
-        if let entry = entries.first(where: { $0.id == id }) { entry.destination().navigationTitle(entry.title) }
+        if id == "quick" { quick(editing: true) }
+        else if let entry = entries.first(where: { $0.id == id }) { entry.destination().navigationTitle(entry.title) }
     }
     private func open(_ id: String) { path.append(id) }
 
@@ -208,22 +222,6 @@ struct StrataSettingsApp: View {
                 .frame(width: 29, height: 29).background(tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             Text(title).foregroundStyle(.primary)
         }
-    }
-    private func tile(_ entry: Entry) -> some View {
-        Button {
-            if #available(iOS 16.0, *) { open(entry.id) }
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: entry.symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 36, height: 36).background(entry.tint, in: Circle())
-                Text(entry.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.strataPlain)
-        .accessibilityIdentifier("settings.tile." + entry.id)
     }
 }
 

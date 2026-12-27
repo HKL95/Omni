@@ -7,8 +7,6 @@ struct LiveBoardConsoleScreen: View {
     let manage: (LCAppModel) -> Void
     let openInterface: () -> Void
     let openManagement: () -> Void
-    var launchWithMetalHUD: ((LCAppModel) async -> Void)? = nil
-    var launchMultitask: ((LCAppModel) async -> Void)? = nil
     @ObservedObject private var appCustomization = LiveBoardAppCustomization.shared
     @AppStorage("StrataConsoleLayouts", store: LCUtils.appGroupUserDefault) private var savedConsoleLayouts = "{}"
     @State private var layoutSettings = false
@@ -334,16 +332,9 @@ struct LiveBoardConsoleScreen: View {
                         .strataReorderable(liveBoardAppKey(app), all: apps, lift: tileLift(tile, selected: index == selectedIndex))
                         .contextMenu {
                             let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { navigation.selectedIndex = index; activate(app) },
-                                                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) },
+                                                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) }, category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                                                              settings: { controller.stop(); manage(app) })
                             ForEach(items) { item in Button(item.title, systemImage: item.symbol, action: item.action) }
-                            Divider()
-                            if !(app.appInfo is StrataPhoneAppInfo) {
-                                if let launchMultitask { Button("Multitask", systemImage: "rectangle.on.rectangle") { Task { await launchMultitask(app) } } }
-                                if let launchWithMetalHUD { Button("Launch with Metal HUD", systemImage: "gauge.with.dots.needle.67percent") { Task { await launchWithMetalHUD(app) } } }
-                            }
-                            Button(app.strataSwitcherPinned ? "Unpin from app switcher" : "Pin to app switcher", systemImage: "pin") { app.strataSwitcherPinned.toggle() }
-                            StrataArrangeMenus(app: app, visible: list, all: apps, categories: state.categories, current: state.assignments[liveBoardAppKey(app)]) { value in updateLibrary { $0.assignments[liveBoardAppKey(app)] = value } }
                         }
                         .accessibilityLabel(appCustomization.name(app))
                         .accessibilityValue(focused ? "Selected" : "")
@@ -653,7 +644,7 @@ struct LiveBoardConsoleScreen: View {
     private func openMenu() { controller.stop(); menuPanel = true }
     private var footer: some View {
         HStack(spacing: 16) {
-            Text(bigPicture ? "STRATA / BIG PICTURE" : "STRATA / CINEMATIC")
+            Text(bigPicture ? "OMNI / BIG PICTURE" : "OMNI / CINEMATIC")
                 .font(.system(size: 9, weight: .semibold)).tracking(1.5).foregroundStyle(.white.opacity(0.4))
             Spacer(minLength: 0)
             if controller.connected {
@@ -689,7 +680,7 @@ struct LiveBoardConsoleScreen: View {
     }
     private func detailItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { activate(app) },
-                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) },
+                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) }, category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                              settings: { controller.stop(); manage(app) })
     }
     private var searchSheet: some View {

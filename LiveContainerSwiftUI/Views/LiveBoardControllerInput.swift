@@ -72,6 +72,8 @@ final class LiveBoardControllerInput: ObservableObject {
         profile.valueChangedHandler = { [weak self] gamepad, element in
             Task { @MainActor [weak self] in self?.handle(gamepad, element: element) }
         }
+        // In Omni the Home button shouldn't take the user out to iOS. iOS decides whether to follow this.
+        if StrataReturn.homeButton { profile.buttonHome?.preferredSystemGestureState = .disabled }
         confirmSymbol = profile.buttonA.sfSymbolsName ?? "a.circle"
         detailsSymbol = profile.buttonX.sfSymbolsName ?? "x.circle"
         connected = true

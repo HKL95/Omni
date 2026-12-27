@@ -152,35 +152,6 @@ extension LiveBoardModeLibrary {
     }
 }
 
-/// Category and Move dropdowns shared by every interface's long-press menu.
-struct StrataArrangeMenus: View {
-    let app: LCAppModel
-    let visible: [LCAppModel]
-    let all: [LCAppModel]
-    let categories: [String]
-    let current: String?
-    let assign: (String?) -> Void
-    var body: some View {
-        Menu {
-            Button { assign(nil) } label: { if current == nil { Label("None", systemImage: "checkmark") } else { Text("None") } }
-            ForEach(categories, id: \.self) { value in
-                Button { assign(value) } label: { if current == value { Label(value, systemImage: "checkmark") } else { Text(value) } }
-            }
-        } label: { Label("Category", systemImage: "tag") }
-        Menu {
-            Button("To Start", systemImage: "arrow.left.to.line") { StrataLauncherOrder.move(app, by: Int.min, visible: visible, all: all) }
-            Button("Left", systemImage: "arrow.left") { StrataLauncherOrder.move(app, by: -1, visible: visible, all: all) }
-            Button("Right", systemImage: "arrow.right") { StrataLauncherOrder.move(app, by: 1, visible: visible, all: all) }
-            Button("To End", systemImage: "arrow.right.to.line") { StrataLauncherOrder.move(app, by: Int.max, visible: visible, all: all) }
-            Menu("Place After") {
-                ForEach(visible.filter { $0 != app }.prefix(60), id: \.self) { other in
-                    Button(LiveBoardAppCustomization.shared.name(other)) { StrataLauncherOrder.place(liveBoardAppKey(app), relativeTo: liveBoardAppKey(other), after: true, all: all) }
-                }
-            }
-        } label: { Label("Move", systemImage: "arrow.left.arrow.right") }
-    }
-}
-
 extension StrataLauncherOrder {
     /// Live reorder while dragging: the dragged tile takes the hovered tile's place, in either direction.
     static func drag(_ appKey: String, over target: String, all: [LCAppModel]) {

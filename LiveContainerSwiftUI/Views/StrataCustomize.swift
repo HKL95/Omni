@@ -349,7 +349,6 @@ struct StrataCustomizeView<Advanced: View>: View {
                         }.buttonStyle(.strataPlain).accessibilityIdentifier("customize.arrange")
                     } footer: { Text("Drag things where you want them and pinch to resize. Portrait and landscape are saved separately.") }
                 }
-                StrataCustomizeSections(app: app, artwork: artwork) { dismiss() }
                 if Advanced.self != EmptyView.self {
                     Section {
                         StrataPageLink {
@@ -357,6 +356,7 @@ struct StrataCustomizeView<Advanced: View>: View {
                         } label: { Label("Sizes & layout", systemImage: "slider.horizontal.3") }
                     }
                 }
+                StrataCustomizeSections(app: app, artwork: artwork) { dismiss() }
             }
             .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

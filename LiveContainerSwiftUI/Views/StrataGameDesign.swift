@@ -357,16 +357,73 @@ private struct StrataArtSlotView: View {
     }
 }
 
-/// The game menu, the same everywhere: Launch, Game Design, favorite, folder, settings.
+/// The game menu, the same everywhere: the long press and the "..." button show exactly this.
 enum StrataGameMenu {
     @MainActor static func items(_ app: LCAppModel, favorite: Bool, launch: @escaping () -> Void, design: @escaping () -> Void,
-                                 toggleFavorite: @escaping () -> Void, settings: @escaping () -> Void) -> [StrataMenuPanel.Item] {
+                                 toggleFavorite: @escaping () -> Void, category: @escaping () -> Void, settings: @escaping () -> Void) -> [StrataMenuPanel.Item] {
         var items: [StrataMenuPanel.Item] = [
-            .init(title: "Launch", symbol: "play.fill", action: launch),
+            .init(title: StrataRunningGames.isOpen(app) ? "Resume" : "Launch", symbol: "play.fill", action: launch),
             .init(title: "Game Design", symbol: "paintpalette.fill", action: design),
-            .init(title: favorite ? "Remove Favorite" : "Add Favorite", symbol: favorite ? "star.slash" : "star", action: toggleFavorite)]
+            .init(title: favorite ? "Remove Favorite" : "Add Favorite", symbol: favorite ? "star.slash" : "star", action: toggleFavorite),
+            .init(title: "Category", symbol: "tag", action: category)]
         if StrataGameFolder.url(app) != nil { items.append(.init(title: "Open Game Folder", symbol: "folder") { StrataGameFolder.open(app) }) }
         items.append(.init(title: "App Settings", symbol: "gearshape", action: settings))
+        // Only while the game is still open behind Omni.
+        if StrataRunningGames.isOpen(app) { items.append(.init(title: "Close Game", symbol: "xmark.circle") { StrataRunningGames.close(app) }) }
         return items
+    }
+}
+
+/// Games that stay open in their own process after returning to Omni.
+@MainActor enum StrataRunningGames {
+    static func isOpen(_ app: LCAppModel) -> Bool {
+        guard #available(iOS 16.0, *), MultitaskManager.isMultitasking(), let folder = app.uiSelectedContainer?.folderName else { return false }
+        return MultitaskDockManager.shared.apps.contains { $0.appUUID == folder }
+    }
+    static func close(_ app: LCAppModel) {
+        guard #available(iOS 16.0, *), let folder = app.uiSelectedContainer?.folderName else { return }
+        MultitaskDockManager.shared.closeAppFromControls(uuid: folder)
+    }
+}
+
+/// Puts one game in a category, by touch or controller.
+struct StrataCategoryPicker: View {
+    let app: LCAppModel
+    @AppStorage("LiveBoardModeLibraries", store: LCUtils.appGroupUserDefault) private var saved = "{}"
+    @State private var name = ""
+    @State private var problem = false
+    private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(LiveBoardLibraryCache.decode(saved), mode: "cinematic") }
+    private var key: String { liveBoardAppKey(app) }
+    private func change(_ action: (inout LiveBoardModeLibrary) -> Void) {
+        var all = LiveBoardLibraryCache.decode(saved), state = library
+        action(&state)
+        LiveBoardSharedCategories.store(state, mode: "cinematic", into: &all)
+        if let data = try? JSONEncoder().encode(all), let text = String(data: data, encoding: .utf8) { saved = text }
+    }
+    var body: some View {
+        Form {
+            Section {
+                row("None", value: nil)
+                ForEach(library.categories, id: \.self) { value in row(value, value: value) }
+            } footer: { Text("Categories are the same in every interface.") }
+            Section("New category") {
+                TextField("Name", text: $name).submitLabel(.done).onSubmit(add)
+                Button("Add and use", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                if problem { Text("That name is already used or too long.").font(.footnote).foregroundStyle(.red) }
+            }
+        }.navigationTitle("Category")
+    }
+    private func add() {
+        let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        var added = false
+        change { state in added = state.addCategory(value); if added { state.assignments[key] = value } }
+        problem = !added
+        if added { name = "" }
+    }
+    private func row(_ title: String, value: String?) -> some View {
+        let chosen = library.assignments[key] == value
+        return Button { change { $0.assignments[key] = value } } label: {
+            HStack { Text(title); Spacer(minLength: 8); if chosen { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(.blue) } }.contentShape(Rectangle())
+        }.buttonStyle(.strataPlain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }

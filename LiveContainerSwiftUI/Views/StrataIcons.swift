@@ -126,8 +126,11 @@ private struct StrataIconLight: View {
                        startPoint: .topLeading, endPoint: .bottomTrailing)
     }
     private var gloss: some View {
-        Ellipse().fill(LinearGradient(colors: [.white.opacity(0.5 * depth), .white.opacity(0.06 * depth)], startPoint: .top, endPoint: .bottom))
-            .frame(width: size * 1.6, height: size).offset(y: -size * 0.55)
+        // An overlay, because the highlight is wider than the icon and must not widen the shape that cuts it.
+        Color.clear.overlay {
+            Ellipse().fill(LinearGradient(colors: [.white.opacity(0.5 * depth), .white.opacity(0.06 * depth)], startPoint: .top, endPoint: .bottom))
+                .frame(width: size * 1.6, height: size).offset(y: -size * 0.55)
+        }
     }
     private var beam: some View {
         let strong = Color.white.opacity(0.36 * depth), faint = Color.white.opacity(0.14 * depth)

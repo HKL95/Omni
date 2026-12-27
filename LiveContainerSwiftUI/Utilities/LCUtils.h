@@ -32,8 +32,8 @@ uint32_t dyld_get_sdk_version(const struct mach_header* mh);
 + (void)strataCancelSideStoreRefresh;
 + (BOOL)strataCanDebug;
 + (NSDictionary *)strataMemoryStatus;
-+ (void)strataToggleAppSwitcher;
-+ (void)strataSetSwitcherLiveProvider:(UIView * _Nullable (^)(NSString *key))live front:(NSString * _Nullable (^)(void))front;
++ (BOOL)strataOpenHomeButtonSettings;
++ (void)strataWatchReturnButtonsWhile:(BOOL (^_Nonnull)(void))active pressed:(void (^_Nonnull)(void))pressed NS_SWIFT_NAME(strataWatchReturnButtonsWhile(_:pressed:));
 + (NSObject *)strataStartJITHelper:(NSDictionary *)payload error:(NSError **)error;
 + (void)strataStopJITHelper:(NSObject *)helper;
 

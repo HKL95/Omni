@@ -6,8 +6,10 @@ import AVFoundation
 
 /// Opens Game Design for a game.
 struct StrataGameSheet: Identifiable {
+    enum Page { case design, category }
     let app: LCAppModel
-    var id: String { liveBoardAppKey(app) }
+    var page = Page.design
+    var id: String { liveBoardAppKey(app) + (page == .design ? "" : ":category") }
 }
 
 struct StrataGameSheetView: View {
@@ -16,7 +18,9 @@ struct StrataGameSheetView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationView {
-            StrataGameDesign(app: sheet.app, artwork: artwork)
+            Group {
+                if sheet.page == .category { StrataCategoryPicker(app: sheet.app) } else { StrataGameDesign(app: sheet.app, artwork: artwork) }
+            }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

@@ -6,8 +6,6 @@ struct StrataSwitchboard: View {
     let manage: (LCAppModel) -> Void
     let openInterface: () -> Void
     let openManagement: () -> Void
-    var launchMultitask: ((LCAppModel) -> Void)? = nil
-    var launchWithMetalHUD: ((LCAppModel) -> Void)? = nil
     @StateObject private var controller = LiveBoardControllerInput()
     @StateObject private var artwork = LiveBoardArtworkStore()
     @ObservedObject private var icons = StrataIcons.shared
@@ -154,12 +152,6 @@ struct StrataSwitchboard: View {
                                     .accessibilityIdentifier("switchboard.tile." + key)
                                     .contextMenu {
                                         ForEach(gameItems(app)) { item in Button(item.title, systemImage: item.symbol, action: item.action) }
-                                        Divider()
-                                        if !(app.appInfo is StrataPhoneAppInfo) && !(app.appInfo is BuiltInSideStoreAppInfo) {
-                                            if let launchMultitask { Button("Multitask", systemImage: "rectangle.on.rectangle") { controller.stop(); launchMultitask(app) } }
-                                            if let launchWithMetalHUD { Button("Launch with Metal HUD", systemImage: "gauge.with.dots.needle.67percent") { controller.stop(); launchWithMetalHUD(app) } }
-                                        }
-                                        StrataArrangeMenus(app: app, visible: items, all: apps, categories: state.categories, current: state.assignments[key]) { value in update { $0.assignments[key] = value } }
                                     }
     }
 
@@ -172,6 +164,7 @@ struct StrataSwitchboard: View {
         let key = liveBoardAppKey(app)
         return StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { activate(app) },
                                     design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
+                                    category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                                     settings: { controller.stop(); manage(app) })
     }
     private var favoriteKeys: [String] { (try? JSONDecoder().decode([String].self, from: Data(favorites.utf8))) ?? [] }
@@ -199,7 +192,7 @@ struct StrataSwitchboard: View {
     }
     private var statusBar: some View {
         HStack(spacing: 14) {
-            Text("STRATA").font(.headline.weight(.semibold)).tracking(1.5)
+            Text("OMNI").font(.headline.weight(.semibold)).tracking(1.5)
             Spacer()
             StrataStatusPill()
         }.font(.headline)

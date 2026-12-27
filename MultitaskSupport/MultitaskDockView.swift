@@ -132,7 +132,6 @@ class AppInfoProvider {
     
     @Published var apps: [DockAppModel] = [] { didSet { DispatchQueue.main.async { StrataControlsLibrary.refreshRunning() } } }
     private var controlsRequested = false
-    private var controlsGestures: [UITapGestureRecognizer] = []
     private var lastControlsRequest = ""
     @objc public static var immersiveOrientationActive = false
     @Published @objc public var immersiveGuestActive = false {
@@ -308,7 +307,6 @@ class AppInfoProvider {
     override init() {
         super.init()
         NotificationCenter.default.addObserver(forName: Notification.Name("StrataMinimizeAllWindows"), object: nil, queue: .main) { [weak self] _ in self?.minimizeAllWindows() }
-        LCUtils.strataSetSwitcherLiveProvider({ key in MultitaskDockManager.shared.liveView(forKey: key ?? "") }, front: { MultitaskDockManager.shared.frontKey() })
         keyWindow!.rootViewController!.view.subviews.first!.addSubview(self.windowHostingView)
         setupDockView()
         let observer = Unmanaged.passUnretained(self).toOpaque()
@@ -317,8 +315,10 @@ class AppInfoProvider {
             let manager = Unmanaged<MultitaskDockManager>.fromOpaque(pointer).takeUnretainedValue()
             DispatchQueue.main.async { manager.consumeGuestControlsRequest() }
         }, "com.strata.controls.request" as CFString, nil, .deliverImmediately)
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.installControlsGesture() }
-        DispatchQueue.main.async { self.installControlsGesture() }
+        // iOS may give the controller to Omni instead of the app shown in front, so both listen for the way back.
+        LCUtils.strataWatchReturnButtonsWhile({ [weak self] in self?.presentedImmersiveApp() != nil }, pressed: { [weak self] in
+            if let front = self?.presentedImmersiveApp()?.1 { self?.stepBack(front) }
+        })
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(userDefaultsDidChange),
@@ -772,23 +772,12 @@ class AppInfoProvider {
         hostingController?.view.isHidden = true
     }
     @Published var libraryEntries: [StrataControlsLibrary.Entry] = []
-    private func revealControls() {
-        Task { @MainActor in StrataControlsLibrary.refreshRunning(); LCUtils.strataToggleAppSwitcher() }
-    }
-    @objc private func controlsTap(_ gesture: UITapGestureRecognizer) {
-        // The injected controls handle taps delivered inside a hosted guest.
-        guard !apps.contains(where: { $0.view?.isHidden == false }) else { return }
-        if controlsRequested { hideControls() } else { revealControls() }
-    }
-    private func installControlsGesture() {
-        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-            for window in scene.windows where window.isKeyWindow {
-                guard !controlsGestures.contains(where: { $0.view === window }) else { continue }
-                let tap = UITapGestureRecognizer(target: self, action: #selector(controlsTap(_:)))
-                tap.numberOfTouchesRequired = 3; tap.cancelsTouchesInView = false; tap.delaysTouchesBegan = false
-                window.addGestureRecognizer(tap); controlsGestures.append(tap)
-            }
-        }
+    private var steppedBack = Date.distantPast
+    /// One press can arrive twice, from the app and from Omni itself. Only the first counts.
+    private func stepBack(_ vc: DecoratedAppSceneViewController) {
+        guard Date().timeIntervalSince(steppedBack) > 1 else { return }
+        steppedBack = Date()
+        vc.minimizeWindow()
     }
     func closeApp(_ app: DockAppModel) {
         hideControls()
@@ -809,36 +798,10 @@ class AppInfoProvider {
         let pid = command.pid, action = command.action
         for app in apps {
             guard let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController, vc.appSceneVC.pid == Int32(pid) else { continue }
-            if action == "switcher" {
-                // Strata shows the deck itself so the running app's card can be live.
-                LCUtils.strataToggleAppSwitcher()
-                return
-            }
-            if action == "closeOther" {
-                // The requesting app stays on screen; just close the other app named in switch.json.
-                NotificationCenter.default.post(name: Notification.Name("StrataLaunchFromControls"), object: nil)
-                return
-            }
             hideControls()
-            if action == "closeReopen" {
-                vc.closeWindow()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { LCUtils.strataToggleAppSwitcher() }
-                return
-            }
             if action == "close" { vc.closeWindow() }
-            else if action == "library", let group = LCSharedUtils.appGroupID(), let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group),
-                    FileManager.default.fileExists(atPath: root.appendingPathComponent("Library/StrataControls/switch.json").path) {
-                // Switching apps: bring the next app straight to the front; this one keeps running behind it.
-                NotificationCenter.default.post(name: Notification.Name("StrataLaunchFromControls"), object: nil)
-            }
-            else {
-                vc.minimizeWindow()
-                if action == "library" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    if let group = LCSharedUtils.appGroupID(), let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group), FileManager.default.fileExists(atPath: root.appendingPathComponent("Library/StrataControls/switch.json").path) {
-                        NotificationCenter.default.post(name: Notification.Name("StrataLaunchFromControls"), object: nil)
-                    } else { self.revealControls() }
-                } }
-            }
+            // Omni may have stepped back already, or this app isn't the one in front.
+            else if vc.immersivePresented || vc.view.isHidden == false { stepBack(vc) }
             return
         }
         if #available(iOS 16.1, *), let vc = MultitaskWindowManager.guestControllers.object(forKey: NSNumber(value: pid)) {
@@ -888,8 +851,7 @@ class AppInfoProvider {
     
     // Add edge gesture recognition areas when dock is hidden
     private func setupEdgeGestureRecognizers() {
-        // Only our explicit three-finger gesture reveals controls; never remove game gestures.
-        installControlsGesture()
+        // Nothing here: the way back to Omni is in StrataGuestControls, and game gestures are never removed.
     }
 
     @objc private func handleEdgeSwipe(_ gesture: UIScreenEdgePanGestureRecognizer) {
@@ -1315,21 +1277,11 @@ struct LoadingIconView: View {
 }
 
 
-// MARK: Live switcher cards
+// MARK: Returning to Omni
 @available(iOS 16.0, *)
 extension MultitaskDockManager {
-    /// Same format as liveBoardAppKey: "shared:"/"local:" + relative bundle path.
-    func switcherKey(_ app: DockAppModel) -> String? {
-        guard let info = app.appInfo else { return nil }
-        return (info.isShared ? "shared:" : "local:") + (info.relativeBundlePath ?? info.bundleIdentifier() ?? "")
-    }
-    private func presentedImmersiveApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
+    fileprivate func presentedImmersiveApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
         for app in apps { if let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController, vc.immersivePresented { return (app, vc) } }
         return nil
-    }
-    func frontKey() -> String? { presentedImmersiveApp().flatMap { switcherKey($0.0) } }
-    func liveView(forKey key: String) -> UIView? {
-        guard let (app, vc) = presentedImmersiveApp(), switcherKey(app) == key else { return nil }
-        return vc.view
     }
 }

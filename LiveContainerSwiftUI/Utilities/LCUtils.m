@@ -45,16 +45,18 @@
     if ([bridge respondsToSelector:@selector(cancel)]) [(id<StrataRefreshBridgeAPI>)bridge cancel];
 }
 
-+ (void)strataSetSwitcherLiveProvider:(UIView *(^)(NSString *))live front:(NSString *(^)(void))front {
-    StrataSetSwitcherProviders(live, front);
++ (void)strataWatchReturnButtonsWhile:(BOOL (^)(void))active pressed:(void (^)(void))pressed {
+    StrataWatchReturnButtons(active, pressed);
 }
-+ (void)strataToggleAppSwitcher {
-    UIWindow *window = nil;
-    for (UIWindowScene *scene in UIApplication.sharedApplication.connectedScenes) {
-        if (![scene isKindOfClass:UIWindowScene.class]) continue;
-        for (UIWindow *candidate in scene.windows) if (candidate.isKeyWindow) { window = candidate; break; }
-    }
-    StrataToggleHostControls(window);
+/// iOS 27 has its own page for the controller's Home button. Nothing opens without a connected controller.
++ (BOOL)strataOpenHomeButtonSettings {
+    Class managerClass = NSClassFromString(@"GCControllerHomeButtonSettingsManager");
+    SEL selector = NSSelectorFromString(@"openControllerHomeButtonSettingsForActivity:error:");
+    if (![managerClass instancesRespondToSelector:selector]) return NO;
+    id manager = [managerClass new];
+    NSError *error = nil;
+    BOOL (*open)(id, SEL, NSInteger, NSError **) = (BOOL (*)(id, SEL, NSInteger, NSError **))[manager methodForSelector:selector];
+    return open(manager, selector, 0, &error);
 }
 + (BOOL)strataCanDebug {
     void *task = SecTaskCreateFromSelf(NULL);

@@ -194,9 +194,9 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             ZStack {
                 NavigationLink(destination: navigateTo?.strataControllerPanel(dismiss: closeNavigationView), isActive: $isNavigationActive) { EmptyView() }.hidden()
                 if liveBoardMode == "switchboard" && !manageLibrary {
-                    StrataSwitchboard(apps: launcherApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true }, launchMultitask: { app in Task { await launchFromLiveBoard(app, multitask: true) } }, launchWithMetalHUD: { app in Task { await launchFromLiveBoard(app, metalHUD: true) } })
+                    StrataSwitchboard(apps: launcherApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true })
                 } else if let style = StrataGalleryStyle(rawValue: liveBoardMode), !manageLibrary {
-                    StrataGalleryScreen(style: style, apps: launcherApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true }, launchMultitask: { app in Task { await launchFromLiveBoard(app, multitask: true) } }, launchWithMetalHUD: { app in Task { await launchFromLiveBoard(app, metalHUD: true) } })
+                    StrataGalleryScreen(style: style, apps: launcherApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true })
                         .id(style.rawValue)
                 } else if liveBoardMode == "ios" && !manageLibrary {
                     LiveBoardHomeScreen(apps: launcherApps,
@@ -205,17 +205,13 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                                         openInterface: openInterface,
                                         openManagement: { manageLibrary = true },
                                         openTab: { sharedModel.selectedTab = $0 },
-                                        secondaryInstance: sharedModel.multiLCStatus == 2,
-                                        launchWithMetalHUD: { app in Task { await launchFromLiveBoard(app, metalHUD: true) } },
-                                        launchMultitask: { app in Task { await launchFromLiveBoard(app, multitask: true) } })
+                                        secondaryInstance: sharedModel.multiLCStatus == 2)
                 } else if !manageLibrary {
                     LiveBoardConsoleScreen(apps: launcherApps, mode: liveBoardMode,
                                            launch: { app in await launchFromLiveBoard(app) },
                                            manage: manageLauncherApp,
                                            openInterface: openInterface,
-                                           openManagement: { manageLibrary = true },
-                                           launchWithMetalHUD: { app in await launchFromLiveBoard(app, metalHUD: true) },
-                                           launchMultitask: { app in await launchFromLiveBoard(app, multitask: true) })
+                                           openManagement: { manageLibrary = true })
                 } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
