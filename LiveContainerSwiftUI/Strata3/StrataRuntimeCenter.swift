@@ -25,7 +25,7 @@ struct StrataRuntimeCenter: View {
                 } else { Text("LiveExec32 · prepared on first 32-bit launch").foregroundStyle(.secondary) }
                 NavigationLink("HostJIT-InProcess · Experimental") {
                     Form {
-                        Section { Text("An opt-in cold-start host attachment is included in Strata 3.0. The supplied IPA's unknown binaries were not merged. Enable the experiment per guest below, prepare the device in JIT setup, then use Launch with JIT.")
+                        Section { Text("An opt-in cold-start host attachment is included. Enable the experiment per game below, prepare the device in JIT setup, then turn on Launch with JIT in the game’s App Settings.")
                             Text("The comparison screenshot reports different host and extension memory budgets. It does not demonstrate in-process JIT. JIT permission is process-specific; attaching to a helper does not grant it to the host.") }
                         Section("Current fallback") { Text("The existing guest-extension path remains the default and is always used for Multitask. Experimental host startup waits at most 12 seconds for debugger attachment, then returns to the launcher on failure. EspressoU/Pong has verified in-process recompiler operation with a reported 6 GiB budget on the test iPhone 15 Pro. Other guests and devices still require testing.") }
                     }.navigationTitle("HostJIT")
@@ -87,7 +87,7 @@ struct StrataGuestDetail: View {
             }
             Section("Experimental execution") {
                 Toggle("HostJIT-InProcess", isOn: hostEnabled)
-                Text("Applies to Launch with JIT using the built-in provider. Prepare device first with LocalDevVPN connected. Host startup has a 12-second attachment deadline. Disable this to return to guest-extension JIT. Multitask always uses the existing extension path.").font(.caption).foregroundStyle(.secondary)
+                Text("Applies to games with Launch with JIT turned on, using the built-in provider. Prepare device first with LocalDevVPN connected. Host startup has a 12-second attachment deadline. Disable this to return to guest-extension JIT. Multitask always uses the existing extension path.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Data containers") {
                 ForEach(app.uiContainers, id: \.self) { container in

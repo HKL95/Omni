@@ -17,7 +17,7 @@ private enum StrataShortcutRefreshState {
 
 @available(iOS 17, *)
 public struct StrataRefreshDueIntent: AppIntent {
-    public static var title: LocalizedStringResource = "Is Strata Refresh Due?"
+    public static var title: LocalizedStringResource = "Is Omni Refresh Due?"
     public static var description = IntentDescription("Checks the enabled 1–5 day schedule before your Shortcut connects LocalDevVPN.")
     public static var openAppWhenRun = false
     public init() {}
@@ -30,13 +30,13 @@ public struct StrataRefreshDueIntent: AppIntent {
 
 @available(iOS 17, *)
 public struct StrataScheduledRefreshIntent: AppIntent {
-    public static var title: LocalizedStringResource = "Run Strata Scheduled Refresh"
+    public static var title: LocalizedStringResource = "Run Omni Scheduled Refresh"
     public static var description = IntentDescription("Waits for bundled SideStore to finish. Returns result text instead of throwing a signing error, so your Shortcut can run its VPN cleanup step. Connect LocalDevVPN first.")
     public static var openAppWhenRun = false
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult & ReturnsValue<String> {
         let d = StrataShortcutRefreshState.defaults
-        guard StrataShortcutRefreshState.due() else { return .result(value: "Skipped: Strata refresh is not due, disabled or recently attempted.") }
+        guard StrataShortcutRefreshState.due() else { return .result(value: "Skipped: Omni refresh is not due, disabled or recently attempted.") }
         guard await StrataAutomationNetwork.allowed() else { return .result(value: "Skipped: waiting for Wi-Fi; cellular attempts are disabled or network status is unavailable.") }
         guard StrataShortcutRefreshState.due() else { return .result(value: "Skipped: another refresh started while checking the network.") }
         guard UserDefaults.sideStoreExist() else { return .result(value: "Failed: bundled SideStore is unavailable.") }
@@ -70,8 +70,8 @@ public struct StrataScheduledRefreshIntent: AppIntent {
 
 @available(iOS 17, *)
 public struct StrataVPNCanDisconnectIntent: AppIntent {
-    public static var title: LocalizedStringResource = "Can Disconnect Strata VPN?"
-    public static var description = IntentDescription("Checks whether Strata still has an active JIT or scheduled refresh session. Does not detect VPN use by other apps.")
+    public static var title: LocalizedStringResource = "Can Disconnect Omni VPN?"
+    public static var description = IntentDescription("Checks whether Omni still has an active JIT or scheduled refresh session. Does not detect VPN use by other apps.")
     public static var openAppWhenRun = false
     public init() {}
     public func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
@@ -111,7 +111,7 @@ private final class StrataAutomationNetwork {
 // Stable text gates avoid locale-dependent Boolean serialization in premade workflows.
 @available(iOS 17, *)
 public struct StrataRefreshTextGateIntent: AppIntent {
-    public static var title: LocalizedStringResource = "Strata Refresh Gate (Text)"
+    public static var title: LocalizedStringResource = "Omni Refresh Gate (Text)"
     public static var openAppWhenRun = false
     public init() {}
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
@@ -121,7 +121,7 @@ public struct StrataRefreshTextGateIntent: AppIntent {
 }
 @available(iOS 17, *)
 public struct StrataDisconnectTextGateIntent: AppIntent {
-    public static var title: LocalizedStringResource = "Strata Disconnect Gate (Text)"
+    public static var title: LocalizedStringResource = "Omni Disconnect Gate (Text)"
     public static var openAppWhenRun = false
     public init() {}
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {

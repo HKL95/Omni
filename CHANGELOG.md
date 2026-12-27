@@ -1,0 +1,39 @@
+# What's new in Omni
+
+## 1.0 (r01)
+
+The first release under the name Omni. Changes are compared with Strata 4.0.
+
+### Interfaces and look
+- New name and icon.
+- A different interface for portrait and landscape, and Cinematic works in portrait.
+- Live backgrounds: Liquid gradient, Water, Silk, Fluted glass, Aurora and Stardust. Smart background picks one for each game.
+- A home name that drifts in and out of the background, with its own finish, animation and frequency.
+- Seven icon styles, with depth, corners and 3D.
+- Sizes and positions can be changed directly on the screen in Customize.
+- Interface, background, name, icons and sound are together in Customize.
+
+### Games
+- Game Design: one icon, landscape and portrait background and cover per game, shared by every interface.
+- Pictures from Photos, Files, a pasted link or an online search, including GIF and video, with cropping.
+- A sound and links, such as Discord or a forum, for each game.
+- Long press and "..." show the same menu: Launch, Game Design, Favorite, Category, Open Game Folder and App Settings.
+- Add web games and games already installed on the iPhone.
+
+### Playing
+- Return to Omni by finger tap or controller, with a choice of gesture and buttons. It replaces the app switcher.
+- Resume and Close Game in the menu of a game that is still open.
+- External display: Omni uses the display's own shape and resolution, and the iPhone goes black. Games are not changed.
+
+### Home Screen, widgets and settings
+- More widgets, sizes and layouts. Anything removed can be added again.
+- Quick Settings made of tiles you choose, resize and recolour.
+- Menus and settings work with a controller.
+- Navigation sounds with several styles or your own files. Omni's sounds no longer interrupt Bluetooth speakers.
+
+### Removed
+- The app switcher, and Multitask, Launch with Metal HUD, Pin and Move in the game menu.
+- Launch with JIT, Request Game Mode and Hide from the game menu. Turn JIT on for a game in its App Settings.
+- The larger interface option.
+
+Earlier versions are described in [docs/history](docs/history/README.md).

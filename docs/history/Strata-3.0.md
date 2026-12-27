@@ -53,4 +53,4 @@ All console-style interfaces support game controllers (D-pad or stick to move, A
 - Testing: every build passed packaging checks and simulator UI tests of the launcher interfaces. Storage calculation and opening iPhone apps were confirmed on an iPhone 16 Pro. The newest items (drag reordering, keep-alive, Shelf and Arcade layouts, RAM bypass) have not yet been checked on a device.
 
 ## Credits
-Built on [LiveContainer](https://github.com/LiveContainer/LiveContainer) and bundled with SideStore. StosSign is included with the maintainer's permission. Third-party licences are in `THIRD_PARTY_NOTICES.md`.
+Built on [LiveContainer](https://github.com/LiveContainer/LiveContainer) and bundled with SideStore. StosSign is included with the maintainer's permission. Third-party licences are in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).

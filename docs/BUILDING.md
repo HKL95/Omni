@@ -1,0 +1,69 @@
+# Building Omni
+
+## With GitHub
+
+Every push to the `strata-mods` branch that changes the app builds it, which takes about 30 minutes. A newer push cancels an older build. Changes to documentation alone don't start one.
+
+To build without a change, open [the Build Omni workflow](../../../actions/workflows/build.yml), choose **Run workflow** and pick `strata-mods`.
+
+A finished build has three downloads:
+
+| File | Contents |
+| --- | --- |
+| `Omni+SideStore.ipa` | Omni with SideStore. The usual choice |
+| `Omni.ipa` | Omni alone |
+| `archive.xcarchive.tar` | The Xcode archive, for looking into crashes |
+
+The IPAs are unsigned. SideStore signs them when you install.
+
+## On a Mac
+
+You need Xcode 26 or later.
+
+```sh
+git clone --recurse-submodules --branch strata-mods https://github.com/HKL95/Strata.git
+cd Strata
+python3 Scripts/fetch-bundled-dependencies.py
+xcodebuild archive -archivePath archive -project LiveContainer.xcodeproj -scheme LiveContainer \
+  -sdk iphoneos -arch arm64 -configuration Release
+```
+
+To package the IPAs the same way GitHub does:
+
+```sh
+scheme=LiveContainer archive_path=archive sh .github/build_github.sh
+```
+
+This installs `ldid` with Homebrew, uses `wget`, and downloads SideStore. It leaves `LiveContainer.ipa` and `LiveContainer+SideStore.ipa`, which GitHub then renames.
+
+## What the scripts do
+
+- `Scripts/fetch-bundled-dependencies.py` downloads two pinned files from a Strata release and checks them.
+- `.github/add_framegen.py` adds the frame generation library from the Strata 4.0 release.
+- `.github/stamp_sdk.py` marks Omni's own binaries as built for SDK 27.2, as Strata 4.0 was. iOS uses this to decide how apps get an external display.
+- `.github/build_github.sh` packages the IPAs and adds SideStore.
+
+## Where things are
+
+| Folder | Contents |
+| --- | --- |
+| `LiveContainerSwiftUI/Views` | Omni's interfaces, settings and Game Design |
+| `MultitaskSupport` | Showing games in their own process |
+| `LiveContainer`, `LiveProcess`, `TweakLoader` | Code that runs inside games |
+| `ShareExtension` | The JIT helper |
+| `SideStoreSupport` | SideStore and the Shortcuts actions |
+| `Vendor` | Other projects' code |
+| `Tests` | [Automated checks](../Tests/README.md) |
+
+Changes to the code that runs inside games can break them. Keep it as it is in Strata 4.0 unless a feature can't work any other way. At the moment only `LiveContainer/StrataGuestControls`, which returns to Omni, and the app's name in `LiveContainer/Info.plist` differ.
+
+## Names that stay
+
+The app is called Omni, but these keep their old names so that updating keeps your games, saves and settings:
+
+- the bundle identifier, app groups and URL schemes
+- folder names, and saved settings that start with `Strata` or `LiveBoard`
+- the Xcode project, scheme and `LiveContainer.app`
+- source files and types that start with `Strata`
+
+The version shown in the app is `StrataVersion` in `LiveContainerSwiftUI/Views/StrataSettingsApp.swift`. Keep it in step with [RELEASE.json](../RELEASE.json) and [the changelog](../CHANGELOG.md).

@@ -1,5 +1,7 @@
 import Foundation
 import GameController
+/// Stands in for the app's setting, so this check needs only the controller code.
+enum StrataReturn { static let homeButton = true }
 @main struct Check {
     @MainActor static func main() async {
         let pad = GCController.withExtendedGamepad()

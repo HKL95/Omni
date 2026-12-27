@@ -28,7 +28,7 @@ struct LiveBoardJITSetup: View {
                                 catch { session.message = error.localizedDescription }
                             }
                         }
-                        Text("Enable Developer Mode in iPhone Settings. Connect LocalDevVPN and Wi-Fi before using Launch with JIT. The first launch may download a developer disk image.")
+                        Text("Enable Developer Mode in iPhone Settings. Connect LocalDevVPN and Wi-Fi before opening a game that uses JIT. The first launch may download a developer disk image.")
                         Label(LCUtils.strataCanDebug() ? "Debugging permission available" : "Re-signing required: debugging permission missing", systemImage: LCUtils.strataCanDebug() ? "checkmark.shield" : "exclamationmark.shield")
                         Text("Built-in JIT uses a guest process to keep its debugger connection alive. Normal launch requests open that guest full-screen. Keep app extensions when installing Omni. On newer iOS versions, the guest may also need a compatible JIT script in its app settings.").foregroundStyle(.secondary)
                     }
@@ -53,11 +53,11 @@ struct LiveBoardJITSetup: View {
                         if !session.message.isEmpty { Text(session.message).font(.footnote).textSelection(.enabled).accessibilityIdentifier("jit.status") }
                     }
                     Section("Launch") {
-                        Text("Touch and hold an app, or open its console options, and choose Launch with JIT. Omni prepares the device and connects its helper automatically. Errors appear in the launch window.")
+                        Text("In a game’s menu, open App Settings and turn on Launch with JIT. From then on Launch uses JIT: Omni prepares the device and connects its helper automatically. Errors appear in the launch window.")
                     }
                 } else {
                     Section("External provider") {
-                        Text("Configure pairing and the required connection in your selected provider, then choose Launch with JIT on an app.")
+                        Text("Configure pairing and the required connection in your selected provider, then turn on Launch with JIT in the game’s App Settings.")
                         NavigationLink("Provider settings") { LCSettingsView() }
                     }
                 }

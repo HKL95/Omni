@@ -221,7 +221,7 @@ extension LCUtils {
         }
         
         if jitEnabler == .BuiltIn {
-            onServerMessage?("Built-in JIT must launch into a LiveProcess guest. Return to the library and retry Launch with JIT.")
+            onServerMessage?("Built-in JIT must launch into a LiveProcess guest. Return to the library and launch the game again.")
             return false
         }
         if(jitEnabler == .SideJITServer){

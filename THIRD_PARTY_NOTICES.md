@@ -1,5 +1,6 @@
 # Third-party notices
 
+- Strata: https://github.com/huzaifahshahid71-ops/Strata — version 4.0 (3221d76). Omni is a modified version of it. "Strata" in the notes below is that project.
 - LiveContainer: https://github.com/LiveContainer/LiveContainer — AGPL-3.0; source base bdc07ed9d0fce19f79db78a4a1015d67d4312597. The upstream license is retained; the source base is identified above.
 - SideStore: https://github.com/SideStore/SideStore — see its upstream license and source. The combined release preserves the original bundled SideStore executable and extensions.
 - StikJIT: https://github.com/StikDebug/StikJIT — MPL-2.0; vendored from 32287268fa5824f9edce4cb359f5833ce0cf7b00. License and integration documentation are in Vendor/StikJIT. Modified Swift sources are in ShareExtension/StikJIT.
@@ -7,7 +8,7 @@
 - LiveExec32: https://github.com/LiveContainer/LiveExec32 — Apache-2.0; c94c040018bab39aaceee71786c5b452f3e9f5b6. Bundled IPA provenance and license are under Resources/BundledRuntime. Corresponding source archive accompanies the release.
 - fishhook, litehook and OpenSSL: retained Git submodules; their own licenses apply.
 - Console navigation audio is synthesized locally; no PlayStation or Steam sound recordings are included.
-- Strata icon: adapted from artwork provided by the project owner. Apple Music artwork remains copyright Apple Inc.
+- Omni icon: artwork provided by the project owner. Apple Music artwork remains copyright Apple Inc.
 
 No claim of endorsement or ownership of upstream trademarks is made. See each component's source for its complete dependency notices.
 
@@ -21,4 +22,4 @@ Pinned revision: c6e5f49cb4eb1a466eca1c66e3bf200ebbdab9e9. MIT license, retained
 
 ## ryC0
 
-The App Switcher deck layout and gesture model in `LiveContainer/StrataGuestControls.m` are adapted from ryC0 (`LiveContainerSwiftUI/Home/Screen/AppSwitcherView.swift`), https://github.com/Sami-Wali/ryC0, licensed under the GNU Affero General Public License v3.0, the same licence as Strata.
+Strata 4.0's app switcher was adapted from ryC0 (https://github.com/Sami-Wali/ryC0, AGPL-3.0). Omni 1.0 replaced the switcher, so none of that code remains, only its earlier versions in this repository's history.

@@ -1,40 +1,13 @@
-# Focused regression checks
+# Checks
 
-Run from the repository root on macOS with Xcode command-line tools installed. These checks do not launch guest apps or prove successful device JIT.
+These test the parts of Omni that don't need an iPhone: layouts, saved settings, cropping, controller input, refresh timing and the JIT hand-off.
 
-```sh
-swiftc LiveContainerSwiftUI/Views/LiveBoardHomeLayout.swift Tests/home-widget-tests/main.swift -o /tmp/strata-home-check
-/tmp/strata-home-check
-swiftc -framework JavaScriptCore ShareExtension/StrataJITScriptSafety.swift Tests/jit-script-tests/main.swift -o /tmp/strata-script-check
-/tmp/strata-script-check
-clang -fobjc-arc -fblocks -framework Foundation -I LiveProcess -I MultitaskSupport LiveProcess/StrataJITGuestGate.m Tests/guest-gate-tests/main.m -o /tmp/strata-gate-check
-/tmp/strata-gate-check
-```
-
-The Home checks cover preference migration, widget occupancy and reflow, resizing, page removal with app-library preservation, folders, persistence, and repeated rearrangement. The source release's validation report also records targeted simulator checks; the local UI harness uses fixture icons and no guest execution.
-
-R26 refresh scheduling policy:
+On a Mac with Xcode, from the project folder:
 
 ```sh
-swiftc LiveContainerSwiftUI/Views/StrataRefreshPolicy.swift Tests/refresh-policy-tests/main.swift -o /tmp/strata-refresh-check
-/tmp/strata-refresh-check
+sh Tests/run.sh
 ```
 
-These checks cover the 1–5 day bounds, exact due-time boundaries, initial refresh and one-hour automatic retry throttling. They do not prove iOS background scheduling or successful SideStore signing.
+Each check prints PASS or FAIL, and a failure shows its output. GitHub runs the same script when a check, or code it covers, changes. To run it yourself, open [the Checks workflow](../../../actions/workflows/checks.yml).
 
-R27 Tools layout persistence and recovery:
-
-```sh
-swiftc LiveContainerSwiftUI/Views/StrataCrop.swift Tests/crop-tests/main.swift -o /tmp/strata-crop-check && /tmp/strata-crop-check
-swiftc LiveContainerSwiftUI/Views/StrataToolsLayout.swift Tests/tools-layout-tests/main.swift -o /tmp/strata-tools-check
-/tmp/strata-tools-check
-```
-
-R28 automation schedule and disconnect policy:
-
-```sh
-swiftc SideStoreSupport/StrataAutomationPolicy.swift Tests/automation-policy-tests/main.swift -o /tmp/strata-automation-check
-/tmp/strata-automation-check
-```
-
-Tests cover 1–5 day due checks, disabled schedules, retry throttling, active-refresh suppression, and conservative VPN cleanup while JIT remains active. They do not prove that iOS will run a Personal Automation or complete a self-update without interruption.
+They don't open games or prove that JIT, refreshing, the external display or the controller's Home button work on a device. Those need trying on an iPhone.

@@ -4,7 +4,7 @@ Usage: add_framegen.py LiveContainer.app [local release .ipa]
 import hashlib, io, os, shutil, sys, urllib.request, zipfile
 
 URL = "https://github.com/huzaifahshahid71-ops/Strata/releases/download/v4.0.0/Strata-4.0+SideStore.ipa"
-IPA_SHA256 = "8444f3e0736ce0f5b665ed0d188289e705f2deb6779b907143e1e519db0c1695"  # as in RELEASE.json
+IPA_SHA256 = "8444f3e0736ce0f5b665ed0d188289e705f2deb6779b907143e1e519db0c1695"  # basedOn.ipaSha256 in RELEASE.json
 
 app = sys.argv[1]
 if len(sys.argv) > 2:

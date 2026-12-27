@@ -1,0 +1,22 @@
+name: Checks
+
+on:
+  push:
+    branches: [strata-mods]
+    paths: ['Tests/**', 'LiveContainerSwiftUI/Views/**', 'SideStoreSupport/**', 'LiveContainer/**', 'LiveProcess/**', 'ShareExtension/**', '.github/workflows/checks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: sh Tests/run.sh

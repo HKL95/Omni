@@ -2,7 +2,7 @@ import SwiftUI
 
 struct StrataAboutView: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var homeName = ""
-    private let repository = URL(string: "https://github.com/huzaifahshahid71-ops/Strata")!
+    private let repository = URL(string: "https://github.com/HKL95/Strata")!
     var body: some View {
         List {
             Section {
@@ -22,7 +22,7 @@ struct StrataAboutView: View {
                 Link("StikJIT", destination: URL(string: "https://github.com/StikDebug/StikJIT")!)
                 Link("LiveExec32", destination: URL(string: "https://github.com/LiveContainer/LiveExec32")!)
                 Link("StosSign", destination: URL(string: "https://github.com/stossy11/StosSign")!)
-                Link("Licenses & third-party notices", destination: repository.appendingPathComponent("blob/main/THIRD_PARTY_NOTICES.md"))
+                Link("Licenses & third-party notices", destination: repository.appendingPathComponent("blob/HEAD/THIRD_PARTY_NOTICES.md"))
             }
         }.navigationTitle("About").navigationBarTitleDisplayMode(.inline)
     }

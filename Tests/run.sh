@@ -1,0 +1,36 @@
+#!/bin/sh
+# Builds and runs every check on a Mac with Xcode. Usage: sh Tests/run.sh
+cd "$(dirname "$0")/.." || exit 1
+out=$(mktemp -d); failed=0
+trap 'rm -rf "$out"' EXIT
+V=LiveContainerSwiftUI/Views
+
+check() { # name, then the command that builds it to "$out/name"
+  name=$1; shift
+  if "$@" -o "$out/$name" >"$out/$name.log" 2>&1 && "$out/$name" >>"$out/$name.log" 2>&1
+  then echo "PASS  $name"
+  else echo "FAIL  $name"; tail -20 "$out/$name.log"; failed=1
+  fi
+}
+
+check quick-settings   swiftc $V/StrataQuickLayout.swift Tests/quick-settings-tests/main.swift
+check home-widgets     swiftc $V/LiveBoardHomeLayout.swift Tests/home-widget-tests/main.swift
+check folder-merge     swiftc $V/LiveBoardHomeLayout.swift Tests/folder-merge-tests/main.swift
+check layout           swiftc $V/LiveBoardConsoleLayout.swift Tests/layout-tests/main.swift
+check tools-layout     swiftc $V/StrataToolsLayout.swift Tests/tools-layout-tests/main.swift
+check crop             swiftc $V/StrataCrop.swift Tests/crop-tests/main.swift
+check artwork-files    swiftc $V/LiveBoardArtworkFiles.swift Tests/artwork-files-tests/main.swift
+check controls-request swiftc $V/StrataControlsRequest.swift Tests/controls-request-tests/main.swift
+check controller       swiftc -parse-as-library $V/LiveBoardControllerInput.swift Tests/controller-tests/Check.swift
+check refresh-policy   swiftc $V/StrataRefreshPolicy.swift Tests/refresh-policy-tests/main.swift
+check automation       swiftc SideStoreSupport/StrataAutomationPolicy.swift Tests/automation-policy-tests/main.swift
+check memory-policy    swiftc $V/StrataMemoryRequestPolicy.swift Tests/memory-policy-tests/main.swift
+check runtime          swiftc $V/StrataRuntimeSelection.swift Tests/runtime-tests/main.swift
+check runtime-path     clang -fobjc-arc -framework Foundation -I LiveContainer Tests/runtime-tests/path-main.m
+check pairing          swiftc $V/StrataPairingRecord.swift Tests/jit-tests/main.swift
+check jit-handoff      swiftc $V/StrataJITHandoff.swift Tests/jit-handoff-tests/main.swift
+check jit-policy       swiftc $V/StrataJITScriptPolicy.swift Tests/jit-script-policy-tests/main.swift
+check jit-script       swiftc -framework JavaScriptCore ShareExtension/StrataJITScriptSafety.swift Tests/jit-script-tests/main.swift
+check guest-gate       clang -fobjc-arc -fblocks -framework Foundation -I LiveProcess -I MultitaskSupport LiveProcess/StrataJITGuestGate.m Tests/guest-gate-tests/main.m
+check process-memory   clang -fobjc-arc -framework Foundation LiveContainer/StrataProcessMemory.m Tests/process-memory-tests/main.m
+exit $failed

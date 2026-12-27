@@ -8,7 +8,7 @@ import Foundation
     @objc(refreshWithCompletion:)
     static func refresh(completion: @escaping (String?) -> Void) {
         guard #available(iOS 17, *) else { completion("Automatic refresh requires iOS 17 or newer."); return }
-        guard operation == nil else { completion("A Strata refresh is already running."); return }
+        guard operation == nil else { completion("An Omni refresh is already running."); return }
         operation = Task { @MainActor in
             defer { operation = nil }
             do {

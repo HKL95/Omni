@@ -1,0 +1,114 @@
+# Omni user guide
+
+For Omni 1.0 (r01). To install or update, follow the steps in the [README](../README.md#install).
+
+## Add games
+
+- **A game file (IPA):** open Settings › Manage Apps and add it there.
+- **A web game:** open the Layout menu, choose **Add game**, then type its name and address. It plays full screen inside Omni.
+- **A game already on the iPhone:** choose **Add game › Choose iPhone games**. This adds a shortcut; the game still opens normally in iOS. iOS doesn't always let one app open another directly, so some need a link or an Apple Shortcut.
+
+## Choose an interface
+
+Open the Layout menu and pick **Choose Interface**.
+
+| Interface | What it looks like |
+| --- | --- |
+| iOS Home | An app grid with pages, folders, widgets and a dock |
+| Cinematic | A carousel over full-screen artwork |
+| Big Picture | A library of covers |
+| Switchboard | One row of large square tiles |
+| Shelf | A full-screen grid of portrait covers |
+| Arcade | A full-screen grid of rounded icons with category tabs |
+
+In Customize you can use a different interface in portrait and landscape, and lock the screen rotation.
+
+## The game menu
+
+Hold a game, or tap **...**:
+
+- **Launch**, or **Resume** if the game is still open.
+- **Game Design:** its icon, backgrounds, covers, look, sound and links.
+- **Favorite** and **Category:** the same in every interface.
+- **Open Game Folder:** its files in the Files app.
+- **App Settings:** JIT, language, data folders and more.
+- **Close Game:** only shown while the game is open.
+
+On iOS Home the menu also has **Edit Home Screen** and adding or removing the icon. Drag icons to move them.
+
+## Game Design
+
+Every picture is set once and used in all interfaces. Choose one from Photos or Files, paste a link, or search online with Bing, Google or DuckDuckGo. GIFs and videos work too. You can crop before saving. Online pictures belong to their owners and are saved only on your iPhone.
+
+## Customize
+
+Open **Customize** from the Layout menu or Settings:
+
+- **Arrange on screen** and **Sizes & layout:** move and resize what you see.
+- **Look:** the background effect, colours and movement for all games or just one. **Smart background** chooses for you.
+- **Name in the background:** your own text, its style and how often it appears.
+- **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
+- **Sound:** always play or follow silent mode, navigation sounds and game previews. This never changes your games' sound.
+
+## Return to Omni from a game
+
+Settings › **Return to Omni** has every choice.
+
+| Way | Standard | Other choices |
+| --- | --- | --- |
+| Touch | Three-finger tap | Three-finger double tap, four-finger tap, off |
+| Controller | Home button | Off |
+| Controller, held for a second | Menu + Options | L1 + R1 + Menu, off |
+
+- With **Keep games open** on, the game waits behind Omni and continues where you left it.
+- Games that run inside Omni itself, such as those using HostJIT or Classic Mode, **close** when you return and lose unsaved progress. Omni asks you to do it twice first.
+- iOS may use the Home button for something else. Change that in iPhone Settings › General › Game Controller, or hold the button combination.
+- A new touch gesture applies the next time a game opens.
+
+## Controller
+
+| Button | In the console-style interfaces |
+| --- | --- |
+| D-pad or left stick | Move |
+| A | Open |
+| B | Back, or choose an interface |
+| X | Game menu |
+| Y | Favorite |
+| L1 / R1 | Previous or next category |
+| Menu | Layout menu |
+
+## Quick Settings
+
+Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can open a page, be a switch, or show live information such as memory, storage or days until refresh.
+
+## External display
+
+Turn on Settings › **Omni on external display**. Omni moves to the TV or monitor at the right shape, and the iPhone becomes a black touchpad. If Omni is showing on the iPhone instead, the Layout menu has **Show on external display**.
+
+Only Omni's own screens move. Games decide for themselves how to use the display, exactly as they would without Omni.
+
+## JIT
+
+Some games need JIT, which iOS only allows while a debugger is attached.
+
+1. Enable Developer Mode in iPhone Settings.
+2. Install LocalDevVPN and connect it.
+3. In Omni, open Settings › **JIT**, import your pairing file and tap **Prepare device**.
+4. In the game's menu, open **App Settings** and turn on **Launch with JIT**. From then on Launch uses JIT.
+
+## Memory and frame generation
+
+- **Memory & Signing** asks Apple to allow more memory for Omni. Refresh or reinstall afterwards. iOS decides how much a game really gets.
+- **Frame Generation** is experimental and only for compatible Metal games.
+
+## Refresh
+
+With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. Settings › **Refresh** can remind you, and explains how to set up a Shortcut that connects LocalDevVPN and refreshes for you.
+
+## If something goes wrong
+
+- **Omni won't open:** it has probably expired. Refresh or install it again over the old one. Don't delete it.
+- **A game closed while you were away:** iOS closes large games when memory is short. Turn on **Keep running app alive** in Settings, which uses more battery.
+- **A game misbehaves when kept open:** turn off **Keep games open**. It will then close when you return to Omni.
+- **No sound from Omni:** check Customize › Sound, and the silent switch if it follows silent mode.
+- **An installed iPhone game won't open:** iOS refused it. Use the Shortcut option in Settings › **iPhone Apps**.

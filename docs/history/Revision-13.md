@@ -12,7 +12,7 @@ Photo selection uses the existing native Photos picker. A resized JPEG copy (up 
 
 ## Theme assessment
 
-The supplied archive is PS5ish 5.0.3 by David Griggs, a Playnite Fullscreen XAML theme. Its top navigation, horizontal rail, selected cover enlargement, art, transitions and controller actions can be recreated in SwiftUI. The 1920×1080 desktop canvas must be adapted to actual safe areas and aspect ratios. Playnite-specific services need real supported counterparts. See docs/PS5ish-Theme-Assessment.md for the mapping. Cinematic has not been replaced by this theme in revision 13.
+The supplied archive is PS5ish 5.0.3 by David Griggs, a Playnite Fullscreen XAML theme. Its top navigation, horizontal rail, selected cover enlargement, art, transitions and controller actions can be recreated in SwiftUI. The 1920×1080 desktop canvas must be adapted to actual safe areas and aspect ratios. Playnite-specific services need real supported counterparts. See [PS5ish-Theme-Assessment.md](PS5ish-Theme-Assessment.md) for the mapping. Cinematic has not been replaced by this theme in revision 13.
 
 ## Verification
 

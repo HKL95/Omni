@@ -24,7 +24,7 @@ struct StrataVPNAutomationGuide: View {
                     step(5, "Disconnect LocalDevVPN", "If refresh errors or iOS interrupts the shortcut, this action may not run. Disconnect manually afterward if necessary.")
                 }
                 Section("Optional daily automation") {
-                    Text("Create a daily Time of Day Personal Automation. Add Is Strata Refresh Due? → If Yes → Run Shortcut: Set VPN → End If. Choose Run Immediately where available. This outer check applies your selected 1–5 day interval; Set VPN itself stays simple.")
+                    Text("Create a daily Time of Day Personal Automation. Add Is Omni Refresh Due? → If Yes → Run Shortcut: Set VPN → End If. Choose Run Immediately where available. This outer check applies your selected 1–5 day interval; Set VPN itself stays simple.")
                     Link("Apple's automation instructions", destination: URL(string: "https://support.apple.com/guide/shortcuts/apdfbdbd7123/ios")!)
                     Link("Run Set VPN", destination: URL(string: "shortcuts://run-shortcut?name=Set%20VPN")!)
                 }
