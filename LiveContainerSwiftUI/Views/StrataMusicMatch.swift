@@ -2,13 +2,16 @@ import Foundation
 
 /// Finds a game's soundtrack among the results of Apple's music search, by name alone.
 enum StrataMusicMatch {
-    struct Song: Codable, Equatable { var trackName: String?; var collectionName: String?; var artistName: String?; var primaryGenreName: String?; var previewUrl: String? }
+    struct Song: Codable, Equatable { var trackName: String?; var collectionName: String?; var artistName: String?; var primaryGenreName: String?; var previewUrl: String?; var trackId: Int?; var isStreamable: Bool? }
     struct Answer: Codable { var results: [Song] }
-    struct Hit: Equatable { var url: URL; var title: String }
+    /// `song` is its number in Apple Music, when it can be played there.
+    struct Hit: Equatable { var url: URL; var title: String; var song: String? }
     private static let filler: Set<String> = ["the", "a", "an", "of", "and", "for", "in", "to", "edition", "deluxe", "definitive", "complete", "ultimate", "remastered", "remaster", "remake", "hd", "goty", "port", "ios", "mobile", "switch", "nx", "pc", "demo", "beta", "s"]
     private static let numerals = ["ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10", "xi": "11", "xii": "12", "xiii": "13", "xv": "15", "xvi": "16"]
     private static let album = ["soundtrack", "ost", "score", "sound"]
     private static let copies = ["karaoke", "remix", "lofi", "lo fi", "tribute", "cover", "piano", "8 bit", "8bit", "music box", "acapella", "workout", "sleep", "trap", "metal", "guitar", "made famous"]
+
+    private static let sung = ["vocal", "feat", "lyrics", "sung", "with lyrics"]
 
     static func words(_ text: String) -> [String] {
         let plain = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US")).replacingOccurrences(of: "['’`]", with: "", options: .regularExpression)
@@ -57,6 +60,8 @@ enum StrataMusicMatch {
         for (word, value) in [("main theme", 45.0), ("title", 35), ("theme", 25), ("main menu", 30), ("menu", 15), ("opening", 15), ("overture", 12), ("prologue", 6)] where title.contains(word) { points += value; break }
         let all = title + " " + (song.collectionName ?? "").lowercased() + " " + (song.artistName ?? "").lowercased()
         if copies.contains(where: { all.contains($0) }) { points -= 45 }
+        // Music without singing suits a menu best.
+        if title.contains("instrumental") { points += 12 } else if sung.contains(where: { title.contains($0) }) { points -= 20 }
         // The shorter the rest of the name, the surer the match.
         points -= Double(min(12, max(0, holder.count - wanted.count))) * 2
         return points
@@ -67,7 +72,7 @@ enum StrataMusicMatch {
             guard let points = score(song, term: term, series: series), points > 20, let text = song.previewUrl, let url = URL(string: text), url.scheme == "https", (url.host ?? "").hasSuffix(".apple.com") else { continue }
             let title = [song.trackName ?? "", song.collectionName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
             guard seen.insert(title.lowercased()).inserted else { continue }
-            rows.append((Hit(url: url, title: title), points, place))
+            rows.append((Hit(url: url, title: title, song: song.isStreamable == false ? nil : song.trackId.map { String($0) }), points, place))
         }
         return rows.sorted { $0.points != $1.points ? $0.points > $1.points : $0.place < $1.place }.prefix(limit).map { $0.hit }
     }

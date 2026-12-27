@@ -188,6 +188,7 @@ extension View {
 /// Customize › Icons.
 struct StrataIconEditor: View {
     let app: LCAppModel?
+    var turns = false
     @ObservedObject private var icons = StrataIcons.shared
     var body: some View {
         Form {
@@ -202,7 +203,7 @@ struct StrataIconEditor: View {
             }
             Section {
                 StrataPicker("Corners", selection: $icons.style.corners, options: StrataIconStyle.Corners.allCases) { $0.title }
-                Toggle("Turn side icons in 3D", isOn: $icons.style.turned)
+                if turns { Toggle("Turn side icons in 3D", isOn: $icons.style.turned) }
             }
         }.navigationTitle("Icons").navigationBarTitleDisplayMode(.inline)
     }
@@ -219,7 +220,7 @@ struct StrataIconEditor: View {
         sample.frame(width: side, height: side).strataIcon(radius: side * 0.17, size: side, style: style)
     }
     private var preview: some View {
-        let turn = icons.style.turned ? 16.0 : 0
+        let turn = turns && icons.style.turned ? 16.0 : 0
         return ZStack {
             LinearGradient(colors: [Color(white: 0.3), Color(white: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
             HStack(spacing: 20) {

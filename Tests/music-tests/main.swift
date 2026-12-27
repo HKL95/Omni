@@ -116,5 +116,9 @@ check(pick("Celeste", [song("Celeste", "Pop Hits", "Pop"), song("Love", "Celeste
 check(pick("The Legend of Zelda: Link's Awakening", [song("The Legend of Zelda Main Theme", "Game Classics", "Soundtrack"), song("Ballad", "Legend of Zelda Piano", "Classical")]) == "The Legend of Zelda Main Theme · Game Classics", "series theme")
 check(pick("Hollow Knight", [song("Title Theme (Piano Cover)", "Hollow Knight Piano Collections"), song("Hollow Knight", "Hollow Knight (Original Soundtrack)")]) == "Hollow Knight · Hollow Knight (Original Soundtrack)", "the original before a cover")
 check(StrataMusicMatch.best([Song(trackName: "Main Theme", collectionName: "Hades Soundtrack", previewUrl: "https://evil.example/a.m4a")], term: "Hades", series: false).isEmpty, "only Apple's address")
+check(pick("Hades", [song("Main Theme (feat. Ashley)", "Hades (Original Soundtrack)"), song("Main Theme (Instrumental)", "Hades (Original Soundtrack)")])!.contains("Instrumental"), "without singing")
+var numbered = song("Main Theme", "Hades (Original Soundtrack)"); numbered.trackId = 42
+check(StrataMusicMatch.best([numbered], term: "Hades", series: false).first?.song == "42", "song number")
+numbered.isStreamable = false; check(StrataMusicMatch.best([numbered], term: "Hades", series: false).first.map { $0.song == nil } == true, "only streamable songs")
 check(StrataMusicMatch.queries("™").isEmpty && StrataMusicMatch.address("Hades & more", country: "US")!.absoluteString.contains("Hades%20%26%20more%20soundtrack"), "query")
 print("PASS: music.")

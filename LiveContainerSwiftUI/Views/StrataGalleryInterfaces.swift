@@ -359,9 +359,6 @@ struct StrataGalleryScreen: View {
                     HStack { TextField("New category", text: $newCategory); Button("Add") { update { _ = $0.addCategory(newCategory) }; newCategory = "" }.disabled(newCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
                     ForEach(library.categories, id: \.self) { value in HStack { Text(value); Spacer(); Button("Remove") { update { $0.removeCategory(value) }; if category == value { category = nil } } } }
                 }
-                Section {
-                    Toggle("Navigation sounds", isOn: $sounds)
-                }
                 Section("Shown games") {
                     ForEach(apps, id: \.self) { app in
                         let key = liveBoardAppKey(app)

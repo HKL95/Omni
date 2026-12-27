@@ -10,6 +10,8 @@ final class StrataAudio: @unchecked Sendable {
     private let queue = DispatchQueue(label: "strata.audio", qos: .userInteractive)
     private var cues: [String: AVAudioPlayer] = [:]
     private var preview: AVAudioPlayer?
+    /// Still audible while it fades out.
+    private var fading: AVAudioPlayer?
     private var previewToken = 0
     private var ready = false
 
@@ -51,7 +53,7 @@ final class StrataAudio: @unchecked Sendable {
             previewToken += 1
             let token = previewToken
             activate()
-            preview?.stop()
+            preview?.stop(); fading?.stop(); fading = nil
             guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
             preview = player
             player.volume = 0
@@ -62,12 +64,13 @@ final class StrataAudio: @unchecked Sendable {
             queue.asyncAfter(deadline: .now() + seconds) { if self.previewToken == token { self.fade(1.5) } }
         }
     }
-    func stopPreview() { queue.async { self.previewToken += 1; self.fade() } }
-    private func fade(_ time: Double = 0.35) {
+    /// Also cuts short a track that was already fading, so one game's music never runs into the next.
+    func stopPreview() { queue.async { self.previewToken += 1; self.fading?.stop(); self.fading = nil; self.fade() } }
+    private func fade(_ time: Double = 0.2) {
         guard let player = preview else { return }
-        preview = nil
+        preview = nil; fading = player
         player.setVolume(0, fadeDuration: time)
-        queue.asyncAfter(deadline: .now() + time + 0.05) { player.stop() }
+        queue.asyncAfter(deadline: .now() + time + 0.05) { player.stop(); if self.fading === player { self.fading = nil } }
     }
 }
 

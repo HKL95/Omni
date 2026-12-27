@@ -16,20 +16,24 @@ enum StrataMusic {
 }
 
 /// The music of each game: the user's own file, a track the user picked from the game, or the one that looks like its theme.
-/// A game without music iOS can play gets a preview of its soundtrack from Apple's music search.
+/// A game without music iOS can play gets a preview of its soundtrack from Apple's music search, or the whole song with Apple Music.
 @MainActor final class StrataGameSounds: ObservableObject {
     static let shared = StrataGameSounds()
     static let enabledKey = "StrataGamePreviewSounds"
     private static let mapKey = "StrataGamePreviews", choiceKey = "StrataMusicChoices"
+    /// Stands for iOS Home itself, which has no selected game.
+    static let home = "home:"
     private static let off = "off", auto = "auto"
     enum Choice: Equatable { case automatic, off, file, track(String) }
     private struct Found: Codable { var stamp: String; var tracks: [String]; var date: Double? }
-    /// A track found online is kept as "o/title" and its address on the next line.
+    /// A track found online is kept as "o/title", then its preview's address and its Apple Music number on lines of their own.
     nonisolated private static let onlineMark = "o/"
     @Published private(set) var revision = 0
     private var waiting: Task<Void, Never>?
     private var pressing: Task<Void, Never>?
     private var playing: String?
+    private var base: String?
+    private var apple: StrataAppleMusic { .shared }
     private var found: [String: Found] = [:]
     private var searches: [String: Task<[String], Never>] = [:]
     private var asking: [String: Task<[String]?, Never>] = [:]
@@ -105,22 +109,6 @@ enum StrataMusic {
         if track.hasPrefix(onlineMark) { return String(track.dropFirst(2).prefix { $0 != "\n" }) }
         return URL(fileURLWithPath: track).deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " ")
     }
-    func resolve(_ key: String) async -> URL? {
-        switch choice(key) {
-        case .off: return nil
-        case .file: return url(key)
-        case .track(let track): return await playable(track, key: key)
-        case .automatic:
-            guard StrataMusic.automatic else { return nil }
-            for track in await tracks(key).prefix(3) { if let url = await playable(track, key: key) { return url } }
-            for track in await online(key).prefix(3) {
-                if Task.isCancelled { return nil }
-                if let url = await playable(track, key: key) { return url }
-            }
-            return nil
-        }
-    }
-
     // MARK: The game's own tracks
     private func app(_ key: String) -> LCAppModel? {
         let model = DataManager.shared.model
@@ -138,7 +126,8 @@ enum StrataMusic {
     /// A file iOS can play: the track itself, or a copy made from packed or streamed music, or a downloaded preview.
     private func playable(_ track: String, key: String) async -> URL? {
         if track.hasPrefix(Self.onlineMark) {
-            guard let address = track.split(separator: "\n").last.flatMap({ URL(string: String($0)) }), address.scheme == "https" else { return nil }
+            let lines = track.components(separatedBy: "\n")
+            guard lines.count > 1, let address = URL(string: lines[1]), address.scheme == "https" else { return nil }
             return await Self.download(address)
         }
         guard let root = roots(key)[String(track.prefix(1))] else { return nil }
@@ -226,14 +215,14 @@ enum StrataMusic {
     }
     /// The game's soundtrack in Apple's music search. Only the game's name is sent.
     func online(_ key: String, again: Bool = false) async -> [String] {
-        guard StrataMusic.online, let app = app(key), !(app.appInfo is StrataSettingsAppInfo), !(app.appInfo is BuiltInSideStoreAppInfo) else { return [] }
+        guard StrataMusic.online || apple.ready, let app = app(key), !(app.appInfo is StrataSettingsAppInfo), !(app.appInfo is BuiltInSideStoreAppInfo) else { return [] }
         var names = [LiveBoardAppCustomization.shared.name(app)]
         if let own = app.appInfo.displayName(), !names.contains(own) { names.append(own) }
-        let place = "online|" + key, stamp = "1:" + names.joined(separator: "|")
+        let place = "online|" + key, country = apple.country, stamp = "2:\(country ?? ""):" + names.joined(separator: "|")
         if !again, let known = found[place], fresh(known, stamp) { return known.tracks }
         if let running = asking[key] { return await running.value ?? [] }
         let wanted = names
-        let ask = Task.detached(priority: .utility) { await Self.ask(wanted) }
+        let ask = Task.detached(priority: .utility) { await Self.ask(wanted, country: country) }
         asking[key] = ask
         let result = await ask.value
         asking[key] = nil
@@ -241,8 +230,8 @@ enum StrataMusic {
         if let result { keep(result, stamp, place) }
         return result ?? []
     }
-    nonisolated private static func ask(_ names: [String]) async -> [String]? {
-        let country = Locale.current.regionCode ?? "US"
+    nonisolated private static func ask(_ names: [String], country: String?) async -> [String]? {
+        let country = country.map { String($0.prefix(2)) } ?? Locale.current.regionCode ?? "US"
         var asked = Set<String>()
         for name in names {
             for query in StrataMusicMatch.queries(name) {
@@ -251,7 +240,7 @@ enum StrataMusic {
                     guard let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200,
                           let answer = try? JSONDecoder().decode(StrataMusicMatch.Answer.self, from: data) else { return nil }
                     let hits = StrataMusicMatch.best(answer.results, term: query.term, series: query.series)
-                    if !hits.isEmpty { return hits.map { onlineMark + $0.title.replacingOccurrences(of: "\n", with: " ") + "\n" + $0.url.absoluteString } }
+                    if !hits.isEmpty { return hits.map { onlineMark + $0.title.replacingOccurrences(of: "\n", with: " ") + "\n" + $0.url.absoluteString + ($0.song.map { "\n" + $0 } ?? "") } }
                 }
             }
         }
@@ -290,25 +279,89 @@ enum StrataMusic {
     }
 
     // MARK: Playing
+    private func song(_ track: String) -> String? {
+        let lines = track.components(separatedBy: "\n")
+        return track.hasPrefix(Self.onlineMark) && lines.count > 2 ? lines[2] : nil
+    }
+    private var seconds: Double? { StrataMusic.length == 0 ? nil : Double(StrataMusic.length) }
+    /// Starts a game's music, or iOS Home's. False when there is none.
+    private func start(_ key: String) async -> Bool {
+        if key == Self.home { return await startHome() }
+        switch choice(key) {
+        case .off: return false
+        case .file:
+            guard let url = url(key) else { return false }
+            play(url); return true
+        case .track(let track): return await start(track, key)
+        case .automatic:
+            guard StrataMusic.automatic else { return false }
+            // With Apple Music, the whole song comes first; without it, the game's own files.
+            if apple.ready {
+                for track in await online(key).filter({ song($0) != nil }).prefix(2) {
+                    if let song = song(track), !Task.isCancelled, await apple.play(song: song, seconds: seconds) { return true }
+                }
+            }
+            let own = await tracks(key).prefix(3)
+            for track in own where !Task.isCancelled { if await start(track, key) { return true } }
+            guard StrataMusic.online, !Task.isCancelled else { return false }
+            for track in await online(key).prefix(3) where !Task.isCancelled { if await startPreview(track, key) { return true } }
+            return false
+        }
+    }
+    private func start(_ track: String, _ key: String) async -> Bool {
+        if apple.ready, let song = song(track), await apple.play(song: song, seconds: seconds) { return true }
+        guard !Task.isCancelled else { return false }
+        return await startPreview(track, key)
+    }
+    private func startPreview(_ track: String, _ key: String) async -> Bool {
+        guard let url = await playable(track, key: key), !Task.isCancelled else { return false }
+        play(url); return true
+    }
+    private func startHome() async -> Bool {
+        let source = LCUtils.appGroupUserDefault.string(forKey: StrataAppleMusic.homeKey) ?? StrataAppleMusic.lastGame
+        if source.hasPrefix("list:") { return await apple.play(playlist: source) }
+        guard source == StrataAppleMusic.mix else { return false }
+        // The first game's songs start at once, the others join the queue.
+        var started = false
+        for key in (LCUtils.appGroupUserDefault.stringArray(forKey: "StrataRecentApps") ?? []).prefix(10) {
+            let songs = Array(await online(key).compactMap { song($0) }.prefix(2))
+            guard !Task.isCancelled else { return started }
+            if started { apple.add(songs: songs) } else { started = await apple.play(songs: songs) }
+        }
+        return started
+    }
     /// Waits until the selection settles, so quick browsing stays quiet.
     func highlight(_ key: String?, after delay: Double? = nil) {
+        base = key
+        begin(key, after: delay ?? StrataMusic.delay, returning: false)
+    }
+    private func begin(_ key: String?, after delay: Double, returning: Bool) {
         if let key, key == playing { return }
         stop()
         guard LCUtils.appGroupUserDefault.object(forKey: Self.enabledKey) as? Bool ?? true, let key else { return }
         waiting = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64((delay ?? StrataMusic.delay) * 1_000_000_000))
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             // Music from another app goes first.
-            guard !Task.isCancelled, !LiveBoardOrientation.opening, !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint else { return }
-            guard let url = await resolve(key), !Task.isCancelled else { return }
+            guard !Task.isCancelled, !LiveBoardOrientation.opening, !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint || apple.ownSound else { return }
             playing = key
-            play(url)
+            let started = await start(key)
+            guard !Task.isCancelled else { return }
+            if !started { playing = nil }
+            guard returning, !(started && StrataMusic.length == 0) else { return }
+            // After a held icon's music, Home's own goes on.
+            if started { try? await Task.sleep(nanoseconds: UInt64((StrataMusic.length + 2) * 1_000_000_000)) }
+            guard !Task.isCancelled else { return }
+            playing = Self.home
+            if await start(Self.home) == false, !Task.isCancelled { playing = nil }
         }
     }
+    /// Plays a choice at once, to hear it.
+    func demo(_ key: String) { begin(key, after: 0, returning: false) }
     func play(_ url: URL) {
-        let length = StrataMusic.length
-        StrataAudio.shared.playPreview(url, volume: StrataMusic.volume, seconds: length == 0 ? nil : Double(length))
+        apple.stop()
+        StrataAudio.shared.playPreview(url, volume: StrataMusic.volume, seconds: seconds)
     }
-    func stop() { waiting?.cancel(); waiting = nil; playing = nil; StrataAudio.shared.stopPreview() }
+    func stop() { waiting?.cancel(); waiting = nil; playing = nil; StrataAudio.shared.stopPreview(); apple.stop() }
     /// iOS Home has no selected game: holding an icon plays its music.
     func press(_ key: String, down: Bool) {
         pressing?.cancel(); pressing = nil
@@ -317,7 +370,7 @@ enum StrataMusic {
         pressing = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 350_000_000)
             guard !Task.isCancelled else { return }
-            highlight(key, after: 0)
+            begin(key, after: 0, returning: base == Self.home)
         }
     }
 }
@@ -332,19 +385,30 @@ struct StrataMusicSettings: View {
     @AppStorage(StrataMusic.lengthKey, store: LCUtils.appGroupUserDefault) private var length = 30
     @AppStorage(StrataMusic.delayKey, store: LCUtils.appGroupUserDefault) private var delay = 0.7
     @AppStorage(StrataMusic.homeKey, store: LCUtils.appGroupUserDefault) private var home = true
+    @AppStorage(StrataAppleMusic.homeKey, store: LCUtils.appGroupUserDefault) private var source = StrataAppleMusic.lastGame
+    @ObservedObject private var apple = StrataAppleMusic.shared
     var body: some View {
         Form {
             Section { Toggle("Game music", isOn: $enabled) }
             if enabled {
+                Section { StrataAppleMusicRow() }
                 Section {
-                    StrataNotedToggle(title: "Find it automatically", note: "From the game’s own files", isOn: $automatic)
+                    StrataNotedToggle(title: "Find it automatically", note: apple.status == .on ? "From Apple Music, then the game’s own files" : "From the game’s own files", isOn: $automatic)
                     if automatic { StrataNotedToggle(title: "Search online", note: "If the game has none. Sends its name to Apple", isOn: $online) }
-                    StrataNotedToggle(title: "On iOS Home", note: "Last played game, or hold an icon", isOn: $home)
+                }
+                if StrataInterfaceSplit.uses(.ios) {
+                    Section {
+                        StrataNotedToggle(title: "On iOS Home", note: "Hold an icon to hear that game", isOn: $home)
+                        if home && apple.status == .on {
+                            StrataPageLink { StrataHomeMusicPicker() } label: { HStack { Text("Plays"); Spacer(minLength: 8); Text(StrataAppleMusic.title(source)).foregroundStyle(.secondary).lineLimit(1) } }
+                        }
+                    }
                 }
                 Section {
                     StrataPicker("Play for", selection: $length, options: [15, 30, 60, 120, 0]) { $0 == 0 ? "Whole track, repeat" : $0 < 60 ? "\($0) seconds" : "\($0 / 60) min" }
                     StrataPicker("Start after", selection: $delay, options: [0.3, 0.7, 1.5, 3]) { $0 < 1 ? String(format: "%.1f s", $0) : String(format: "%g s", $0) }
                     HStack(spacing: 12) { Image(systemName: "speaker.fill").foregroundStyle(.secondary); Slider(value: $volume, in: 0.05...1); Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary) }
+                    if apple.status == .on { Text("Apple Music plays at your iPhone’s volume").font(.caption).foregroundStyle(.secondary) }
                 }
             }
         }.navigationTitle("Game music").navigationBarTitleDisplayMode(.inline)
@@ -450,12 +514,12 @@ struct StrataGameMusicView: View {
     /// Chooses it and plays it at once.
     private func pick(_ choice: StrataGameSounds.Choice) {
         sounds.choose(choice, for: key)
-        Task { if let url = await sounds.resolve(key) { sounds.play(url) } else { sounds.stop() } }
+        sounds.stop(); sounds.demo(key)
     }
     private func use(_ file: URL) {
         do {
             try sounds.set(file, for: key); failure = nil
-            if let url = sounds.url(key) { sounds.play(url) }
+            sounds.stop(); sounds.demo(key)
         } catch { failure = "That file can’t be played." }
     }
     private func download() {

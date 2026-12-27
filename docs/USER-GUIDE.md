@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0 (r01). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r01). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -52,7 +52,11 @@ Every picture is set once and used in all interfaces. Choose one from Photos or 
 
 Select a game and its music fades in after a moment. On iOS Home the last played game's music plays, and holding an icon plays that game's.
 
-Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple's music search, which receives only the game's name. Turn that off with Customize › Sound › Game music › **Search online**. In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Volume, length and delay are in Customize › Sound › **Game music**. Music from another app is never interrupted.
+Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple's music search, which receives only the game's name. Turn that off with Customize › Sound › Game music › **Search online**. Music always belongs to the selected game: it stops as soon as you move on.
+
+With an Apple Music subscription, turn on **Apple Music** on the same page. Omni then plays the whole signature song of each game, preferring music without singing. iOS Home can also play a mix of your games' songs or one of your playlists. Omni uses the subscription of this iPhone, so there is nothing to sign in to. Spotify and YouTube Music can't be connected, but music you start there is never interrupted.
+
+In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Volume, length and delay are in Customize › Sound › **Game music**. Music from another app is never interrupted.
 
 ## Customize
 

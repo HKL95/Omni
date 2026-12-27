@@ -1,6 +1,6 @@
 # What's new in Omni
 
-## Next
+## 1.1 (r01)
 
 - Playtime: hours played per game, counted automatically, with a weekly chart, a widget and a "Most played" order.
 - Game Saves: back up, sync and restore saves through iCloud Drive, automatically after playing. It reads and continues the backups of the Scriptable save manager.
@@ -10,6 +10,9 @@
 - Storage shows what is inside each game: romfs.img, shaders, pipelines, save, caches and its largest files. Shader caches can be cleared and romfs.img deleted.
 - Game music also finds music inside romfs.img (BFSTM and BWAV), and otherwise plays a preview of the soundtrack from Apple's music search.
 - Swiping between Home Screen pages is silent, folders stay still while editing, and the 2 × 2 Omni widget fits its card.
+- Apple Music: with your subscription, each game plays its whole signature song, and iOS Home can play a mix of your games' songs or a playlist. Off until you turn it on.
+- A game's music stops as soon as you move to another game.
+- Customize shows only the settings that change something in the interface you are in.
 - Signing in for the memory page no longer uses a device text that Apple refuses.
 - Omni tells you once when it was installed without extra memory, and opens the page that fixes it.
 - `omni://launch?bundleId=…` links open a game directly.

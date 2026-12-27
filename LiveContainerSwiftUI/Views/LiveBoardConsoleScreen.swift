@@ -303,7 +303,6 @@ struct LiveBoardConsoleScreen: View {
                         }
                     }
                 }
-                Section { Toggle("Navigation sounds", isOn: $sounds) }
             }.navigationTitle("Categories & visibility")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { managingCategories = false } } }
         }.navigationViewStyle(.stack)
@@ -620,7 +619,7 @@ struct LiveBoardConsoleScreen: View {
     private func resetLayout(landscape: Bool) { updateLayout(landscape) { $0 = LiveBoardConsoleLayout() }; saveDraft() }
 
     private var customizeSheet: some View {
-        StrataCustomizeView(app: selected, artwork: artwork, arrange: startArranging, advanced: {
+        StrataCustomizeView(app: selected, artwork: artwork, arrange: startArranging, turns: true, advanced: {
             Section(wide ? "Sizes in landscape" : "Sizes in portrait") {
                 sizeSlider("Games", \.iconScale, 0.65...2.5)
                 sizeSlider("Title", \.titleScale, 0.6...2.5)

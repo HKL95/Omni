@@ -79,6 +79,8 @@ struct LiveBoardHomeScreen: View {
     @State private var dockTargeted = false
     /// Where the left page's widgets are now, to tell a press beside them from one on them.
     @State private var sideFrames = StrataFrameStore()
+    @AppStorage(StrataAppleMusic.homeKey, store: LCUtils.appGroupUserDefault) private var homeSource = StrataAppleMusic.lastGame
+    @ObservedObject private var appleMusic = StrataAppleMusic.shared
     @AppStorage(StrataMusic.homeKey, store: LCUtils.appGroupUserDefault) private var homeMusic = true
     @State private var searching = false
     @State private var query = ""
@@ -243,6 +245,7 @@ struct LiveBoardHomeScreen: View {
     private var homeLook: StrataLook {
         var look = looks.common
         if look.style == .artwork || look.style == .smart { look.style = .flow }
+        if look.palette == .game { look.palette = .midnight }
         return look
     }
     private func movingLook(_ style: StrataLook.Style) -> StrataLook {
@@ -399,7 +402,10 @@ struct LiveBoardHomeScreen: View {
     }
     // MARK: Music
     /// With no selected game here, the one played last sets the mood.
-    private var musicKey: String? { homeMusic ? widgetContext.recent.first.map(liveBoardAppKey) : nil }
+    private var musicKey: String? {
+        guard homeMusic else { return nil }
+        return appleMusic.status == .on && homeSource != StrataAppleMusic.lastGame ? StrataGameSounds.home : widgetContext.recent.first.map(liveBoardAppKey)
+    }
     private var musicActive: Bool { scenePhase == .active && !editing && !customizing }
     private func cellDrop(page index: Int, slot: Int, key: String?, width: CGFloat) -> StrataHomeDrop {
         StrataHomeDrop(update: { location in
@@ -1020,7 +1026,7 @@ struct LiveBoardHomeScreen: View {
             }
         }.buttonStyle(.plain)
             .sheet(isPresented: $editingLook) {
-                NavigationView { StrataLookEditor(app: nil, artwork: artwork).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editingLook = false } } } }.navigationViewStyle(.stack)
+                NavigationView { StrataLookEditor(app: nil, artwork: artwork, home: true).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editingLook = false } } } }.navigationViewStyle(.stack)
             }
     }
     private var wallpaperCatalogue: some View {
@@ -1049,21 +1055,29 @@ struct LiveBoardHomeScreen: View {
             }
         }.padding(.vertical, 8)
     }
+    private var ownWallpaper: StrataWallpaper? {
+        guard wallpaperStyle == "catalogue" || wallpaperStyle == "photo" else { return nil }
+        return wallpapers.items.first { $0.id == selectedWallpaper }
+    }
     private var customizeSheet: some View {
         NavigationView {
             Form {
                 Section { wallpaperOverview.listRowInsets(EdgeInsets()) }
                 Section("Wallpapers") { wallpaperCatalogue }
                 Section("Wallpaper options") {
-                    Picker("Photo movement", selection: $wallpaperMovement) {
-                        Text("None").tag("none")
-                        ForEach([StrataLook.Style.water, .silk, .flow, .glass, .aurora, .dust]) { Text($0.title).tag($0.rawValue) }
+                    // Only a picture or video of your own can be fitted, and only a picture can be set in motion.
+                    if let item = ownWallpaper {
+                        if !item.live {
+                            Picker("Photo movement", selection: $wallpaperMovement) {
+                                Text("None").tag("none")
+                                ForEach([StrataLook.Style.water, .silk, .flow, .glass, .aurora, .dust]) { Text($0.title).tag($0.rawValue) }
+                            }
+                        }
+                        if item.live || wallpaperMovement == "none" { Toggle("Fit entire image", isOn: $wallpaperFit) }
                     }
-                    Toggle("Fit entire image", isOn: $wallpaperFit)
                     VStack(alignment: .leading) { Text("Dim wallpaper"); Slider(value: $wallpaperDim, in: 0...0.7) }
                 }
-                StrataCustomizeSections(app: nil, artwork: artwork) { customizing = false }
-                Section("Playing") { NavigationLink("Return to Omni") { StrataReturnSettings() } }
+                StrataCustomizeSections(app: nil, artwork: artwork, home: true) { customizing = false }
                 Section("Appearance") {
                     Toggle("Large icons", isOn: $largeIcons)
                     Toggle("Reduce motion", isOn: $customReduceMotion)
@@ -1071,9 +1085,9 @@ struct LiveBoardHomeScreen: View {
                 }
                 Section("Home Screen") {
                     Button("Edit Home Screen") { customizing = false; page = min(page, layout.pages.count); startEditing() }
-                    Button("App Management") { customizing = false; openManagement() }
+                    // The name shows here only in a Name widget.
+                    if layout.widgets.contains(where: { $0.kind == .name }) { StrataPageLink { StrataHomeNameEditor() } label: { Label("Home name", systemImage: "textformat") } }
                 }
-                Section { StrataCreditsButton(location: "wallpaper.about") }
             }
             .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { customizing = false } } }

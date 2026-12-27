@@ -207,10 +207,17 @@ struct StrataHomeNameEditor: View {
 struct StrataLookEditor: View {
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
+    /// As iOS Home's wallpaper: without a selected game, choices about game pictures and colours do nothing.
+    var home = false
     @ObservedObject private var looks = StrataLooks.shared
     @AppStorage(StrataArtworkTransition.key, store: LCUtils.appGroupUserDefault) private var transition = StrataArtworkTransition.fade
     private var key: String? { app.map(liveBoardAppKey) }
-    private var look: StrataLook { looks.look(for: key) }
+    private var look: StrataLook {
+        var look = looks.look(for: key)
+        if home, look.style == .artwork || look.style == .smart { look.style = .flow }
+        return look
+    }
+    private var styles: [StrataLook.Style] { StrataLook.Style.choices.filter { !home || ($0 != .artwork && $0 != .smart) } }
     private var follows: Bool { key.map { looks.own($0) == nil } ?? false }
     private func change(_ edit: (inout StrataLook) -> Void) { var next = look; edit(&next); looks.set(next, for: key) }
 
@@ -223,13 +230,13 @@ struct StrataLookEditor: View {
             if !follows {
                 Section("Effect") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
-                        ForEach(StrataLook.Style.choices) { style in styleTile(style) }
+                        ForEach(styles) { style in styleTile(style) }
                     }.padding(.vertical, 6)
                 }
                 if look.style != .artwork, look.style != .smart {
                     Section("Colours") {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 58), spacing: 10)], spacing: 12) {
-                            ForEach(StrataLook.Palette.allCases) { palette in swatch(palette) }
+                            ForEach(StrataLook.Palette.allCases.filter { !home || $0 != .game }) { palette in swatch(palette) }
                         }.padding(.vertical, 6)
                     }
                 }
@@ -240,18 +247,18 @@ struct StrataLookEditor: View {
                         }.pickerStyle(.segmented)
                     }
                 }
-                if look.style != .artwork, look.style != .smart {
+                if !home, look.style != .artwork, look.style != .smart {
                     Section { Slider(value: Binding(get: { look.artwork }, set: { value in change { $0.artwork = value } }), in: 0...1) } header: { Text("Game picture showing through") }
                 }
             }
-            if app == nil {
+            if app == nil, !home {
                 Section("Change of game") {
                     Picker("Transition", selection: $transition) { ForEach(StrataArtworkTransition.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) } }
                         .pickerStyle(.segmented)
                 }
             }
         }
-        .navigationTitle(app == nil ? "Background" : "Background effect").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(home ? "Effect" : app == nil ? "Background" : "Background effect").navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private var preview: some View {
         if look.style == .artwork {
@@ -313,14 +320,25 @@ enum StrataInterfaceSplit {
     static let portraitKey = "StrataPortraitMode"
     static let landscapeKey = "StrataLandscapeMode"
     static var isOn: Bool { LCUtils.appGroupUserDefault.bool(forKey: key) }
+    /// Whether an interface can appear now, in either orientation.
+    static func uses(_ mode: LiveBoardMode) -> Bool {
+        let store = LCUtils.appGroupUserDefault
+        let keys = isOn ? [portraitKey, landscapeKey] : ["LiveBoardMode"]
+        return keys.contains { (store.string(forKey: $0) ?? LiveBoardMode.ios.rawValue) == mode.rawValue }
+    }
 }
 // MARK: Customize panel
 
-/// Look, interface and sound: the same choices in every interface's Customize window.
+/// Look, interface and sound. Each interface only shows what changes something in it.
 struct StrataCustomizeSections: View {
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
+    /// iOS Home has its own wallpapers and order, and no navigation sounds.
+    var home = false
+    /// Only Cinematic and Big Picture turn the icons at the sides.
+    var turns = false
     let close: () -> Void
+    @AppStorage(StrataInterfaceSplit.key, store: LCUtils.appGroupUserDefault) private var split = false
     @ObservedObject private var looks = StrataLooks.shared
     @ObservedObject private var icons = StrataIcons.shared
     private var smart: Binding<Bool> {
@@ -333,17 +351,10 @@ struct StrataCustomizeSections: View {
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
     var body: some View {
-        Section("Look") {
-            Toggle(isOn: smart) { Label("Smart background for each game", systemImage: "sparkles") }.accessibilityIdentifier("customize.smart")
-            StrataPageLink { StrataLookEditor(app: nil, artwork: artwork) } label: { Label("Background for all games", systemImage: "drop.fill") }
-            if let app {
-                StrataPageLink { StrataLookEditor(app: app, artwork: artwork) } label: { Label("Only for \(LiveBoardAppCustomization.shared.name(app))", systemImage: "gamecontroller.fill").lineLimit(1) }
-            }
-            StrataPageLink { StrataHomeNameEditor() } label: { Label("Home name", systemImage: "textformat") }
-        }
+        if !home { lookSection }
         Section("Icons") {
             StrataPicker("Icon style", selection: $icons.style.preset, options: StrataIconStyle.Preset.allCases) { $0.title }
-            StrataPageLink { StrataIconEditor(app: app) } label: { Label("Depth, corners & 3D", systemImage: "cube.fill") }
+            StrataPageLink { StrataIconEditor(app: app, turns: turns) } label: { Label(turns ? "Depth, corners & 3D" : "Depth & corners", systemImage: "cube.fill") }
         }
         Section("Interface") {
             Button {
@@ -352,15 +363,28 @@ struct StrataCustomizeSections: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
             } label: { Label("Choose Interface", systemImage: "square.grid.3x3.fill").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                 .buttonStyle(.strataPlain).accessibilityIdentifier("customize.interface")
-            StrataSortPicker()
-            StrataRotationPicker()
+            if !home { StrataSortPicker() }
+            // On its own, iOS Home always stays upright.
+            if !home || split { StrataRotationPicker() }
             StrataPageLink { StrataShownInterfaces() } label: { Label("Shown interfaces", systemImage: "eye") }
         }
         Section("Sound") {
-            StrataSoundModeToggle()
-            Toggle("Navigation sounds", isOn: $sounds)
-            if sounds { StrataSoundSettings() }
+            if !home || previews { StrataSoundModeToggle() }
+            if !home {
+                Toggle("Navigation sounds", isOn: $sounds)
+                if sounds { StrataSoundSettings() }
+            }
             StrataPageLink { StrataMusicSettings() } label: { HStack { Label("Game music", systemImage: "music.note"); Spacer(minLength: 8); Text(previews ? "On" : "Off").foregroundStyle(.secondary) } }
+        }
+    }
+    private var lookSection: some View {
+        Section("Look") {
+            Toggle(isOn: smart) { Label("Smart background for each game", systemImage: "sparkles") }.accessibilityIdentifier("customize.smart")
+            StrataPageLink { StrataLookEditor(app: nil, artwork: artwork) } label: { Label("Background for all games", systemImage: "drop.fill") }
+            if let app {
+                StrataPageLink { StrataLookEditor(app: app, artwork: artwork) } label: { Label("Only for \(LiveBoardAppCustomization.shared.name(app))", systemImage: "gamecontroller.fill").lineLimit(1) }
+            }
+            StrataPageLink { StrataHomeNameEditor() } label: { Label("Home name", systemImage: "textformat") }
         }
     }
 }
@@ -371,6 +395,7 @@ struct StrataCustomizeView<Advanced: View>: View {
     let artwork: LiveBoardArtworkStore
     /// Starts arranging on screen, where the interface supports it.
     var arrange: (() -> Void)?
+    var turns = false
     @ViewBuilder let advanced: () -> Advanced
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -390,7 +415,7 @@ struct StrataCustomizeView<Advanced: View>: View {
                         } label: { Label("Sizes & layout", systemImage: "slider.horizontal.3") }
                     }
                 }
-                StrataCustomizeSections(app: app, artwork: artwork) { dismiss() }
+                StrataCustomizeSections(app: app, artwork: artwork, turns: turns) { dismiss() }
             }
             .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
