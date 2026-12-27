@@ -13,7 +13,7 @@ struct StrataRuntimeCenter: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Strata " + StrataVersion.display).font(.largeTitle.bold())
+                    Text("Runtime Manager").font(.largeTitle.bold())
                     Text("Runtime & data management").font(.subheadline).foregroundStyle(.secondary)
                 }.padding(.vertical, 8)
             }
@@ -128,7 +128,7 @@ struct StrataContainerManager: View {
             Section("Portable backups") {
                 Button("Create backup") { createBackup() }.disabled(busy || inUse)
                 Button("Import backup to restore…") { importing = true }.disabled(busy || inUse)
-                Text("Backups are stored in Files → Strata → Strata3 → Backups. Restoring keeps the previous container as a hidden .strata-rollback folder beside it for recovery.").font(.caption).foregroundStyle(.secondary)
+                Text("Backups are stored in Files → Omni → Strata3 → Backups. Restoring keeps the previous container as a hidden .strata-rollback folder beside it for recovery.").font(.caption).foregroundStyle(.secondary)
                 ForEach(backups, id: \.self) { url in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(url.lastPathComponent).font(.caption)
@@ -300,7 +300,7 @@ struct StrataDiagnosticsView: View {
             let url = LCPath.docPath.appendingPathComponent("Strata3/Diagnostics/\(Int(Date().timeIntervalSince1970)).json")
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]).write(to: url, options: .atomic)
-            report = url; message = "Saved in Files → Strata → Strata3 → Diagnostics. Guest measurements may be from an earlier launch; compare their timestamps."
+            report = url; message = "Saved in Files → Omni → Strata3 → Diagnostics. Guest measurements may be from an earlier launch; compare their timestamps."
         } catch { message = error.localizedDescription }
     }
 }

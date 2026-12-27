@@ -149,7 +149,7 @@ struct StrataSwitchboard: View {
                                                 .strokeBorder(Color(red: 0.25, green: 0.85, blue: 1), lineWidth: isSelected ? 4 : 0))
                                         }.frame(width: tile + 10).contentShape(.interaction, Rectangle())
                                     }.buttonStyle(.plain).id(key)
-                                    .strataReorderable(key, all: apps)
+                                    .strataReorderable(key, all: apps, lift: StrataLiftShape(size: tile, radius: icons.style.radius(radius, size: tile), edge: .bottom, inset: 5))
                                     .accessibilityLabel(customization.name(app))
                                     .accessibilityIdentifier("switchboard.tile." + key)
                                     .contextMenu {
@@ -165,10 +165,7 @@ struct StrataSwitchboard: View {
 
     @ViewBuilder private var liveBackdrop: some View {
         let look = looks.backdrop(selected, video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false, store: artwork)
-        if look.style != .artwork {
-            StrataBackdropView(look: look, colors: StrataLooks.colors(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).ignoresSafeArea()
-        }
-        StrataGamePicture(app: selected, artwork: artwork, look: look, playing: phase == .active && visible && !busy).ignoresSafeArea()
+        StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy).ignoresSafeArea()
         StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).ignoresSafeArea()
     }
     private func gameItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {

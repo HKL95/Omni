@@ -12,9 +12,9 @@ struct StrataExtensionsView: View {
     }
     var body: some View {
         List {
-            Section("Strata integration") {
-                Label("Share and import files into Strata", systemImage: "square.and.arrow.down")
-                Text("Use Share → Strata from Files or Safari for supported imports. Keep Strata's extensions when signing the update.").font(.footnote)
+            Section("Omni integration") {
+                Label("Share and import files into Omni", systemImage: "square.and.arrow.down")
+                Text("Use Share → Omni from Files or Safari for supported imports. Keep Omni's extensions when signing the update.").font(.footnote)
             }
             Section("Imported app extensions") {
                 Text("Guest extensions are listed for inspection. They are not registered with iOS by importing a guest app, so system widgets, Safari extensions and guest Share actions are not enabled here.").font(.footnote).foregroundStyle(.secondary)

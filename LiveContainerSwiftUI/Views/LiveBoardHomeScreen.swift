@@ -25,7 +25,7 @@ struct LiveBoardHomeScreen: View {
     /// Adds the way back to the external display, only while one is connected and unused.
     private func withExternalDisplay(_ tools: [StrataToolsPage.Tool]) -> [StrataToolsPage.Tool] {
         guard display.canSend else { return tools }
-        let send = StrataToolsPage.Tool(id: "external", title: "External display", detail: "Show Strata on the TV", symbol: "tv", action: { display.showOnExternal() })
+        let send = StrataToolsPage.Tool(id: "external", title: "External display", detail: "Show Omni on the TV", symbol: "tv", action: { display.showOnExternal() })
         return [send] + tools
     }
     @State private var storageSetup = false
@@ -66,8 +66,20 @@ struct LiveBoardHomeScreen: View {
     @State private var showingRemovePage = false
     @State private var addingWidget = false
     @State private var configuringWidget: LiveBoardHomeLayout.Widget?
-    @State private var widgetAppearance: LiveBoardHomeLayout.Widget.Appearance = .gradient
-    @State private var widgetSize: LiveBoardHomeLayout.Widget.Size = .small
+    /// The widget being added, while its photo or video is chosen.
+    @State private var newWidget: LiveBoardHomeLayout.Widget?
+    @State private var addingApps = false
+    @State private var dragged: String?
+    @State private var hover: Hover?
+    /// True from the first move of a drag, not from a long press that only opens a menu.
+    @State private var moving = false
+    @State private var turning: Task<Void, Never>?
+    @State private var past: [LiveBoardHomeLayout] = []
+    @State private var future: [LiveBoardHomeLayout] = []
+    @State private var travelling = false
+    @AppStorage("StrataWallpaperMovement", store: LCUtils.appGroupUserDefault) private var wallpaperMovement = "none"
+    /// Where a dragged item would go: into an app as a folder, or beside it.
+    private struct Hover: Equatable { enum Way { case folder, before, after, here }; let page: Int; let slot: Int; let way: Way }
     @State private var choosingWidgetPhoto = false
     @State private var widgetPhotoID: String?
     @State private var pendingWidgetPhoto = false
@@ -128,19 +140,28 @@ struct LiveBoardHomeScreen: View {
                     VStack {
                         HStack {
                             Menu {
+                                Button("Add Widget", systemImage: "plus.square") { addingWidget = true }
+                                Button("Add Apps", systemImage: "plus.app") { addingApps = true }
                                 Button("Customize", systemImage: "paintbrush") { customizing = true }
-                                Button("Add widget", systemImage: "plus.square") { addingWidget = true }
-                                Button("Manage pages", systemImage: "square.on.square") { managingPages = true }
-                                Button("Add page", systemImage: "plus") { addPage() }
-                                Button("App library", systemImage: "square.grid.2x2") { page = layout.pages.count + 1 }
+                                Button("Edit Pages", systemImage: "square.on.square") { managingPages = true }
+                                Button("Add Page", systemImage: "plus") { addPage() }
+                                Button("App Library", systemImage: "square.grid.2x2") { page = layout.pages.count + 1 }
                             } label: { Text("Edit").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 18).padding(.vertical, 8) }
                             .liveBoardGlass(radius: 18)
+                            Spacer()
+                            HStack(spacing: 0) {
+                                Button { travel(back: true) } label: { Image(systemName: "arrow.uturn.backward").frame(width: 42, height: 36).opacity(past.isEmpty ? 0.35 : 1) }.disabled(past.isEmpty).accessibilityLabel("Undo")
+                                Button { travel(back: false) } label: { Image(systemName: "arrow.uturn.forward").frame(width: 42, height: 36).opacity(future.isEmpty ? 0.35 : 1) }.disabled(future.isEmpty).accessibilityLabel("Redo")
+                            }.font(.system(size: 15, weight: .semibold)).buttonStyle(.plain).liveBoardGlass(radius: 18)
                             Spacer()
                             Button("Done") { editing = false }.font(.system(size: 16, weight: .semibold))
                                 .padding(.horizontal, 18).padding(.vertical, 8).liveBoardGlass(radius: 18)
                         }.padding(.horizontal, 22)
                         Spacer()
                     }.padding(.top, 0)
+                }
+                if moving && openFolder == nil && expandedCategory == nil {
+                    HStack { pageEdge(-1); Spacer(minLength: 0); pageEdge(1) }
                 }
                 if let name = expandedCategory { expandedCategoryView(name).zIndex(5) }
                 if searching { searchOverlay(height: geometry.size.height) }
@@ -157,9 +178,15 @@ struct LiveBoardHomeScreen: View {
                 }
             })
             .onChange(of: appKeys) { _ in reconcile() }
-            .onChange(of: layout) { savedLayout = $0.encoded; page = min(page, layout.pages.count + 1) }
+            .onChange(of: layout) { [layout] next in
+                savedLayout = next.encoded; page = min(page, next.pages.count + 1)
+                if travelling { travelling = false }
+                else if editing && layout.initialized { past = Array((past + [layout]).suffix(30)); future = [] }
+            }
+            .onChange(of: editing) { on in if !on { past = []; future = []; endDrag() } }
             .onAppear {
                 layout = LiveBoardHomeLayout.decode(savedLayout)
+                if layout.initialized { widgetPhotos.purge(keeping: Set(layout.widgets.compactMap(\.photo))) }
                 reconcile()
                 wallpaper = UIImage(contentsOfFile: wallpaperURL.path)
                 wallpapers.reload()
@@ -197,6 +224,7 @@ struct LiveBoardHomeScreen: View {
         .sheet(isPresented: $customizing, onDismiss: {
             if pendingHomeSheet == "widgets" { addingWidget = true }
             if pendingHomeSheet == "pages" { managingPages = true }
+            if pendingHomeSheet == "apps" { addingApps = true }
             pendingHomeSheet = nil
         }) { customizeSheet }
         .sheet(isPresented: $managingPages) { pagesSheet }
@@ -206,21 +234,27 @@ struct LiveBoardHomeScreen: View {
         .sheet(item: $configuringWidget, onDismiss: {
             if pendingWidgetPhoto { pendingWidgetPhoto = false; choosingWidgetPhoto = true }
         }) { widget in widgetConfiguration(widget.id) }
+        .sheet(isPresented: $addingApps) {
+            StrataHomeAppsSheet(apps: apps, dark: darkIcons, shown: { layout.shows(liveBoardAppKey($0)) }, set: { app, on in
+                if on { addToHome(liveBoardAppKey(app)) } else { layout.hide(liveBoardAppKey(app)); reconcile() }
+            }, addAll: { for key in layout.hidden { layout.place(key, on: max(0, min(page, layout.pages.count) - 1)) }; reconcile() }, close: { addingApps = false })
+        }
         .sheet(isPresented: $choosingWidgetPhoto) {
-            LiveBoardWallpaperPicker { image in
+            StrataArtworkPicker { image, file, error in
                 choosingWidgetPhoto = false
-                guard let image else { widgetPhotoID = nil; return }
+                if let error { wallpaperError = error }
                 do {
-                    let file = try widgetPhotos.save(image)
-                    if let id = widgetPhotoID, let index = layout.widgets.firstIndex(where: { $0.id == id }) {
-                        let old = layout.widgets[index].photo
-                        layout.widgets[index].photo = file
-                        widgetPhotos.remove(old)
-                    } else {
-                        addHomeWidget(.photo, photo: file)
+                    var name: String?
+                    if let file {
+                        defer { try? FileManager.default.removeItem(at: file) }
+                        name = try widgetPhotos.save(motion: file)
+                    } else if let image { name = try widgetPhotos.save(image) }
+                    if let name {
+                        if let id = widgetPhotoID, let index = layout.widgets.firstIndex(where: { $0.id == id }) { layout.widgets[index].photo = name }
+                        else if var widget = newWidget { widget.photo = name; addHomeWidget(widget) }
                     }
                 } catch { wallpaperError = error.localizedDescription }
-                widgetPhotoID = nil
+                widgetPhotoID = nil; newWidget = nil
             }
         }
         .alert("Rename", isPresented: Binding(get: { renameKey != nil }, set: { if !$0 { renameKey = nil } })) {
@@ -247,7 +281,7 @@ struct LiveBoardHomeScreen: View {
                 newFolderApp = nil
             }
         }
-        .alert("Image", isPresented: Binding(get: { wallpaperError != nil }, set: { if !$0 { wallpaperError = nil } })) {
+        .alert("Picture", isPresented: Binding(get: { wallpaperError != nil }, set: { if !$0 { wallpaperError = nil } })) {
             Button("OK") { wallpaperError = nil }
         } message: { Text(wallpaperError ?? "") }
     }
@@ -259,12 +293,22 @@ struct LiveBoardHomeScreen: View {
         if look.style == .artwork || look.style == .smart { look.style = .flow }
         return look
     }
+    private func movingLook(_ style: StrataLook.Style) -> StrataLook {
+        var look = looks.common
+        look.style = style
+        if look.palette == .game { look.palette = .midnight }
+        return look
+    }
     private func wallpaperSurface(animate: Bool) -> some View {
         GeometryReader { geometry in
             ZStack {
                 Color.black
                 if let item = wallpapers.items.first(where: { $0.id == selectedWallpaper }), wallpaperStyle == "catalogue" || wallpaperStyle == "photo" {
                     if item.live && animate { StrataLiveWallpaper(url: wallpapers.url(item), playing: scenePhase == .active && !reduceMotion && !customizing && !searching && expandedCategory == nil, fit: wallpaperFit).allowsHitTesting(false) }
+                    else if let image = wallpapers.image(item), !item.live, let movement = StrataLook.Style(rawValue: wallpaperMovement), movement != .artwork, movement != .smart {
+                        StrataBackdropView(look: movingLook(movement), colors: movingLook(movement).palette.colors, playing: animate && scenePhase == .active && !customizing && !searching,
+                                           picture: StrataBackdropPicture(id: "wallpaper:" + item.id, image: image, strength: 0.9))
+                    }
                     else if let image = wallpapers.image(item) { Image(uiImage: image).resizable().aspectRatio(contentMode: wallpaperFit ? .fit : .fill).frame(width: geometry.size.width, height: geometry.size.height).clipped() }
                 } else if wallpaperStyle == "photo", let wallpaper {
                     Image(uiImage: wallpaper).resizable().aspectRatio(contentMode: wallpaperFit ? .fit : .fill)
@@ -291,71 +335,205 @@ struct LiveBoardHomeScreen: View {
                     if let widget {
                         homeWidget(widget, cellWidth: cellWidth, pitch: pitch)
                     } else if let key {
-                        homeItem(key, showLabel: !largeIcons)
+                        homeItem(key, showLabel: !largeIcons).overlay(alignment: .top) { marker(page: index, slot: slot, size: iconSize) }
                     } else {
-                        Color.clear.frame(width: largeIcons ? 76 : 64, height: largeIcons ? 76 : 80).contentShape(Rectangle()).onLongPressGesture(minimumDuration: 0.6) { editing = true }
+                        Color.clear.overlay(alignment: .top) { marker(page: index, slot: slot, size: iconSize) }
                     }
                 }
                 .frame(width: widget == nil ? cellWidth : cellWidth * CGFloat(widget!.size.columns),
                        height: widget == nil ? pitch : pitch * CGFloat(widget!.size.rows), alignment: .top)
                 .contentShape(Rectangle())
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.6).onEnded { _ in if key == nil { editing = true } })
+                .onTapGesture { if key == nil { editing = false } }
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in if key == nil { startEditing() } })
+                // Before the offset, so the finger's place is measured inside this cell.
+                .onDrop(of: [UTType.text], delegate: cellDrop(page: index, slot: slot, key: key, width: cellWidth))
                 .offset(x: CGFloat(slot % 4) * cellWidth * (layoutDirection == .rightToLeft ? -1 : 1), y: CGFloat(slot / 4) * pitch)
                 .zIndex(widget == nil ? 0 : 1)
-                .onDrop(of: [UTType.text], isTargeted: nil) { providers in
-                    acceptDrop(providers) { source in
-                        if let target = key, source != target, appMap[source] != nil {
-                            if layout.folders.contains(where: { $0.id == target }) { layout.put(source, in: target) }
-                            else if appMap[target] != nil, let id = layout.merge(source, onto: target) { editing = true; showHomeFolder(id) }
-                            else { layout.place(source, on: index, slot: slot) }
-                        } else { layout.place(source, on: index, slot: slot) }
-                        reconcile()
-                    }
-                }
             }
         }
         .frame(width: width - 28, height: pitch * 6, alignment: .topLeading)
-        .background(Color.clear.contentShape(Rectangle()).onLongPressGesture(minimumDuration: 0.6) { editing = true })
+        .background(Color.clear.contentShape(Rectangle()).onTapGesture { editing = false }.onLongPressGesture(minimumDuration: 0.45) { startEditing() })
         .padding(.horizontal, 14)
         .padding(.top, editing ? 50 : 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func homeWidget(_ widget: LiveBoardHomeLayout.Widget, cellWidth: CGFloat, pitch: CGFloat) -> some View {
-        Button { configuringWidget = widget } label: {
-            LiveBoardHomeWidgetCard(widget: widget, photo: widgetPhotos.image(widget.photo))
-                .frame(width: cellWidth * CGFloat(widget.size.columns) - 14, height: min(pitch * CGFloat(widget.size.rows) - 16, cellWidth * 2 - 14))
-        }.buttonStyle(.plain)
-            .modifier(LiveBoardEditWobble(active: editing && !reduceMotion))
-            .contextMenu {
-                Button("Edit Widget", systemImage: "slider.horizontal.3") { configuringWidget = widget }
-                if widget.kind == .photo {
-                    Button("Change Photo", systemImage: "photo") { widgetPhotoID = widget.id; choosingWidgetPhoto = true }
-                }
-                Menu("Widget size") {
-                    Button("Small · 2 × 2") { layout.resizeWidget(widget.id, to: .small) }
-                    Button("Medium · 4 × 2") { layout.resizeWidget(widget.id, to: .medium) }
-                }
-                Menu("Move to Page") {
-                    ForEach(layout.pages.indices, id: \.self) { target in
-                        Button("Page \(target + 1)") { layout.place(widget.id, on: target); page = target + 1 }
+    private var iconSize: CGFloat { largeIcons ? 76 : 64 }
+    private func startEditing() {
+        guard !editing else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        editing = true
+    }
+    private func cellDrop(page index: Int, slot: Int, key: String?, width: CGFloat) -> StrataHomeDrop {
+        StrataHomeDrop(update: { location in
+            if !moving { moving = true }
+            let next = Hover(page: index, slot: slot, way: self.way(location, over: key, width: width))
+            if hover != next { withAnimation(.easeOut(duration: 0.12)) { hover = next } }
+        }, exit: {
+            if let hover, hover.page == index, hover.slot == slot { self.hover = nil }
+            // A drag let go over nothing reports no end; without this the page edges would stay in the way.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if self.hover == nil && turning == nil { endDrag() } }
+        }, drop: { location, providers in
+            let choice = self.way(location, over: key, width: width)
+            return acceptDrop(providers) { source in drop(source, on: index, slot: slot, over: key, way: choice) }
+        })
+    }
+    private func endDrag() { dragged = nil; hover = nil; moving = false; turning?.cancel(); turning = nil }
+    /// The middle of an app makes a folder; its sides, and everything else, make room.
+    private func way(_ location: CGPoint, over key: String?, width: CGFloat) -> Hover.Way {
+        guard let key else { return .here }
+        guard !layout.widgets.contains(where: { $0.id == key }) else { return .here }
+        guard key != dragged else { return .here }
+        let x = location.x - width / 2
+        let joins = !(dragged ?? "").hasPrefix("folder:") && !(dragged ?? "").hasPrefix("widget:")
+        if joins && abs(x) < iconSize * 0.3 && location.y < iconSize { return .folder }
+        return (x > 0) == (layoutDirection != .rightToLeft) ? .after : .before
+    }
+    @ViewBuilder private func marker(page index: Int, slot: Int, size: CGFloat) -> some View {
+        if let hover, dragged != nil, hover.page == index, hover.slot == slot {
+            let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+            switch hover.way {
+            case .folder: shape.fill(.white.opacity(0.28)).frame(width: size + 14, height: size + 14).offset(y: -7).allowsHitTesting(false)
+            case .here: shape.strokeBorder(.white.opacity(0.6), lineWidth: 2).frame(width: size, height: size).allowsHitTesting(false)
+            case .before, .after:
+                let leads = (hover.way == .before) == (layoutDirection != .rightToLeft)
+                Capsule().fill(.white).frame(width: 4, height: size).offset(x: (leads ? -1 : 1) * (size / 2 + 9)).allowsHitTesting(false)
+            }
+        }
+    }
+    private func drop(_ source: String, on index: Int, slot: Int, over key: String?, way: Hover.Way) {
+        endDrag()
+        if !editing { startEditing() }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) {
+            if source == key {
+                if source.hasPrefix("widget:") { layout.place(source, on: index, slot: slot) }
+            } else if source.hasPrefix("widget:") || key == nil || way == .here { layout.place(source, on: index, slot: slot) }
+            else if way == .folder, let key {
+                if layout.folders.contains(where: { $0.id == key }) { layout.put(source, in: key) }
+                else if let id = layout.merge(source, onto: key) { showHomeFolder(id) }
+            } else { layout.insert(source, on: index, beside: slot, after: way == .after) }
+            reconcile()
+        }
+    }
+    /// Holding a dragged item at the side of the screen turns the page, as on the iPhone.
+    private func pageEdge(_ direction: Int) -> some View {
+        Color.white.opacity(0.001).frame(width: 26).frame(maxHeight: .infinity)
+            .onTapGesture { endDrag() }
+            .onDrop(of: [UTType.text], isTargeted: Binding(get: { false }, set: { inside in
+                turning?.cancel(); turning = nil
+                guard inside else { return }
+                turning = Task { @MainActor in
+                    while !Task.isCancelled {
+                        try? await Task.sleep(nanoseconds: 550_000_000)
+                        guard !Task.isCancelled else { return }
+                        turn(direction)
                     }
                 }
-        Button("Edit Home Screen", systemImage: "square.grid.3x3") { editing = true }
-                Button("Remove Widget", systemImage: "trash", role: .destructive) { removeHomeWidget(widget.id) }
-            }
+            })) { _ in endDrag(); return false }
+    }
+    private func turn(_ direction: Int) {
+        let next = page + direction
+        if direction > 0 && next > layout.pages.count {
+            // One new page at the end, never several empty ones.
+            guard layout.pages.last?.contains(where: { $0 != nil }) == true else { return }
+            layout.pages.append(Array(repeating: nil, count: LiveBoardHomeLayout.capacity))
+        }
+        page = min(max(1, next), layout.pages.count)
+    }
+    private func travel(back: Bool) {
+        guard let target = back ? past.last : future.last else { return }
+        travelling = target != layout
+        if back { past.removeLast(); future.append(layout) } else { future.removeLast(); past.append(layout) }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { layout = target }
+    }
+    private func addToHome(_ key: String) {
+        layout.place(key, on: max(0, min(page, layout.pages.count) - 1)); reconcile()
+    }
+    private var widgetContext: StrataWidgetContext {
+        func date(_ app: LCAppModel) -> Date { (app.appInfo.lastLaunched as Date?) ?? .distantPast }
+        let played = apps.filter { date($0) > .distantPast }.sorted { date($0) > date($1) }
+        return StrataWidgetContext(apps: appMap, recent: played, favorites: favoriteKeys.compactMap { appMap[$0] }, tools: homeTools, artwork: artwork, dark: darkIcons,
+                                   active: scenePhase == .active && !searching && !customizing && !addingWidget, launch: { app in launch(app) }, openInterface: openInterface, search: { beginSearch() })
+    }
+    private func useWidget(_ widget: LiveBoardHomeLayout.Widget) {
+        if editing { configuringWidget = widget; return }
+        switch widget.kind {
+        case .search: beginSearch()
+        case .interface: openInterface()
+        case .tool:
+            if let tool = homeTools.first(where: { $0.id == widget.option }) { if !tool.disabled { tool.action() } } else { configuringWidget = widget }
+        case .game:
+            if let app = widget.option.flatMap({ appMap[$0] }) ?? widgetContext.recent.first { launch(app) } else { configuringWidget = widget }
+        case .refresh: refreshSetup = true
+        case .storage: storageSetup = true
+        case .memory: memorySetup = true
+        case .name: customizing = true
+        case .photo, .motion: if widget.photo == nil { widgetPhotoID = widget.id; choosingWidgetPhoto = true }
+        case .note: if widget.option == nil { configuringWidget = widget }
+        case .clock, .calendar, .battery, .recent, .favorites: break
+        }
+    }
+    private func homeWidget(_ widget: LiveBoardHomeLayout.Widget, cellWidth: CGFloat, pitch: CGFloat) -> some View {
+        let rows = CGFloat(widget.size.rows), lift = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        return LiveBoardHomeWidgetCard(widget: widget, context: widgetContext)
+            // While arranging, a tap opens the widget's settings instead of what is inside it.
+            .allowsHitTesting(!editing)
+            .frame(width: cellWidth * CGFloat(widget.size.columns) - 14, height: min(pitch * rows - 16, cellWidth * rows - 14))
+            .contentShape(Rectangle())
+            .onTapGesture { useWidget(widget) }
+            .modifier(LiveBoardEditWobble(active: editing && !reduceMotion, amount: 0.5))
+            .contentShape([.dragPreview, .contextMenuPreview], lift)
+            .contextMenu { widgetMenu(widget) }
             .accessibilityIdentifier("home.widget.\(widget.kind.rawValue)")
             .overlay(alignment: .topLeading) {
                 if editing {
                     Button { removeHomeWidget(widget.id) } label: {
                         Image(systemName: "minus").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: 24, height: 24).liveBoardGlass(radius: 12)
+                            .frame(width: 26, height: 26).liveBoardGlass(radius: 13)
                     }.offset(x: -7, y: -7).accessibilityLabel("Remove \(widget.kind.title) widget").accessibilityIdentifier("home.widget.remove.\(widget.id)")
                 }
             }
-            .onDrag { NSItemProvider(object: widget.id as NSString) }
+            .overlay(alignment: .bottomTrailing) {
+                if editing {
+                    Button { resize(widget) } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                            .rotationEffect(.degrees(90)).frame(width: 28, height: 28).liveBoardGlass(radius: 14)
+                    }.offset(x: 7, y: 7).accessibilityLabel("Change size, now \(widget.size.title)")
+                }
+            }
+            .contentShape([.dragPreview, .contextMenuPreview], lift)
+            .onDrag { lifted(widget.id) }
+    }
+    private func lifted(_ key: String) -> NSItemProvider {
+        DispatchQueue.main.async { dragged = key; hover = nil }
+        return NSItemProvider(object: key as NSString)
+    }
+    private func resize(_ widget: LiveBoardHomeLayout.Widget) {
+        let sizes = widget.kind == .search ? [LiveBoardHomeLayout.Widget.Size.small, .medium] : LiveBoardHomeLayout.Widget.Size.allCases
+        let next = sizes[((sizes.firstIndex(of: widget.size) ?? 0) + 1) % sizes.count]
+        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { layout.resizeWidget(widget.id, to: next); reconcile() }
+    }
+    @ViewBuilder private func widgetMenu(_ widget: LiveBoardHomeLayout.Widget) -> some View {
+        Button("Edit Widget", systemImage: "slider.horizontal.3") { configuringWidget = widget }
+        if LiveBoardHomeLayout.Widget.Kind.picks.contains(widget.kind) {
+            Button("Change Picture", systemImage: "photo") { widgetPhotoID = widget.id; choosingWidgetPhoto = true }
+        }
+        Menu("Size", systemImage: "arrow.up.left.and.arrow.down.right") {
+            ForEach(widget.kind == .search ? [LiveBoardHomeLayout.Widget.Size.small, .medium] : LiveBoardHomeLayout.Widget.Size.allCases, id: \.self) { size in
+                Button { layout.resizeWidget(widget.id, to: size); reconcile() } label: { if widget.size == size { Label(size.title, systemImage: "checkmark") } else { Text(size.title) } }
+            }
+        }
+        Menu("Move to Page", systemImage: "rectangle.on.rectangle") {
+            ForEach(layout.pages.indices, id: \.self) { target in
+                Button("Page \(target + 1)") { layout.place(widget.id, on: target); page = target + 1 }
+            }
+        }
+        Button("Edit Home Screen", systemImage: "square.grid.3x3") { startEditing() }
+        Button("Remove Widget", systemImage: "trash", role: .destructive) { removeHomeWidget(widget.id) }
     }
 
+    /// Only the icon is lifted, never the label under it.
+    private var itemLift: StrataLiftShape { StrataLiftShape(size: iconSize, radius: StrataIcons.shared.style.radius(iconSize * 0.23, size: iconSize), edge: .top) }
     private func homeItem(_ key: String, showLabel: Bool) -> some View {
         Group {
             if let folder = layout.folders.first(where: { $0.id == key }) {
@@ -367,6 +545,7 @@ struct LiveBoardHomeScreen: View {
                     if editing { return }
                     launch(app)
                 })
+                .strataLift(itemLift)
                 .contextMenu { appMenu(key, app: app) }
                 .overlay(alignment: .topLeading) {
                     if editing {
@@ -379,16 +558,8 @@ struct LiveBoardHomeScreen: View {
                 }
             }
         }
-        .onDrag { NSItemProvider(object: key as NSString) }
-        .onDrop(of: [UTType.text], isTargeted: nil) { providers in
-            guard appMap[key] != nil else { return false }
-            return acceptDrop(providers) { source in
-                guard source != key, appMap[source] != nil else { return }
-                if let folder = openFolder { layout.put(source, in: folder) }
-                else if let id = layout.merge(source, onto: key) { editing = true; showHomeFolder(id) }
-                reconcile()
-            }
-        }
+        .strataLift(itemLift)
+        .onDrag { lifted(key) }
         .accessibilityIdentifier("home.icon.\(key)")
     }
 
@@ -403,7 +574,7 @@ struct LiveBoardHomeScreen: View {
         if StrataGameFolder.url(app) != nil { Button(StrataGameFolder.title, systemImage: "folder") { StrataGameFolder.open(app) } }
         Button("App Settings", systemImage: "gearshape") { searching = false; manage(app) }
         Divider()
-        Button("Edit Home Screen", systemImage: "square.grid.3x3") { editing = true }
+        Button("Edit Home Screen", systemImage: "square.grid.3x3") { searching = false; expandedCategory = nil; page = min(max(1, page), layout.pages.count); startEditing() }
         if !(app.appInfo is StrataPhoneAppInfo) && !(app.appInfo is BuiltInSideStoreAppInfo) {
         Menu("More launch tools", systemImage: "wrench.and.screwdriver") {
             if let launchMultitask { Button("Multitask", systemImage: "rectangle.on.rectangle") { launchMultitask(app) } }
@@ -415,8 +586,8 @@ struct LiveBoardHomeScreen: View {
         Button(app.strataSwitcherPinned ? "Unpin from app switcher" : "Pin to app switcher", systemImage: "pin") { app.strataSwitcherPinned.toggle() }
         if layout.dock.contains(key) {
             Button("Remove from Dock", systemImage: "rectangle.bottomthird.inset.filled") { layout.place(key, on: max(0, page - 1)); reconcile() }
-        } else if layout.dock.count < 4 {
-            Button("Add to Dock", systemImage: "rectangle.bottomthird.inset.filled") { layout.putInDock(key); reconcile() }
+        } else {
+            Button("Add to Dock", systemImage: "rectangle.bottomthird.inset.filled") { layout.putInDock(key, overflow: max(0, min(page, layout.pages.count) - 1)); reconcile() }
         }
         Menu("Move to Page", systemImage: "rectangle.on.rectangle") {
             ForEach(layout.pages.indices, id: \.self) { index in
@@ -439,7 +610,11 @@ struct LiveBoardHomeScreen: View {
             Button("Uncategorized") { setCategory(nil, key: key) }
         }
         }
-        Button("Remove from Home Screen", systemImage: "minus.circle", role: .destructive) { layout.hide(key); reconcile() }
+        if layout.shows(key) {
+            Button("Remove from Home Screen", systemImage: "minus.circle", role: .destructive) { layout.hide(key); reconcile() }
+        } else {
+            Button("Add to Home Screen", systemImage: "plus.app") { addToHome(key) }
+        }
     }
 
     private func dock(width: CGFloat) -> some View {
@@ -453,10 +628,20 @@ struct LiveBoardHomeScreen: View {
         .frame(height: 110)
         .frame(maxWidth: .infinity)
         .liveBoardGlass(radius: 34, interactive: false)
-        .onDrop(of: [UTType.text], isTargeted: nil) { providers in
-            guard layout.dock.count < 4 else { return false }
-            return acceptDrop(providers) { key in layout.putInDock(key); reconcile() }
-        }
+        .onDrop(of: [UTType.text], delegate: StrataHomeDrop(update: { _ in }, exit: {}, drop: { location, providers in
+            let count = layout.dock.count, cell = (width - 32) / 4
+            let start = (width - 24 - CGFloat(count) * cell) / 2
+            let place = count == 0 ? 0 : min(count, max(0, Int(((location.x - start) / cell).rounded())))
+            return acceptDrop(providers) { key in
+                endDrag()
+                var target = place
+                if let from = layout.dock.firstIndex(of: key), from < place { target -= 1 }
+                let home = max(0, min(page, layout.pages.count) - 1)
+                withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) {
+                    layout.putInDock(key, at: target, overflow: home); reconcile()
+                }
+            }
+        }))
         .accessibilityIdentifier("home.dock")
     }
 
@@ -520,18 +705,19 @@ struct LiveBoardHomeScreen: View {
                 }
                 .padding(6).frame(width: size, height: size)
                 .liveBoardGlass(radius: size * 0.23)
+                .modifier(LiveBoardEditWobble(active: editing && !reduceMotion))
                 if showLabel { Text(folder.name).font(.system(size: 12)).lineLimit(1).shadow(color: .black.opacity(0.8), radius: 2, y: 1).frame(width: 80) }
             }
         }.buttonStyle(.plain)
+        .strataLift(itemLift)
         .contextMenu {
-        Button("Edit Home Screen", systemImage: "square.grid.3x3") { editing = true }
+            Button("Edit Home Screen", systemImage: "square.grid.3x3") { startEditing() }
             Button("Rename", systemImage: "pencil") { renameKey = folder.id; renameValue = folder.name }
             Menu("Move to Page") {
                 ForEach(layout.pages.indices, id: \.self) { index in Button("Page \(index + 1)") { layout.place(folder.id, on: index) } }
             }
             Button("Remove Folder", systemImage: "folder.badge.minus", role: .destructive) { layout.dissolveFolder(folder.id); reconcile() }
         }
-        .onDrop(of: [UTType.text], isTargeted: nil) { providers in acceptDrop(providers) { key in layout.put(key, in: folder.id); reconcile() } }
         .accessibilityLabel("\(folder.name), folder, \(folder.apps.count) apps")
     }
 
@@ -540,6 +726,7 @@ struct LiveBoardHomeScreen: View {
             Color.black.opacity(0.12).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { closeHomeFolder() }
                 .onDrop(of: [UTType.text], isTargeted: nil) { providers in
                     acceptDrop(providers) { key in
+                        endDrag()
                         guard appMap[key] != nil else { return }
                         layout.place(key, on: min(max(0, page - 1), layout.pages.count - 1)); reconcile(); closeHomeFolder(); editing = true
                     }
@@ -554,7 +741,12 @@ struct LiveBoardHomeScreen: View {
                                     ForEach(0..<3, id: \.self) { col in
                                         let index = p * 9 + row * 3 + col
                                         Group {
-                                            if index < folder.apps.count { homeItem(folder.apps[index], showLabel: !largeIcons) }
+                                            if index < folder.apps.count {
+                                                let target = folder.apps[index]
+                                                homeItem(target, showLabel: !largeIcons).onDrop(of: [UTType.text], isTargeted: nil) { providers in
+                                                    acceptDrop(providers) { key in endDrag(); layout.reorder(key, before: target, in: folder.id); reconcile() }
+                                                }
+                                            }
                                             else { Color.clear.frame(width: 60, height: 80) }
                                         }.frame(maxWidth: .infinity).frame(height: 96, alignment: .top)
                                     }
@@ -574,21 +766,7 @@ struct LiveBoardHomeScreen: View {
     }
 
     private var controls: some View {
-        StrataToolsPage(tools: withExternalDisplay([
-            .init(id: "runtimes", title: "Runtime Manager", detail: "Guests · Files · Backups · Signing", symbol: "shippingbox.fill", action: { runtimeSetup = true }),
-            .init(id: "interface", title: "Interface", detail: "iOS Home Screen", symbol: "square.grid.3x3.fill", action: openInterface),
-            .init(id: "refresh", title: "Automatic refresh", detail: toolsRefresh.enabled ? "Every \(toolsRefresh.days) days · SideStore" : "Schedule & refresh apps", symbol: "arrow.triangle.2.circlepath", action: { refreshSetup = true }),
-            .init(id: "framegen", title: "Frame Generation", detail: "2× Metal · experimental", symbol: "square.3.layers.3d", action: { frameGenApp = nil; frameGenSetup = true }),
-            .init(id: "sources", title: "lc.tabView.sources".loc, detail: secondaryInstance ? "Manage in primary instance" : "Discover & install", symbol: "books.vertical", disabled: secondaryInstance, action: { openTab(.sources) }),
-            .init(id: "tweaks", title: "lc.tabView.tweaks".loc, detail: secondaryInstance ? "Manage in primary instance" : "App extensions", symbol: "wrench.and.screwdriver", disabled: secondaryInstance, action: { openTab(.tweaks) }),
-            .init(id: "wallpaper", title: "Wallpaper", detail: "Customize", symbol: "photo", action: { customizing = true }),
-            .init(id: "addgame", title: "Add game", detail: "Web or iPhone game", symbol: "plus.circle", action: { addingGame = true }),
-            .init(id: "apps", title: "Apps", detail: "Install & manage", symbol: "square.stack.3d.up", action: openManagement),
-            .init(id: "settings", title: "lc.tabView.settings".loc, detail: StrataVersion.display, symbol: "gearshape.fill", action: { NotificationCenter.default.post(name: .strataOpenSettings, object: nil) }),
-            .init(id: "jit", title: "JIT", detail: "Setup & providers", symbol: "bolt.fill", action: { jitSetup = true }),
-            .init(id: "storage", title: "Storage", detail: toolsStorageDetail, symbol: "internaldrive", disabled: secondaryInstance, action: { storageSetup = true }),
-            .init(id: "memory", title: "Memory", detail: toolsMemoryDetail, symbol: "memorychip", action: { memorySetup = true })
-        ]))
+        StrataToolsPage(tools: homeTools)
         .task(id: page == 0) {
             guard page == 0 else { return }
             toolsMemory = LCUtils.strataMemoryStatus() as? [String: Any] ?? [:]
@@ -599,14 +777,31 @@ struct LiveBoardHomeScreen: View {
             }
         }
     }
+    private var homeTools: [StrataToolsPage.Tool] {
+        withExternalDisplay([
+            .init(id: "runtimes", title: "Runtime Manager", detail: "Guests · Files · Backups · Signing", symbol: "shippingbox.fill", action: { runtimeSetup = true }),
+            .init(id: "interface", title: "Interface", detail: "iOS Home Screen", symbol: "square.grid.3x3.fill", action: openInterface),
+            .init(id: "refresh", title: "Automatic refresh", detail: toolsRefresh.enabled ? "Every \(toolsRefresh.days) days · SideStore" : "Schedule & refresh apps", symbol: "arrow.triangle.2.circlepath", action: { refreshSetup = true }),
+            .init(id: "framegen", title: "Frame Generation", detail: "2× Metal · experimental", symbol: "square.3.layers.3d", action: { frameGenApp = nil; frameGenSetup = true }),
+            .init(id: "sources", title: "lc.tabView.sources".loc, detail: secondaryInstance ? "Manage in primary instance" : "Discover & install", symbol: "books.vertical", disabled: secondaryInstance, action: { openTab(.sources) }),
+            .init(id: "tweaks", title: "lc.tabView.tweaks".loc, detail: secondaryInstance ? "Manage in primary instance" : "App extensions", symbol: "wrench.and.screwdriver", disabled: secondaryInstance, action: { openTab(.tweaks) }),
+            .init(id: "wallpaper", title: "Wallpaper", detail: "Customize", symbol: "photo", action: { customizing = true }),
+            .init(id: "addgame", title: "Add game", detail: "Web or iPhone game", symbol: "plus.circle", action: { addingGame = true }),
+            .init(id: "apps", title: "Apps", detail: "Install & manage", symbol: "square.stack.3d.up", action: openManagement),
+            .init(id: "settings", title: "lc.tabView.settings".loc, detail: StrataVersion.full, symbol: "gearshape.fill", action: { NotificationCenter.default.post(name: .strataOpenSettings, object: nil) }),
+            .init(id: "jit", title: "JIT", detail: "Setup & providers", symbol: "bolt.fill", action: { jitSetup = true }),
+            .init(id: "storage", title: "Storage", detail: toolsStorageDetail, symbol: "internaldrive", disabled: secondaryInstance, action: { storageSetup = true }),
+            .init(id: "memory", title: "Memory", detail: toolsMemoryDetail, symbol: "memorychip", action: { memorySetup = true })
+        ])
+    }
     private var toolsStorageDetail: String {
-        if let breakdown = toolsStorage.breakdown { return ByteCountFormatter.string(fromByteCount: breakdown.totalSize, countStyle: .file) + " used by Strata" }
+        if let breakdown = toolsStorage.breakdown { return ByteCountFormatter.string(fromByteCount: breakdown.totalSize, countStyle: .file) + " used by Omni" }
         return toolsStorage.errorInfo == nil ? "Calculating…" : "Open storage management"
     }
     private var toolsMemoryDetail: String {
         guard let available = toolsMemory["availableMB"] as? NSNumber else { return "Memory & signing permissions" }
         let used = (toolsMemory["usedMB"] as? NSNumber).map { "\($0.uint64Value) MB used\n" } ?? ""
-        return used + "\(available.uint64Value) MB available to Strata"
+        return used + "\(available.uint64Value) MB available to Omni"
     }
 
     private var searchResults: [LCAppModel] {
@@ -686,9 +881,6 @@ struct LiveBoardHomeScreen: View {
         }.buttonStyle(.plain).contextMenu { searchMenu(key, app: app) }
     }
     @ViewBuilder private func searchMenu(_ key: String, app: LCAppModel) -> some View {
-        if layout.hidden.contains(key) {
-            Button("Add to Home Screen", systemImage: "plus") { layout.place(key, on: max(0, page - 1)); reconcile() }
-        }
         appMenu(key, app: app)
     }
 
@@ -774,9 +966,13 @@ struct LiveBoardHomeScreen: View {
                 Section { wallpaperOverview.listRowInsets(EdgeInsets()) }
                 Section("Wallpapers") { wallpaperCatalogue }
                 Section("Wallpaper options") {
+                    Picker("Photo movement", selection: $wallpaperMovement) {
+                        Text("None").tag("none")
+                        ForEach([StrataLook.Style.water, .silk, .flow, .glass, .aurora, .dust]) { Text($0.title).tag($0.rawValue) }
+                    }
                     Toggle("Fit entire image", isOn: $wallpaperFit)
                     VStack(alignment: .leading) { Text("Dim wallpaper"); Slider(value: $wallpaperDim, in: 0...0.7) }
-                    Text("Imported photos and videos are saved in Files → On My iPhone → Strata → Artwork → Wallpapers. Live wallpapers loop silently; Reduce Motion pauses playback.").font(.caption).foregroundStyle(.secondary)
+                    Text("Imported photos and videos are saved in Files → On My iPhone → Omni → Artwork → Wallpapers. Live wallpapers loop silently; Reduce Motion pauses playback.").font(.caption).foregroundStyle(.secondary)
                 }
                 StrataCustomizeSections(app: nil, artwork: artwork) { customizing = false }
                 Section("App Switcher") { NavigationLink("Running and pinned apps") { StrataSwitcherSettings(apps: apps) } }
@@ -788,6 +984,7 @@ struct LiveBoardHomeScreen: View {
                 Section("Home Screen") {
                     Button("Edit Home Screen") { customizing = false; editing = true }
                     Button("Add Widget") { pendingHomeSheet = "widgets"; customizing = false }
+                    Button("Add Apps") { pendingHomeSheet = "apps"; customizing = false }
                     Button("Manage Pages") { pendingHomeSheet = "pages"; customizing = false }
                     Button("Add Page") { addPage(); customizing = false; editing = true }
                     Button("App Library") { customizing = false; page = layout.pages.count + 1 }
@@ -964,9 +1161,8 @@ struct LiveBoardHomeScreen: View {
             .confirmationDialog("Remove Page \((removingPage ?? 0) + 1)?", isPresented: $showingRemovePage, titleVisibility: .visible, presenting: removingPage) { index in
                 Button("Remove Page", role: .destructive) {
                     var updated = layout
-                    let removed = updated.removePage(at: index)
+                    updated.removePage(at: index)
                     layout = updated
-                    for widget in removed { widgetPhotos.remove(widget.photo) }
                     page = min(max(1, page), layout.pages.count)
                     removingPage = nil
                 }
@@ -974,79 +1170,37 @@ struct LiveBoardHomeScreen: View {
             } message: { _ in Text("Apps stay installed and can be added back from the App Library. Widgets on this page will be removed. Other interfaces are unchanged.") }
         }.navigationViewStyle(.stack)
     }
-    private func widgetConfiguration(_ id: String) -> some View {
+    @ViewBuilder private func widgetConfiguration(_ id: String) -> some View {
         NavigationView {
-            Form {
-                if let widget = layout.widgets.first(where: { $0.id == id }) {
-                    Section {
-                        Picker("Widget size", selection: Binding(get: { layout.widgets.first { $0.id == id }?.size ?? .small }, set: { layout.resizeWidget(id, to: $0) })) {
-                            Text("Small · 2 × 2").tag(LiveBoardHomeLayout.Widget.Size.small)
-                            Text("Medium · 4 × 2").tag(LiveBoardHomeLayout.Widget.Size.medium)
-                        }.pickerStyle(.segmented).accessibilityIdentifier("home.widget.size")
-                        Picker("Background", selection: Binding(get: { layout.widgets.first { $0.id == id }?.appearance ?? .gradient }, set: { value in
-                            if let index = layout.widgets.firstIndex(where: { $0.id == id }) { layout.widgets[index].appearance = value }
-                        })) {
-                            Text("Dark Gradient").tag(LiveBoardHomeLayout.Widget.Appearance.gradient)
-                            Text("Liquid Glass").tag(LiveBoardHomeLayout.Widget.Appearance.glass)
-                        }.pickerStyle(.segmented).accessibilityIdentifier("home.widget.background")
-                        Picker("Page", selection: Binding(get: { layout.pages.firstIndex { $0.contains(id) } ?? 0 }, set: { layout.place(id, on: $0); page = $0 + 1 })) {
-                            ForEach(layout.pages.indices, id: \.self) { index in Text("Page \(index + 1)").tag(index) }
-                        }
-                        if widget.kind == .photo {
-                            Button("Change Photo", systemImage: "photo") {
-                                widgetPhotoID = id; pendingWidgetPhoto = true; configuringWidget = nil
-                            }
-                        }
+            if let widget = layout.widgets.first(where: { $0.id == id }) {
+                StrataWidgetChooser(widget: widget, context: widgetContext, action: "Save", change: LiveBoardHomeLayout.Widget.Kind.picks.contains(widget.kind) ? { widgetPhotoID = id; pendingWidgetPhoto = true; configuringWidget = nil } : nil) { value in
+                    if let index = layout.widgets.firstIndex(where: { $0.id == id }) {
+                        var next = layout
+                        next.widgets[index] = value
+                        if value.size != widget.size { next.widgets[index].size = widget.size; next.resizeWidget(id, to: value.size) }
+                        layout = next; reconcile()
                     }
-                    Button("Remove Widget", role: .destructive) { removeHomeWidget(id); configuringWidget = nil }
+                    configuringWidget = nil
                 }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { configuringWidget = nil } } }
             }
-            .navigationTitle("Edit Widget").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { configuringWidget = nil } } }
         }.navigationViewStyle(.stack)
     }
     private var widgetGallery: some View {
-        NavigationView {
-            List {
-                Section("Size") {
-                    Picker("Widget size", selection: $widgetSize) {
-                        Text("Small · 2 × 2").tag(LiveBoardHomeLayout.Widget.Size.small)
-                        Text("Medium · 4 × 2").tag(LiveBoardHomeLayout.Widget.Size.medium)
-                    }.pickerStyle(.segmented)
-                }
-                Section("Background") {
-                    Picker("Background", selection: $widgetAppearance) {
-                        Text("Dark Gradient").tag(LiveBoardHomeLayout.Widget.Appearance.gradient)
-                        Text("Liquid Glass").tag(LiveBoardHomeLayout.Widget.Appearance.glass)
-                    }.pickerStyle(.segmented)
-                }
-                Section {
-                    ForEach(LiveBoardHomeLayout.Widget.Kind.allCases, id: \.self) { kind in
-                        Button {
-                            if kind == .photo {
-                                widgetPhotoID = nil; pendingWidgetPhoto = true
-                            } else { addHomeWidget(kind) }
-                            addingWidget = false
-                        } label: {
-                            Label(kind.title, systemImage: kind.symbol).font(.headline).padding(.vertical, 12)
-                        }.accessibilityIdentifier("home.addWidget.\(kind.rawValue)")
-                    }
-                } footer: { Text("Photo widgets keep a copy inside Strata. Clock, Calendar and Batteries show information from this device.") }
-            }
-            .navigationTitle("Add Widget").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingWidget = false } } }
-        }.navigationViewStyle(.stack)
+        StrataWidgetGallery(context: widgetContext, add: { widget in
+            if LiveBoardHomeLayout.Widget.Kind.picks.contains(widget.kind) { widgetPhotoID = nil; newWidget = widget; pendingWidgetPhoto = true } else { addHomeWidget(widget) }
+            addingWidget = false
+        }, close: { addingWidget = false })
     }
-    private func addHomeWidget(_ kind: LiveBoardHomeLayout.Widget.Kind, photo: String? = nil) {
-        let widget = LiveBoardHomeLayout.Widget(kind: kind, size: widgetSize, photo: photo, appearance: widgetAppearance)
-        let target = max(0, page - 1)
+    private func addHomeWidget(_ widget: LiveBoardHomeLayout.Widget) {
+        let target = max(0, min(page, layout.pages.count) - 1)
         layout.addWidget(widget, on: target)
         page = (layout.pages.firstIndex { $0.contains(widget.id) } ?? target) + 1
         editing = true
     }
     private func removeHomeWidget(_ id: String) {
-        let file = layout.widgets.first { $0.id == id }?.photo
-        layout.removeWidget(id); widgetPhotos.remove(file)
+        // Its picture is cleared at the next start, so Undo can bring it back whole.
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { layout.removeWidget(id) }
     }
     private func reconcile() { appMap = Dictionary(apps.map { (liveBoardAppKey($0), $0) }, uniquingKeysWith: { first, _ in first }); layout.reconcile(appKeys, favorites: favoriteKeys) }
     private func title(_ key: String) -> String { appMap[key].map { appCustomization.name($0) } ?? "App" }
@@ -1099,12 +1253,23 @@ private struct LiveBoardHomeIcon: View {
 
     }
 }
+/// Follows a drag over one place on the Home Screen.
+private struct StrataHomeDrop: DropDelegate {
+    let update: (CGPoint) -> Void
+    let exit: () -> Void
+    let drop: (CGPoint, [NSItemProvider]) -> Bool
+    func dropEntered(info: DropInfo) { update(info.location) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { update(info.location); return DropProposal(operation: .move) }
+    func dropExited(info: DropInfo) { exit() }
+    func performDrop(info: DropInfo) -> Bool { drop(info.location, info.itemProviders(for: [UTType.text])) }
+}
 private struct LiveBoardEditWobble: ViewModifier {
     let active: Bool
+    var amount = 1.4
     @ViewBuilder func body(content: Content) -> some View {
         if active {
             TimelineView(.animation(minimumInterval: 1.0 / 30)) { time in
-                content.rotationEffect(.degrees(sin(time.date.timeIntervalSinceReferenceDate * 22) * 1.4))
+                content.rotationEffect(.degrees(sin(time.date.timeIntervalSinceReferenceDate * 22) * amount))
             }
         } else {
             content.rotationEffect(.zero).transaction { $0.animation = nil; $0.disablesAnimations = true }

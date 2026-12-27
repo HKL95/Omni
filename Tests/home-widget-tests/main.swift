@@ -74,3 +74,36 @@ precondition(upgraded.widgets.count == 1 && upgraded.widgets[0].appearance == .g
 var glass = upgraded; glass.widgets[0].appearance = .glass
 precondition(LiveBoardHomeLayout.decode(glass.encoded).widgets[0].appearance == .glass)
 print("PASS: existing widgets migrate without loss; gradient/glass preference persists.")
+
+// Dropping beside another app moves the ones in between and loses nothing, whatever is on the page.
+for i in 0..<400 {
+    let page = (i / 7) % random.pages.count
+    if i % 9 == 0, let w = random.widgets.randomElement() { random.resizeWidget(w.id, to: LiveBoardHomeLayout.Widget.Size.allCases[i % 4]) }
+    else if i % 13 == 0 { random.putInDock(keys[(i * 5) % keys.count], at: i % 5, overflow: page) }
+    else { random.insert(keys[(i * 7) % keys.count], on: page, beside: (i * 11) % 24, after: i % 2 == 0) }
+    precondition(random.dock.count <= 4)
+    assertValid(random, keys: keys)
+}
+var row = LiveBoardHomeLayout(); row.initialized = true
+let few = ["a", "b", "c", "d"]; row.reconcile(few, favorites: [])
+row.insert("a", on: 0, beside: 2, after: true)
+precondition(Array(row.pages[0].prefix(4)) == ["b", "c", "a", "d"])
+row.insert("d", on: 0, beside: 0, after: false)
+precondition(Array(row.pages[0].prefix(4)) == ["d", "b", "c", "a"])
+print("PASS: inserting beside apps, all widget sizes, a full dock.")
+
+// A removed app and a removed widget can always come back, and an unknown widget doesn't take the others with it.
+row.hide("b"); row.reconcile(few, favorites: []); precondition(!row.shows("b"))
+row.place("b", on: 0); row.reconcile(few, favorites: []); precondition(row.shows("b")); assertValid(row, keys: few)
+for kind in LiveBoardHomeLayout.Widget.Kind.allCases {
+    for _ in 0..<2 {
+        let widget = LiveBoardHomeLayout.Widget(kind: kind, size: .medium, design: kind.designs.last)
+        row.addWidget(widget, on: 0); precondition(row.pages.contains { $0.contains(widget.id) })
+        row.removeWidget(widget.id); precondition(!row.widgets.contains(widget))
+    }
+}
+var future = try JSONSerialization.jsonObject(with: Data(row.encoded.utf8)) as! [String: Any]
+future["widgets"] = [["id": "widget:new", "kind": "hologram"], ["id": "widget:old", "kind": "clock", "size": "giant"]]
+let read = LiveBoardHomeLayout.decode(String(data: try JSONSerialization.data(withJSONObject: future), encoding: .utf8)!)
+precondition(read.widgets.map(\.id) == ["widget:old"] && read.pages == row.pages)
+print("PASS: removed items return, unknown widgets are skipped.")

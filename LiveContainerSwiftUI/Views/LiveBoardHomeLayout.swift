@@ -8,30 +8,71 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         var apps: [String]
     }
     struct Widget: Codable, Identifiable, Equatable {
-        enum Kind: String, Codable, CaseIterable { case photo, clock, calendar, battery }
+        enum Kind: String, Codable, CaseIterable {
+            case photo, motion, clock, calendar, battery
+            case interface, game, recent, favorites, tool, search
+            case name, note, refresh, storage, memory
+            /// Layouts to choose from, the first being the usual one.
+            var designs: [String] {
+                switch self {
+                case .photo, .motion: return ["Full", "Framed", "Caption"]
+                case .clock: return ["Analog", "Digital", "Big"]
+                case .calendar: return ["Day", "Month"]
+                case .battery, .storage, .memory, .refresh: return ["Bar", "Ring", "Number"]
+                case .interface: return ["Buttons", "Current"]
+                case .game: return ["Poster", "Icon"]
+                case .recent, .favorites: return ["Icons", "List"]
+                case .name: return ["Centred", "Corner"]
+                case .note: return ["Text", "Quote"]
+                case .tool: return ["Card", "Icon"]
+                case .search: return ["Bar"]
+                }
+            }
+        }
         enum Size: String, Codable, CaseIterable {
-            case small, medium
+            case small, medium, large, extraLarge
             var columns: Int { self == .small ? 2 : 4 }
-            var rows: Int { 2 }
+            var rows: Int { self == .large ? 4 : self == .extraLarge ? 6 : 2 }
+            var title: String {
+                switch self { case .small: return "2 × 2"; case .medium: return "4 × 2"; case .large: return "4 × 4"; case .extraLarge: return "4 × 6" }
+            }
         }
         var id = "widget:" + UUID().uuidString
         var kind: Kind
         var size: Size = .small
         var photo: String? = nil
-        enum Appearance: String, Codable, CaseIterable { case gradient, glass }
-        var appearance: Appearance = .gradient
-        init(kind: Kind, size: Size = .small, photo: String? = nil, appearance: Appearance = .gradient) {
-            self.kind = kind; self.size = size; self.photo = photo; self.appearance = appearance
+        enum Appearance: String, Codable, CaseIterable { case gradient, glass, clear, color, live
+            var title: String {
+                switch self { case .gradient: return "Dark"; case .glass: return "Glass"; case .clear: return "Clear"; case .color: return "Colour"; case .live: return "Live effect" }
+            }
         }
-        enum CodingKeys: String, CodingKey { case id, kind, size, photo, appearance }
+        var appearance: Appearance = .gradient
+        var design: String? = nil
+        /// What it is about: a game, a tool or the user's own text.
+        var option: String? = nil
+        var tint: String? = nil
+        var shownDesign: String { design.flatMap { kind.designs.contains($0) ? $0 : nil } ?? kind.designs[0] }
+        init(kind: Kind, size: Size = .small, photo: String? = nil, appearance: Appearance = .gradient, design: String? = nil, option: String? = nil, tint: String? = nil) {
+            self.kind = kind; self.size = size; self.photo = photo; self.appearance = appearance
+            self.design = design; self.option = option; self.tint = tint
+        }
+        enum CodingKeys: String, CodingKey { case id, kind, size, photo, appearance, design, option, tint }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             id = try c.decode(String.self, forKey: .id)
             kind = try c.decode(Kind.self, forKey: .kind)
-            size = try c.decodeIfPresent(Size.self, forKey: .size) ?? .small
-            photo = try c.decodeIfPresent(String.self, forKey: .photo)
-            appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? .gradient
+            size = (try? c.decode(Size.self, forKey: .size)) ?? .small
+            photo = try? c.decode(String.self, forKey: .photo)
+            appearance = (try? c.decode(Appearance.self, forKey: .appearance)) ?? .gradient
+            design = try? c.decode(String.self, forKey: .design)
+            option = try? c.decode(String.self, forKey: .option)
+            tint = try? c.decode(String.self, forKey: .tint)
         }
+    }
+    /// One widget this version doesn't know must not take the others with it.
+    private struct Lenient: Decodable {
+        let widget: Widget?
+        init(from decoder: Decoder) throws { widget = try? Widget(from: decoder) }
     }
     static let capacity = 24
     var initialized = false
@@ -52,7 +93,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         folders = try c.decodeIfPresent([Folder].self, forKey: .folders) ?? []
         hidden = try c.decodeIfPresent([String].self, forKey: .hidden) ?? []
         aliases = try c.decodeIfPresent([String: String].self, forKey: .aliases) ?? [:]
-        widgets = (try? c.decodeIfPresent([Widget].self, forKey: .widgets)) ?? []
+        widgets = ((try? c.decode([Lenient].self, forKey: .widgets)) ?? []).compactMap(\.widget)
     }
     static func decode(_ value: String) -> Self {
         (try? JSONDecoder().decode(Self.self, from: Data(value.utf8))) ?? Self()
@@ -167,9 +208,48 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         return removed
     }
     mutating func hide(_ key: String) { removePlacement(key); hidden.append(key) }
-    mutating func putInDock(_ key: String) {
-        guard dock.count < 4, !key.hasPrefix("folder:"), !key.hasPrefix("widget:") else { return }
-        removePlacement(key); dock.append(key)
+    func shows(_ key: String) -> Bool { !hidden.contains(key) }
+    /// Adds to the dock at a position. A full dock gives its last app back to the page.
+    mutating func putInDock(_ key: String, at index: Int? = nil, overflow page: Int = 0) {
+        guard !key.hasPrefix("folder:"), !key.hasPrefix("widget:") else { return }
+        removePlacement(key)
+        if dock.count >= 4 { place(dock[dock.count - 1], on: page) }
+        dock.insert(key, at: min(max(0, index ?? dock.count), dock.count))
+    }
+    /// Drops an app beside another, as on the iPhone: the ones in between move along and nothing jumps elsewhere.
+    mutating func insert(_ key: String, on page: Int, beside slot: Int, after: Bool) {
+        guard pages.indices.contains(page), (0..<Self.capacity).contains(slot) else { place(key, on: page); return }
+        guard !key.hasPrefix("widget:") else { place(key, on: page, slot: slot); return }
+        let origin = pages[page].firstIndex(of: key)
+        let earlier = origin.map { $0 < slot } ?? false
+        var target = after ? (earlier ? slot : slot + 1) : (earlier ? slot - 1 : slot)
+        removePlacement(key)
+        func single(_ s: Int) -> Bool { pages[page][s].map { cells(for: $0, at: s).count == 1 } ?? false }
+        if !(0..<Self.capacity).contains(target) || (occupyingKey(page: page, slot: target) != nil && !single(target)) { target = slot }
+        guard occupyingKey(page: page, slot: target) != nil else { pages[page][target] = key; return }
+        guard single(target) else { place(key, on: page); return }
+        let free = (0..<Self.capacity).filter { occupyingKey(page: page, slot: $0) == nil }
+        var gap = origin ?? free.first { $0 > target } ?? free.last
+        if gap == nil, let last = (0..<Self.capacity).last(where: single), let pushed = pages[page][last] {
+            pages[page][last] = nil
+            if last == target { pages[page][target] = key; place(pushed, on: page + 1); return }
+            place(pushed, on: page + 1); gap = last
+        }
+        guard let gap else { place(key, on: page); return }
+        if gap > target {
+            let path = (target...gap).filter { $0 == gap || single($0) }
+            for index in stride(from: path.count - 1, to: 0, by: -1) { pages[page][path[index]] = pages[page][path[index - 1]] }
+        } else if gap < target {
+            let path = (gap...target).filter { $0 == gap || single($0) }
+            for index in 0..<(path.count - 1) { pages[page][path[index]] = pages[page][path[index + 1]] }
+        }
+        pages[page][target] = key
+    }
+    /// Moves an app within its folder, before the one it was dropped on.
+    mutating func reorder(_ key: String, before target: String, in folderID: String) {
+        guard key != target, !key.hasPrefix("folder:"), !key.hasPrefix("widget:"), let index = folders.firstIndex(where: { $0.id == folderID }), folders[index].apps.contains(target) else { return }
+        removePlacement(key)
+        folders[index].apps.insert(key, at: folders[index].apps.firstIndex(of: target) ?? folders[index].apps.count)
     }
     mutating func put(_ key: String, in folderID: String) {
         guard !key.hasPrefix("folder:"), !key.hasPrefix("widget:"), folders.contains(where: { $0.id == folderID }) else { return }

@@ -209,9 +209,31 @@ struct StrataReorderDropDelegate: DropDelegate {
 
 extension View {
     /// Long-press-and-drag reordering for launcher tiles.
-    func strataReorderable(_ key: String, all: [LCAppModel]) -> some View {
-        onDrag { StrataReorderDropDelegate.dragging = key; return NSItemProvider(object: key as NSString) }
+    func strataReorderable(_ key: String, all: [LCAppModel], lift: StrataLiftShape) -> some View {
+        strataLift(lift)
+            .onDrag { StrataReorderDropDelegate.dragging = key; return NSItemProvider(object: key as NSString) }
             .onDrop(of: [UTType.plainText], delegate: StrataReorderDropDelegate(targetKey: key, all: all))
+            .strataLift(lift)
+    }
+    /// What is lifted by a long press or a drag: only the icon, in its own shape.
+    func strataLift(_ shape: StrataLiftShape) -> some View { contentShape([.dragPreview, .contextMenuPreview], shape) }
+}
+
+/// The icon's own square inside a larger tile. Without it iOS lifts the tile's whole rectangle, with its label and empty space.
+struct StrataLiftShape: Shape {
+    enum Edge { case top, center, bottom }
+    let size: CGFloat
+    let radius: CGFloat
+    var edge: Edge = .center
+    var inset: CGFloat = 0
+    func path(in rect: CGRect) -> Path {
+        let y: CGFloat
+        switch edge {
+        case .top: y = rect.minY + inset
+        case .center: y = rect.midY - size / 2
+        case .bottom: y = rect.maxY - size - inset
+        }
+        return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: CGRect(x: rect.midX - size / 2, y: y, width: size, height: size))
     }
 }
 

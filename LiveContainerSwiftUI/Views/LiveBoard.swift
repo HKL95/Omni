@@ -102,7 +102,7 @@ struct LiveBoardRootView: View {
                         if !split { Button(editingModes ? "Finish hiding" : "Hide interfaces…") { editingModes.toggle() }
                             .accessibilityIdentifier("interface.hide") }
                         if editingModes { Text("Tap an interface to hide or show it. The one in use can’t be hidden.").font(.caption).foregroundStyle(.secondary) }
-                        Toggle("Reopen the running app if iOS closes Strata in the background", isOn: $resumeAfterSystemClose).padding(.horizontal, 20).padding(.vertical, 8)
+                        Toggle("Reopen the running app if iOS closes Omni in the background", isOn: $resumeAfterSystemClose).padding(.horizontal, 20).padding(.vertical, 8)
                         VStack(alignment: .leading, spacing: 4) {
                             Toggle("Keep the running app alive in the background", isOn: $keepGuestAlive)
                             Text("Lets you switch to another app and come back without losing progress. Uses more battery; iOS may still close very large games when memory runs out.").font(.caption).foregroundStyle(.secondary)

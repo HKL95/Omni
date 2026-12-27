@@ -116,14 +116,14 @@ struct StrataGalleryScreen: View {
             .strataIcon(radius: radius, size: side)
             .contentShape(.interaction, Rectangle())
     }
-    private func tileButton<Label: View>(_ app: LCAppModel, visible items: [LCAppModel], state: LiveBoardModeLibrary, @ViewBuilder label: () -> Label) -> some View {
+    private func tileButton<Label: View>(_ app: LCAppModel, side: CGFloat, radius: CGFloat, visible items: [LCAppModel], state: LiveBoardModeLibrary, @ViewBuilder label: () -> Label) -> some View {
         let key = liveBoardAppKey(app)
         return Button { if selectedKey == key { activate(app) } else { selectedKey = key } } label: { label() }
             .buttonStyle(.plain).id(key).strataOccupied()
             .accessibilityLabel(customization.name(app))
             .accessibilityIdentifier("gallery.tile." + key)
             .accessibilityAddTraits(key == selectedKey ? .isSelected : [])
-            .strataReorderable(key, all: apps)
+            .strataReorderable(key, all: apps, lift: StrataLiftShape(size: side, radius: icons.style.radius(radius, size: side)))
             .contextMenu {
                 ForEach(actions(app)) { item in Button(item.title, systemImage: item.symbol, action: item.action) }
                 Divider()
@@ -199,13 +199,12 @@ struct StrataGalleryScreen: View {
         let look = looks.backdrop(selected, video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false, store: artwork)
         return ZStack {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            if look.style != .artwork { StrataBackdropView(look: look, colors: StrataLooks.colors(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).transition(.opacity) }
-            StrataGamePicture(app: selected, artwork: artwork, look: look, playing: phase == .active && visible && !busy)
+            StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy)
             StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: phase == .active && visible && !busy && !details)
             LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: colors.description)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: colors.description)
         .onChange(of: gradientColors?.description) { _ in if let next = gradientColors { lastGradient = next } }
         .onAppear { if let next = gradientColors { lastGradient = next } }
     }
@@ -268,7 +267,7 @@ struct StrataGalleryScreen: View {
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(width), spacing: spacing), count: columns), alignment: .center, spacing: spacing + 4) {
                     ForEach(items, id: \.self) { app in
-                        tileButton(app, visible: items, state: state) { cell(app, liveBoardAppKey(app) == selectedKey) }
+                        tileButton(app, side: width, radius: style == .shelf ? 8 : width * 0.22, visible: items, state: state) { cell(app, liveBoardAppKey(app) == selectedKey) }
                     }
                 }
                 .padding(.vertical, 16)

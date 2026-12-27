@@ -162,7 +162,7 @@ struct StrataLookEditor: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
                         ForEach(StrataLook.Style.choices) { style in styleTile(style) }
                     }.padding(.vertical, 6)
-                    if look.style == .smart { Text("Strata looks at each game’s background, or its icon, and picks the effect, colours and strength that suit it.").font(.footnote).foregroundStyle(.secondary) }
+                    if look.style == .smart { Text("Omni looks at each game’s background, or its icon, and picks the effect, colours and strength that suit it.").font(.footnote).foregroundStyle(.secondary) }
                 }
                 if look.style != .artwork, look.style != .smart {
                     Section("Colours") {
@@ -327,7 +327,7 @@ struct StrataCustomizeSections: View {
             Toggle("Navigation sounds", isOn: $sounds)
             Toggle("Game previews", isOn: $previews)
             if sounds { StrataSoundSettings() }
-        } header: { Text("Sound") } footer: { Text("Strata’s own sounds, at the media volume. Your games’ sound isn’t affected.") }
+        } header: { Text("Sound") } footer: { Text("Omni’s own sounds, at the media volume. Your games’ sound isn’t affected.") }
     }
 }
 

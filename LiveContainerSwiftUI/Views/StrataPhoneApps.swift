@@ -124,7 +124,7 @@ class StrataPhoneAppInfo: LCAppInfo {
                 if let url = URL(string: scheme + "://"), await UIApplication.shared.open(url) { return }
             }
             NSLog("[Strata] direct open of %@ refused: %@", bundleID, error)
-            throw "iOS doesn’t let Strata open this app directly\(schemes.isEmpty ? "" : ", and its app link didn’t respond"). Make a shortcut in the Shortcuts app with the Open App action, then go to Settings → iPhone Apps, tap this app, and enter the shortcut’s name."
+            throw "iOS doesn’t let Omni open this app directly\(schemes.isEmpty ? "" : ", and its app link didn’t respond"). Make a shortcut in the Shortcuts app with the Open App action, then go to Settings → iPhone Apps, tap this app, and enter the shortcut’s name."
 
         }
         var linked = entry; linked.bundleIdentifier = nil
@@ -148,7 +148,7 @@ struct StrataPhoneAppsView: View {
                 HStack { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("Added app name", text: $addedQuery).autocapitalization(.none).disableAutocorrection(true).submitLabel(.search) }
             }
             if addedQuery.isEmpty { Section {
-                Text("Choose the iPhone apps you want in Strata. They open normally in iOS; guest JIT, RAM and multitasking options do not apply.").font(.footnote)
+                Text("Choose the iPhone apps you want in Omni. They open normally in iOS; guest JIT, RAM and multitasking options do not apply.").font(.footnote)
                 Button { browsing = true } label: { Label("Choose installed apps", systemImage: "plus.circle.fill") }
                 Button { addingGame = true } label: { Label("Add web game", systemImage: "globe") }
                 Button("Advanced: App URL or Shortcut") { adding = true }

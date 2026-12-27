@@ -204,7 +204,7 @@ struct StrataArtworkBrowser: View {
             if page.media == .pictures { ideas }
             Picker("View", selection: $showingPage) { Text(results.isEmpty ? "Results" : "Results (\(results.count))").tag(false); Text("Web page").tag(true) }.pickerStyle(.segmented)
             if page.media == .videos, showingPage {
-                Text("Open a result and tap the site’s own Download button. Strata catches the file. Videos up to 100 MB; MP4 or MOV.")
+                Text("Open a result and tap the site’s own Download button. Omni catches the file. Videos up to 100 MB; MP4 or MOV.")
                     .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             if let progress = page.downloading { HStack(spacing: 8) { ProgressView(); Text("Downloading \(progress)…").font(.caption).lineLimit(1) } }

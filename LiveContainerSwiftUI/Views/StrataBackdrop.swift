@@ -154,17 +154,26 @@ struct StrataLook: Codable, Equatable {
     }
 }
 
+/// A game's picture inside a live effect: it moves with the water, silk or glass instead of lying flat on top.
+struct StrataBackdropPicture {
+    let id: String
+    let image: UIImage
+    /// How much of the picture shows, 0 to 1.
+    let strength: Double
+}
+
 /// A live effect, sized by its container. Shows a plain gradient until the GPU program is ready.
 struct StrataBackdropView: View {
     let look: StrataLook
     let colors: [SIMD3<Float>]?
     var playing = true
+    var picture: StrataBackdropPicture? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         ZStack {
             LinearGradient(colors: fallback, startPoint: .topLeading, endPoint: .bottomTrailing)
-            StrataMetalBackdrop(style: look.style == .artwork ? 0 : look.style.index, colors: colors,
-                                speed: look.motion.speed, playing: playing && !reduceMotion && look.motion != .still)
+            StrataMetalBackdrop(style: look.style == .artwork ? 0 : look.style.index, colors: colors, picture: picture,
+                                speed: look.motion.speed, playing: playing && !reduceMotion && look.motion != .still, fades: playing && !reduceMotion)
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
     private var fallback: [Color] {
@@ -176,23 +185,27 @@ struct StrataBackdropView: View {
 private struct StrataMetalBackdrop: UIViewRepresentable {
     let style: Float
     let colors: [SIMD3<Float>]?
+    let picture: StrataBackdropPicture?
     let speed: Double
     let playing: Bool
+    /// A still effect also changes smoothly to the next game.
+    let fades: Bool
 
     final class Surface: MTKView {
         /// Soft effects don't need every pixel: drawing fewer keeps the phone cool and the interface smooth.
+        var detailed = false { didSet { if detailed != oldValue { setNeedsLayout() } } }
         override func layoutSubviews() {
             super.layoutSubviews()
             let longest = max(bounds.width, bounds.height)
             guard longest > 0 else { return }
-            let factor = min(1.5, 960 / longest)
+            let factor = detailed ? min(2, 1280 / longest) : min(1.5, 960 / longest)
             let size = CGSize(width: max(1, (bounds.width * factor).rounded()), height: max(1, (bounds.height * factor).rounded()))
             if drawableSize != size { drawableSize = size }
             if isPaused { setNeedsDisplay() }
         }
     }
 
-    func makeCoordinator() -> StrataBackdropRenderer { StrataBackdropRenderer(style: style, colors: colors ?? StrataLook.Palette.midnight.colors) }
+    func makeCoordinator() -> StrataBackdropRenderer { StrataBackdropRenderer() }
     func makeUIView(context: Context) -> Surface {
         let view = Surface(frame: .zero, device: StrataBackdropRenderer.device)
         view.autoResizeDrawable = false
@@ -204,21 +217,65 @@ private struct StrataMetalBackdrop: UIViewRepresentable {
         view.isPaused = true
         view.enableSetNeedsDisplay = true
         view.delegate = context.coordinator
+        context.coordinator.view = view
         StrataBackdropRenderer.prepare { [weak view] in view?.setNeedsDisplay() }
         return view
     }
     func updateUIView(_ view: Surface, context: Context) {
         let renderer = context.coordinator
-        renderer.speed = speed
-        renderer.show(style: style, colors: colors, animated: playing)
-        view.enableSetNeedsDisplay = !playing
-        view.isPaused = !playing
-        if !playing { view.setNeedsDisplay() }
+        view.detailed = picture != nil
+        renderer.speed = playing ? speed : 0
+        renderer.playing = playing
+        renderer.fades = fades
+        renderer.show(style: style, colors: colors, picture: picture)
+        renderer.refresh()
     }
     static func dismantleUIView(_ view: Surface, coordinator: StrataBackdropRenderer) { view.isPaused = true; view.delegate = nil }
 }
 
-final class StrataBackdropRenderer: NSObject, MTKViewDelegate {
+/// Pictures copied to the GPU away from the main thread, so arriving at a game never stalls the animation.
+@MainActor private enum StrataBackdropTextures {
+    final class Entry {
+        weak var image: UIImage?
+        let texture: MTLTexture
+        init(image: UIImage, texture: MTLTexture) { self.image = image; self.texture = texture }
+    }
+    private static let cache: NSCache<NSString, Entry> = {
+        let cache = NSCache<NSString, Entry>(); cache.totalCostLimit = 40 * 1024 * 1024; return cache
+    }()
+    private static let queue = DispatchQueue(label: "Strata.Backdrop.Textures", qos: .userInitiated)
+    static func ready(_ picture: StrataBackdropPicture) -> MTLTexture? {
+        guard let entry = cache.object(forKey: picture.id as NSString), entry.image === picture.image else { return nil }
+        return entry.texture
+    }
+    static func load(_ picture: StrataBackdropPicture, done: @escaping (MTLTexture?) -> Void) {
+        guard let device = StrataBackdropRenderer.device else { done(nil); return }
+        let image = picture.image, id = picture.id
+        queue.async {
+            let texture = make(image, device: device)
+            DispatchQueue.main.async {
+                if let texture { cache.setObject(Entry(image: image, texture: texture), forKey: id as NSString, cost: texture.width * texture.height * 4) }
+                done(texture)
+            }
+        }
+    }
+    nonisolated private static func make(_ image: UIImage, device: MTLDevice) -> MTLTexture? {
+        guard let source = image.cgImage else { return nil }
+        let factor = min(1, 1280 / CGFloat(max(source.width, source.height)))
+        let width = max(1, Int(CGFloat(source.width) * factor)), height = max(1, Int(CGFloat(source.height) * factor))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+        descriptor.usage = .shaderRead
+        guard let bytes = context.data, let texture = device.makeTexture(descriptor: descriptor) else { return nil }
+        texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: width * 4)
+        return texture
+    }
+}
+
+@MainActor final class StrataBackdropRenderer: NSObject, MTKViewDelegate {
     static let device = MTLCreateSystemDefaultDevice()
     private static let queue = device?.makeCommandQueue()
     private static var pipeline: MTLRenderPipelineState?
@@ -249,44 +306,112 @@ final class StrataBackdropRenderer: NSObject, MTKViewDelegate {
         }
     }
 
+    /// Everything one game shows. Effect, colours and picture always change together, as one image into the next.
+    private struct Scene {
+        var style: Float
+        var picture: String?
+        var texture: MTLTexture?
+        var strength: Float
+        var strengthGoal: Float
+        var colors: [SIMD3<Float>]
+        var colorGoal: [SIMD3<Float>]
+        var aspect: Float { texture.map { Float($0.width) / Float(max(1, $0.height)) } ?? 1 }
+        mutating func ease(_ amount: Float) {
+            for index in colors.indices { colors[index] += (colorGoal[index] - colors[index]) * amount }
+            strength += (strengthGoal - strength) * amount
+        }
+    }
+    weak var view: MTKView?
     var speed = 1.0
-    private var from: Float
-    private var to: Float
-    private var blend: Float = 1
-    private var colors: [SIMD3<Float>]
-    private var wanted: [SIMD3<Float>]
+    var playing = false
+    var fades = true
+    private var current: Scene?
+    private var incoming: Scene?
+    private var queued: Scene?
+    private var blend: Float = 0
+    private var kind: Float = 0
+    private var requested: String?
+    private var colors = StrataLook.Palette.midnight.colors
     private var time = 40.0
     private var last: CFTimeInterval?
+    private static let empty: MTLTexture? = {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+        let texture = device?.makeTexture(descriptor: descriptor)
+        texture?.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](repeating: 0, count: 4), bytesPerRow: 4)
+        return texture
+    }()
 
-    init(style: Float, colors: [SIMD3<Float>]) { from = style; to = style; self.colors = colors; wanted = colors }
-
-    func show(style: Float, colors next: [SIMD3<Float>]?, animated: Bool) {
-        if let next, next.count == 3 { wanted = next }
-        if style != to { from = to; to = style; blend = 0 }
-        if !animated { colors = wanted; blend = 1; last = nil }
+    func show(style: Float, colors next: [SIMD3<Float>]?, picture: StrataBackdropPicture?) {
+        if let next, next.count == 3 { colors = next }
+        let name = "\(style)|" + (picture?.id ?? "")
+        requested = name
+        let strength = Float(picture?.strength ?? 0), colors = colors
+        func commit(_ texture: MTLTexture?) {
+            enter(Scene(style: style, picture: picture?.id, texture: texture, strength: texture == nil ? 0 : strength, strengthGoal: texture == nil ? 0 : strength, colors: colors, colorGoal: colors))
+        }
+        guard let picture else { commit(nil); return }
+        if let texture = StrataBackdropTextures.ready(picture) { commit(texture); return }
+        // The picture on screen stays until the next one is ready.
+        StrataBackdropTextures.load(picture) { [weak self] texture in
+            guard let self, self.requested == name else { return }
+            commit(texture)
+            self.refresh()
+        }
+    }
+    private func same(_ a: Scene, _ b: Scene) -> Bool { a.style == b.style && a.picture == b.picture && a.texture === b.texture }
+    private func enter(_ scene: Scene) {
+        func adjust(_ old: Scene) -> Scene { var value = old; value.colorGoal = scene.colorGoal; value.strengthGoal = scene.strengthGoal; return value }
+        guard let current, fades else { self.current = scene; incoming = nil; queued = nil; blend = 0; return }
+        if let incoming {
+            if same(incoming, scene) { self.incoming = adjust(incoming); queued = nil } else { queued = scene }
+        } else if same(current, scene) { self.current = adjust(current) } else { begin(scene) }
+    }
+    private func begin(_ scene: Scene) {
+        incoming = scene; blend = 0
+        switch StrataArtworkTransition.current { case .fade: kind = 0; case .zoom: kind = 1; case .slide: kind = 2 }
+    }
+    /// Still effects only draw while something changes.
+    func refresh() {
+        guard let view else { return }
+        let moving = playing || incoming != nil
+        if moving && view.isPaused { last = nil }
+        view.enableSetNeedsDisplay = !moving
+        view.isPaused = !moving
+        if !moving { view.setNeedsDisplay() }
+    }
+    private func advance(_ step: Double) {
+        time = (time + step * speed).truncatingRemainder(dividingBy: 3600)
+        let pull = playing ? Float(1 - exp(-step * 4)) : 1
+        current?.ease(pull); incoming?.ease(pull)
+        guard let incoming else { return }
+        // A newer choice doesn't cut in: the change under way finishes faster, then the newest follows.
+        blend += Float(step / (queued == nil ? 0.85 : 0.3))
+        guard blend >= 1 else { return }
+        current = incoming; self.incoming = nil; blend = 0
+        if let next = queued { queued = nil; begin(next) }
     }
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
     func draw(in view: MTKView) {
-        guard let pipeline = Self.pipeline, view.drawableSize.width > 1, view.drawableSize.height > 1,
-              let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-              let buffer = Self.queue?.makeCommandBuffer(), let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        guard let pipeline = Self.pipeline, view.drawableSize.width > 1, view.drawableSize.height > 1 else { return }
         let now = CACurrentMediaTime()
-        let step = view.isPaused ? 0 : min(0.1, now - (last ?? now))
+        advance(view.isPaused ? 0 : min(0.05, now - (last ?? now)))
         last = now
-        time = (time + step * speed).truncatingRemainder(dividingBy: 3600)
-        blend = min(1, blend + Float(step / 0.9))
-        let pull = Float(1 - exp(-step * 3.5))
-        for index in colors.indices { colors[index] += (wanted[index] - colors[index]) * pull }
-        let eased = blend * blend * (3 - 2 * blend)
+        guard let old = current, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let buffer = Self.queue?.makeCommandBuffer(), let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        let new = incoming ?? old
+        let eased = incoming == nil ? 1 : blend * blend * (3 - 2 * blend)
         let aspect = Float(view.drawableSize.width / view.drawableSize.height)
-        var values: [SIMD4<Float>] = [SIMD4(aspect, Float(time), from, to), SIMD4(eased, 0, 0, 0)]
-        for color in colors { values.append(SIMD4(color.x, color.y, color.z, 1)) }
+        var values: [SIMD4<Float>] = [SIMD4(aspect, Float(time), old.style, new.style), SIMD4(eased, old.strength, new.strength, kind), SIMD4(old.aspect, new.aspect, 0, 0)]
+        for color in old.colors + new.colors { values.append(SIMD4(color.x, color.y, color.z, 1)) }
         encoder.setRenderPipelineState(pipeline)
         encoder.setFragmentBytes(values, length: MemoryLayout<SIMD4<Float>>.stride * values.count, index: 0)
+        encoder.setFragmentTexture(old.texture ?? Self.empty, index: 0)
+        encoder.setFragmentTexture(new.texture ?? Self.empty, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         buffer.present(drawable)
         buffer.commit()
+        if incoming == nil && !playing && !view.isPaused { DispatchQueue.main.async { [weak self] in self?.refresh() } }
     }
 }
 
@@ -401,14 +526,47 @@ float3 st_style(float style, float2 p, float t, float3 deep, float3 mid, float3 
     if (style < 4.5) { return st_aurora(p, t, deep, mid, glow); }
     return st_dust(p, t, deep, mid, glow);
 }
-float3 st_scene(float2 uv, float aspect, float t, float from, float to, float blend, float3 deep, float3 mid, float3 glow) {
-    float2 p = float2(uv.x * aspect, uv.y);
-    if (aspect < 1.0) { p = float2(uv.x, uv.y / aspect) * 0.62; }
-    float3 col = st_style(to, p, t, deep, mid, glow);
-    if (blend < 0.999) { col = mix(st_style(from, p, t, deep, mid, glow), col, blend); }
-    float2 v = uv - 0.5;
-    col = col * (1.0 - 0.55 * dot(v, v));
-    return col + (st_hash(uv * 911.0 + fract(t)) - 0.5) * 0.012;
+// How the picture itself moves, in the manner of each effect.
+float2 st_bend(float style, float2 uv, float2 p, float t) {
+    float2 drift = float2(st_noise(p * 1.5 + float2(t * 0.13, 3.1)), st_noise(p * 1.5 + float2(7.7, t * 0.11))) - 0.5;
+    if (style < 0.5) { return drift * 0.060; }
+    if (style < 1.5) {
+        float2 wave = float2(sin(p.y * 17.0 + t * 1.3 + drift.x * 5.0) + 0.6 * sin((p.x + p.y) * 11.0 - t * 0.9),
+                             sin(p.x * 14.0 - t * 1.1 + drift.y * 5.0) + 0.6 * sin((p.x - p.y) * 9.0 + t * 0.8));
+        return wave * (0.0022 + 0.0030 * uv.y) + drift * 0.018;
+    }
+    if (style < 2.5) {
+        float gust = 0.6 + 0.4 * sin(t * 0.23 + p.x * 0.7);
+        float h = p.y * 5.0 - p.x * 3.2 + drift.x * 3.0 + t * 0.55;
+        return float2(0.55, 1.0) * sin(h) * 0.0085 * gust + float2(sin(t * 0.31 + p.y * 2.0), 0.0) * 0.006 + drift * 0.016;
+    }
+    if (style < 3.5) {
+        float x = fract(p.x * 9.0) - 0.5;
+        return float2(x * 0.020, 0.0) + drift * 0.040;
+    }
+    if (style < 4.5) {
+        float shimmer = st_noise(float2(p.x * 5.0 - t * 0.22, p.y * 1.3 + t * 0.10)) - 0.5;
+        return float2(shimmer * 0.026, shimmer * 0.010) + drift * 0.018;
+    }
+    float breath = 0.018 * sin(t * 0.17);
+    return (uv - 0.5) * breath + float2(sin(t * 0.11), cos(t * 0.09)) * 0.010 + drift * 0.012;
+}
+float3 st_picture(texture2d<float> image, float ratio, float aspect, float2 uv) {
+    constexpr sampler soft(filter::linear, address::clamp_to_edge);
+    float2 c = (uv - 0.5) * 0.945;
+    if (ratio > aspect) { c.x = c.x * aspect / ratio; } else { c.y = c.y * ratio / aspect; }
+    return image.sample(soft, c + 0.5).rgb;
+}
+float3 st_scene(float2 uv, float2 p, float aspect, float t, float style, float strength, float ratio, texture2d<float> image, float3 deep, float3 mid, float3 glow) {
+    float3 col = st_style(style, p, t, deep, mid, glow);
+    if (strength > 0.002) {
+        float3 picture = st_picture(image, ratio, aspect, uv + st_bend(style, uv, p, t));
+        // The effect's light plays over the picture instead of only covering it.
+        float light = dot(col, float3(0.2126, 0.7152, 0.0722)) - dot(mid, float3(0.2126, 0.7152, 0.0722)) * 0.6;
+        picture = picture * clamp(1.0 + light * 0.9, 0.72, 1.6);
+        col = mix(col, picture, clamp(strength, 0.0, 1.0));
+    }
+    return col;
 }
 struct StVertex { float4 position [[position]]; float2 uv; };
 vertex StVertex st_vertex(uint id [[vertex_id]]) {
@@ -418,65 +576,133 @@ vertex StVertex st_vertex(uint id [[vertex_id]]) {
     result.uv = float2(p.x, 1.0 - p.y);
     return result;
 }
-fragment float4 st_fragment(StVertex input [[stage_in]], constant float4 *u [[buffer(0)]]) {
-    float3 color = st_scene(input.uv, u[0].x, u[0].y, u[0].z, u[0].w, u[1].x, u[2].xyz, u[3].xyz, u[4].xyz);
-    return float4(clamp(color, 0.0, 1.0), 1.0);
+fragment float4 st_fragment(StVertex input [[stage_in]], constant float4 *u [[buffer(0)]], texture2d<float> before [[texture(0)]], texture2d<float> after [[texture(1)]]) {
+    float2 uv = input.uv;
+    float aspect = u[0].x;
+    float t = u[0].y;
+    float e = u[1].x;
+    float2 p = float2(uv.x * aspect, uv.y);
+    if (aspect < 1.0) { p = float2(uv.x, uv.y / aspect) * 0.62; }
+    float2 entry = uv;
+    if (u[1].w > 1.5) { entry.x = uv.x - (1.0 - e) * 0.10; }
+    else if (u[1].w > 0.5) { entry = (uv - 0.5) * (0.88 + 0.12 * e) + 0.5; }
+    float3 col = st_scene(entry, p, aspect, t, u[0].w, u[1].z, u[2].y, after, u[6].xyz, u[7].xyz, u[8].xyz);
+    if (e < 0.999) {
+        float3 old = st_scene(uv, p, aspect, t, u[0].z, u[1].y, u[2].x, before, u[3].xyz, u[4].xyz, u[5].xyz);
+        // The next game soaks in unevenly, like ink in water, rather than as a flat fade.
+        float soak = smoothstep(0.0, 1.0, clamp(e * 1.4 - 0.4 * st_noise(p * 1.7 + 11.0), 0.0, 1.0));
+        col = mix(old, col, soak);
+    }
+    float2 v = uv - 0.5;
+    col = col * (1.0 - 0.55 * dot(v, v));
+    col = col + (st_hash(uv * 911.0 + fract(t)) - 0.5) * 0.012;
+    return float4(clamp(col, 0.0, 1.0), 1.0);
 }
 """
 }
 
-/// The selected game's own background, picture or video, for interfaces that otherwise show its colours.
-struct StrataGamePicture: View {
+/// What stands behind the selected game in every interface: its effect, picture or video, and the home name.
+/// A new game is shown only when all of it is ready, then everything changes in one movement.
+struct StrataGameBackdrop: View {
+    struct Stage: Equatable {
+        let key: String?
+        let look: StrataLook
+        let colors: [SIMD3<Float>]?
+        let image: UIImage?
+        let imageID: String
+        let video: URL?
+        /// Set when the game has no picture and its blurred icon stands in.
+        let iconApp: LCAppModel?
+        let tint: [Color]?
+        var effect: Bool { look.style != .artwork }
+        static func == (a: Self, b: Self) -> Bool { a.key == b.key && a.look == b.look && a.colors == b.colors && a.imageID == b.imageID && a.video == b.video && a.tint == b.tint }
+    }
     let app: LCAppModel?
     @ObservedObject var artwork: LiveBoardArtworkStore
-    let look: StrataLook
     let playing: Bool
+    /// True while a game starts: its video is let go.
+    var releasing = false
+    /// Uses the blurred icon when a game has no picture; otherwise the interface's own colours show.
+    var usesIcon = false
+    var dark = false
+    var name: StrataHomeName? = nil
+    var showsName = true
+    var shade: Double = 0.28
+    var changed: ((Stage) -> Void)? = nil
+    @ObservedObject private var looks = StrataLooks.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown: Shown?
+    @State private var stage: Stage?
+    /// The picture under everything but an effect; kept while an effect covers or leaves it.
+    @State private var picture: (id: String, image: UIImage?, fades: Bool) = ("", nil, false)
+    @State private var metal = false
+    @State private var covered = false
     @State private var settled: String?
-    private struct Shown: Equatable {
-        let id: String
-        let image: UIImage
-        static func == (left: Self, right: Self) -> Bool { left.id == right.id }
+
+    /// nil while the game's picture is still being read: the one on screen stays.
+    private var wanted: Stage? {
+        let key = app.map(liveBoardAppKey)
+        let video = key.flatMap { artwork.backdropMotion(for: $0) }
+        let own = key.flatMap { artwork.backdrop(for: $0) }
+        if own == nil, let key, artwork.hasBackdrop(for: key) { return nil }
+        let look = looks.backdrop(app, video: video != nil, store: artwork)
+        let icon = own == nil && usesIcon && look.style == .artwork ? app.flatMap { LiveBoardIconStore.background($0, dark: dark) } : nil
+        let image = own ?? icon
+        let id = image.map { (key ?? "") + ":\(ObjectIdentifier($0).hashValue)" } ?? ""
+        return Stage(key: key, look: look, colors: look.style == .artwork ? nil : StrataLooks.colors(look, app: app, store: artwork), image: image, imageID: id, video: video,
+                     iconApp: icon == nil ? nil : app, tint: name == nil ? nil : StrataLooks.nameTint(look, app: app, store: artwork))
     }
-    private enum Target { case none, pending, picture(Shown) }
-    private var key: String? { app.map(liveBoardAppKey) }
-    private var target: Target {
-        guard let key else { return .none }
-        if let image = artwork.backdrop(for: key) { return .picture(Shown(id: "\(key):\(ObjectIdentifier(image).hashValue)", image: image)) }
-        return artwork.hasBackdrop(for: key) ? .pending : .none
-    }
-    private var targetID: String {
-        switch target { case .none: return "none:" + (key ?? ""); case .pending: return "pending:" + (key ?? ""); case .picture(let item): return item.id }
-    }
-    private var video: URL? { look.style == .artwork ? key.flatMap { artwork.backdropMotion(for: $0) } : nil }
-    /// Under an effect a still picture shows through as chosen; a video never does.
-    private var strength: Double {
-        guard shown != nil else { return 0 }
-        if look.style == .artwork { return 1 }
-        return key.flatMap { artwork.backdropMotion(for: $0) } == nil ? look.artwork : 0
+    private var fade: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.7) }
+    private var movie: URL? {
+        guard let stage, !stage.effect, !reduceMotion, !releasing, settled == stage.key else { return nil }
+        return stage.video
     }
     var body: some View {
         Color.clear
             .overlay {
                 ZStack {
-                    LiveBoardCrossfadeImage(image: shown?.image, id: shown?.id ?? "", animated: !reduceMotion)
-                    if let video, settled == key, !reduceMotion, playing { StrataMotionView(url: video, playing: true, maxPixels: 960).id(video).transition(.identity) }
-                    // Keeps names and tiles readable over any picture.
-                    Color.black.opacity(0.28)
-                }.opacity(strength)
+                    if let stage {
+                        if metal || stage.effect { effect(stage).opacity(stage.effect || stage.image != nil ? 1 : 0).transition(picture.image == nil ? .opacity : .identity) }
+                        LiveBoardCrossfadeImage(image: picture.image, id: picture.id, animated: picture.fades && !reduceMotion)
+                            .opacity(stage.effect || stage.image == nil ? 0 : 1)
+                        if let movie {
+                            // Starts on its own first frame, so it appears at once; it leaves by fading to the next game.
+                            StrataMotionView(url: movie, playing: playing, maxPixels: 960).id(movie)
+                                .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                        }
+                        Color.black.opacity(stage.image == nil ? 0 : stage.effect ? shade * 0.6 : shade)
+                        if let name { StrataAmbientName(name: name, tint: stage.tint, playing: playing && showsName) }
+                    }
+                }
             }
             .clipped().allowsHitTesting(false).accessibilityHidden(true)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: strength)
-            .task(id: targetID) {
-                switch target {
-                case .none: shown = nil
-                case .pending: return
-                case .picture(let item): shown = item
-                }
-                // Videos wait until the selection settles.
-                try? await Task.sleep(nanoseconds: 450_000_000)
-                if !Task.isCancelled { settled = key }
-            }
+            .task(id: wanted) { await arrive(wanted) }
+    }
+    private func effect(_ stage: Stage) -> some View {
+        // A video is never mixed with an effect: that looked like ghosting.
+        let shown = stage.video == nil ? stage.image.map { StrataBackdropPicture(id: stage.imageID, image: $0, strength: stage.look.artwork) } : nil
+        return StrataBackdropView(look: stage.look, colors: stage.colors, playing: playing && !covered, picture: stage.effect ? shown : nil)
+    }
+    private func arrive(_ next: Stage?) async {
+        guard let next else { return }
+        if let stage, stage != next {
+            // Lets the row land first, and skips games that are only passed over.
+            if stage.key != next.key { try? await Task.sleep(nanoseconds: 170_000_000) }
+            guard !Task.isCancelled else { return }
+        }
+        if stage != next {
+            let old = stage, showed = old.map { !$0.effect && $0.image != nil } ?? false
+            covered = false
+            // An outgoing picture stays in place while it fades away.
+            if !next.effect, let image = next.image { picture = (id: next.imageID, image: image, fades: showed && movie == nil) }
+            if next.effect { metal = true }
+            if old == nil { stage = next } else { withAnimation(fade) { stage = next; settled = nil } }
+            changed?(next)
+        }
+        // Videos wait until the selection settles.
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        guard !Task.isCancelled else { return }
+        settled = next.key
+        covered = !next.effect
+        if next.effect || next.image == nil { picture = (id: "", image: nil, fades: false) }
     }
 }

@@ -1,12 +1,21 @@
 import SwiftUI
 
-/// Marketing version plus build revision, e.g. "4.0 (r43)", read from the packaged Info.plist.
+/// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
-    static var marketing: String { Bundle.main.object(forInfoDictionaryKey: "StrataMarketingVersion") as? String ?? "4.0" }
-    static var revision: Int? { (Bundle.main.object(forInfoDictionaryKey: "StrataRevision") as? NSNumber)?.intValue }
-    static var channel: String? { Bundle.main.object(forInfoDictionaryKey: "StrataBuildChannel") as? String }
-    static var display: String { marketing + (revision.map { " (r\($0))" } ?? "") }
-    static var full: String { "Strata " + display + (channel.map { " · " + $0 } ?? "") }
+    static let marketing = "1.0"
+    static let revision = "r01"
+    static let channel = "Release"
+    static var display: String { marketing + " (" + revision + ")" }
+    static var full: String { display + " • " + channel }
+}
+
+/// The app's own name, and the one the user gave it in Customize › Name.
+enum StrataName {
+    static let app = "Omni"
+    static func shown(_ saved: String) -> String {
+        let own = StrataHomeName.decode(saved).text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return own.isEmpty ? app : own
+    }
 }
 
 extension Notification.Name {
@@ -26,6 +35,7 @@ struct StrataSettingsApp: View {
     let openCustomize: () -> Void
     let close: () -> Void
     @EnvironmentObject private var sharedModel: SharedModel
+    @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var homeName = ""
     @State private var query = ""
     @State private var errorInfo: String?
     @AppStorage(StrataExternalDisplay.key, store: LCUtils.appGroupUserDefault) private var externalDisplay = true
@@ -62,7 +72,7 @@ struct StrataSettingsApp: View {
             Entry(id: "refresh", title: "Refresh", symbol: "arrow.triangle.2.circlepath", tint: .cyan, section: "System", keywords: "refresh sidestore expiry certificate vpn shortcut automation") { AnyView(StrataAutoRefreshSettings()) },
             Entry(id: "identity", title: "Signing Identity", symbol: "signature", tint: .mint, section: "System", keywords: "signing identity certificate localsigner keychain") { if #available(iOS 16.0, *) { return AnyView(StrataIdentitySettings()) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
             Entry(id: "advanced", title: "Advanced (LiveContainer)", symbol: "gearshape.2", tint: .gray, section: "System", keywords: "advanced livecontainer settings multitask jit enabler data management") { AnyView(LCSettingsView()) },
-            Entry(id: "about", title: "About Strata", symbol: "info.circle", tint: .blue, section: "About", keywords: "about version credits github") { AnyView(StrataAboutView()) },
+            Entry(id: "about", title: "About", symbol: "info.circle", tint: .blue, section: "About", keywords: "about version credits github") { AnyView(StrataAboutView()) },
         ]
     }
 
@@ -99,10 +109,10 @@ struct StrataSettingsApp: View {
         List {
             Section {
                 HStack(spacing: 14) {
-                    StrataSettingsIcon.image.resizable().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    (StrataAppIcon.image ?? StrataSettingsIcon.image).resizable().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Strata").font(.title2.weight(.semibold))
-                        Text(StrataVersion.display + (StrataVersion.channel.map { " · " + $0 } ?? "")).font(.subheadline).foregroundStyle(.secondary)
+                        Text(StrataName.shown(homeName)).font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(StrataVersion.full).font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("settings.version")
                     }
                 }.padding(.vertical, 4)
@@ -129,8 +139,8 @@ struct StrataSettingsApp: View {
         } header: { Text("Quick Settings") }
         Section { link("customize") } footer: { Text("Interface, background, name and sound, all in one window.") }
         Section {
-            Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Strata on external display", symbol: "tv", tint: .blue) }
-        } header: { Text("External Display") } footer: { Text("Only Strata's own screens move to the external display. Apps and games you open are left as they are.\n\n" + StrataExternalDisplay.shared.status) }
+            Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Omni on external display", symbol: "tv", tint: .blue) }
+        } header: { Text("External Display") } footer: { Text("Only Omni's own screens move to the external display. Apps and games you open are left as they are.\n\n" + StrataExternalDisplay.shared.status) }
         Section("Apps") {
             actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }
             link("iphone"); link("extensions"); link("sources"); link("tweaks")
@@ -138,7 +148,7 @@ struct StrataSettingsApp: View {
         Section {
             Toggle(isOn: $seamlessSwitching) { row("Seamless app switching", symbol: "rectangle.stack.fill", tint: .indigo) }
             link("switcher")
-        } header: { Text("Multitasking") } footer: { Text("Each app runs in its own process, full screen. Switching returns to it where you left it instead of restarting it. Turn off for apps that misbehave; HostJIT, Classic Mode and Request Game Mode always run inside Strata.") }
+        } header: { Text("Multitasking") } footer: { Text("Each app runs in its own process, full screen. Switching returns to it where you left it instead of restarting it. Turn off for apps that misbehave; HostJIT, Classic Mode and Request Game Mode always run inside Omni.") }
         Section {
             Toggle(isOn: $keepGuestAlive) { row("Keep running app alive", symbol: "moon.zzz.fill", tint: .teal) }
             Toggle(isOn: $resumeAfterSystemClose) { row("Reopen app after iOS closes it", symbol: "arrow.uturn.backward.circle.fill", tint: .green) }
@@ -147,7 +157,7 @@ struct StrataSettingsApp: View {
             link("jit"); link("memory")
             Toggle(isOn: Binding(get: { memoryOverlay }, set: { memoryOverlay = $0; StrataMemoryOverlay.shared.apply() })) { row("Memory overlay", symbol: "gauge.with.needle", tint: .green) }
             link("framegen"); link("storage")
-        } header: { Text("Performance") } footer: { Text("The overlay shows memory used and the limit for Strata, each app and each helper (RAM donor) process, with peaks.") }
+        } header: { Text("Performance") } footer: { Text("The overlay shows memory used and the limit for Omni, each app and each helper (RAM donor) process, with peaks.") }
         Section("System") { link("runtime"); link("refresh"); link("identity"); link("advanced") }
         Section("About") {
             link("about")
@@ -215,6 +225,11 @@ struct StrataSettingsApp: View {
         .buttonStyle(.strataPlain)
         .accessibilityIdentifier("settings.tile." + entry.id)
     }
+}
+
+/// The app's own icon as installed.
+enum StrataAppIcon {
+    static let image: Image? = UIImage(contentsOfFile: Bundle.main.bundleURL.appendingPathComponent("AppIcon60x60@2x.png").path).map { Image(uiImage: $0) }
 }
 
 /// Gear icon shared by the Settings header and the built-in Settings app tile.

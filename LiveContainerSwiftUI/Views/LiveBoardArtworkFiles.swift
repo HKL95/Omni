@@ -12,7 +12,7 @@ struct LiveBoardArtworkFiles {
                 try fm.createDirectory(at: directory.appendingPathComponent(mode).appendingPathComponent(kind), withIntermediateDirectories: true)
             }
         }
-        let help = "Imported artwork is stored here. All Interfaces holds what every interface uses: Backgrounds (landscape), Portrait Backgrounds, and Covers (animated game icons). Other folders hold artwork from earlier versions. Artwork Index.json lists the app assignments managed by Strata. Keep filenames and folders unchanged to retain those assignments. Replacing an assigned image with the same filename is picked up when you return to Strata. New files must be assigned through the app's artwork picker."
+        let help = "Imported artwork is stored here. All Interfaces holds what every interface uses: Backgrounds (landscape), Portrait Backgrounds, and Covers (animated game icons). Other folders hold artwork from earlier versions. Artwork Index.json lists the app assignments managed by Omni. Keep filenames and folders unchanged to retain those assignments. Replacing an assigned image with the same filename is picked up when you return to Omni. New files must be assigned through the app's artwork picker."
         try help.write(to: directory.appendingPathComponent("About Artwork.txt"), atomically: true, encoding: .utf8)
     }
     func visibleURL(_ filename: String) -> URL? {

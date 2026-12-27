@@ -28,8 +28,8 @@ struct StrataInstalledAppPicker: View {
                 HStack { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("App name", text: $query).autocapitalization(.none).disableAutocorrection(true).submitLabel(.search) }
             }
             if query.isEmpty { Section {
-                Text("Tap an app to add it to Strata. No Shortcut is created.").font(.footnote)
-                if importedCatalog { Text("Showing the app list exported from your Mac" + (catalogDate.map { " on " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "") + ". iOS doesn't let Strata see apps installed since then: search the App Store below, or export again from your Mac.").font(.caption).foregroundStyle(.secondary) }
+                Text("Tap an app to add it to Omni. No Shortcut is created.").font(.footnote)
+                if importedCatalog { Text("Showing the app list exported from your Mac" + (catalogDate.map { " on " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "") + ". iOS doesn't let Omni see apps installed since then: search the App Store below, or export again from your Mac.").font(.caption).foregroundStyle(.secondary) }
                 if loading { ProgressView("Reading installed apps…") }
                 if !loading && apps.isEmpty {
                     Text("iOS has restricted the installed-app list. Import an app list from a paired Mac to choose apps by name.").font(.footnote)

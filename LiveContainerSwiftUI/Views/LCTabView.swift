@@ -25,7 +25,7 @@ struct LCTabView: View {
     
     var body: some View {
         LiveBoardRootView()
-        .alert("Refresh Strata", isPresented: $refreshReminder.showReminder) {
+        .alert("Refresh Omni", isPresented: $refreshReminder.showReminder) {
             Button("Refresh") { refreshReminder.launchRefreshShortcut() }
             Button("Later", role: .cancel) { refreshReminder.snooze() }
         } message: { Text(refreshReminder.reminderMessage) }

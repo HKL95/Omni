@@ -63,6 +63,13 @@ struct StrataToolsPage: View {
                             if rows[index].count == 1 && wide[rows[index][0].id] != true { Spacer(minLength: 0) }
                         }
                     }
+                    if !editing {
+                        // Always here, so a removed widget can be brought back without knowing a gesture.
+                        HStack(spacing: 12) {
+                            Button { adding = true } label: { Label("Add Widgets", systemImage: "plus").padding(.horizontal, 16).frame(height: 38) }.liveBoardGlass(radius: 19).accessibilityIdentifier("tools.addMore")
+                            Button { editing = true } label: { Label("Edit", systemImage: "slider.horizontal.3").padding(.horizontal, 16).frame(height: 38) }.liveBoardGlass(radius: 19)
+                        }.font(.system(size: 14, weight: .semibold)).buttonStyle(.plain).padding(.top, 6)
+                    }
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: savedLayout)
                 .padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 36)
@@ -107,10 +114,12 @@ struct StrataToolsPage: View {
             .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }
         .buttonStyle(.plain)
+        .contentShape([.dragPreview, .contextMenuPreview], RoundedRectangle(cornerRadius: 28, style: .continuous))
         .opacity(tool.disabled ? 0.5 : 1)
         .accessibilityIdentifier("home.controls.\(tool.id)")
         .contextMenu {
-            Button("Edit Widgets") { editing = true }
+            Button("Add Widgets", systemImage: "plus") { adding = true }
+            Button("Edit Widgets", systemImage: "slider.horizontal.3") { editing = true }
             Button("Remove Widget", role: .destructive) { remove(tool.id) }
             Section("Widget size") {
                 Button { setWidth(tool.id, false) } label: { Label("2 × 2", systemImage: wide[tool.id] == true ? "square" : "checkmark") }
@@ -127,6 +136,7 @@ struct StrataToolsPage: View {
                     .buttonStyle(.plain).offset(x: -5, y: -5).accessibilityLabel("Remove \(tool.title) widget").accessibilityIdentifier("tools.remove.\(tool.id)")
             }
         }
+        .contentShape([.dragPreview, .contextMenuPreview], RoundedRectangle(cornerRadius: 28, style: .continuous))
         .onDrag {
             dragged = tool.id
             return NSItemProvider(object: ("strata-tool:" + tool.id) as NSString)

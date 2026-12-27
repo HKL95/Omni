@@ -24,9 +24,6 @@ struct LiveBoardConsoleScreen: View {
     @State private var gameSheet: StrataGameSheet?
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var savedHomeName = ""
     private var homeName: StrataHomeName { StrataConsoleCache.homeName(savedHomeName) }
-    @ObservedObject private var looks = StrataLooks.shared
-    private var backgroundVideo: URL? { selected.flatMap { artwork.backdropMotion(for: liveBoardAppKey($0)) } }
-    private var shownLook: StrataLook { looks.backdrop(selected, video: backgroundVideo != nil, store: artwork) }
     @ObservedObject private var icons = StrataIcons.shared
     private func layout(_ landscape: Bool) -> LiveBoardConsoleLayout {
         let key = LiveBoardConsoleLayout.key(mode, landscape: landscape)
@@ -76,22 +73,11 @@ struct LiveBoardConsoleScreen: View {
     @State private var launching = false
     @State private var launchReturned = false
 
-    @State private var backdropTop: BackdropLayer?
+    /// What the background shows now; it follows the selection a moment later.
+    @State private var stage: StrataGameBackdrop.Stage?
     @Namespace private var headerSpace
     private var section: String { activeCategory.map { "category:" + $0 } ?? (favoritesOnly ? "favorites" : "library") }
     private func motion(_ animation: Animation) -> Animation? { reduceMotion ? nil : animation }
-    private struct BackdropLayer: Equatable {
-        let id: String
-        let image: UIImage
-        let iconApp: LCAppModel?
-        static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
-    }
-    private enum BackdropTarget {
-        case pending, empty, layer(BackdropLayer)
-        var id: String {
-            switch self { case .pending: return "pending"; case .empty: return "empty"; case .layer(let layer): return layer.id }
-        }
-    }
     private var favoriteKeys: [String] { StrataConsoleCache.favorites(favorites) }
     private var visibleApps: [LCAppModel] {
         let state = library
@@ -113,7 +99,7 @@ struct LiveBoardConsoleScreen: View {
             let iconScale = railScale(geometry.size, landscape: landscape)
             ZStack {
                 // Follows the displayed backdrop, so it never appears while assigned artwork is decoding.
-                if shownLook.style == .artwork, let app = backdropTop?.iconApp {
+                if let app = stage?.iconApp {
                     LiveBoardIconImage(app: app, dark: darkIcons)
                         .frame(width: landscape ? 190 : 148, height: landscape ? 190 : 148)
                         .strataIcon(radius: 34, size: landscape ? 190 : 148)
@@ -202,73 +188,20 @@ struct LiveBoardConsoleScreen: View {
         .onChange(of: keys) { _ in navigation.selectedIndex = min(navigation.selectedIndex, max(0, visibleApps.count - 1)) }
     }
 
-    /// What the backdrop should show for the current selection.
-    /// `.pending` means assigned artwork is still decoding: keep the outgoing image on screen
-    /// instead of flashing the icon-derived fallback for a frame or two.
-    private var backdropTarget: BackdropTarget {
-        guard let app = selected else { return .empty }
-        let key = liveBoardAppKey(app)
-        if let image = artwork.backdrop(for: key) {
-            return .layer(BackdropLayer(id: "art:\(key):\(ObjectIdentifier(image).hashValue)", image: image, iconApp: nil))
-        }
-        if artwork.hasBackdrop(for: key) { return .pending }
-        if let image = LiveBoardIconStore.background(app, dark: darkIcons) {
-            return .layer(BackdropLayer(id: "icon:\(key):\(ObjectIdentifier(image).hashValue)", image: image, iconApp: app))
-        }
-        return .empty
-    }
-    private func applyBackdrop(_ target: BackdropTarget) {
-        switch target {
-        case .pending: return
-        case .empty: backdropTop = nil
-        case .layer(let layer):
-            guard layer != backdropTop else { return }
-            // Only the floating icon uses a SwiftUI fade; the image itself cross-dissolves in UIKit.
-            withAnimation(motion(.easeOut(duration: 0.32))) { backdropTop = layer }
-        }
-    }
     private func backdrop(size: CGSize) -> some View {
-        let video = backgroundVideo
-        let look = looks.backdrop(selected, video: video != nil, store: artwork)
-        let effect = look.style != .artwork
-        let colors = effect ? StrataLooks.colors(look, app: selected, store: artwork) : nil
-        let playing = scenePhase == .active && consoleVisible && !launching
+        let effect = stage?.effect ?? false
         // A video keeps its own light: only the edge under the title and buttons is shaded.
-        let clear = video != nil && !effect
+        let clear = stage?.video != nil && !effect
         let top = clear ? 0.12 : effect ? 0.1 : 0.25, middle = clear ? 0 : effect ? 0.05 : 0.15, bottom = clear ? 0.38 : effect ? 0.55 : 0.85
         let side = clear ? 0 : effect ? 0.3 : 0.68
         return ZStack {
             Color(red: 0.025, green: 0.035, blue: 0.065)
-            // One persistent UIImageView: UIKit cross-dissolves from whatever is on screen (even mid-fade)
-            // straight to the new image, so there is never a frame without a background.
-            if effect {
-                StrataBackdropView(look: look, colors: colors, playing: playing)
-                    .frame(width: size.width, height: size.height).transition(.opacity)
-            }
-            // Over a live effect only the game's own picture shows through, never its blurred icon.
-            LiveBoardCrossfadeImage(image: backdropTop?.image, id: backdropTop?.id ?? "", animated: !reduceMotion)
-                .frame(width: size.width, height: size.height)
-                .opacity(effect ? (backdropTop?.iconApp == nil && video == nil ? look.artwork : 0) : 1)
-            if let app = selected, motionKey == liveBoardAppKey(app), !reduceMotion, !launching, !effect, let url = video {
-                StrataMotionView(url: url, playing: scenePhase == .active && consoleVisible, maxPixels: 960)
-                    .frame(width: size.width, height: size.height).id(url)
-                    // Appears at once over its own first frame; fading would show both.
-                    .transition(.identity)
-            }
-            StrataAmbientName(name: homeName, tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: playing && !details && !editing)
+            StrataGameBackdrop(app: selected, artwork: artwork, playing: scenePhase == .active && consoleVisible && !launching, releasing: launching, usesIcon: true, dark: darkIcons,
+                               name: homeName, showsName: !details && !editing, shade: 0, changed: { next in withAnimation(motion(.easeInOut(duration: 0.7))) { stage = next } })
                 .frame(width: size.width, height: size.height)
             LinearGradient(colors: [.black.opacity(top), .black.opacity(middle), .black.opacity(bottom)], startPoint: .top, endPoint: .bottom)
             LinearGradient(colors: [.black.opacity(side), .clear], startPoint: .leading, endPoint: .trailing)
         }.frame(width: size.width, height: size.height).clipped()
-            .animation(motion(.easeInOut(duration: 0.5)), value: look)
-            .task(id: backdropTarget.id) {
-                // Skip the backdrops of games that are only passed over while browsing quickly.
-                if backdropTop != nil {
-                    try? await Task.sleep(nanoseconds: 70_000_000)
-                    guard !Task.isCancelled else { return }
-                }
-                applyBackdrop(backdropTarget)
-            }
     }
     private func prefetchArtwork(around index: Int) {
         let apps = visibleApps
@@ -276,7 +209,7 @@ struct LiveBoardConsoleScreen: View {
         func keys(_ radius: Int) -> [String] {
             (max(0, index - radius)...min(apps.count - 1, index + radius)).map { liveBoardAppKey(apps[$0]) }
         }
-        for key in keys(1) { _ = artwork.backdrop(for: key) }
+        for key in keys(2) { _ = artwork.backdrop(for: key) }
     }
     private func header(landscape: Bool) -> some View {
         HStack(spacing: landscape ? 18 : 6) {
@@ -398,9 +331,7 @@ struct LiveBoardConsoleScreen: View {
                             railSlot(app, side: side, tile: tile)
                         }
                         .buttonStyle(StrataTileStyle())
-                        .id(liveBoardAppKey(app))
-                        .zIndex(focused ? 1 : 0)
-                        .strataReorderable(liveBoardAppKey(app), all: apps)
+                        .strataReorderable(liveBoardAppKey(app), all: apps, lift: tileLift(tile, selected: index == selectedIndex))
                         .contextMenu {
                             let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { navigation.selectedIndex = index; activate(app) },
                                                              design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) },
@@ -418,6 +349,12 @@ struct LiveBoardConsoleScreen: View {
                         .accessibilityValue(focused ? "Selected" : "")
                         .accessibilityIdentifier("console.tile.\(liveBoardAppKey(app))")
                         .accessibilityAddTraits(focused ? .isSelected : [])
+                        // The slot stays outside the tile, so a long press lifts the square icon and not this narrow column.
+                        .frame(width: tile.large.width * tile.ratio, height: tile.large.height)
+                        .offset(x: CGFloat(side) * tile.spread)
+                        .animation(motion(.spring(response: 0.34, dampingFraction: 0.86)), value: side)
+                        .id(liveBoardAppKey(app))
+                        .zIndex(focused ? 1 : 0)
                     }
                 }.padding(.top, 5).padding(.bottom, 13).padding(.horizontal, 24 + tile.spread)
             }
@@ -457,16 +394,20 @@ struct LiveBoardConsoleScreen: View {
     /// the row out again: the GPU does the whole animation.
     private func railSlot(_ app: LCAppModel, side: Int, tile: RailTile) -> some View {
         let turn = icons.style.turned ? Double(side) * -14 : 0
-        // Touches follow what is drawn: the whole selected tile, or the slot and half the gap around it.
+        // Touches follow what is drawn: the whole selected tile, or the smaller one and half the gap around it.
         // Without this a picture's clipped-away parts also took the taps meant for its neighbours.
-        let reach = side == 0 ? tile.spread : Self.railGap / 2
-        return tileArt(app, selected: side == 0, size: tile.large.width)
+        let width = tile.large.width
+        let reach = side == 0 ? StrataLiftShape(size: width, radius: 0) : StrataLiftShape(size: width * tile.ratio + Self.railGap, radius: 0, edge: bigPicture ? .bottom : .top, inset: -Self.railGap / 2)
+        return tileArt(app, selected: side == 0, size: width)
             .rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
             .scaleEffect(side == 0 ? 1 : tile.ratio, anchor: bigPicture ? .bottom : .top)
-            .frame(width: tile.large.width * tile.ratio, height: tile.large.height, alignment: bigPicture ? .bottom : .top)
-            .contentShape(.interaction, Rectangle().inset(by: -reach))
-            .offset(x: CGFloat(side) * tile.spread)
+            .frame(width: width, height: tile.large.height)
+            .contentShape(.interaction, reach)
             .animation(motion(.spring(response: 0.34, dampingFraction: 0.86)), value: side)
+    }
+    private func tileLift(_ tile: RailTile, selected: Bool) -> StrataLiftShape {
+        let size = tile.large.width * (selected ? 1 : tile.ratio), own: CGFloat = bigPicture ? 8 : 18
+        return StrataLiftShape(size: size, radius: icons.style.radius(own, size: tile.large.width) * size / tile.large.width, edge: bigPicture ? .bottom : .top)
     }
     /// Icon-based backdrops are drawn while nothing moves, so the next selection doesn't have to wait for them.
     private func prepareNeighbours(of index: Int, in list: [LCAppModel]) async {

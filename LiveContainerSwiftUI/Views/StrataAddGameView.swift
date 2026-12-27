@@ -25,7 +25,7 @@ struct StrataAddGameView: View {
                     Button(saving ? "Adding…" : "Add web game") { Task { await addWebGame() } }
                         .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty || url == nil)
                         .accessibilityIdentifier("addGame.web")
-                } header: { Text("Web game") } footer: { Text("Plays full screen inside Strata. Most games need an internet connection.") }
+                } header: { Text("Web game") } footer: { Text("Plays full screen inside Omni. Most games need an internet connection.") }
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle("Add game")
