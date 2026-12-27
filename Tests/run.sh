@@ -37,6 +37,6 @@ check jit-handoff      swiftc $V/StrataJITHandoff.swift Tests/jit-handoff-tests/
 check jit-policy       swiftc $V/StrataJITScriptPolicy.swift Tests/jit-script-policy-tests/main.swift
 check jit-script       swiftc -framework JavaScriptCore ShareExtension/StrataJITScriptSafety.swift Tests/jit-script-tests/main.swift
 check guest-gate       clang -fobjc-arc -fblocks -framework Foundation -I LiveProcess -I MultitaskSupport LiveProcess/StrataJITGuestGate.m Tests/guest-gate-tests/main.m
-check process-memory   clang -fobjc-arc -framework Foundation -include Tests/process-memory-tests/mac-shim.h LiveContainer/StrataProcessMemory.m Tests/process-memory-tests/main.m
+check process-memory   clang -fobjc-arc -framework Foundation -framework Security -include Tests/process-memory-tests/mac-shim.h LiveContainer/StrataProcessMemory.m Tests/process-memory-tests/main.m
 wait
 [ ! -e "$out/failed" ]
