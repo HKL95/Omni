@@ -756,8 +756,7 @@ private struct StrataGamesWidget: View {
     @ObservedObject private var names = LiveBoardAppCustomization.shared
     private var limit: Int {
         switch size {
-        case .small: return list ? 2 : 4
-        case .medium: return list ? 2 : 4
+        case .mini, .wide, .upright, .small, .medium: return list ? 2 : 4
         case .large: return list ? 5 : 12
         case .extraLarge: return list ? 8 : 20
         }
