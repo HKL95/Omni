@@ -25,7 +25,7 @@ Pick one picture for portrait and one for landscape, or let Omni stay in portrai
 
 ## iOS Home
 
-Hold an empty spot to arrange. The **Edit** menu then has Add Widget, Add Apps, Edit Pages and Customize.
+Hold an empty spot to arrange. Tap apps to select several, then **Move here**, put them in a folder or remove them; dragging one brings the others along. The **Edit** menu then has Add Widget, Add Apps, Edit Pages and Customize.
 
 - Drag an app to move it, onto another to make a folder, or down to the dock.
 - Swipe right on the first page for the left page. It holds the same widgets as the other pages, and scrolls.
@@ -52,7 +52,7 @@ Every picture is set once and used in all interfaces. Choose one from Photos or 
 
 Select a game and its music fades in after a moment. On iOS Home the last played game's music plays, and holding an icon plays that game's.
 
-Omni looks for the theme in the game's own files. Many games pack their sound so that no other app can read it; for those, choose a file or paste a link in Game Design › **Music**. There you can also pick another track from the game or turn it off. Volume, length and delay are in Customize › Sound › **Game music**. Music from another app is never interrupted.
+Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple's music search, which receives only the game's name. Turn that off with Customize › Sound › Game music › **Search online**. In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Volume, length and delay are in Customize › Sound › **Game music**. Music from another app is never interrupted.
 
 ## Customize
 
@@ -107,6 +107,12 @@ Settings › **Game Saves** keeps saves in a folder you choose, usually in iClou
 - Close a game before you back up or restore it.
 - Only `Documents/Save` and `Data/Documents/Save` are covered, or the paths in a game's own script backup. Games that save elsewhere show **No save**.
 - Omni keeps the newest 10 automatic and 10 safety copies per game. Backups you made yourself stay until you delete them.
+
+**Keep only the latest backup** deletes older ones after the latest was read back, checked and uploaded. The save replaced by a restore stays for a day.
+
+## Storage
+
+Settings › **Storage** opens each game's page: romfs.img, shaders, pipelines, save, caches and the largest files. **Clear shader cache** removes only files the game makes again. **Delete romfs.img** frees the most, but the game needs the file again to run.
 
 ## Playtime
 

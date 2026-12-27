@@ -7,8 +7,9 @@ struct StrataWidgetGallery: View {
     let context: StrataWidgetContext
     let add: (Widget) -> Void
     let close: () -> Void
-    private struct Group: Identifiable { let id: String; let kinds: [Widget.Kind] }
+    private struct Group: Identifiable { let id: String; let kinds: [Widget.Kind]; var little = false }
     private let groups = [
+        Group(id: "Icon Size", kinds: [.surprise, .saves, .playtime, .game, .battery, .refresh, .storage, .memory, .clock, .calendar, .tool, .search], little: true),
         Group(id: "Combined", kinds: [.status, .today, .hub]),
         Group(id: "Games", kinds: [.recent, .favorites, .game, .playtime, .search]),
         Group(id: "Pictures & Style", kinds: [.photo, .motion, .name, .note]),
@@ -22,8 +23,8 @@ struct StrataWidgetGallery: View {
                     ForEach(groups) { group in
                         VStack(alignment: .leading, spacing: 12) {
                             Text(group.id).font(.title3.weight(.bold))
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
-                                ForEach(group.kinds, id: \.self) { kind in entry(kind) }
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: group.little ? 4 : 2), spacing: 18) {
+                                ForEach(group.kinds, id: \.self) { kind in if group.little { little(kind) } else { entry(kind) } }
                             }
                         }
                     }
@@ -44,6 +45,18 @@ struct StrataWidgetGallery: View {
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("home.addWidget.\(kind.rawValue)")
     }
+    private func little(_ kind: Widget.Kind) -> some View {
+        var widget = Self.sample(kind, tools: context.tools)
+        widget.size = .mini
+        return NavigationLink {
+            StrataWidgetChooser(widget: widget, context: context, action: "Add Widget", done: add)
+        } label: {
+            VStack(spacing: 6) {
+                LiveBoardHomeWidgetCard(widget: widget, context: still).frame(width: 64, height: 64).allowsHitTesting(false)
+                Text(kind.title).font(.system(size: 11)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("home.addWidget.little.\(kind.rawValue)")
+    }
     /// The gallery's squares always show the small size.
     private func picture(_ kind: Widget.Kind) -> Widget { var value = Self.sample(kind, tools: context.tools); value.size = .small; return value }
     private var still: StrataWidgetContext { var value = context; value.active = false; return value }
@@ -53,6 +66,7 @@ struct StrataWidgetGallery: View {
         case .status: widget.size = .medium; widget.appearance = .glass
         case .today: widget.appearance = .color; widget.tint = StrataLook.Palette.ocean.rawValue
         case .hub: widget.size = .medium
+        case .surprise, .saves: widget.appearance = .glass
         case .name: widget.appearance = .live; widget.tint = StrataLook.Palette.violet.rawValue
         case .note: widget.appearance = .color; widget.tint = StrataLook.Palette.gold.rawValue
         case .interface, .search: widget.appearance = .glass
@@ -73,20 +87,22 @@ struct StrataWidgetChooser: View {
     let done: (Widget) -> Void
     @ObservedObject private var names = LiveBoardAppCustomization.shared
     private var ratio: CGFloat {
-        switch widget.size { case .small, .large: return 1; case .medium: return 2.1; case .extraLarge: return 0.7 }
+        switch widget.size { case .small, .large: return 1; case .medium: return 2.1; case .extraLarge: return 0.7; case .mini: return 1; case .wide: return 2.5; case .upright: return 0.42 }
     }
-    private var sizes: [Widget.Size] { widget.kind == .search ? [.small, .medium] : Widget.Size.allCases }
+    private var width: CGFloat {
+        switch widget.size { case .mini, .upright: return 64; case .wide, .small: return 160; default: return 320 }
+    }
     var body: some View {
         Form {
             Section {
                 LiveBoardHomeWidgetCard(widget: widget, context: context).aspectRatio(ratio, contentMode: .fit)
-                    .frame(maxWidth: widget.size == .small ? 160 : 320, maxHeight: 300).frame(maxWidth: .infinity)
+                    .frame(maxWidth: width, maxHeight: 300).frame(maxWidth: .infinity)
                     .allowsHitTesting(false).listRowBackground(Color.clear)
             }
             Section("Size") {
-                Picker("Size", selection: $widget.size) { ForEach(sizes, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("home.widget.size")
+                Picker("Size", selection: $widget.size) { ForEach(widget.kind.sizes, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented).accessibilityIdentifier("home.widget.size")
             }
-            if widget.kind.designs.count > 1 {
+            if widget.kind.designs.count > 1 && !widget.size.little {
                 Section("Layout") {
                     Picker("Layout", selection: Binding(get: { widget.shownDesign }, set: { widget.design = $0 })) { ForEach(widget.kind.designs, id: \.self) { Text($0).tag($0) } }.pickerStyle(.segmented)
                 }

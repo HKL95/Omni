@@ -118,14 +118,14 @@ func script(_ folder: String, _ name: String, revision: String, parent: String =
     let url = cloud.appendingPathComponent(folder + "/" + name)
     for (path, value) in data { try write(url.appendingPathComponent("Data/" + path), value) }
     try write(url.appendingPathComponent("Manifest.json"), """
-    {"version":"3.1.5","bundleId":"\(bundle)","containerName":"\(folder)","rawContainerName":"Old","sourceFolder":"ABC","backupType":"sync","device":"iPhone","createdAt":"2026-11-0\(revision == "null" ? "1" : revision)T10:00:00.123Z","sourceSaveDataTimestamp":"\(played)","revision":\(revision),"parentRevision":\(parent),"totalSizeKB":3,"files":[],"fileCount":\(data.count),"includedRelativePaths":["documents/save","data/documents/save"],"status":"\(status)"}
+    {"version":"3.1.5","bundleId":"\(bundle)","containerName":"\(folder)","rawContainerName":"Old","sourceFolder":"ABC","backupType":"sync","device":"iPhone","createdAt":"2026-11-0\(revision == "null" ? "1" : revision)T10:00:00.123Z","sourceSaveDataTimestamp":"\(played)","revision":\(revision),"parentRevision":\(parent),"totalSizeKB":0,"files":[],"fileCount":\(data.count),"includedRelativePaths":["documents/save","data/documents/save"],"status":"\(status)"}
     """)
 }
 let old = try Phone("old", bundle: "com.old", title: "Old Game")
 try write(old.path("Documents/Save/a"), "a")
 try script("Renamed", "2026-11-02_x", revision: "2", data: ["Documents/Save/a": "a"])
 check(try old.report().state == .same, "script backup linked by time")
-try script("Renamed", "2026-11-03_x", revision: "3", parent: "2", data: ["Documents/Save/a": "b"])
+try script("Renamed", "2026-11-03_x", revision: "3", parent: "2", data: ["Documents/Save/a": "b"], played: "2025-10-10T08:53:20.000Z")
 check(try old.report().state == .older, "script backup is newer")
 try script("Renamed", "2026-11-04_x", revision: "4", parent: "3", data: ["Documents/Save/a": "c"], status: "INCOMPLETE")
 try old.restore(); check(text(old.path("Documents/Save/a")) == "b", "incomplete is skipped")
@@ -134,6 +134,12 @@ let next = try old.backUp(); check(next.manifest.revision == 5 && next.url.path.
 let odd = try Phone("odd", bundle: "com.odd", title: "Odd"); try write(odd.path("Documents/Save/a"), "x")
 try script("Odd", "2026-11-02_x", revision: "2", data: ["Documents/Save/a": "yy"], bundle: "com.odd", played: "2024-01-01T00:00:00.000Z")
 check(try odd.report().state == .choose, "unknown saves are left to the person")
+// The script backed up the save that is on this device, although Omni remembers an older number.
+try write(old.path("Documents/Save/a"), "q", at: 1_792_000_000)
+try script("Renamed", "2026-11-06_x", revision: "6", parent: "5", data: ["Documents/Save/a": "q"], played: "2026-10-14T17:46:40.000Z")
+check(try old.report().state == .same, "the script's backup of this save")
+try script("Renamed", "2026-11-07_x", revision: "7", parent: "6", data: ["Documents/Save/a": "q", "Documents/Save/b": "q"], played: "2026-10-14T17:46:40.000Z")
+check(try old.report().state == .older, "one more file is another save")
 // A name already used by another game.
 let taken = try Phone("taken", bundle: "com.taken", title: "Odd"); try write(taken.path("Documents/Save/a"), "t")
 check(try taken.backUp().url.path.contains("/Odd (com.taken)/"), "own folder")
@@ -156,6 +162,19 @@ try write(work.appendingPathComponent("six/State/unfinished.txt"), cut.path); si
 check(!fm.fileExists(atPath: cut.path), "unfinished backup removed")
 try write(work.appendingPathComponent("six/State/unfinished.txt"), left.backups[0].url.path); six.store.tidy([six.game])
 check(fm.fileExists(atPath: left.backups[0].url.path), "finished backup kept")
+// Only the latest: nothing goes while the newest is damaged, while another save waits, or while a restore could still be undone.
+let keepers = six.store, newest = try six.report().latest!
+let saved = newest.url.appendingPathComponent("Data/Documents/Save/a"), good = text(saved)!
+try write(saved, "xx"); fails("damaged newest") { try keepers.keepLatest(six.game, six.report()) }
+check(try six.report().backups.count == 11, "all kept")
+try write(saved, good)
+clock += 60; try write(six.path("Documents/Save/a"), "undo", at: 1_761_000_000); try six.backUp("pre-restore")
+check(try keepers.keepLatest(six.game, six.report()) == 10, "older ones go")
+check(try six.report().backups.map(\.manifest.kind) == ["pre-restore", "auto"] && six.report().latest?.id == newest.id, "newest and today's safety copy stay")
+clock += 90_000; check(try keepers.keepLatest(six.game, six.report()) == 1 && six.report().backups.map(\.id) == [newest.id], "safety copy goes after a day")
+check(try keepers.keepLatest(six.game, six.report()) == 0, "nothing more")
+let count = try two.report().backups.count
+check(try two.report().state == .both && two.store.keepLatest(two.game, two.report()) == 0 && two.report().backups.count == count, "undecided saves keep everything")
 // Links are refused.
 try fm.createSymbolicLink(at: six.path("Documents/Save/link"), withDestinationURL: work); fails("link") { try six.backUp() }
 print("PASS: saves.")

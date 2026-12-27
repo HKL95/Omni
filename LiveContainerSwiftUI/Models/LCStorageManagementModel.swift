@@ -11,6 +11,8 @@ struct LCAppStorageItem: Identifiable {
     let totalSize: Int64
 
     let containerDetails: [LCAppStorageContainerItem]
+    /// romfs.img, shaders and pipelines in the app and its data.
+    let parts: StrataStorageIndex.Parts
 }
 
 struct LCAppStorageContainerItem: Identifiable {
@@ -18,6 +20,8 @@ struct LCAppStorageContainerItem: Identifiable {
     let name: String
     let size: Int64
     let isExternalContainer: Bool
+    let url: URL
+    let folder: String
 }
 
 struct LCStorageBreakdown {
@@ -30,6 +34,11 @@ struct LCStorageBreakdown {
     let otherSize: Int64
 
     let appItems: [LCAppStorageItem]
+    func size(_ kinds: [StrataGameStorage.Kind]) -> Int64 {
+        var total: Int64 = 0
+        for item in appItems { for kind in kinds { total += item.parts[kind] ?? 0 } }
+        return total
+    }
 }
 
 @MainActor
@@ -83,6 +92,9 @@ final class LCStorageManagementModel: ObservableObject {
         }
     }
 
+    /// Something was deleted: what is on screen is old, and the next look scans again.
+    static func filesChanged() { cached = nil; Task { await StrataStorageIndex.shared.forget() } }
+    static var outdated: Bool { cached == nil }
     func clearForPrivacyChange() { breakdown = nil; lastCalculated = nil; Self.cached = nil; Self.scans.cancel() }
 
     private enum StorageCategory {
@@ -191,7 +203,9 @@ final class LCStorageManagementModel: ObservableObject {
         containerDetails.reserveCapacity(input.uiContainers.count)
 
         var containersSize: Int64 = 0
+        var parts: StrataStorageIndex.Parts = [:]
         for container in input.uiContainers {
+            parts.merge(await StrataStorageIndex.shared.parts(container.containerURL)) { $0 + $1 }
             if container.bookmarkResolved {
                 let _ = container.containerURL.startAccessingSecurityScopedResource()
             }
@@ -210,7 +224,9 @@ final class LCStorageManagementModel: ObservableObject {
                     id: UUID(),
                     name: container.name,
                     size: size,
-                    isExternalContainer: container.storageBookMark != nil
+                    isExternalContainer: container.storageBookMark != nil,
+                    url: container.containerURL,
+                    folder: container.folderName
                 )
             )
         }
@@ -219,6 +235,7 @@ final class LCStorageManagementModel: ObservableObject {
         let bundleSize: Int64?
         if let bundlePath = input.appInfo.bundlePath() {
             bundleSize = try await calculateSize(at: URL(fileURLWithPath: bundlePath))
+            parts.merge(await StrataStorageIndex.shared.parts(URL(fileURLWithPath: bundlePath))) { $0 + $1 }
         } else {
             bundleSize = nil
         }
@@ -236,7 +253,8 @@ final class LCStorageManagementModel: ObservableObject {
             bundleSize: bundleSize,
             containersSize: containersSize,
             totalSize: totalSize,
-            containerDetails: containerDetails
+            containerDetails: containerDetails,
+            parts: parts
         )
     }
 

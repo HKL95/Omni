@@ -4,9 +4,11 @@ import UniformTypeIdentifiers
 
 /// How game music plays in the launcher.
 enum StrataMusic {
-    static let automaticKey = "StrataMusicAutomatic", volumeKey = "StrataMusicVolume", lengthKey = "StrataMusicLength", delayKey = "StrataMusicDelay", homeKey = "StrataMusicHome"
+    static let automaticKey = "StrataMusicAutomatic", volumeKey = "StrataMusicVolume", lengthKey = "StrataMusicLength", delayKey = "StrataMusicDelay", homeKey = "StrataMusicHome", onlineKey = "StrataMusicOnline"
     private static var store: UserDefaults { LCUtils.appGroupUserDefault }
     static var automatic: Bool { store.object(forKey: automaticKey) as? Bool ?? true }
+    /// Asks Apple's music search for the soundtrack of games without music of their own.
+    static var online: Bool { store.object(forKey: onlineKey) as? Bool ?? true }
     static var volume: Float { Float(store.object(forKey: volumeKey) as? Double ?? 0.5) }
     /// 0 plays the whole track and repeats it.
     static var length: Int { store.object(forKey: lengthKey) as? Int ?? 30 }
@@ -14,20 +16,23 @@ enum StrataMusic {
 }
 
 /// The music of each game: the user's own file, a track the user picked from the game, or the one that looks like its theme.
-/// Everything comes from files already on this iPhone.
+/// A game without music iOS can play gets a preview of its soundtrack from Apple's music search.
 @MainActor final class StrataGameSounds: ObservableObject {
     static let shared = StrataGameSounds()
     static let enabledKey = "StrataGamePreviewSounds"
     private static let mapKey = "StrataGamePreviews", choiceKey = "StrataMusicChoices"
     private static let off = "off", auto = "auto"
     enum Choice: Equatable { case automatic, off, file, track(String) }
-    private struct Found: Codable { var stamp: String; var tracks: [String] }
+    private struct Found: Codable { var stamp: String; var tracks: [String]; var date: Double? }
+    /// A track found online is kept as "o/title" and its address on the next line.
+    nonisolated private static let onlineMark = "o/"
     @Published private(set) var revision = 0
     private var waiting: Task<Void, Never>?
     private var pressing: Task<Void, Never>?
     private var playing: String?
     private var found: [String: Found] = [:]
     private var searches: [String: Task<[String], Never>] = [:]
+    private var asking: [String: Task<[String]?, Never>] = [:]
     private var map: [String: String] {
         get { LCUtils.appGroupUserDefault.dictionary(forKey: Self.mapKey) as? [String: String] ?? [:] }
         set { LCUtils.appGroupUserDefault.set(newValue, forKey: Self.mapKey) }
@@ -97,16 +102,22 @@ enum StrataMusic {
         }
     }
     static func name(_ track: String) -> String {
-        URL(fileURLWithPath: track).deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " ")
+        if track.hasPrefix(onlineMark) { return String(track.dropFirst(2).prefix { $0 != "\n" }) }
+        return URL(fileURLWithPath: track).deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " ")
     }
     func resolve(_ key: String) async -> URL? {
         switch choice(key) {
         case .off: return nil
         case .file: return url(key)
-        case .track(let track): return location(track, key: key)
+        case .track(let track): return await playable(track, key: key)
         case .automatic:
             guard StrataMusic.automatic else { return nil }
-            return await tracks(key).first.flatMap { location($0, key: key) }
+            for track in await tracks(key).prefix(3) { if let url = await playable(track, key: key) { return url } }
+            for track in await online(key).prefix(3) {
+                if Task.isCancelled { return nil }
+                if let url = await playable(track, key: key) { return url }
+            }
+            return nil
         }
     }
 
@@ -120,31 +131,131 @@ enum StrataMusic {
         guard let app = app(key), !(app.appInfo is StrataPhoneAppInfo), !(app.appInfo is BuiltInSideStoreAppInfo) else { return [:] }
         var result: [String: URL] = [:]
         if let path = app.appInfo.bundlePath() { result["b"] = URL(fileURLWithPath: path, isDirectory: true) }
-        if !app.uiIsShared, let data = app.uiSelectedContainer?.folderName ?? app.uiDefaultDataFolder {
-            result["d"] = LCPath.dataPath.appendingPathComponent(data, isDirectory: true).appendingPathComponent("Documents", isDirectory: true)
-        }
+        let container = app.uiSelectedContainer ?? app.uiContainers.first { $0.folderName == app.uiDefaultDataFolder } ?? app.uiContainers.first
+        if let container, container.storageBookMark == nil { result["d"] = container.containerURL.appendingPathComponent("Documents", isDirectory: true) }
         return result
     }
-    func location(_ track: String, key: String) -> URL? {
+    /// A file iOS can play: the track itself, or a copy made from packed or streamed music, or a downloaded preview.
+    private func playable(_ track: String, key: String) async -> URL? {
+        if track.hasPrefix(Self.onlineMark) {
+            guard let address = track.split(separator: "\n").last.flatMap({ URL(string: String($0)) }), address.scheme == "https" else { return nil }
+            return await Self.download(address)
+        }
         guard let root = roots(key)[String(track.prefix(1))] else { return nil }
-        let url = root.appendingPathComponent(String(track.dropFirst(2)))
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        let length = StrataMusic.length, limit = length == 0 ? 240 : Double(length) + 2
+        return await Task.detached(priority: .userInitiated) { Self.prepare(track, root: root, limit: limit) }.value
     }
-    /// Playable tracks inside the game, the likeliest theme first. Looked up once, then remembered until the game is updated.
+    /// Copies live in Caches, the newest few only.
+    nonisolated private static var copies: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("StrataMusic", isDirectory: true)
+    }
+    nonisolated private static func copy(_ name: String, ext: String) -> URL? {
+        guard (try? FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)) != nil else { return nil }
+        return copies.appendingPathComponent(StrataSaveFiles.digest(Data(name.utf8)) + "." + ext)
+    }
+    nonisolated private static func trim() {
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: copies, includingPropertiesForKeys: Array(keys))) ?? []
+        guard files.count > 24 else { return }
+        let dated = files.map { ($0, (try? $0.resourceValues(forKeys: keys))?.contentModificationDate ?? .distantPast) }
+        for file in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(20) { try? FileManager.default.removeItem(at: file.0) }
+    }
+    nonisolated private static func prepare(_ track: String, root: URL, limit: Double) -> URL? {
+        let parts = String(track.dropFirst(2)).components(separatedBy: "!/")
+        let file = root.appendingPathComponent(parts[0])
+        guard let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]) else { return nil }
+        let ext = URL(fileURLWithPath: parts[parts.count - 1]).pathExtension.lowercased(), streamed = StrataStreamedMusic.types.contains(ext)
+        if parts.count == 1 && !streamed { return file }
+        let mark = "\(values.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(values.fileSize ?? 0)"
+        guard let target = copy(file.path + "|" + track + "|" + mark + (streamed ? "|\(limit)" : ""), ext: streamed ? "wav" : ext) else { return nil }
+        if FileManager.default.fileExists(atPath: target.path) { return target }
+        var slice = StrataFileSlice(file)
+        if parts.count > 1 {
+            guard let entry = StrataRomFS.entries(file)?.first(where: { $0.path == parts[1] }) else { return nil }
+            slice = StrataFileSlice(file, base: entry.offset, size: entry.size)
+        }
+        guard let slice else { return nil }
+        // Written beside its place first, so a half-made copy is never played.
+        let draft = target.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".part")
+        defer { try? FileManager.default.removeItem(at: draft) }
+        do {
+            if streamed {
+                guard let music = StrataStreamedMusic(slice) else { return nil }
+                try music.write(draft, limit: limit)
+            } else {
+                guard slice.size <= 40 << 20, let bytes = slice.read(0, Int(slice.size)) else { return nil }
+                try Data(bytes).write(to: draft)
+            }
+            try FileManager.default.moveItem(at: draft, to: target)
+        } catch { return FileManager.default.fileExists(atPath: target.path) ? target : nil }
+        trim()
+        return target
+    }
+    nonisolated private static func download(_ address: URL) async -> URL? {
+        guard let target = copy(address.absoluteString, ext: "m4a") else { return nil }
+        if FileManager.default.fileExists(atPath: target.path) { return target }
+        guard let (file, response) = try? await URLSession.shared.download(from: address), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        try? FileManager.default.moveItem(at: file, to: target)
+        trim()
+        return FileManager.default.fileExists(atPath: target.path) ? target : nil
+    }
+
+    // MARK: Looking
+    /// Nothing found isn't final: files are often added after a game.
+    private func fresh(_ known: Found, _ stamp: String) -> Bool {
+        known.stamp == stamp && (!known.tracks.isEmpty || Date().timeIntervalSince1970 - (known.date ?? 0) < 86_400)
+    }
+    private func keep(_ tracks: [String], _ stamp: String, _ key: String) {
+        found[key] = Found(stamp: stamp, tracks: tracks, date: Date().timeIntervalSince1970)
+        if let data = try? JSONEncoder().encode(found) { try? data.write(to: record, options: .atomic) }
+    }
+    /// Tracks inside the game, the likeliest theme first. Remembered until the app or its romfs.img changes.
     func tracks(_ key: String, again: Bool = false) async -> [String] {
         let roots = roots(key)
         guard let bundle = roots["b"] else { return [] }
-        let date = (try? bundle.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        let stamp = "1:\(date?.timeIntervalSince1970 ?? 0)"
-        if !again, let known = found[key], known.stamp == stamp { return known.tracks }
+        func date(_ url: URL?) -> Double { url.flatMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]) }?.contentModificationDate?.timeIntervalSince1970 ?? 0 }
+        let stamp = "2:\(date(bundle)):\(date(roots["d"]?.appendingPathComponent(StrataGameStorage.romfsName))):\(roots["d"]?.path ?? "")"
+        if !again, let known = found[key], fresh(known, stamp) { return known.tracks }
         if let running = searches[key] { return await running.value }
         let search = Task.detached(priority: .utility) { Self.search(roots) }
         searches[key] = search
         let result = await search.value
         searches[key] = nil
-        found[key] = Found(stamp: stamp, tracks: result)
-        if let data = try? JSONEncoder().encode(found) { try? data.write(to: record, options: .atomic) }
+        keep(result, stamp, key)
         return result
+    }
+    /// The game's soundtrack in Apple's music search. Only the game's name is sent.
+    func online(_ key: String, again: Bool = false) async -> [String] {
+        guard StrataMusic.online, let app = app(key), !(app.appInfo is StrataSettingsAppInfo), !(app.appInfo is BuiltInSideStoreAppInfo) else { return [] }
+        var names = [LiveBoardAppCustomization.shared.name(app)]
+        if let own = app.appInfo.displayName(), !names.contains(own) { names.append(own) }
+        let place = "online|" + key, stamp = "1:" + names.joined(separator: "|")
+        if !again, let known = found[place], fresh(known, stamp) { return known.tracks }
+        if let running = asking[key] { return await running.value ?? [] }
+        let wanted = names
+        let ask = Task.detached(priority: .utility) { await Self.ask(wanted) }
+        asking[key] = ask
+        let result = await ask.value
+        asking[key] = nil
+        // Without a connection there is no answer to remember.
+        if let result { keep(result, stamp, place) }
+        return result ?? []
+    }
+    nonisolated private static func ask(_ names: [String]) async -> [String]? {
+        let country = Locale.current.regionCode ?? "US"
+        var asked = Set<String>()
+        for name in names {
+            for query in StrataMusicMatch.queries(name) {
+                for country in country == "US" ? ["US"] : [country, "US"] {
+                    guard asked.insert(query.term.lowercased() + country).inserted, let url = StrataMusicMatch.address(query.term, country: country) else { continue }
+                    guard let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200,
+                          let answer = try? JSONDecoder().decode(StrataMusicMatch.Answer.self, from: data) else { return nil }
+                    let hits = StrataMusicMatch.best(answer.results, term: query.term, series: query.series)
+                    if !hits.isEmpty { return hits.map { onlineMark + $0.title.replacingOccurrences(of: "\n", with: " ") + "\n" + $0.url.absoluteString } }
+                }
+            }
+        }
+        return []
     }
     nonisolated private static func search(_ roots: [String: URL]) -> [String] {
         let keys: Set<URLResourceKey> = [.fileSizeKey, .isRegularFileKey]
@@ -156,17 +267,23 @@ enum StrataMusic {
             for case let file as URL in walk {
                 seen += 1
                 if seen > 80_000 { break }
-                guard StrataTrackScore.types.contains(file.pathExtension.lowercased()), let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true else { continue }
+                let packed = file.lastPathComponent.lowercased() == StrataGameStorage.romfsName
+                guard packed || StrataTrackScore.types.contains(file.pathExtension.lowercased()), let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true else { continue }
                 let path = file.standardizedFileURL.path
                 guard path.hasPrefix(base + "/") else { continue }
-                files.append((path: mark + "/" + String(path.dropFirst(base.count + 1)), bytes: Int64(values.fileSize ?? 0)))
+                let track = mark + "/" + String(path.dropFirst(base.count + 1))
+                if packed {
+                    for entry in StrataRomFS.entries(file) ?? [] { files.append((path: track + "!/" + entry.path, bytes: Int64(entry.size))) }
+                } else { files.append((path: track, bytes: Int64(values.fileSize ?? 0))) }
             }
         }
-        var result: [String] = []
+        var result: [String] = [], unpacked = 0
         for track in StrataTrackScore.best(files, limit: 60) {
             guard result.count < 25, let root = roots[String(track.prefix(1))] else { break }
+            // Checking a track inside romfs.img means copying it out, so only a few are tried.
+            if track.contains("!/") { unpacked += 1; if unpacked > 8 { continue } }
             // Only what iOS can really play, and long enough to be music.
-            guard let player = try? AVAudioPlayer(contentsOf: root.appendingPathComponent(String(track.dropFirst(2)))), player.duration >= 12 else { continue }
+            guard let url = prepare(track, root: root, limit: 13), let player = try? AVAudioPlayer(contentsOf: url), player.duration >= 12 else { continue }
             result.append(track)
         }
         return result
@@ -210,6 +327,7 @@ enum StrataMusic {
 struct StrataMusicSettings: View {
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var enabled = true
     @AppStorage(StrataMusic.automaticKey, store: LCUtils.appGroupUserDefault) private var automatic = true
+    @AppStorage(StrataMusic.onlineKey, store: LCUtils.appGroupUserDefault) private var online = true
     @AppStorage(StrataMusic.volumeKey, store: LCUtils.appGroupUserDefault) private var volume = 0.5
     @AppStorage(StrataMusic.lengthKey, store: LCUtils.appGroupUserDefault) private var length = 30
     @AppStorage(StrataMusic.delayKey, store: LCUtils.appGroupUserDefault) private var delay = 0.7
@@ -220,6 +338,7 @@ struct StrataMusicSettings: View {
             if enabled {
                 Section {
                     StrataNotedToggle(title: "Find it automatically", note: "From the game’s own files", isOn: $automatic)
+                    if automatic { StrataNotedToggle(title: "Search online", note: "If the game has none. Sends its name to Apple", isOn: $online) }
                     StrataNotedToggle(title: "On iOS Home", note: "Last played game, or hold an icon", isOn: $home)
                 }
                 Section {
@@ -260,6 +379,7 @@ struct StrataGameMusicView: View {
     let app: LCAppModel
     @ObservedObject private var sounds = StrataGameSounds.shared
     @State private var tracks: [String]?
+    @State private var online: [String] = []
     @State private var importing = false
     @State private var link = ""
     @State private var loading = false
@@ -285,9 +405,14 @@ struct StrataGameMusicView: View {
             }
             if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
             Section("In this game") { found(choice) }
+            if !online.isEmpty {
+                Section("Online") {
+                    ForEach(online, id: \.self) { track in row(StrataGameSounds.name(track), detail: nil, on: choice == .track(track)) { pick(.track(track)) } }
+                }
+            }
         }
         .navigationTitle("Music").navigationBarTitleDisplayMode(.inline)
-        .task { tracks = await sounds.tracks(key) }
+        .task { await look(again: false) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
             do { use(try result.get()) } catch { failure = error.localizedDescription }
         }
@@ -295,7 +420,11 @@ struct StrataGameMusicView: View {
     }
     private var automaticDetail: String? {
         guard let tracks else { return "Looking…" }
-        return tracks.first.map(StrataGameSounds.name) ?? "Nothing found"
+        return (tracks.first ?? online.first).map(StrataGameSounds.name) ?? "Nothing found"
+    }
+    private func look(again: Bool) async {
+        let more = await sounds.online(key, again: again), own = await sounds.tracks(key, again: again)
+        online = more; tracks = own
     }
     @ViewBuilder private func found(_ choice: StrataGameSounds.Choice) -> some View {
         if let tracks {
@@ -303,7 +432,7 @@ struct StrataGameMusicView: View {
                 row(StrataGameSounds.name(track), detail: nil, on: choice == .track(track)) { pick(.track(track)) }
             }
             if tracks.isEmpty { Text("No playable music").foregroundStyle(.secondary) }
-            Button("Look again") { self.tracks = nil; Task { self.tracks = await sounds.tracks(key, again: true) } }
+            Button("Look again") { self.tracks = nil; Task { await look(again: true) } }
         } else { HStack { ProgressView(); Text("Looking…").foregroundStyle(.secondary) } }
     }
     private func row(_ title: String, detail: String?, on: Bool, action: @escaping () -> Void) -> some View {

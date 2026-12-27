@@ -1,0 +1,120 @@
+import Foundation
+
+func check(_ ok: Bool, _ what: String, line: Int = #line) { if !ok { print("FAIL line \(line): \(what)"); exit(1) } }
+let work = FileManager.default.temporaryDirectory.appendingPathComponent("omni-music-" + UUID().uuidString)
+try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: work) }
+struct Maker {
+    var data = [UInt8]()
+    mutating func put(_ value: Int, _ size: Int, at: Int, big: Bool = false) {
+        while data.count < at + size { data.append(0) }
+        for index in 0..<size { data[at + (big ? size - 1 - index : index)] = UInt8(truncatingIfNeeded: value >> (index * 8)) }
+    }
+    mutating func put(_ bytes: [UInt8], at: Int) { while data.count < at + bytes.count { data.append(0) }; data.replaceSubrange(at..<(at + bytes.count), with: bytes) }
+}
+
+// One frame by hand: scale 2, first predictor (2048 = 1.0): 1·2+0, then 3·2+2, then -1·2+8.
+var past = (one: 0, two: 0)
+let ones = [2048, 0] + Array(repeating: 0, count: 14)
+check(Array(StrataStreamedMusic.decode([0x01, 0x13, 0xF0, 0, 0, 0, 0, 0], ones, &past).prefix(4)) == [2, 8, 6, 6] && past.one == 6 && past.two == 6, "adpcm")
+past = (0, 0); check(StrataStreamedMusic.decode([0x0F, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77], ones, &past).max() == 32767, "clipped")
+
+/// A stream whose two sides count up by 1 and by 2 a sample, in several blocks with a short last one.
+func stream(big: Bool, blocks: Int, last: Int) -> [UInt8] {
+    var make = Maker(); let size = 64, info = 0x40, data = 0x200
+    make.put(Array("FSTM".utf8), at: 0); make.put(0xFEFF, 2, at: 4, big: big); make.put(2, 2, at: 0x10, big: big)
+    for (index, part) in [(0x4000, info), (0x4002, data)].enumerated() { make.put(part.0, 2, at: 0x14 + index * 12, big: big); make.put(part.1, 4, at: 0x18 + index * 12, big: big) }
+    make.put(Array("INFO".utf8), at: info); make.put(2, 1, at: info + 0x20); make.put(2, 1, at: info + 0x22)
+    for (at, value) in [(0x1C, 0x60), (0x24, 32000), (0x2C, ((blocks - 1) * size + last) / 8 * 14), (0x30, blocks), (0x34, size), (0x3C, last), (0x44, 32)] { make.put(value, 4, at: info + at, big: big) }
+    let table = info + 8 + 0x60
+    for side in 0..<2 {
+        make.put(0x20 + side * 0x40, 4, at: table + 8 + side * 8, big: big); make.put(0x10, 4, at: table + 0x24 + side * 0x40, big: big)
+        make.put(2048, 2, at: table + 0x30 + side * 0x40, big: big)
+    }
+    var at = data + 0x20
+    for block in 0..<blocks { for side in 0..<2 {
+        let length = block == blocks - 1 ? last : size
+        for frame in 0..<(length / 8) { make.put([0x00] + Array(repeating: side == 0 ? 0x11 : 0x22, count: 7), at: at + frame * 8) }
+        at += block == blocks - 1 ? 32 : size
+    } }
+    make.put(0, 1, at: at); return make.data
+}
+func sides(_ url: URL) throws -> (rate: Int, left: [Int], right: [Int]) {
+    let bytes = StrataBytes(raw: [UInt8](try Data(contentsOf: url)))
+    check(bytes.u32(40)! == bytes.raw.count - 44 && bytes.u32(4)! == bytes.raw.count - 8, "wav sizes")
+    let all = (0..<(bytes.raw.count - 44) / 2).map { bytes.s16(44 + $0 * 2)! }
+    return (bytes.u32(24)!, stride(from: 0, to: all.count, by: 2).map { all[$0] }, stride(from: 1, to: all.count, by: 2).map { all[$0] })
+}
+let wav = work.appendingPathComponent("out.wav")
+for big in [false, true] {
+    let url = work.appendingPathComponent("a.bfstm"); try Data(stream(big: big, blocks: 3, last: 24)).write(to: url)
+    let music = StrataStreamedMusic(StrataFileSlice(url)!)!
+    check(music.samples == 266 && music.rate == 32000, "bfstm facts")
+    try music.write(wav, limit: 60); let out = try sides(wav)
+    check(out.rate == 32000 && out.left == Array(1...266) && out.right == (1...266).map { $0 * 2 }, "bfstm sound, also over block borders")
+    try music.write(wav, limit: 0.005); check(try sides(wav).left == Array(1...160), "cut short")
+}
+var wave = Maker(); wave.put(Array("BWAV".utf8), at: 0); wave.put(0xFEFF, 2, at: 4); wave.put(2, 2, at: 0x0E)
+for side in 0..<2 { let at = 0x10 + side * 0x4C; for (offset, value, size) in [(0, 1, 2), (4, 48000, 4), (0x0C, 40, 4), (0x10, 2048, 2), (0x34, 0x100 + side * 0x40, 4)] { wave.put(value, size, at: at + offset) }
+    for frame in 0..<3 { wave.put([0x00] + Array(repeating: side == 0 ? 0x11 : 0xFF, count: 7), at: 0x100 + side * 0x40 + frame * 8) } }
+let bwav = work.appendingPathComponent("a.bwav"); try Data(wave.data).write(to: bwav)
+try StrataStreamedMusic(StrataFileSlice(bwav)!)!.write(wav, limit: 60)
+let heard = try sides(wav); check(heard.left == Array(1...40) && heard.right == (1...40).map { -$0 }, "bwav sound")
+
+// A packed game: /readme.txt, /audio/stream/title.bfstm.
+func pack(_ files: [(folder: Int, name: String, data: [UInt8])]) -> [UInt8] {
+    var folders = Maker(), table = Maker(), body = Maker(), places: [Int] = [], ends: [Int: Int] = [:]
+    let none = 0xFFFFFFFF, list = [(name: "", at: 0), (name: "audio", at: 24), (name: "stream", at: 24 + 32)]
+    var at = 0; for file in files { places.append(at); at += 32 + (file.name.utf8.count + 3) / 4 * 4 }
+    for (index, folder) in list.enumerated() {
+        folders.put(index == 0 ? 0 : list[index - 1].at, 4, at: folder.at); folders.put(none, 4, at: folder.at + 4)
+        folders.put(index + 1 < list.count ? list[index + 1].at : none, 4, at: folder.at + 8)
+        folders.put(files.firstIndex { $0.folder == index }.map { places[$0] } ?? none, 4, at: folder.at + 12)
+        folders.put(folder.name.utf8.count, 4, at: folder.at + 20); folders.put(Array(folder.name.utf8), at: folder.at + 24)
+    }
+    folders.put(0, 1, at: 24 + 32 + 24 + 7)
+    for (index, file) in files.enumerated() {
+        let later = files.indices.first { $0 > index && files[$0].folder == file.folder }
+        table.put(later.map { places[$0] } ?? none, 4, at: places[index] + 4); table.put(body.data.count, 8, at: places[index] + 8); table.put(file.data.count, 8, at: places[index] + 16)
+        table.put(file.name.utf8.count, 4, at: places[index] + 28); table.put(Array(file.name.utf8), at: places[index] + 32); body.put(file.data, at: body.data.count)
+    }
+    _ = ends; ends = [:]
+    var all = Maker(); let first = 0x50, second = first + folders.data.count, third = second + table.data.count
+    for (offset, value) in [(0, 0x50), (0x18, first), (0x20, folders.data.count), (0x38, second), (0x40, table.data.count), (0x48, third)] { all.put(value, 8, at: offset) }
+    all.put(folders.data, at: first); all.put(table.data, at: second); all.put(body.data, at: third); return all.data
+}
+let image = work.appendingPathComponent("romfs.img"), title = stream(big: false, blocks: 2, last: 24)
+let packed = pack([(0, "readme.txt", Array("hello".utf8)), (2, "sfx.bfstm", [1, 2, 3]), (2, "Bgm_Title.bfstm", title)]); try Data(packed).write(to: image)
+let list = StrataRomFS.entries(image)!
+check(Set(list.map(\.path)) == ["readme.txt", "audio/stream/sfx.bfstm", "audio/stream/Bgm_Title.bfstm"], "contents \(list)")
+let entry = list.first { $0.path.hasSuffix("Title.bfstm") }!
+try StrataStreamedMusic(StrataFileSlice(image, base: entry.offset, size: entry.size)!)!.write(wav, limit: 60)
+check(try sides(wav).left == Array(1...154), "music from inside the image")
+// Damage never crashes it.
+var random = SystemRandomNumberGenerator()
+for round in 0..<600 {
+    var bytes = round % 2 == 0 ? packed : title
+    for _ in 0..<6 { bytes[Int.random(in: 0..<min(bytes.count, 0x180), using: &random)] = UInt8.random(in: 0...255, using: &random) }
+    if round % 5 == 0 { bytes = Array(bytes.prefix(Int.random(in: 0..<bytes.count, using: &random))) }
+    try Data(bytes).write(to: image)
+    for item in (StrataRomFS.entries(image) ?? []).prefix(5) { _ = StrataFileSlice(image, base: item.offset, size: item.size).flatMap { StrataStreamedMusic($0) } }
+    if let file = StrataFileSlice(image), let music = StrataStreamedMusic(file) { try? music.write(wav, limit: 0.5) }
+}
+check(StrataTrackScore.best([("d/romfs.img!/audio/stream/se_door.bfstm", 200_000), ("d/romfs.img!/audio/stream/Bgm_Title.bfstm", 3_000_000), ("d/romfs.img!/audio/stream/Bgm_Cave.bfstm", 5_000_000)], limit: 3).first == "d/romfs.img!/audio/stream/Bgm_Title.bfstm", "theme first")
+
+// Online: the right album, never another game.
+typealias Song = StrataMusicMatch.Song
+func song(_ track: String, _ album: String, _ genre: String = "Soundtrack", _ artist: String = "x") -> Song { Song(trackName: track, collectionName: album, artistName: artist, primaryGenreName: genre, previewUrl: "https://audio-ssl.itunes.apple.com/\(abs(track.hashValue)).m4a") }
+func pick(_ name: String, _ songs: [Song]) -> String? {
+    for query in StrataMusicMatch.queries(name) { if let hit = StrataMusicMatch.best(songs, term: query.term, series: query.series).first { return hit.title } }
+    return nil
+}
+check(StrataMusicMatch.tidy("Hollow Knight™ (USA) [v1.5.78]") == "Hollow Knight", "tidy")
+check(pick("Hades", [song("No Escape", "Hades II (Original Soundtrack)"), song("Hades", "Greek Gods", "Metal"), song("The House of Hades", "Hades (Original Soundtrack)"), song("Main Theme", "Hades: Original Soundtrack")]) == "Main Theme · Hades: Original Soundtrack", "hades")
+check(pick("Hades II", [song("No Escape", "Hades 2 (Original Soundtrack)")]) != nil, "numerals")
+check(pick("Celeste", [song("Celeste", "Pop Hits", "Pop"), song("Love", "Celeste", "Pop")]) == nil, "a singer is not a game")
+check(pick("The Legend of Zelda: Link's Awakening", [song("The Legend of Zelda Main Theme", "Game Classics", "Soundtrack"), song("Ballad", "Legend of Zelda Piano", "Classical")]) == "The Legend of Zelda Main Theme · Game Classics", "series theme")
+check(pick("Hollow Knight", [song("Title Theme (Piano Cover)", "Hollow Knight Piano Collections"), song("Hollow Knight", "Hollow Knight (Original Soundtrack)")]) == "Hollow Knight · Hollow Knight (Original Soundtrack)", "the original before a cover")
+check(StrataMusicMatch.best([Song(trackName: "Main Theme", collectionName: "Hades Soundtrack", previewUrl: "https://evil.example/a.m4a")], term: "Hades", series: false).isEmpty, "only Apple's address")
+check(StrataMusicMatch.queries("™").isEmpty && StrataMusicMatch.address("Hades & more", country: "US")!.absoluteString.contains("Hades%20%26%20more%20soundtrack"), "query")
+print("PASS: music.")

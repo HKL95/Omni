@@ -13,6 +13,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
             case interface, game, recent, favorites, tool, search
             case name, note, refresh, storage, memory
             case status, today, hub, playtime
+            case surprise, saves
             /// Layouts to choose from, the first being the usual one.
             var designs: [String] {
                 switch self {
@@ -31,15 +32,31 @@ struct LiveBoardHomeLayout: Codable, Equatable {
                 case .today: return ["Clock", "Calendar"]
                 case .hub: return ["Poster", "Icons"]
                 case .playtime: return ["Games", "Week"]
+                case .surprise, .saves: return ["Card"]
+                }
+            }
+            /// Everything that says something useful in one cell comes in the little sizes too.
+            var sizes: [Size] {
+                switch self {
+                case .search: return [.mini, .wide, .small, .medium]
+                case .surprise, .saves: return [.mini, .wide, .upright, .small]
+                case .clock, .calendar, .battery, .refresh, .storage, .memory, .game, .tool, .playtime, .photo, .motion: return Size.allCases
+                default: return Size.allCases.filter { !$0.little }
                 }
             }
         }
         enum Size: String, Codable, CaseIterable {
-            case small, medium, large, extraLarge
-            var columns: Int { self == .small ? 2 : 4 }
-            var rows: Int { self == .large ? 4 : self == .extraLarge ? 6 : 2 }
+            /// The first three are as high as an icon, or two of them.
+            case mini, wide, upright, small, medium, large, extraLarge
+            var little: Bool { self == .mini || self == .wide || self == .upright }
+            var columns: Int {
+                switch self { case .mini, .upright: return 1; case .wide, .small: return 2; default: return 4 }
+            }
+            var rows: Int {
+                switch self { case .mini, .wide: return 1; case .large: return 4; case .extraLarge: return 6; default: return 2 }
+            }
             var title: String {
-                switch self { case .small: return "2 × 2"; case .medium: return "4 × 2"; case .large: return "4 × 4"; case .extraLarge: return "4 × 6" }
+                switch self { case .mini: return "1 × 1"; case .wide: return "2 × 1"; case .upright: return "1 × 2"; case .small: return "2 × 2"; case .medium: return "4 × 2"; case .large: return "4 × 4"; case .extraLarge: return "4 × 6" }
             }
         }
         var id = "widget:" + UUID().uuidString
@@ -216,13 +233,13 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         side.insert(id, at: min(to, side.count))
     }
     mutating func addSide(_ widget: Widget) { widgets.append(widget); side.append(widget.id) }
-    /// Fills rows of four cells in order; a small widget may slip into a gap a bigger one left.
+    /// Fills rows of four cells in order; a smaller widget may slip into a gap a bigger one left.
     static func flow(_ sizes: [Widget.Size]) -> (origins: [(column: Int, row: Int)], rows: Int) {
         var taken = Set<Int>(), origins: [(column: Int, row: Int)] = [], height = 0
         for size in sizes {
             var slot = 0
             while true {
-                let column = (slot % 2) * 2, row = (slot / 2) * 2
+                let column = slot % 4, row = slot / 4
                 if column + size.columns <= 4 {
                     let cells = (0..<size.rows).flatMap { y in (0..<size.columns).map { x in (row + y) * 4 + column + x } }
                     if taken.isDisjoint(with: cells) {
@@ -307,6 +324,44 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         removePlacement(source); removePlacement(target)
         let id = "folder:" + UUID().uuidString
         folders.append(Folder(id: id, name: "Apps", apps: [target, source])); pages[p][slot] = id
+        return id
+    }
+    // MARK: Several at once
+    /// The chosen apps in the order they appear: page by page, then folders, then the dock.
+    func ordered(_ keys: Set<String>) -> [String] {
+        var all: [String] = []
+        for key in pages.joined() {
+            guard let key else { continue }
+            if let folder = folders.first(where: { $0.id == key }) { all += folder.apps } else { all.append(key) }
+        }
+        return (all + dock).filter { keys.contains($0) }
+    }
+    /// Moves apps together to a page: into the free places from `slot` on, then before it, then on the next pages.
+    mutating func gather(_ keys: [String], on page: Int, from slot: Int = 0) {
+        let keys = keys.filter { !$0.hasPrefix("folder:") && !$0.hasPrefix("widget:") }
+        while pages.count <= max(0, page) { pages.append(Array(repeating: nil, count: Self.capacity)) }
+        for key in keys { removePlacement(key) }
+        var next = slot
+        for key in keys {
+            if let free = (0..<Self.capacity).first(where: { $0 >= next && occupyingKey(page: page, slot: $0) == nil }) { pages[page][free] = key; next = free + 1 }
+            else { place(key, on: page) }
+        }
+    }
+    /// Adds up to four apps to the dock together; the ones they push out go back to the page.
+    mutating func putInDock(_ keys: [String], at index: Int, overflow page: Int) {
+        let keys = Array(keys.filter { !$0.hasPrefix("folder:") && !$0.hasPrefix("widget:") }.prefix(4))
+        for key in keys { removePlacement(key) }
+        while dock.count + keys.count > 4 { place(dock[dock.count - 1], on: page) }
+        dock.insert(contentsOf: keys, at: min(max(0, index), dock.count))
+    }
+    /// Puts apps in a new folder on a page and returns it.
+    @discardableResult mutating func createFolder(of keys: [String], on page: Int) -> String? {
+        let keys = keys.filter { !$0.hasPrefix("folder:") && !$0.hasPrefix("widget:") }
+        guard !keys.isEmpty else { return nil }
+        for key in keys { removePlacement(key) }
+        let id = "folder:" + UUID().uuidString
+        folders.append(Folder(id: id, name: "Apps", apps: keys))
+        place(id, on: page)
         return id
     }
     mutating func createFolder(name: String, app: String) {

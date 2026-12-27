@@ -87,6 +87,8 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .today: return "Today"
         case .hub: return "Game Hub"
         case .playtime: return "Playtime"
+        case .surprise: return "Surprise Me"
+        case .saves: return "Game Saves"
         }
     }
     var symbol: String {
@@ -111,6 +113,8 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .today: return "sun.max.fill"
         case .hub: return "gamecontroller.fill"
         case .playtime: return "clock.fill"
+        case .surprise: return "dice.fill"
+        case .saves: return "icloud.fill"
         }
     }
     var detail: String {
@@ -135,9 +139,15 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .today: return "Time, date, battery, refresh"
         case .hub: return "Last game, recent, storage"
         case .playtime: return "Hours played"
+        case .surprise: return "Opens any game"
+        case .saves: return "Backed up or not"
         }
     }
     static let picks: [Self] = [.photo, .motion]
+}
+
+extension LiveBoardHomeLayout.Widget.Size {
+    var radius: CGFloat { little ? 16 : 26 }
 }
 
 /// What widgets show and do, supplied by the Home Screen.
@@ -162,8 +172,8 @@ struct LiveBoardHomeWidgetCard: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(.white)
-            .modifier(LiveBoardWidgetBackground(appearance: widget.appearance, palette: palette, active: context.active))
-            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .modifier(LiveBoardWidgetBackground(appearance: widget.appearance, palette: palette, active: context.active, radius: widget.size.radius))
+            .clipShape(RoundedRectangle(cornerRadius: widget.size.radius, style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(widget.kind.title + " widget")
     }
@@ -172,7 +182,11 @@ struct LiveBoardHomeWidgetCard: View {
     private var small: Bool { widget.size == .small }
 
     @ViewBuilder private var content: some View {
+        if widget.size.little && !LiveBoardHomeLayout.Widget.Kind.picks.contains(widget.kind) { StrataLittleWidget(widget: widget, context: context) } else { full }
+    }
+    @ViewBuilder private var full: some View {
         switch widget.kind {
+        case .surprise, .saves: StrataLittleWidget(widget: widget, context: context)
         case .photo, .motion: StrataPhotoWidget(widget: widget, active: context.active)
         case .clock: StrataClockWidget(design: design, small: small)
         case .calendar: StrataCalendarWidget(month: design == "Month", small: small)
@@ -228,7 +242,7 @@ private struct StrataPhotoWidget: View {
     @ObservedObject private var photos = LiveBoardWidgetPhotos.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        switch widget.shownDesign {
+        switch widget.size.little ? "Full" : widget.shownDesign {
         case "Framed":
             media.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(10)
         case "Caption":
@@ -242,13 +256,13 @@ private struct StrataPhotoWidget: View {
     }
     @ViewBuilder private var media: some View {
         if let url = photos.motion(widget.photo) {
-            StrataMotionView(url: url, playing: active && !reduceMotion, maxPixels: widget.size == .small ? 420 : 720)
+            StrataMotionView(url: url, playing: active && !reduceMotion, maxPixels: widget.size.little ? 240 : widget.size == .small ? 420 : 720)
         } else if let image = photos.image(widget.photo) {
             Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else {
             VStack(spacing: 10) {
-                Image(systemName: widget.kind.symbol).font(.largeTitle)
-                Text(widget.kind == .motion ? "Choose GIF or video" : "Choose photo").font(.caption)
+                Image(systemName: widget.kind.symbol).font(widget.size.little ? .title2 : .largeTitle)
+                if !widget.size.little { Text(widget.kind == .motion ? "Choose GIF or video" : "Choose photo").font(.caption) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -498,13 +512,13 @@ private struct StrataStatusWidget: View {
     var body: some View {
         StrataReadings(kinds: kinds) { items in
             VStack(alignment: .leading, spacing: tall ? 14 : 8) {
-                if !(small && design == "Rings") { heading }
+                heading
                 switch design {
                 case "Bars": bars(items)
                 case "Numbers": numbers(items)
                 default: rings(items)
                 }
-            }.padding(small ? 13 : 15).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }.padding(small ? 12 : 15).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
     private var heading: some View {
@@ -515,21 +529,23 @@ private struct StrataStatusWidget: View {
         }
     }
     @ViewBuilder private func rings(_ items: [Item]) -> some View {
-        if small {
-            let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
-            LazyVGrid(columns: columns, spacing: 6) { ForEach(items) { item in ring(item, font: 10, line: 5) } }.frame(maxHeight: .infinity)
-        } else if tall {
-            let columns = [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)]
-            LazyVGrid(columns: columns, spacing: 14) { ForEach(items) { item in ring(item, font: 15, line: 11) } }.frame(maxHeight: .infinity)
-        } else {
-            HStack(spacing: 14) { ForEach(items) { item in ring(item, font: 12, line: 6) } }.frame(maxHeight: .infinity)
+        if small { pairs(items, font: 11, line: 4, gap: 5) }
+        else if tall { pairs(items, font: 15, line: 11, gap: 14) }
+        else { HStack(spacing: 14) { ForEach(items) { item in ring(item, font: 12, line: 6) } }.frame(maxHeight: .infinity) }
+    }
+    /// Two rows of two that share the height that is left. A grid would take the width as its measure and grow out of the card.
+    private func pairs(_ items: [Item], font: CGFloat, line: CGFloat, gap: CGFloat) -> some View {
+        VStack(spacing: gap) {
+            ForEach([0, 2], id: \.self) { start in
+                HStack(spacing: gap) { ForEach(Array(items.dropFirst(start).prefix(2))) { item in ring(item, font: font, line: line) } }.frame(maxHeight: .infinity)
+            }
         }
     }
     private func ring(_ item: Item, font: CGFloat, line: CGFloat) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: small ? 2 : 4) {
             StrataRing(kind: item.kind, reading: item.reading, line: line)
             Text(item.reading.value).font(.system(size: font, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-        }.frame(maxWidth: .infinity)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     private func bars(_ items: [Item]) -> some View {
         VStack(spacing: small ? 7 : tall ? 16 : 6) {
@@ -673,7 +689,7 @@ private struct StrataInterfaceWidget: View {
     var body: some View {
         if buttons {
             let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-            LazyVGrid(columns: columns, spacing: size == .small ? 12 : 14) {
+            LazyVGrid(columns: columns, spacing: size == .small ? 8 : 14) {
                 ForEach(modes) { item in choice(item) }
             }.padding(14)
         } else {
@@ -689,9 +705,9 @@ private struct StrataInterfaceWidget: View {
         // With separate portrait and landscape interfaces, the choice is made in its own window.
         Button { if split { open() } else { mode = item.rawValue } } label: {
             VStack(spacing: 4) {
-                Image(systemName: item.symbol).font(.system(size: size == .small ? 19 : 24)).frame(height: 28)
+                Image(systemName: item.symbol).font(.system(size: size == .small ? 19 : 24)).frame(height: size == .small ? 26 : 28)
                 if size != .small { Text(item.title).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7) }
-            }.frame(maxWidth: .infinity, minHeight: 40).contentShape(Rectangle())
+            }.frame(maxWidth: .infinity, minHeight: size == .small ? 30 : 40).contentShape(Rectangle())
                 .opacity(!split && item.rawValue == mode ? 1 : 0.6)
         }.buttonStyle(.plain).accessibilityLabel(item.title)
     }
@@ -801,11 +817,12 @@ private struct LiveBoardWidgetBackground: ViewModifier {
     let appearance: LiveBoardHomeLayout.Widget.Appearance
     let palette: StrataLook.Palette
     let active: Bool
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 26, style: .continuous) }
+    let radius: CGFloat
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
     private var colors: [Color] { palette.colors.map { Color(red: Double($0.x), green: Double($0.y), blue: Double($0.z)) } }
     @ViewBuilder func body(content: Content) -> some View {
         switch appearance {
-        case .glass: content.liveBoardGlass(radius: 26)
+        case .glass: content.liveBoardGlass(radius: radius)
         case .clear: content
         case .color: content.background(LinearGradient(colors: [colors[1], colors[0]], startPoint: .topLeading, endPoint: .bottomTrailing), in: shape).overlay(edge)
         case .live:

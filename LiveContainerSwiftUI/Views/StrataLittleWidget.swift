@@ -1,0 +1,158 @@
+import SwiftUI
+
+/// Widgets as big as an app icon, or two of them: one fact or one tap.
+struct StrataLittleWidget: View {
+    typealias Kind = LiveBoardHomeLayout.Widget.Kind
+    let widget: LiveBoardHomeLayout.Widget
+    let context: StrataWidgetContext
+    @ObservedObject private var playtime = StrataPlaytime.shared
+    @ObservedObject private var saves = StrataSaves.shared
+    @ObservedObject private var names = LiveBoardAppCustomization.shared
+    @State private var reading = StrataReading()
+    /// What every shape shows: a sign, a value and what it means.
+    private struct Fact { var symbol = "", head = "", value = "", title = "", part: Double?, color = Color.white }
+    private var kind: Kind { widget.kind }
+    private var gauge: Bool { [.battery, .storage, .memory, .refresh].contains(kind) }
+
+    /// The words under a one-cell widget, like an app's name.
+    @MainActor static func label(_ widget: LiveBoardHomeLayout.Widget, context: StrataWidgetContext) -> String {
+        switch widget.kind {
+        case .tool: return context.tools.first { $0.id == widget.option }?.title ?? widget.kind.title
+        case .game: return game(widget, context).map { LiveBoardAppCustomization.shared.name($0) } ?? widget.kind.title
+        default: return widget.kind.title
+        }
+    }
+    private static func game(_ widget: LiveBoardHomeLayout.Widget, _ context: StrataWidgetContext) -> LCAppModel? {
+        widget.option.flatMap { context.apps[$0] } ?? context.recent.first
+    }
+
+    var body: some View {
+        TimelineView(.everyMinute) { timeline in shape(fact(timeline.date)) }
+            .task(id: kind) { await follow() }
+            .task(id: saves.ready) { if kind == .saves, saves.ready, saves.rows.isEmpty { saves.show() } }
+    }
+    private func follow() async {
+        guard gauge else { return }
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        while !Task.isCancelled {
+            reading = StrataReading.read(kind)
+            try? await Task.sleep(nanoseconds: kind == .memory ? 10_000_000_000 : 60_000_000_000)
+        }
+    }
+    private func fact(_ date: Date) -> Fact {
+        switch kind {
+        case .clock:
+            return Fact(head: date.formatted(.dateTime.weekday(.abbreviated)), value: date.formatted(date: .omitted, time: .shortened), title: date.formatted(.dateTime.day().month(.abbreviated)))
+        case .calendar:
+            return Fact(head: date.formatted(.dateTime.weekday(.abbreviated)).uppercased(), value: date.formatted(.dateTime.day()), title: date.formatted(.dateTime.month(.wide)), color: .red)
+        case .battery, .storage, .memory, .refresh:
+            let symbol = reading.symbol.isEmpty ? kind.symbol : reading.symbol
+            return Fact(symbol: symbol, value: reading.value, title: kind.title, part: reading.part, color: reading.color(kind))
+        case .playtime:
+            let week = playtime.log.week().reduce(0) { $0 + $1.seconds }
+            return Fact(symbol: kind.symbol, value: StrataPlaytimeLog.text(week), title: "This week", color: .cyan)
+        case .saves: return savesFact
+        case .tool:
+            let tool = context.tools.first { $0.id == widget.option }
+            return Fact(symbol: tool?.symbol ?? kind.symbol, title: tool?.title ?? "Choose a tool")
+        case .surprise: return Fact(symbol: kind.symbol, title: "Surprise Me", color: .yellow)
+        default: return Fact(symbol: kind.symbol, title: kind.title)
+        }
+    }
+    private var savesFact: Fact {
+        guard saves.ready else { return Fact(symbol: kind.symbol, value: "Set up", title: kind.title) }
+        let open = saves.rows.filter { $0.state != .same && $0.state != .none }.count
+        if saves.rows.isEmpty { return Fact(symbol: kind.symbol, value: "…", title: kind.title) }
+        if open == 0 { return Fact(symbol: "checkmark.icloud.fill", value: "Synced", title: kind.title, color: .green) }
+        return Fact(symbol: "exclamationmark.icloud.fill", value: "\(open) open", title: kind.title, color: .orange)
+    }
+
+    // MARK: Shapes
+    @ViewBuilder private func shape(_ fact: Fact) -> some View {
+        if kind == .game { game }
+        else {
+            switch widget.size {
+            case .mini: square(fact)
+            case .wide: wide(fact)
+            case .upright: upright(fact)
+            default: card(fact)
+            }
+        }
+    }
+    @ViewBuilder private func sign(_ fact: Fact, _ size: CGFloat) -> some View {
+        if fact.symbol.isEmpty { Text(fact.head).font(.system(size: size * 0.8, weight: .bold)).foregroundStyle(fact.color == .white ? .white.opacity(0.75) : fact.color).lineLimit(1) }
+        else { Image(systemName: fact.symbol).font(.system(size: size, weight: .semibold)).foregroundStyle(fact.color) }
+    }
+    private func value(_ text: String, _ size: CGFloat) -> some View {
+        Text(text).font(.system(size: size, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.45)
+    }
+    private func bar(_ part: Double, _ color: Color) -> some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.2))
+                Capsule().fill(color).frame(width: max(3, geometry.size.width * CGFloat(part)))
+            }
+        }.frame(height: 3)
+    }
+    private func square(_ fact: Fact) -> some View {
+        VStack(spacing: 3) {
+            if fact.value.isEmpty { sign(fact, 28) } else {
+                sign(fact, fact.symbol.isEmpty ? 14 : 16)
+                value(fact.value, kind == .calendar ? 27 : 17)
+            }
+            if let part = fact.part { bar(part, fact.color) }
+        }.padding(.horizontal, 7).padding(.vertical, 5)
+    }
+    private func wide(_ fact: Fact) -> some View {
+        HStack(spacing: 11) {
+            sign(fact, fact.symbol.isEmpty ? 17 : 23).frame(minWidth: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                if !fact.value.isEmpty { value(fact.value, 18) }
+                Text(fact.title).font(.system(size: fact.value.isEmpty ? 14 : 11, weight: fact.value.isEmpty ? .semibold : .medium)).foregroundStyle(.white.opacity(fact.value.isEmpty ? 1 : 0.7)).lineLimit(1).minimumScaleFactor(0.7)
+                if let part = fact.part { bar(part, fact.color) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.horizontal, 12)
+    }
+    private func upright(_ fact: Fact) -> some View {
+        VStack(spacing: 7) {
+            sign(fact, fact.symbol.isEmpty ? 16 : 24)
+            Spacer(minLength: 0)
+            if let part = fact.part {
+                GeometryReader { geometry in
+                    ZStack(alignment: .bottom) {
+                        Capsule().fill(.white.opacity(0.2))
+                        Capsule().fill(fact.color).frame(height: max(8, geometry.size.height * CGFloat(part)))
+                    }
+                }.frame(width: 8)
+            }
+            if !fact.value.isEmpty { value(fact.value, 18) }
+            Text(fact.title).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+        }.padding(.horizontal, 6).padding(.vertical, 12)
+    }
+    private func card(_ fact: Fact) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            sign(fact, 34)
+            Spacer(minLength: 0)
+            if !fact.value.isEmpty { value(fact.value, 26) }
+            Text(fact.title).font(.system(size: fact.value.isEmpty ? 18 : 13, weight: .semibold)).foregroundStyle(.white.opacity(fact.value.isEmpty ? 1 : 0.7)).lineLimit(2)
+        }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+    @ViewBuilder private var game: some View {
+        if let app = Self.game(widget, context) {
+            switch widget.size {
+            case .wide:
+                HStack(spacing: 10) {
+                    LiveBoardIconImage(app: app, dark: context.dark).frame(width: 44, height: 44).strataIcon(radius: 10, size: 44)
+                    Text(names.name(app)).font(.system(size: 13, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "play.fill").font(.system(size: 13))
+                }.padding(.horizontal, 10)
+            case .upright:
+                let key = liveBoardAppKey(app)
+                let image = context.artwork?.image(for: key, kind: .tall) ?? LiveBoardIconStore.background(app, dark: context.dark)
+                Color.clear.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped()
+                    .overlay(alignment: .bottom) { Image(systemName: "play.fill").font(.system(size: 13)).padding(8).shadow(radius: 3) }
+            default: LiveBoardIconImage(app: app, dark: context.dark)
+            }
+        } else { square(Fact(symbol: kind.symbol)) }
+    }
+}

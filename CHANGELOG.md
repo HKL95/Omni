@@ -4,6 +4,13 @@
 
 - Playtime: hours played per game, counted automatically, with a weekly chart, a widget and a "Most played" order.
 - Game Saves: back up, sync and restore saves through iCloud Drive, automatically after playing. It reads and continues the backups of the Scriptable save manager.
+- Game Saves can keep only the latest backup. Older ones are deleted after the latest was read back, checked and uploaded.
+- Icon-size widgets for the Home Screen (1 × 1, 2 × 1 and 1 × 2): clock, date, battery, storage, memory, refresh, playtime, last game, tools, and the new Surprise Me and Game Saves.
+- Tap several apps while editing the Home Screen, then move them together to a page or a folder, or remove them.
+- Storage shows what is inside each game: romfs.img, shaders, pipelines, save, caches and its largest files. Shader caches can be cleared and romfs.img deleted.
+- Game music also finds music inside romfs.img (BFSTM and BWAV), and otherwise plays a preview of the soundtrack from Apple's music search.
+- Swiping between Home Screen pages is silent, folders stay still while editing, and the 2 × 2 Omni widget fits its card.
+- Signing in for the memory page no longer uses a device text that Apple refuses.
 - Omni tells you once when it was installed without extra memory, and opens the page that fixes it.
 - `omni://launch?bundleId=…` links open a game directly.
 - Play Together: find another iPhone with Omni nearby, choose a game you both have and open it on both.

@@ -13,6 +13,7 @@ struct LCStorageManagementView: View {
                 isCalculating: model.isCalculating,
                 errorInfo: model.errorInfo
             )
+            if let breakdown = model.breakdown { StrataGamePartsSection(breakdown: breakdown) }
             if model.isCalculating && model.scannedItems > 0 {
                 Section { Text("Scanned \(model.scannedItems.formatted()) items…").font(.caption).foregroundStyle(.secondary).monospacedDigit() }
             }
@@ -31,8 +32,7 @@ struct LCStorageManagementView: View {
             if !refreshed {
                 await refresh()
                 refreshed = true
-            }
-
+            } else if LCStorageManagementModel.outdated { await model.refresh(apps: sharedModel.apps, hiddenApps: sharedModel.hiddenApps, force: true) }
         }
     }
 

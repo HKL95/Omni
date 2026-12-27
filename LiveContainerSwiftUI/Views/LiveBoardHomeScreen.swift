@@ -46,8 +46,6 @@ struct LiveBoardHomeScreen: View {
     private var reduceMotion: Bool { systemReduceMotion || customReduceMotion }
     @State private var layout = LiveBoardHomeLayout()
     @State private var page = 1
-    @StateObject private var audio = LiveBoardNavigationAudio()
-    @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @State private var pagerMotion = StrataHomePagerMotion()
     @ObservedObject private var widgetPhotos = LiveBoardWidgetPhotos.shared
     @State private var managingPages = false
@@ -73,6 +71,10 @@ struct LiveBoardHomeScreen: View {
     @State private var widgetPhotoID: String?
     @State private var pendingWidgetPhoto = false
     @State private var editing = false
+    /// Apps ticked while editing; they move, go into a folder or leave together.
+    @State private var selected: Set<String> = []
+    @State private var savesPage = false
+    @State private var playtimePage = false
     @State private var holding = false
     @State private var dockTargeted = false
     /// Where the left page's widgets are now, to tell a press beside them from one on them.
@@ -130,21 +132,7 @@ struct LiveBoardHomeScreen: View {
                 if editing && !searching {
                     VStack {
                         HStack {
-                            Menu {
-                                Button("Add Widget", systemImage: "plus.square") { addingWidget = true }
-                                Button("Add Apps", systemImage: "plus.app") { addingApps = true }
-                                Button("Edit Pages", systemImage: "square.on.square") { managingPages = true }
-                                Button("Customize", systemImage: "paintbrush") { customizing = true }
-                            } label: { Text("Edit").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 18).padding(.vertical, 8) }
-                            .strataFixedMenuOrder().liveBoardGlass(radius: 18)
-                            Spacer()
-                            HStack(spacing: 0) {
-                                Button { travel(back: true) } label: { Image(systemName: "arrow.uturn.backward").frame(width: 42, height: 36).opacity(past.isEmpty ? 0.35 : 1) }.disabled(past.isEmpty).accessibilityLabel("Undo")
-                                Button { travel(back: false) } label: { Image(systemName: "arrow.uturn.forward").frame(width: 42, height: 36).opacity(future.isEmpty ? 0.35 : 1) }.disabled(future.isEmpty).accessibilityLabel("Redo")
-                            }.font(.system(size: 15, weight: .semibold)).buttonStyle(.plain).liveBoardGlass(radius: 18)
-                            Spacer()
-                            Button("Done") { stopEditing() }.font(.system(size: 16, weight: .semibold))
-                                .padding(.horizontal, 18).padding(.vertical, 8).liveBoardGlass(radius: 18)
+                            if selected.isEmpty { editBar } else { selectionBar }
                         }.padding(.horizontal, 22)
                         Spacer()
                     }.padding(.top, 0)
@@ -172,7 +160,7 @@ struct LiveBoardHomeScreen: View {
                 if travelling { travelling = false }
                 else if editing && layout.initialized { past = Array((past + [layout]).suffix(30)); future = [] }
             }
-            .onChange(of: editing) { on in if !on { past = []; future = []; endDrag() } }
+            .onChange(of: editing) { on in if !on { past = []; future = []; selected = []; endDrag() } }
             .onAppear {
                 layout = LiveBoardHomeLayout.decode(savedLayout)
                 if layout.initialized { widgetPhotos.purge(keeping: Set(layout.widgets.compactMap(\.photo))) }
@@ -184,7 +172,6 @@ struct LiveBoardHomeScreen: View {
         }
         .onChange(of: scenePhase) { phase in if phase == .active { wallpapers.reload() } }
         .strataGamePreview(musicKey, active: musicActive)
-        .onChange(of: page) { _ in if sounds && (scenePhase == .active || UIApplication.shared.applicationState == .active) { audio.play() } }
         .background(LiveBoardOrientationLock(mask: splitInterfaces ? rotation.mask : .portrait))
         .onChange(of: categories) { _ in LiveBoardSharedCategories.importFromHome() }
         .onChange(of: homeCategories) { _ in LiveBoardSharedCategories.importFromHome() }
@@ -197,6 +184,8 @@ struct LiveBoardHomeScreen: View {
         .sheet(isPresented: $frameGenSetup) { NavigationView { StrataFrameGenSettings(apps: apps, selected: frameGenApp).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { frameGenSetup = false } } } } }
         .sheet(isPresented: $refreshSetup) { NavigationView { StrataAutoRefreshSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { refreshSetup = false } } } } }
         .sheet(item: $gameSheet) { StrataGameSheetView(sheet: $0, artwork: artwork) }
+        .sheet(isPresented: $savesPage) { NavigationView { StrataSavesView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { savesPage = false } } } }.navigationViewStyle(.stack) }
+        .sheet(isPresented: $playtimePage) { NavigationView { StrataPlaytimeView(apps: apps).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { playtimePage = false } } } }.navigationViewStyle(.stack) }
         .sheet(isPresented: $jitSetup) { LiveBoardJITSetup() }
         .onReceive(NotificationCenter.default.publisher(for: .strataOpenCustomize)) { _ in customizing = true }
         .sheet(isPresented: $addingGame) { StrataAddGameView() }
@@ -319,6 +308,64 @@ struct LiveBoardHomeScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.clear.contentShape(Rectangle()).onTapGesture { emptyTapped() })
     }
+    @ViewBuilder private var editBar: some View {
+        Menu {
+            Button("Add Widget", systemImage: "plus.square") { addingWidget = true }
+            Button("Add Apps", systemImage: "plus.app") { addingApps = true }
+            Button("Edit Pages", systemImage: "square.on.square") { managingPages = true }
+            Button("Customize", systemImage: "paintbrush") { customizing = true }
+        } label: { Text("Edit").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 18).padding(.vertical, 8) }
+        .strataFixedMenuOrder().liveBoardGlass(radius: 18)
+        Spacer()
+        HStack(spacing: 0) {
+            Button { travel(back: true) } label: { Image(systemName: "arrow.uturn.backward").frame(width: 42, height: 36).opacity(past.isEmpty ? 0.35 : 1) }.disabled(past.isEmpty).accessibilityLabel("Undo")
+            Button { travel(back: false) } label: { Image(systemName: "arrow.uturn.forward").frame(width: 42, height: 36).opacity(future.isEmpty ? 0.35 : 1) }.disabled(future.isEmpty).accessibilityLabel("Redo")
+        }.font(.system(size: 15, weight: .semibold)).buttonStyle(.plain).liveBoardGlass(radius: 18)
+        Spacer()
+        Button("Done") { stopEditing() }.font(.system(size: 16, weight: .semibold))
+            .padding(.horizontal, 18).padding(.vertical, 8).liveBoardGlass(radius: 18)
+    }
+    /// Takes the place of the edit bar while apps are ticked.
+    @ViewBuilder private var selectionBar: some View {
+        Button { selected = [] } label: {
+            HStack(spacing: 6) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)); Text("\(selected.count)").monospacedDigit() }.frame(height: 20).padding(.horizontal, 14).padding(.vertical, 8)
+        }.liveBoardGlass(radius: 18).accessibilityLabel("Clear selection, \(selected.count) selected")
+        Spacer(minLength: 6)
+        HStack(spacing: 0) {
+            Button("Move here") { moveSelected() }.padding(.leading, 16).padding(.trailing, 8).frame(height: 36).disabled(!onHomePage).opacity(onHomePage ? 1 : 0.35)
+            Menu {
+                Button("New Folder", systemImage: "folder.badge.plus") { folderSelected(nil) }
+                ForEach(layout.folders) { folder in Button(folder.name, systemImage: "folder") { folderSelected(folder.id) } }
+            } label: { Image(systemName: "folder").frame(width: 42, height: 36) }.accessibilityLabel("Put in a folder")
+            Button { removeSelected() } label: { Image(systemName: "minus.circle").frame(width: 42, height: 36) }.accessibilityLabel("Remove from Home Screen")
+        }.buttonStyle(.plain).liveBoardGlass(radius: 18)
+        Spacer(minLength: 6)
+        Button("Done") { stopEditing() }.padding(.horizontal, 18).padding(.vertical, 8).liveBoardGlass(radius: 18)
+    }
+    // MARK: Several at once
+    private var onHomePage: Bool { page > 0 && page <= layout.pages.count }
+    /// Everything that travels with a dragged item: itself first, then the other ticked apps.
+    private func group(_ key: String) -> [String] { selected.contains(key) ? [key] + layout.ordered(selected.subtracting([key])) : [key] }
+    private func changeSelected(_ change: (inout LiveBoardHomeLayout, [String]) -> Void) {
+        var next = layout
+        change(&next, layout.ordered(selected))
+        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { layout = next; selected = []; reconcile() }
+    }
+    private func moveSelected() {
+        guard onHomePage else { return }
+        changeSelected { next, keys in next.gather(keys, on: page - 1) }
+    }
+    private func folderSelected(_ id: String?) {
+        let target = max(0, min(page, layout.pages.count) - 1)
+        changeSelected { next, keys in
+            if let id { for key in keys { next.put(key, in: id) } } else { next.createFolder(of: keys, on: target) }
+        }
+    }
+    private func placeGroup(_ key: String, on page: Int) {
+        let keys = group(key)
+        if keys.count > 1 { layout.gather(keys, on: page); selected = [] } else { layout.place(key, on: page) }
+    }
+    private func removeSelected() { changeSelected { next, keys in for key in keys { next.hide(key) } } }
     // One size in and out of edit mode, so nothing changes shape when it starts.
     private func pagePitch(_ height: CGFloat) -> CGFloat { min(90, max(72, (height - 62) / 6)) }
     private var pageTop: CGFloat { 44 }
@@ -397,6 +444,7 @@ struct LiveBoardHomeScreen: View {
     private func drop(_ source: String, on index: Int, slot: Int, over key: String?, way: Hover.Way) {
         endDrag()
         if !editing { startEditing() }
+        let others = Array(group(source).dropFirst())
         withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) {
             if source == key {
                 if source.hasPrefix("widget:") { layout.place(source, on: index, slot: slot) }
@@ -405,6 +453,12 @@ struct LiveBoardHomeScreen: View {
                 if layout.folders.contains(where: { $0.id == key }) { layout.put(source, in: key) }
                 else if let id = layout.merge(source, onto: key) { showHomeFolder(id) }
             } else { layout.insert(source, on: index, beside: slot, after: way == .after) }
+            if !others.isEmpty {
+                // The rest follow the one that was dragged: into its folder, or into the free places after it.
+                if let folder = layout.folders.first(where: { $0.apps.contains(source) }) { for other in others where !folder.apps.contains(other) { layout.put(other, in: folder.id) } }
+                else if let at = layout.pages.firstIndex(where: { $0.contains(source) }), let place = layout.pages[at].firstIndex(of: source) { layout.gather(others, on: at, from: place + 1) }
+                selected = []
+            }
             reconcile()
         }
     }
@@ -465,15 +519,35 @@ struct LiveBoardHomeScreen: View {
         case .photo, .motion: if widget.photo == nil { widgetPhotoID = widget.id; choosingWidgetPhoto = true }
         case .note: if widget.option == nil { configuringWidget = widget }
         case .status: refreshSetup = true
-        case .clock, .calendar, .battery, .recent, .favorites, .today, .hub, .playtime: break
+        case .saves: savesPage = true
+        case .playtime: playtimePage = true
+        case .surprise:
+            let games = apps.filter { !($0.appInfo is StrataSettingsAppInfo) && !($0.appInfo is BuiltInSideStoreAppInfo) && !$0.isAppRunning && !$0.isSigningInProgress }
+            if let app = games.randomElement() { launch(app) }
+        case .clock, .calendar, .battery, .recent, .favorites, .today, .hub: break
         }
     }
-    private func homeWidget(_ widget: LiveBoardHomeLayout.Widget, cellWidth: CGFloat, pitch: CGFloat) -> some View {
-        let rows = CGFloat(widget.size.rows), lift = RoundedRectangle(cornerRadius: 26, style: .continuous)
+    /// Little widgets are as wide and high as icons, so they line up with them.
+    private func widgetSize(_ size: LiveBoardHomeLayout.Widget.Size, cell: CGFloat, pitch: CGFloat) -> CGSize {
+        let columns = CGFloat(size.columns), rows = CGFloat(size.rows)
+        guard size.little else { return CGSize(width: cell * columns - 14, height: min(pitch * rows - 16, cell * rows - 14)) }
+        return CGSize(width: iconSize + cell * (columns - 1), height: iconSize + pitch * (rows - 1))
+    }
+    @ViewBuilder private func homeWidget(_ widget: LiveBoardHomeLayout.Widget, cellWidth: CGFloat, pitch: CGFloat) -> some View {
+        let size = widgetSize(widget.size, cell: cellWidth, pitch: pitch)
+        if widget.size == .mini {
+            VStack(spacing: 5) {
+                homeWidgetCard(widget, size)
+                if !largeIcons { Text(StrataLittleWidget.label(widget, context: widgetContext)).font(.system(size: 12)).lineLimit(1).shadow(color: .black.opacity(0.85), radius: 2, y: 1).frame(width: 82) }
+            }
+        } else { homeWidgetCard(widget, size) }
+    }
+    private func homeWidgetCard(_ widget: LiveBoardHomeLayout.Widget, _ size: CGSize) -> some View {
+        let lift = RoundedRectangle(cornerRadius: widget.size.radius, style: .continuous)
         return LiveBoardHomeWidgetCard(widget: widget, context: widgetContext)
             // While arranging, a tap opens the widget's settings instead of what is inside it.
             .allowsHitTesting(!editing)
-            .frame(width: cellWidth * CGFloat(widget.size.columns) - 14, height: min(pitch * rows - 16, cellWidth * rows - 14))
+            .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
             .onTapGesture { useWidget(widget) }
             .contentShape([.dragPreview, .contextMenuPreview], lift)
@@ -503,7 +577,7 @@ struct LiveBoardHomeScreen: View {
         return NSItemProvider(object: key as NSString)
     }
     private func resize(_ widget: LiveBoardHomeLayout.Widget) {
-        let sizes = widget.kind == .search ? [LiveBoardHomeLayout.Widget.Size.small, .medium] : LiveBoardHomeLayout.Widget.Size.allCases
+        let sizes = widget.kind.sizes
         let next = sizes[((sizes.firstIndex(of: widget.size) ?? 0) + 1) % sizes.count]
         withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { layout.resizeWidget(widget.id, to: next); reconcile() }
     }
@@ -513,7 +587,7 @@ struct LiveBoardHomeScreen: View {
             Button("Change Picture", systemImage: "photo") { widgetPhotoID = widget.id; choosingWidgetPhoto = true }
         }
         Menu("Size", systemImage: "arrow.up.left.and.arrow.down.right") {
-            ForEach(widget.kind == .search ? [LiveBoardHomeLayout.Widget.Size.small, .medium] : LiveBoardHomeLayout.Widget.Size.allCases, id: \.self) { size in
+            ForEach(widget.kind.sizes, id: \.self) { size in
                 Button { layout.resizeWidget(widget.id, to: size); reconcile() } label: { if widget.size == size { Label(size.title, systemImage: "checkmark") } else { Text(size.title) } }
             }
         }
@@ -537,9 +611,11 @@ struct LiveBoardHomeScreen: View {
                 LiveBoardHomeIcon(app: app, title: title(key), size: largeIcons ? 76 : 64,
                                   showLabel: showLabel, dark: darkIcons, editing: editing,
                                   reduceMotion: reduceMotion, pressed: { down in if homeMusic && !editing { StrataGameSounds.shared.press(key, down: down) } }, action: {
-                    if editing { return }
+                    if editing { if selected.remove(key) == nil { selected.insert(key) }; return }
                     launch(app)
                 })
+                .overlay(alignment: .top) { if editing { tick(key) } }
+                .opacity(moving && key != dragged && selected.contains(key) && dragged.map { selected.contains($0) } == true ? 0.4 : 1)
                 .strataLift(itemLift)
                 .contextMenu { appMenu(key, app: app) }
                 .overlay(alignment: .topLeading) {
@@ -558,6 +634,15 @@ struct LiveBoardHomeScreen: View {
         .accessibilityIdentifier("home.icon.\(key)")
     }
 
+    /// A circle in the icon's corner; a tap anywhere on the icon ticks it.
+    private func tick(_ key: String) -> some View {
+        let on = selected.contains(key)
+        return Color.clear.frame(width: iconSize, height: iconSize).overlay(alignment: .bottomTrailing) {
+            Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white, on ? Color.blue : Color.clear).background(Circle().fill(.black.opacity(on ? 0 : 0.35)))
+                .shadow(color: .black.opacity(0.5), radius: 2).offset(x: 5, y: 5)
+        }.allowsHitTesting(false)
+    }
     @ViewBuilder private func appMenu(_ key: String, app: LCAppModel) -> some View {
         let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { launch(app) },
                                          design: { searching = false; gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
@@ -596,11 +681,12 @@ struct LiveBoardHomeScreen: View {
             return acceptDrop(providers) { key in
                 endDrag()
                 if !editing { startEditing() }
-                var target = place
-                if let from = layout.dock.firstIndex(of: key), from < place { target -= 1 }
+                let keys = group(key)
+                let target = place - layout.dock.prefix(place).filter { keys.contains($0) }.count
                 let home = max(0, min(page, layout.pages.count) - 1)
                 withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) {
-                    layout.putInDock(key, at: target, overflow: home); reconcile()
+                    if keys.count > 1 { layout.putInDock(keys, at: target, overflow: home); selected = [] } else { layout.putInDock(key, at: target, overflow: home) }
+                    reconcile()
                 }
             }
         }))
@@ -625,7 +711,7 @@ struct LiveBoardHomeScreen: View {
                         StrataHomePageDot(motion: pagerMotion, page: index + 1).frame(width: 22, height: 32)
                     }.accessibilityLabel("Page \(index + 1)").accessibilityValue(page == index + 1 ? "Selected" : "")
                         .onDrop(of: [UTType.text], isTargeted: nil) { providers in
-                            acceptDrop(providers) { key in layout.place(key, on: index); openFolder = nil; page = index + 1; reconcile() }
+                            acceptDrop(providers) { key in placeGroup(key, on: index); openFolder = nil; page = index + 1; reconcile() }
                         }
                 }
             }.contentShape(Rectangle())
@@ -663,8 +749,8 @@ struct LiveBoardHomeScreen: View {
                     }
                 }
                 .padding(6).frame(width: size, height: size)
+                // Stays still while editing: its glass flickers when it is turned, like that of widgets.
                 .liveBoardGlass(radius: size * 0.23)
-                .modifier(LiveBoardEditWobble(active: editing && !reduceMotion))
                 if showLabel { Text(folder.name).font(.system(size: 12)).lineLimit(1).shadow(color: .black.opacity(0.8), radius: 2, y: 1).frame(width: 80) }
             }
         }.buttonStyle(.plain)
@@ -687,7 +773,7 @@ struct LiveBoardHomeScreen: View {
                     acceptDrop(providers) { key in
                         endDrag()
                         guard appMap[key] != nil else { return }
-                        layout.place(key, on: min(max(0, page - 1), layout.pages.count - 1)); reconcile(); closeHomeFolder(); editing = true
+                        placeGroup(key, on: min(max(0, page - 1), layout.pages.count - 1)); reconcile(); closeHomeFolder(); editing = true
                     }
                 }
             VStack(spacing: 28) {
@@ -1199,7 +1285,7 @@ struct LiveBoardHomeScreen: View {
         // Its picture is cleared at the next start, so Undo can bring it back whole.
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { layout.removeWidget(id) }
     }
-    private func reconcile() { appMap = Dictionary(apps.map { (liveBoardAppKey($0), $0) }, uniquingKeysWith: { first, _ in first }); layout.reconcile(appKeys, favorites: favoriteKeys) }
+    private func reconcile() { appMap = Dictionary(apps.map { (liveBoardAppKey($0), $0) }, uniquingKeysWith: { first, _ in first }); layout.reconcile(appKeys, favorites: favoriteKeys); selected.formIntersection(appKeys) }
     private func title(_ key: String) -> String { appMap[key].map { appCustomization.name($0) } ?? "App" }
     private func addPage() { layout.pages.append(Array(repeating: nil, count: LiveBoardHomeLayout.capacity)); page = layout.pages.count }
     private func toggleFavorite(_ key: String) {
@@ -1247,7 +1333,7 @@ private struct LiveBoardHomeIcon: View {
         .buttonStyle(LiveBoardHomePressStyle(reduceMotion: reduceMotion, pressed: pressed))
         .disabled(!editing && (app.isAppRunning || app.isSigningInProgress))
         .accessibilityLabel(title)
-        .accessibilityHint(editing ? "Drag to rearrange" : "Launch app. Touch and hold for more actions.")
+        .accessibilityHint(editing ? "Tap to select, drag to rearrange" : "Launch app. Touch and hold for more actions.")
 
     }
 }
@@ -1261,7 +1347,7 @@ private struct StrataHomeDrop: DropDelegate {
     func dropExited(info: DropInfo) { exit() }
     func performDrop(info: DropInfo) -> Bool { drop(info.location, info.itemProviders(for: [UTType.text])) }
 }
-/// Icons rock gently while arranging. Widgets stay still: their glass and text shimmer when turned.
+/// App icons rock gently while arranging. Widgets and folders stay still: their glass and text shimmer when turned.
 private struct LiveBoardEditWobble: ViewModifier {
     let active: Bool
     @State private var phase = Double.random(in: 0...6)

@@ -78,7 +78,7 @@ print("PASS: existing widgets migrate without loss; gradient/glass preference pe
 // Dropping beside another app moves the ones in between and loses nothing, whatever is on the page.
 for i in 0..<400 {
     let page = (i / 7) % random.pages.count
-    if i % 9 == 0, let w = random.widgets.randomElement() { random.resizeWidget(w.id, to: LiveBoardHomeLayout.Widget.Size.allCases[i % 4]) }
+    if i % 9 == 0, let w = random.widgets.randomElement() { random.resizeWidget(w.id, to: LiveBoardHomeLayout.Widget.Size.allCases[i % LiveBoardHomeLayout.Widget.Size.allCases.count]) }
     else if i % 13 == 0 { random.putInDock(keys[(i * 5) % keys.count], at: i % 5, overflow: page) }
     else { random.insert(keys[(i * 7) % keys.count], on: page, beside: (i * 11) % 24, after: i % 2 == 0) }
     precondition(random.dock.count <= 4)
@@ -131,3 +131,40 @@ for sizes in [[.small, .medium, .small], [.large, .small, .extraLarge, .small], 
     }
 }
 print("PASS: the left page.")
+
+// One-cell widgets sit beside apps, and the left page packs them without moving what was there.
+typealias Size = LiveBoardHomeLayout.Widget.Size
+for size in Size.allCases {
+    var one = LiveBoardHomeLayout(); one.initialized = true; one.reconcile(few, favorites: [])
+    let widget = LiveBoardHomeLayout.Widget(kind: .clock, size: size); one.addWidget(widget, on: 0)
+    precondition(one.cells(for: widget.id, at: one.pages.compactMap { $0.firstIndex(of: widget.id) }[0]).count == size.columns * size.rows)
+    precondition(LiveBoardHomeLayout.decode(one.encoded) == one); assertValid(one, keys: few)
+}
+for kind in LiveBoardHomeLayout.Widget.Kind.allCases { precondition(!kind.sizes.isEmpty && Set(kind.sizes).count == kind.sizes.count) }
+let packed = LiveBoardHomeLayout.flow([.small, .mini, .wide, .medium, .mini])
+precondition(packed.origins.map { [$0.column, $0.row] } == [[0, 0], [2, 0], [2, 1], [0, 2], [3, 0]] && packed.rows == 4)
+let usual = LiveBoardHomeLayout.flow([.medium, .small, .small, .large, .small])
+precondition(usual.origins.map { [$0.column, $0.row] } == [[0, 0], [0, 2], [2, 2], [0, 4], [0, 8]] && usual.rows == 10)
+print("PASS: little widgets.")
+
+// Several apps move together: in order, around widgets, over the end of a page, out of folders and the dock.
+var many = LiveBoardHomeLayout(); many.reconcile(keys, favorites: [])
+let block = LiveBoardHomeLayout.Widget(kind: .clock, size: .medium); many.addWidget(block, on: 1)
+many.createFolder(name: "F", app: keys[20]); many.put(keys[21], in: many.folders[0].id)
+let chosen = Set([keys[30], keys[20], keys[6], many.dock[0], keys[7]])
+let inOrder = many.ordered(chosen); precondition(Set(inOrder) == chosen && inOrder.count == 5 && inOrder.last == many.dock[0])
+many.pages.append(Array(repeating: nil, count: 24)); let last = many.pages.count - 1
+many.gather(inOrder, on: last, from: 5)
+precondition(Array(many.pages[last][5..<10]) == inOrder.map { Optional($0) } && many.dock.count == 3); assertValid(many, keys: keys)
+many.gather(inOrder, on: last, from: 22)
+precondition(many.pages[last].compactMap { $0 }.count == 5 && many.pages[last][22] == inOrder[0] && many.pages[last][0] == inOrder[2]); assertValid(many, keys: keys)
+many.gather(Array(keys.prefix(30)), on: 0); many.reconcile(keys, favorites: []); assertValid(many, keys: keys)
+let made = many.createFolder(of: Array(keys.prefix(4)) + [block.id], on: 0)!; many.reconcile(keys, favorites: [])
+precondition(many.folders.first { $0.id == made }?.apps == Array(keys.prefix(4))); assertValid(many, keys: keys)
+precondition(many.createFolder(of: [block.id], on: 0) == nil)
+for start in 0...4 {
+    var row = many; let some = Array(keys[40..<(41 + start % 4)])
+    row.putInDock(some, at: start, overflow: 0); row.reconcile(keys, favorites: [])
+    precondition(row.dock.count <= 4 && row.dock.filter { some.contains($0) } == some); assertValid(row, keys: keys)
+}
+print("PASS: moving several apps together.")

@@ -261,7 +261,9 @@ struct LCInstalledAppsSection: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
 
-                    if let lastUsedAt = appItem.appModel.appInfo.lastLaunched {
+                    if let parts = StrataPartsText.line(appItem.parts) {
+                        Text(parts).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    } else if let lastUsedAt = appItem.appModel.appInfo.lastLaunched {
                         Text("lc.appList.sort.lastLaunched".loc + ": \(formatStorageDate(lastUsedAt))")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -356,7 +358,9 @@ private struct LCAppStorageDetailView: View {
 
             }
 
-            if !appItem.containerDetails.isEmpty {
+            StrataGameStorageSections(appItem: appItem)
+
+            if appItem.containerDetails.count > 1 {
                 Section("lc.storage.containers".loc) {
                     ForEach(appItem.containerDetails, id: \.id) { container in
                         appContainerRow(container)
@@ -393,6 +397,6 @@ private func formatStorageDate(_ date: Date) -> String {
     return formatter.string(from: date)
 }
 
-private func formatStorageSize(_ size: Int64) -> String {
+func formatStorageSize(_ size: Int64) -> String {
     ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
 }

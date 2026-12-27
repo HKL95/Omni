@@ -4,7 +4,7 @@ import UIKit
 /// Backs up and restores game saves through a folder the person chose, usually in iCloud Drive.
 @MainActor final class StrataSaves: ObservableObject {
     static let shared = StrataSaves()
-    static let autoKey = "StrataSavesAuto"
+    static let autoKey = "StrataSavesAuto", latestKey = "StrataSavesLatestOnly"
     private static let folderKey = "StrataSavesFolder"
     struct Row: Identifiable {
         let game: StrataSaveGame
@@ -28,6 +28,7 @@ import UIKit
     private var wanted = false
 
     private var defaults: UserDefaults { LCUtils.appGroupUserDefault }
+    private var latestOnly: Bool { defaults.bool(forKey: Self.latestKey) }
     private var automatic: Bool { defaults.object(forKey: Self.autoKey) as? Bool ?? true }
 
     // MARK: The folder
@@ -110,11 +111,17 @@ import UIKit
         guard ready else { return }
         guard busy == nil else { wanted = true; return }
         wanted = false
-        let rows = current(), games = rows.map { $0.game }
+        let rows = current(), games = rows.map { $0.game }, latestOnly = latestOnly
         perform("Checking…", { store -> [String: Result<StrataSaveStore.Report, Error>] in
             let shelves = try store.shelves()
             var all: [String: Result<StrataSaveStore.Report, Error>] = [:]
-            for game in games { all[game.id] = Result { try store.report(game, shelves: shelves, games: games) } }
+            for game in games {
+                all[game.id] = Result {
+                    let report = try store.report(game, shelves: shelves, games: games)
+                    guard latestOnly, Self.clean(game, report, store) else { return report }
+                    return try store.report(game, shelves: try store.shelves(), games: games)
+                }
+            }
             return all
         }) { result in
             switch result {
@@ -131,6 +138,17 @@ import UIKit
                 self.rows = next
             }
         }
+    }
+
+    /// True when older backups were deleted. A newest backup that can't be checked keeps them all.
+    private nonisolated static func clean(_ game: StrataSaveGame, _ report: StrataSaveStore.Report, _ store: StrataSaveStore) -> Bool {
+        do { return try store.keepLatest(game, report) > 0 } catch { NSLog("[Omni] keeping older backups: %@", error.localizedDescription); return false }
+    }
+
+    /// What a game's backups take in iCloud, once they have been read.
+    func cloudBytes(folder: String) -> Int64? {
+        guard let report = rows.first(where: { $0.game.folder == folder })?.report else { return nil }
+        return report.backups.reduce(0) { $0 + ($1.manifest.bytes ?? 0) }
     }
 
     // MARK: Actions
@@ -159,8 +177,13 @@ import UIKit
     func backUp(_ row: Row) {
         guard busy == nil else { return }
         guard !running(row) else { note = "Close " + row.game.name + " first."; return }
-        let games = current().map { $0.game }, game = row.game, latest = row.report?.latest
-        perform("Backing up…", { try Self.backUp(game, games, $0, kind: "manual", latest: latest) }) { self.finish($0) }
+        let games = current().map { $0.game }, game = row.game
+        perform("Backing up…", { store in
+            // The same save twice would only look newer to other devices and to the script.
+            let report = try store.report(game, shelves: try store.shelves(), games: games)
+            guard report.state != .same else { return }
+            try Self.backUp(game, games, store, kind: "manual", latest: report.latest)
+        }) { self.finish($0) }
     }
     func restore(_ backup: StrataSaveStore.Backup, _ row: Row) {
         guard busy == nil else { return }
@@ -230,7 +253,7 @@ import UIKit
     /// Backs up saves that changed since the last sync. Never restores, and only for games backed up here before.
     func afterPlaying() {
         guard started, automatic, ready, busy == nil else { return }
-        let games = current().map { $0.game }
+        let games = current().map { $0.game }, latestOnly = latestOnly
         perform(nil, { store -> Int in
             var count = 0
             // Looks only at this device first, so nothing is downloaded when nothing changed.
@@ -239,7 +262,8 @@ import UIKit
                     let report = try store.report(game, shelves: try store.shelves(), games: games)
                     guard report.state == .newer else { continue }
                     try Self.backUp(game, games, store, kind: "auto", latest: report.latest); count += 1
-                    store.prune(try store.report(game, shelves: try store.shelves(), games: games).backups)
+                    let after = try store.report(game, shelves: try store.shelves(), games: games)
+                    if latestOnly { _ = Self.clean(game, after, store) } else { store.prune(after.backups) }
                 } catch { NSLog("[Omni] save backup: %@", error.localizedDescription) }
             }
             return count
@@ -252,6 +276,8 @@ struct StrataSavesView: View {
     @ObservedObject private var saves = StrataSaves.shared
     @ObservedObject private var names = LiveBoardAppCustomization.shared
     @AppStorage(StrataSaves.autoKey, store: LCUtils.appGroupUserDefault) private var automatic = true
+    @AppStorage(StrataSaves.latestKey, store: LCUtils.appGroupUserDefault) private var latestOnly = false
+    @State private var limiting = false
     @State private var choosing = false
     @State private var confirming = false
 
@@ -272,6 +298,10 @@ struct StrataSavesView: View {
             Button("Sync") { saves.syncAll() }
             Button("Cancel", role: .cancel) {}
         } message: { Text(plan) }
+        .alert("Keep only the latest?", isPresented: $limiting) {
+            Button("Delete older backups", role: .destructive) { latestOnly = true; saves.refresh() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Older backups are deleted from iCloud on all your devices, once the latest is checked and uploaded. The save replaced by a restore stays for a day.") }
         .strataSavesNote(saves)
     }
     private var plan: String {
@@ -288,6 +318,7 @@ struct StrataSavesView: View {
         let same = rows.filter { $0.state == .same }, none = rows.filter { $0.state == .none }
         Section {
             Toggle("Back up after playing", isOn: $automatic)
+            Toggle("Keep only the latest backup", isOn: Binding(get: { latestOnly }, set: { on in if on { limiting = true } else { latestOnly = false } }))
             Button { choosing = true } label: {
                 HStack { Text("Folder").foregroundStyle(.primary); Spacer(); Text(saves.folder ?? "Choose").foregroundStyle(.secondary) }.contentShape(Rectangle())
             }.buttonStyle(.strataPlain).disabled(saves.busy != nil)
@@ -372,7 +403,7 @@ struct StrataSaveDetail: View {
             if let latest = report?.latest { side("iCloud", latest.manifest.played ?? latest.manifest.created, latest.manifest.files, latest.manifest.bytes) }
         }
         Section {
-            if report?.local != nil, row.state != .waiting { Button(report?.latest == nil ? "Back up" : "Back up this device’s save") { saves.backUp(row) } }
+            if report?.local != nil, row.state != .waiting, row.state != .same { Button(report?.latest == nil ? "Back up" : "Back up this device’s save") { saves.backUp(row) } }
             if let latest = report?.latest, row.state != .same { Button("Use iCloud’s save") { restoring = latest } }
         }.disabled(saves.busy != nil)
         if let backups = report?.backups, !backups.isEmpty {

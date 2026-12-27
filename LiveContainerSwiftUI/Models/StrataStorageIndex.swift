@@ -17,14 +17,18 @@ actor StrataStorageIndex {
     nonisolated let progress = StrataStorageProgress()
     private var roots: [String] = []
     private(set) var skippedEntries = 0
+    typealias Parts = [StrataGameStorage.Kind: Int64]
+    /// parts: what romfs.img, shaders and pipelines take inside each game folder and each app.
+    typealias Walk = (totals: [String: Int64], parts: [String: Parts], skipped: Int)
     private var totals: [String: Int64] = [:]
+    private var parts: [String: Parts] = [:]
     private var preparedAt: Date?
-    private var running: (roots: [String], task: Task<([String: Int64], Int), Error>)?
+    private var running: (roots: [String], task: Task<Walk, Error>)?
 
     func prepare(_ urls: [URL], maxAge: TimeInterval = 300) async throws {
         let scanRoots = Self.collapse(urls)
         if let preparedAt, roots == scanRoots, Date().timeIntervalSince(preparedAt) < maxAge { return }
-        let task: Task<([String: Int64], Int), Error>
+        let task: Task<Walk, Error>
         if let running, running.roots == scanRoots { task = running.task }
         else {
             running?.task.cancel()
@@ -35,10 +39,13 @@ actor StrataStorageIndex {
         // Awaiting a Task's value does not cancel it when this caller goes away: the walk keeps going for the next caller.
         let values = try await task.value
         if running?.task == task { running = nil }
-        roots = scanRoots; totals = values.0; skippedEntries = values.1; preparedAt = Date()
+        roots = scanRoots; totals = values.totals; parts = values.parts; skippedEntries = values.skipped; preparedAt = Date()
         try Task.checkCancellation()
     }
 
+    /// After something was deleted, the next caller scans again.
+    func forget() { preparedAt = nil }
+    func parts(_ url: URL) -> Parts { parts[url.standardizedFileURL.path] ?? [:] }
     func size(_ url: URL) -> Int64? {
         let path = url.standardizedFileURL.path
         guard roots.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) else { return nil }
@@ -54,16 +61,21 @@ actor StrataStorageIndex {
 
     /// Depth-first walk using the enumerator's level: a stack of open directories accumulates sizes and
     /// each directory's total is recorded when the walk leaves it. Symlinks are never followed.
-    nonisolated static func walk(_ roots: [String], progress: StrataStorageProgress) throws -> ([String: Int64], Int) {
+    nonisolated static func walk(_ roots: [String], progress: StrataStorageProgress) throws -> Walk {
         let manager = FileManager.default
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
         let keySet = Set(keys)
         var totals: [String: Int64] = [:]
+        var parts: [String: Parts] = [:]
         var skipped = 0
         var count = 0
+        func stronger(_ kind: StrataGameStorage.Kind?, _ name: String) -> StrataGameStorage.Kind? {
+            let own = StrataGameStorage.kind(name: name)
+            return own == .romfs || own == .shaders || kind == nil ? own ?? kind : kind
+        }
         for root in roots {
             try Task.checkCancellation()
-            var stack: [(path: String, bytes: Int64)] = [(root, 0)]
+            var stack: [(path: String, bytes: Int64, game: String?, kind: StrataGameStorage.Kind?)] = [(root, 0, nil, nil)]
             func close(to depth: Int) {
                 while stack.count > max(depth, 0) {
                     let finished = stack.removeLast()
@@ -81,14 +93,20 @@ actor StrataStorageIndex {
                 guard let resource = try? url.resourceValues(forKeys: keySet) else { skipped += 1; continue }
                 if resource.isSymbolicLink == true { continue }
                 if resource.isDirectory == true {
-                    stack.append((stack[stack.count - 1].path + "/" + url.lastPathComponent, 0))
+                    let parent = stack[stack.count - 1], name = url.lastPathComponent, path = parent.path + "/" + name
+                    if parent.game == nil {
+                        let holder = parent.path.hasSuffix("/Data/Application") || parent.path.hasSuffix("/Applications")
+                        stack.append((path, 0, holder ? path : nil, nil))
+                    } else { stack.append((path, 0, parent.game, stronger(parent.kind, name))) }
                 } else if resource.isRegularFile == true {
-                    stack[stack.count - 1].bytes += Int64(resource.totalFileAllocatedSize ?? resource.fileAllocatedSize ?? resource.fileSize ?? 0)
+                    let size = Int64(resource.totalFileAllocatedSize ?? resource.fileAllocatedSize ?? resource.fileSize ?? 0), folder = stack[stack.count - 1]
+                    stack[stack.count - 1].bytes += size
+                    if let game = folder.game, let kind = stronger(folder.kind, url.lastPathComponent) { parts[game, default: [:]][kind, default: 0] += size }
                 }
             }
             close(to: 0)
         }
         progress.set(count)
-        return (totals, skipped)
+        return (totals, parts, skipped)
     }
 }

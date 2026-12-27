@@ -466,7 +466,7 @@ public final class AnisetteManager {
         }
         
         if json["X-MMe-Client-Info"] != nil {
-            json["X-MMe-Client-Info"] = "<iMac18,3> <macOS;27.0;26A5378j> <com.apple.AuthKit/1 (com.apple.dt.Xcode/25183.54.10)>"
+            json["X-MMe-Client-Info"] = "<iMac18,3> <Mac OS X;27.0;26A5378j> <com.apple.AuthKit/1 (com.apple.dt.Xcode/25183.54.10)>"
         }
         
         if v3 && json["result"] == "GetHeadersError" {

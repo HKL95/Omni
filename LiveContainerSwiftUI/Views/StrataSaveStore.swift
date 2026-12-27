@@ -338,6 +338,8 @@ final class StrataSaveStore {
         guard let latest else { return result(local == nil ? .none : baseline == nil ? .first : .missing) }
         guard let local else { return result(.older) }
         let theirs = latest.manifest
+        // Backups made by the script carry no content hash: there the time, the number of files and the size tell.
+        let sameTime = theirs.content == nil && Self.matches(local, theirs)
 
         if let baseline, let revision = theirs.revision {
             if revision < baseline.revision { return result(.missing) }
@@ -349,16 +351,22 @@ final class StrataSaveStore {
             let apart = moved && theirs.parent.map({ $0 < baseline.revision }) ?? true
             if !moved { return result(mine ? .newer : .same) }
             if theirs.content != nil, theirs.content == Files.content(try Files.hashes(game.url, files)) { try? remember(game, latest, quick: local.quick, content: theirs.content ?? ""); return result(.same) }
+            if sameTime { try? remember(game, latest, quick: local.quick, content: Files.content(try Files.hashes(game.url, files))); return result(.same) }
             return result(mine || apart ? .both : .older)
         }
         // Never synced here: the same save is recognised by its content, or by its time for backups made by the script.
         let content = Files.content(try Files.hashes(game.url, files))
-        let sameTime = theirs.content == nil && theirs.files == local.files && theirs.played.map { abs($0.timeIntervalSince(local.changed)) <= 2 } ?? false
         if theirs.revision != nil, theirs.content == content || sameTime {
             try? remember(game, latest, quick: local.quick, content: content)
             return result(.same)
         }
         return result(.choose, Self.advice(local, theirs, now: now()))
+    }
+    private static func matches(_ local: Local, _ theirs: Manifest) -> Bool {
+        guard theirs.files == local.files, let played = theirs.played, abs(played.timeIntervalSince(local.changed)) <= 2 else { return false }
+        // Sizes are written in whole kilobytes.
+        guard let bytes = theirs.bytes else { return true }
+        return abs(bytes - local.bytes) <= Int64(local.files + 1) * 1024
     }
     /// A brand-new save next to a long one in iCloud is easy to tell; anything else is left to the person.
     static func advice(_ local: Local, _ theirs: Manifest, now: Date) -> String {
@@ -473,6 +481,38 @@ final class StrataSaveStore {
             let own = Self.sorted(backups.filter { $0.manifest.app == "Omni" && $0.manifest.kind == kind })
             for old in own.dropFirst(keep) { try? delete(old) }
         }
+    }
+
+    /// The older backups that can go once the newest one is proven good, or none when it isn't clear which one that is.
+    func outdated(_ report: Report) -> [Backup] {
+        guard let latest = report.latest, [.same, .newer, .older].contains(report.state) else { return [] }
+        // A later backup with a lower number comes from a device that went its own way.
+        guard !report.backups.contains(where: { $0.manifest.synced && $0.manifest.created > latest.manifest.created }) else { return [] }
+        return report.backups.filter { backup in
+            // The save replaced by a restore can still be brought back for a day.
+            backup.id != latest.id && !(backup.manifest.kind == "pre-restore" && backup.manifest.usable && now().timeIntervalSince(backup.manifest.created) < 86_400)
+        }
+    }
+    /// Keeps only the newest backup. It is read back from iCloud and checked file by file first; if anything is off, nothing is deleted.
+    @discardableResult func keepLatest(_ game: Game, _ report: Report) throws -> Int {
+        let old = outdated(report)
+        guard !old.isEmpty, let latest = report.latest else { return 0 }
+        discard(try fetch(latest, for: game))
+        guard try uploaded(latest.url) else { return 0 }
+        for backup in old { try delete(backup) }
+        return old.count
+    }
+    /// Until iCloud has it, the newest backup exists only on this device, so the older ones stay.
+    private func uploaded(_ folder: URL) throws -> Bool {
+        #if canImport(Darwin)
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isUbiquitousItemKey, .ubiquitousItemIsUploadedKey]
+        guard let files = fm.enumerator(at: folder, includingPropertiesForKeys: Array(keys)) else { return false }
+        for case let file as URL in files {
+            let values = try file.resourceValues(forKeys: keys)
+            if values.isRegularFile == true, values.isUbiquitousItem == true, values.ubiquitousItemIsUploaded != true { return false }
+        }
+        #endif
+        return true
     }
 
     // MARK: Restoring
