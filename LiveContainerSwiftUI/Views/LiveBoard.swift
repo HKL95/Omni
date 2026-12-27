@@ -37,6 +37,7 @@ struct LiveBoardRootView: View {
     var body: some View {
         LCAppListView(openInterface: { interfacePresented = true })
         .onAppear { if mode == "dashboard" || mode == "spotlight" { mode = "cinematic" }; StrataMemoryOverlay.shared.apply(); StrataPlaytime.shared.reload() }
+        .task { while sharedModel.registryLoading { try? await Task.sleep(nanoseconds: 300_000_000) }; StrataSaves.shared.start() }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $interfacePresented, onDismiss: { NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil) }) {
             StrataInterfaceChooser(apps: Array(sharedModel.apps.prefix(12)), close: { interfacePresented = false })

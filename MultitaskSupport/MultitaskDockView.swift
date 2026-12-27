@@ -471,6 +471,7 @@ class AppInfoProvider {
         
         DispatchQueue.main.async {
             self.apps.removeAll { $0.appUUID == appUUID }
+            StrataSaves.shared.gameClosed()
             
             if self.apps.isEmpty {
                 self.hideDock()

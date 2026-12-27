@@ -22,7 +22,7 @@ log.forget("zelda"); precondition(log.totals["zelda"] == nil && log.days["2026-1
 precondition(StrataPlaytimeLog.text(30) == "< 1 min" && StrataPlaytimeLog.text(3600) == "1 h" && StrataPlaytimeLog.text(3900) == "1 h 5 min")
 // What the game's side writes.
 let objc = #"{"id":"x","key":"local:a.app","start":1000,"updated":1030.5,"seconds":30.5,"done":false}"#
-precondition(try JSONDecoder().decode(StrataPlaytimeLog.Stretch.self, from: Data(objc.utf8)).seconds == 30.5)
+let written = try JSONDecoder().decode(StrataPlaytimeLog.Stretch.self, from: Data(objc.utf8)); precondition(written.seconds == 30.5)
 
 // Messages arrive in pieces and together, and rubbish is skipped.
 let game = StrataPlayMessage.Game(bundle: "a.b", name: "Mario Kart")

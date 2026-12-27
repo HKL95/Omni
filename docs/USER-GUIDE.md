@@ -91,6 +91,17 @@ Settings › **Return to Omni** has every choice.
 | L1 / R1 | Previous or next category |
 | Menu | Layout menu |
 
+## Game Saves
+
+Settings › **Game Saves** keeps saves in a folder you choose, usually in iCloud Drive. Pick **LiveContainer Sync** to continue with the backups of the Scriptable save manager.
+
+- Back up each game once. After that, Omni backs it up when you leave the game and the save changed.
+- **Sync now** backs up what is newer here and gets what is newer in iCloud. If a save changed in both places, Omni asks you to choose.
+- Tap a backup to restore it. The current save goes to iCloud as a safety copy first, and every file is checked before anything is replaced.
+- Close a game before you back up or restore it.
+- Only `Documents/Save` and `Data/Documents/Save` are covered, or the paths in a game's own script backup. Games that save elsewhere show **No save**.
+- Omni keeps the newest 10 automatic and 10 safety copies per game. Backups you made yourself stay until you delete them.
+
 ## Playtime
 
 Omni counts how long each game is on screen. See it in Settings › **Playtime**, beside the game's name, in the Playtime widget, or sort games by **Most played**. Swipe a game to reset it. Games opened outside Omni, such as iPhone apps, can't be counted.
