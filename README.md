@@ -5,22 +5,76 @@
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
-## What it does
+Omni is a full game launcher and app container in one. It keeps what LiveContainer does (running apps without installing each one, JIT, tweaks, multitasking) and adds the console-style interfaces, game music, saves, backup and controller tools below.
+
+<p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's six interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade"></p>
+<p align="center"><img src="screenshots/features.jpg" width="900" alt="Illustration of game music search, the on-screen controller, the iCloud Drive backup folders and the external display"></p>
+<p align="center"><sub>Illustrations drawn for this page with made-up games. They are not screenshots, and details differ in the app.</sub></p>
+
+## At a glance
+
+| | In Omni |
+| --- | --- |
+| Run IPAs without installing each one | Yes, inside Omni, so they don't each use one of a free Apple ID's app slots |
+| SideStore | Included in **Omni+SideStore.ipa** |
+| JIT | Built in; needs a pairing file and the free LocalDevVPN app. StikDebug, StosDebug, SideStore and others can be used instead |
+| RAM tools | Included: requests Apple's increased memory limit, and its debugging limit for JIT. Live memory display |
+| VPN | Not built in. JIT and SideStore use LocalDevVPN; Omni has a guide to connect it with a Shortcut |
+| Background running | Included: games stay open behind Omni, with an optional keep-alive |
+| Multitasking | Included: games in windows, iOS 16 or later |
+| Tweaks | Included: a global folder and one per app |
+| Backup | Included: saves, settings, pictures, music and controllers to iCloud Drive |
+| Frame generation | Included, experimental, for compatible Metal games |
+| Updates | Included: checked daily, installed through SideStore |
+| Price, account, ads | Free and open source. No Omni account and no ads |
+
+## Features
+
+### Interfaces and looks
 
 - **Six interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade. You can use one in portrait and another in landscape.
-- **One design per game:** its icon, backgrounds, covers, music and links are set once in Game Design and used everywhere. Pictures can be GIFs or videos, and you can search for them online.
-- **Your look:** live backgrounds, 3D icon styles, a home name that appears in the background, widgets and folders.
-- **Game music:** select a game and its theme plays from the best part, with songs blending into each other. Search Apple, Deezer, Internet Archive and Openverse to build each game's own list, or use your own file.
-- **Sound your way:** one switch for all sounds, another to follow silent mode, and separate volumes for music and navigation.
-- **Game Saves** backed up to iCloud Drive after playing, with history and conflict checks.
-- **Full backup** to the same iCloud folder, to move to a new iPhone: one folder per game with its saves, pictures, music and controller, and one for Omni itself.
-- **On-screen controller** per game, arranged automatically, with Xbox, PlayStation or Nintendo buttons, or your own pictures.
-- **Playtime** for every game, and **Play Together** to open a game on two nearby iPhones.
+- **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and widgets such as Omni, Today, Game Hub and Playtime.
+- **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
+- **Your look:** live and smart backgrounds, seven icon styles, a home name in the background, and buttons and sizes you arrange on screen.
+- **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
+- **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. Your games are left as they are.
+
+### Sound and music
+
+- **Game music:** select a game and its theme plays from the best part, with songs blending into each other. It comes from the game's own files, or from Apple, Deezer, Internet Archive and Openverse. Build each game's own list, or use your own file.
+- **Sound your way:** one switch for all sounds, another to follow silent mode, several navigation sound styles, and separate volumes for music and navigation.
+
+### Playing
+
 - **Controller support** in the interfaces, menus and settings.
-- **External display:** Omni fills a TV or monitor at its own shape, and one background fits both it and your iPhone. Your games are left as they are.
+- **On-screen controller** per game, with PlayStation, Xbox and Switch layouts, a full-size editor, turbo, and your own button pictures.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
-- **Updates from inside Omni:** it checks once a day and asks first. Beta updates are optional.
+- **Playtime** for every game.
+- **Play Together:** invite a nearby iPhone, and the same game opens on both.
 - **More than sideloaded apps:** add web games and shortcuts to games already installed on the iPhone.
+- **Launch links** that open a game from Shortcuts or the Home Screen, with JIT if needed.
+
+### Saves, backup and storage
+
+- **Game Saves** to iCloud Drive after playing, with history, conflict checks and safety copies.
+- **Full backup** to the same folder, to move to a new iPhone: one folder per game with its saves, pictures, music and controller, and one for Omni itself.
+- **Storage:** see what each game takes and clear its shader cache.
+
+### Performance and system
+
+- **JIT** per game, with a choice of JIT enablers and scripts.
+- **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
+- **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** at 2× to 4×, which is experimental.
+- **Refresh:** days left on every interface, reminders, and a Shortcut that connects LocalDevVPN and refreshes.
+- **Quick Settings** and searchable settings, with tiles you choose, size and colour.
+
+### From LiveContainer
+
+- Install IPAs from Files, a link, the share sheet or AltStore-style **sources**.
+- Several **data folders** per app, kept apart from each other.
+- **Lock** apps with Face ID or a passcode, and hide them.
+- **Tweaks**, signing without JIT, app language, fixes for single apps, shared apps between several copies of LiveContainer, and running two of them.
+- **32-bit apps** through LiveExec32: experimental, and needs JIT.
 
 The [user guide](docs/USER-GUIDE.md) covers each of these.
 
