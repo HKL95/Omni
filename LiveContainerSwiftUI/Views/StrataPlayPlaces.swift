@@ -14,19 +14,47 @@ enum StrataPlaces {
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
-    /// The handle sits on one edge, `part` of the way along it.
-    static func handle(_ saved: String, size: CGSize, insets: Insets) -> (edge: Edge, center: CGPoint) {
+    /// Where the handle listens: much larger than what is seen of it. Its short side lies across the edge.
+    static let reach = CGSize(width: 92, height: 44)
+
+    /// The handle sits on one edge, `part` of the way along it, and gives way to what is in `blocked`.
+    static func handle(_ saved: String, size: CGSize, insets: Insets, blocked: [CGRect] = []) -> (edge: Edge, center: CGPoint) {
         let words = saved.split(separator: ":"), edge = words.first.flatMap { Edge(rawValue: String($0)) } ?? .top
         let number = words.count > 1 ? Double(words[1]) ?? 0.5 : 0.5
         let part = CGFloat(min(0.94, max(0.06, number.isFinite ? number : 0.5)))
         // Beside the camera or the Home indicator, not under it.
-        func away(_ inset: CGFloat) -> CGFloat { inset > 24 ? inset - 5 : inset + 11 }
-        switch edge {
-        case .top: return (edge, CGPoint(x: size.width * part, y: away(insets.top)))
-        case .bottom: return (edge, CGPoint(x: size.width * part, y: size.height - insets.bottom - 11))
-        case .left: return (edge, CGPoint(x: away(insets.left), y: size.height * part))
-        case .right: return (edge, CGPoint(x: size.width - away(insets.right), y: size.height * part))
+        func away(_ inset: CGFloat) -> CGFloat { inset > 24 ? inset + 2 : inset + 15 }
+        func spot(_ edge: Edge, _ part: CGFloat) -> CGPoint {
+            switch edge {
+            case .top: return CGPoint(x: size.width * part, y: away(insets.top))
+            case .bottom: return CGPoint(x: size.width * part, y: size.height - insets.bottom - 15)
+            case .left: return CGPoint(x: away(insets.left), y: size.height * part)
+            case .right: return CGPoint(x: size.width - away(insets.right), y: size.height * part)
+            }
         }
+        func free(_ edge: Edge, _ point: CGPoint) -> Bool {
+            let upright = edge == .left || edge == .right, wide = upright ? reach.height : reach.width, high = upright ? reach.width : reach.height
+            let own = CGRect(x: point.x - wide / 2, y: point.y - high / 2, width: wide, height: high)
+            return !blocked.contains { $0.intersects(own) }
+        }
+        guard !blocked.isEmpty, !free(edge, spot(edge, part)) else { return (edge, spot(edge, part)) }
+        // The nearest free place on its own edge, then on another one.
+        for next in [edge] + [Edge.top, .left, .right, .bottom].filter({ $0 != edge }) {
+            let start = next == edge ? part : 0.5
+            for step in 1...44 {
+                for way in [CGFloat(step), -CGFloat(step)] {
+                    let place = start + way * 0.02
+                    if (0.06...0.94).contains(place), free(next, spot(next, place)) { return (next, spot(next, place)) }
+                }
+            }
+        }
+        return (edge, spot(edge, part))
+    }
+    /// What a window becomes when it is let go at an edge of the screen: 0 and 1 are the halves, 2 is full size, -1 nothing.
+    static func zone(_ point: CGPoint, in room: CGRect) -> Int {
+        if point.y < room.minY + 8 { return 2 }
+        if room.width > room.height { return point.x < room.minX + 22 ? 0 : point.x > room.maxX - 22 ? 1 : -1 }
+        return point.y > room.maxY - 26 ? 1 : -1
     }
     static func snap(_ point: CGPoint, size: CGSize) -> String {
         guard size.width > 1, size.height > 1 else { return "top:0.5" }

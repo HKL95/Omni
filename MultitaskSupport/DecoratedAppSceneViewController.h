@@ -27,7 +27,12 @@ API_AVAILABLE(ios(16.0))
 @property(nonatomic) BOOL inCorner;
 @property(nonatomic, readonly) UIInterfaceOrientationMask guestOrientationMask;
 @property(nonatomic, readonly) NSString *gameUUID;
-@property(nonatomic, readonly) BOOL hasOtherWindows;
+/// Another open game can take the other half, also one that is put away.
+@property(nonatomic, readonly) BOOL canShareScreen;
+/// Where the window goes when it is put away and comes from when it returns: its icon in Omni.
+- (CGAffineTransform)awayTransform;
+- (void)roundLikeIcon;
+- (void)dressWindow;
 - (void)shrinkToCorner;
 - (void)leaveCorner;
 - (void)maximizeWindow;

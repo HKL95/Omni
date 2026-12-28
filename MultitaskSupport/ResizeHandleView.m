@@ -10,6 +10,8 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     self.layer.masksToBounds = YES;
+    // Where nothing is drawn, the touch would go to the game.
+    self.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.02];
     self.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleTopMargin;
     UIView *backgroundView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, frame.size.width*sqrt(2), frame.size.height*sqrt(2))];
     backgroundView.backgroundColor = [UIColor colorWithWhite:1 alpha:0.2];

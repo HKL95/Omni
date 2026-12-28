@@ -128,7 +128,7 @@ struct LiveBoardHomeScreen: View {
                         .blur(radius: openFolder == nil ? 0 : 18)
                     StrataPagingDock(motion: pagerMotion, count: layout.pages.count, width: geometry.size.width,
                         content: AnyView(VStack(spacing: 0) {
-                            pageControl.padding(.bottom, 18)
+                            HStack(spacing: 10) { pageControl; StrataOpenGames(side: 32) }.padding(.bottom, 18)
                             dock(width: geometry.size.width).padding(.horizontal, 12).padding(.bottom, -22)
                         }.blur(radius: openFolder == nil ? 0 : 18)))
                 }

@@ -147,7 +147,7 @@ struct StrataGalleryScreen: View {
         }.strataFade(trailing: 20)
     }
     private var toolbarButtons: some View {
-        HStack(spacing: 14) { dockButtons { Image(systemName: $0.symbol).frame(minWidth: 28, minHeight: 36).contentShape(Rectangle()) } }.buttonStyle(.plain).font(.headline)
+        HStack(spacing: 14) { StrataOpenGames(side: 28); dockButtons { Image(systemName: $0.symbol).frame(minWidth: 28, minHeight: 36).contentShape(Rectangle()) } }.buttonStyle(.plain).font(.headline)
     }
     private func dockButtons<Icon: View>(@ViewBuilder icon: @escaping (StrataDockButton) -> Icon) -> some View {
             ForEach(StrataDockButton.shown(savedButtons, mode: style.rawValue)) { button in
@@ -350,6 +350,7 @@ struct StrataGalleryScreen: View {
                 .scaleEffect(fit.scale).position(fit.center)
             if active { StrataOwnTools(editor: editor, size: geo.size) }
             else if filtered.isEmpty { Text("No games here. Add one, or change the category.").foregroundStyle(.white.opacity(0.7)).allowsHitTesting(false) }
+            if !active { StrataOpenGames(side: 38).padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
         }
         .frame(width: geo.size.width, height: geo.size.height)
         .onAppear {

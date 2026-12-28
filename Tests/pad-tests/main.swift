@@ -83,6 +83,10 @@ var crowd = Layout.automatic(all.subtracting([.l3, .r3])); check(crowd.overlaps(
 crowd.linked = false; crowd.move(.menu, x: crowd.landscape[.a]!.x, y: crowd.landscape[.a]!.y, wide: true, room: room)
 check(crowd.overlaps(wide: true, room: room) == [.menu, .a], "two on each other")
 crowd.change(true, .menu) { $0.hidden = true }; check(crowd.overlaps(wide: true, room: room).isEmpty, "a hidden one is in nobody's way")
+// What it covers, for the handle that must not lie under it
+var covers = Layout.automatic([.a, .leftStick]); check(covers.covered(width: 852, height: 393, top: 0, left: 59, right: 59, bottom: 21).isEmpty, "off covers nothing")
+covers.on = true; let hidden = covers.covered(width: 852, height: 393, top: 0, left: 59, right: 59, bottom: 21)
+check(hidden.count == 3 && hidden.contains(CGRect(x: 402, y: 6, width: 48, height: 28)) && hidden.allSatisfy { CGRect(x: 0, y: 0, width: 852, height: 393).contains($0) }, "two parts and its own button")
 // A small program with one section of names
 func le(_ value: Int) -> [UInt8] { var bytes: [UInt8] = []; for step in 0..<4 { bytes.append(UInt8((value >> (step * 8)) & 255)) }; return bytes }
 func text(_ value: String) -> [UInt8] { var bytes = Array(value.utf8); while bytes.count < 16 { bytes.append(0) }; return bytes }
