@@ -5,8 +5,11 @@ import SwiftUI
 /// mode, follow the ringer volume, and only ever come from the iPhone's own speaker.
 final class StrataAudio: @unchecked Sendable {
     static let shared = StrataAudio()
-    /// The main switch, "Always play sound". True means off: Omni is silent. The name is from when it followed silent mode instead.
+    /// The main switch, "All sounds". True means off: Omni is silent. The name is from when it followed silent mode instead.
     static let silentKey = "StrataSoundsRespectSilent"
+    /// Silent while the iPhone is in silent mode.
+    static let syncKey = "StrataSoundSyncsSilent"
+    static var syncs: Bool { LCUtils.appGroupUserDefault.bool(forKey: syncKey) }
     static let cueVolumeKey = "StrataSoundVolume"
     static var muted: Bool { LCUtils.appGroupUserDefault.bool(forKey: silentKey) }
     private static var cueVolume: Float { Float(LCUtils.appGroupUserDefault.object(forKey: cueVolumeKey) as? Double ?? 1) }
@@ -34,9 +37,11 @@ final class StrataAudio: @unchecked Sendable {
     /// Always mixes, so music and Bluetooth speakers are left alone. Turned on once and never switched off again.
     private func activate() {
         let session = AVAudioSession.sharedInstance()
-        guard !ready || session.category != .playback else { return }
+        // iOS itself silences the ambient category in silent mode, also while something plays. Apps can't read the switch.
+        let wanted: AVAudioSession.Category = Self.syncs ? .ambient : .playback
+        guard !ready || session.category != wanted else { return }
         do {
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setCategory(wanted, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
             ready = true
         } catch { NSLog("[Strata] sound session: %@", error.localizedDescription) }
@@ -51,49 +56,54 @@ final class StrataAudio: @unchecked Sendable {
             if !player.play() { ready = false; activate(); player.play() }
         }
     }
+    /// After the switch for silent mode was changed, also for what plays now.
+    func syncChanged() { queue.async { self.activate() } }
     func forget(_ id: String) { queue.async { self.cues[id] = nil } }
 
-    /// Repeats until something else plays: the first `seconds`, or the whole track.
-    func playPreview(_ url: URL, volume: Float = 0.6, seconds: Double? = 30) {
+    /// Repeats `seconds` from `start` until something else plays, fading in and out each time.
+    func playPreview(_ url: URL, volume: Float = 0.6, start: Double = 0, seconds: Double) {
         guard !Self.muted else { return }
         queue.async { [self] in
             previewToken += 1
             let token = previewToken
             level = volume; dipped = false
             activate()
-            preview?.stop(); fading?.stop(); fading = nil
+            // The track before gives way softly.
+            fading?.stop(); fading = nil; fade(0.8)
             guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
             preview = player
             player.volume = 0
-            // The whole of a short clip repeats by itself.
-            let part = seconds.flatMap { player.duration > $0 + 3 ? $0 : nil }
-            player.numberOfLoops = part == nil ? -1 : 0
+            // Too short to fade: it repeats by itself.
+            let fades = seconds >= 6
+            player.numberOfLoops = fades ? 0 : -1
+            player.currentTime = start
             guard player.play() else { ready = false; return }
-            player.setVolume(volume, fadeDuration: 0.9)
-            if let part { again(player, part, token) }
+            player.setVolume(volume, fadeDuration: Self.fadeIn)
+            if fades { again(player, start, seconds, token) }
         }
     }
     /// Heard at once in the music that plays now.
     func setPreviewVolume(_ volume: Float) {
         queue.async { [self] in level = volume; if !dipped { preview?.setVolume(volume, fadeDuration: 0.05) } }
     }
+    private static let fadeIn = 1.4, fadeOut = 1.8
     /// Fades out near the end of the part, then starts it over.
-    private func again(_ player: AVAudioPlayer, _ part: Double, _ token: Int) {
-        queue.asyncAfter(deadline: .now() + part - 1.2) { [self] in
+    private func again(_ player: AVAudioPlayer, _ start: Double, _ part: Double, _ token: Int) {
+        queue.asyncAfter(deadline: .now() + part - Self.fadeOut - 0.1) { [self] in
             guard previewToken == token, preview === player else { return }
-            dipped = true; player.setVolume(0, fadeDuration: 1.2)
-            queue.asyncAfter(deadline: .now() + 1.25) { [self] in
+            dipped = true; player.setVolume(0, fadeDuration: Self.fadeOut)
+            queue.asyncAfter(deadline: .now() + Self.fadeOut + 0.1) { [self] in
                 guard previewToken == token, preview === player else { return }
-                player.currentTime = 0
+                player.currentTime = start
                 if !player.isPlaying { player.play() }
-                dipped = false; player.setVolume(level, fadeDuration: 0.6)
-                again(player, part, token)
+                dipped = false; player.setVolume(level, fadeDuration: Self.fadeIn)
+                again(player, start, part, token)
             }
         }
     }
     /// Also cuts short a track that was already fading, so one game's music never runs into the next.
-    func stopPreview() { queue.async { self.previewToken += 1; self.fading?.stop(); self.fading = nil; self.fade() } }
-    private func fade(_ time: Double = 0.2) {
+    func stopPreview() { queue.async { self.previewToken += 1; self.fading?.stop(); self.fading = nil; self.fade(0.5) } }
+    private func fade(_ time: Double) {
         guard let player = preview else { return }
         preview = nil; fading = player
         player.setVolume(0, fadeDuration: time)

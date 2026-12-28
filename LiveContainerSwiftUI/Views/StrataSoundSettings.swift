@@ -37,26 +37,27 @@ struct StrataSoundSettings: View {
     }
 }
 
-/// The main switch. Off, Omni is silent; on, navigation sounds and game music follow their own switches.
-struct StrataSoundModeToggle: View {
+/// The main switch, and whether the iPhone's silent mode counts. Navigation sounds and game music have their own switches below.
+struct StrataSoundSwitches: View {
     @AppStorage(StrataAudio.silentKey, store: LCUtils.appGroupUserDefault) private var muted = false
+    @AppStorage(StrataAudio.syncKey, store: LCUtils.appGroupUserDefault) private var syncs = false
     var body: some View {
-        StrataNotedToggle(title: "Always play sound", note: muted ? "Off: Omni is silent" : "On: plays even in silent mode", isOn: Binding(get: { !muted }, set: { muted = !$0; if muted { StrataGameSounds.shared.stop() } }))
+        StrataNotedToggle(title: "All sounds", note: muted ? "Off: Omni is silent" : "On: each sound follows its own switch", isOn: Binding(get: { !muted }, set: { muted = !$0; if muted { StrataGameSounds.shared.stop() } }))
             .accessibilityIdentifier("sound.mode")
+        StrataNotedToggle(title: "Sync with silent mode", note: syncs ? "On: silent when your iPhone is" : "Off: plays even in silent mode", isOn: Binding(get: { syncs }, set: { syncs = $0; if $0 { StrataGameSounds.shared.stop() }; StrataAudio.shared.syncChanged() }))
+            .disabled(muted).opacity(muted ? 0.45 : 1).accessibilityIdentifier("sound.sync")
     }
 }
 
 /// A volume of its own. `done` lets it be heard.
 private struct StrataVolumeSlider: View {
     let title: String
-    var note: String?
     @Binding var value: Double
     let done: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack { Text(title); Spacer(minLength: 8); Text("\(Int((value * 100).rounded()))%").foregroundStyle(.secondary).monospacedDigit() }
             Slider(value: $value, in: 0.05...1) { began in if !began { done() } }.accessibilityLabel(title + " volume")
-            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
         }
     }
 }
@@ -67,17 +68,9 @@ struct StrataCueVolume: View {
 }
 struct StrataMusicVolume: View {
     @AppStorage(StrataMusic.volumeKey, store: LCUtils.appGroupUserDefault) private var volume = 0.5
-    @AppStorage(StrataMusic.wholeKey, store: LCUtils.appGroupUserDefault) private var whole = true
-    @ObservedObject private var apple = StrataAppleMusic.shared
-    private var note: String? {
-        guard apple.status == .on else { return nil }
-        return whole ? "Whole Apple Music songs play at your iPhone’s volume. Move this to use clips instead" : "Apple Music plays 30-second clips at this volume"
-    }
-    private var value: Binding<Double> {
-        Binding(get: { volume }, set: { volume = $0; if apple.status == .on { whole = false }; StrataAudio.shared.setPreviewVolume(Float($0)) })
-    }
+    private var value: Binding<Double> { Binding(get: { volume }, set: { volume = $0; StrataAudio.shared.setPreviewVolume(Float($0)) }) }
     var body: some View {
-        StrataVolumeSlider(title: "Game music", note: note, value: value) { StrataGameSounds.shared.sample() }
+        StrataVolumeSlider(title: "Game music", value: value) { StrataGameSounds.shared.sample() }
             .onDisappear { StrataGameSounds.shared.stop() }
     }
 }

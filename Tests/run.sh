@@ -24,8 +24,8 @@ check launcher         swiftc $V/StrataLauncherSort.swift $V/StrataTrackScore.sw
 check folder-merge     swiftc $V/LiveBoardHomeLayout.swift Tests/folder-merge-tests/main.swift
 check playtime         swiftc $V/StrataPlaytimeLog.swift $V/StrataPlayMessage.swift Tests/playtime-tests/main.swift
 check saves            swiftc $V/StrataSaveStore.swift Tests/save-tests/main.swift
-check music            swiftc $V/StrataGameArchive.swift $V/StrataMusicMatch.swift $V/StrataTrackScore.swift Tests/music-tests/main.swift
-check backup           swiftc $V/StrataSaveStore.swift $V/StrataBackupStore.swift Tests/backup-tests/main.swift
+check music            swiftc $V/StrataGameArchive.swift $V/StrataMusicMatch.swift $V/StrataTrackScore.swift $V/StrataMusicHighlight.swift Tests/music-tests/main.swift
+check backup           swiftc $V/LiveBoardArtworkFiles.swift $V/StrataSaveStore.swift $V/StrataBackupStore.swift Tests/backup-tests/main.swift
 check pad              swiftc $V/StrataPadLayout.swift Tests/pad-tests/main.swift
 check release          swiftc $V/StrataRelease.swift Tests/release-tests/main.swift
 check storage          swiftc LiveContainerSwiftUI/Models/StrataGameStorage.swift LiveContainerSwiftUI/Models/StrataStorageIndex.swift $V/StrataSaveStore.swift Tests/storage-tests/main.swift

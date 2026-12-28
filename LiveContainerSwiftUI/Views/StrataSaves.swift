@@ -46,8 +46,8 @@ import UIKit
         _ = url.startAccessingSecurityScopedResource()
         guard let group = LCSharedUtils.appGroupPath() else { throw StrataSaveError("Omni’s shared folder is unavailable.") }
         let state = group.appendingPathComponent("Library/StrataSaves", isDirectory: true)
-        let saves = url.lastPathComponent == "Saves" ? url : url.appendingPathComponent("Saves", isDirectory: true)
-        let store = try StrataSaveStore(root: saves, state: state, device: UIDevice.current.name)
+        guard url.lastPathComponent != "Saves" else { throw StrataSaveError("Choose the folder that holds Saves, not Saves itself.") }
+        let store = try StrataSaveStore(root: url.appendingPathComponent("Games", isDirectory: true), state: state, device: UIDevice.current.name, old: url.appendingPathComponent("Saves", isDirectory: true))
         root?.stopAccessingSecurityScopedResource()
         root = url; self.store = store; folder = url.lastPathComponent
         return store
@@ -63,11 +63,10 @@ import UIKit
             StrataBackup.shared.run()
         } catch { note = error.localizedDescription }
     }
-    /// Holds Saves and, next to it, everything of Omni itself.
+    /// Holds Games and Omni UI.
     func mainFolder() throws -> URL {
         _ = try open()
         guard let root else { throw StrataSaveError("Choose a folder first.") }
-        guard root.lastPathComponent != "Saves" else { throw StrataSaveError("Choose the folder that holds Saves, not Saves itself.") }
         return root
     }
     var ready: Bool { defaults.data(forKey: Self.folderKey) != nil }
@@ -315,7 +314,7 @@ struct StrataSavesView: View {
     var body: some View {
         List {
             if saves.ready { content } else {
-                Section { Button("Choose main folder") { choosing = true } } footer: { Text("In iCloud Drive. Saves, music, pictures and settings each get a folder inside it. LiveContainer Sync works too.") }
+                Section { Button("Choose main folder") { choosing = true } } footer: { Text("In iCloud Drive. It gets a folder for each game, and Omni UI for Omni itself.") }
             }
         }
         .navigationTitle("Backup & Saves").navigationBarTitleDisplayMode(.inline)

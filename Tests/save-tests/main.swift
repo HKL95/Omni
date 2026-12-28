@@ -12,7 +12,7 @@ func write(_ url: URL, _ text: String, at time: Double = 1_760_000_000) throws {
 func text(_ url: URL) -> String? { (try? Data(contentsOf: url)).map { String(decoding: $0, as: UTF8.self) } }
 func files(_ url: URL) -> [String] { (fm.enumerator(atPath: url.path)?.allObjects as? [String] ?? []).sorted() }
 
-let cloud = work.appendingPathComponent("Sync/Saves")
+let cloud = work.appendingPathComponent("Sync/Games"), earlier = work.appendingPathComponent("Sync/Saves")
 var clock = Date(timeIntervalSince1970: 1_800_000_000)
 final class Phone {
     let store: StrataSaveStore; var game: StrataSaveGame
@@ -20,7 +20,7 @@ final class Phone {
         let url = work.appendingPathComponent(name + "/Data/" + name + "-container")
         try fm.createDirectory(at: url, withIntermediateDirectories: true)
         game = StrataSaveGame(bundle: bundle, name: StrataSaveGame.clean(title), rawName: "raw " + name, folder: name + "-container", url: url)
-        store = try StrataSaveStore(root: cloud, state: work.appendingPathComponent(name + "/State"), device: name)
+        store = try StrataSaveStore(root: cloud, state: work.appendingPathComponent(name + "/State"), device: name, old: earlier)
         store.now = { clock }
     }
     func path(_ name: String) -> URL { game.url.appendingPathComponent(name) }
@@ -56,7 +56,7 @@ try write(one.path("Library/other"), "keep")
 check(try one.report().state == .first, "first")
 check(try !one.store.changed(one.game), "no baseline, no automatic backup")
 let first = try one.backUp()
-check(first.url.path.hasPrefix(cloud.path + "/Zelda - Echoes/"), "folder " + first.url.path)
+check(first.url.path.hasPrefix(cloud.path + "/Zelda - Echoes/Saves/"), "folder " + first.url.path)
 check(files(first.url) == ["Data", "Data/Documents", "Data/Documents/Save", "Data/Documents/Save/0", "Data/Documents/Save/0/game.sav", "Data/Documents/Save/0/meta.bin", "Manifest.json"], "layout \(files(first.url))")
 check(first.manifest.revision == 1 && first.manifest.parent == nil && first.manifest.files == 2, "manifest")
 let fresh = try StrataSaveStore(root: cloud, state: work.appendingPathComponent("one/State"), device: "one")
@@ -115,7 +115,7 @@ for step in 0..<3 {
 
 // Backups made by the script: no hashes, their own names, null values.
 func script(_ folder: String, _ name: String, revision: String, parent: String = "null", data: [String: String], bundle: String = "com.old", status: String = "SUCCESS", played: String = "2025-10-09T08:53:20.000Z") throws {
-    let url = cloud.appendingPathComponent(folder + "/" + name)
+    let url = earlier.appendingPathComponent(folder + "/" + name)
     for (path, value) in data { try write(url.appendingPathComponent("Data/" + path), value) }
     try write(url.appendingPathComponent("Manifest.json"), """
     {"version":"3.1.5","bundleId":"\(bundle)","containerName":"\(folder)","rawContainerName":"Old","sourceFolder":"ABC","backupType":"sync","device":"iPhone","createdAt":"2026-11-0\(revision == "null" ? "1" : revision)T10:00:00.123Z","sourceSaveDataTimestamp":"\(played)","revision":\(revision),"parentRevision":\(parent),"totalSizeKB":0,"files":[],"fileCount":\(data.count),"includedRelativePaths":["documents/save","data/documents/save"],"status":"\(status)"}
@@ -125,6 +125,13 @@ let old = try Phone("old", bundle: "com.old", title: "Old Game")
 try write(old.path("Documents/Save/a"), "a")
 try script("Renamed", "2026-11-02_x", revision: "2", data: ["Documents/Save/a": "a"])
 check(try old.report().state == .same, "script backup linked by time")
+check(try old.report().latest?.url.path == cloud.path + "/Renamed/Saves/2026-11-02_x" && !fm.fileExists(atPath: earlier.path), "moved to the game's folder, and the empty one is gone")
+// Something unfinished or unknown stays where it is, and the same name is never replaced.
+try write(earlier.appendingPathComponent("Renamed/half/Data/a"), "half"); try write(earlier.appendingPathComponent("notes.txt"), "mine")
+try script("Renamed", "2026-11-02_x", revision: "2", data: ["Documents/Save/a": "other"])
+_ = try old.store.shelves()
+check(text(earlier.appendingPathComponent("Renamed/half/Data/a")) == "half" && text(earlier.appendingPathComponent("notes.txt")) == "mine" && text(cloud.appendingPathComponent("Renamed/Saves/2026-11-02_x/Data/Documents/Save/a")) == "a", "nothing lost or replaced")
+try fm.removeItem(at: earlier)
 try script("Renamed", "2026-11-03_x", revision: "3", parent: "2", data: ["Documents/Save/a": "b"], played: "2025-10-10T08:53:20.000Z")
 check(try old.report().state == .older, "script backup is newer")
 try script("Renamed", "2026-11-04_x", revision: "4", parent: "3", data: ["Documents/Save/a": "c"], status: "INCOMPLETE")
@@ -157,7 +164,7 @@ for number in 0..<13 { try write(six.path("Documents/Save/a"), "\(number)", at: 
 six.store.prune(try six.report().backups)
 let left = try six.report(); check(left.backups.count == 11 && left.backups.last?.manifest.kind == "manual" && left.state == .same, "prune \(left.backups.count)")
 fails("deleting something else") { try six.store.delete(.init(url: cloud, manifest: left.backups[0].manifest)) }
-let cut = cloud.appendingPathComponent("Six/cut"); try write(cut.appendingPathComponent("Data/a"), "half")
+let cut = cloud.appendingPathComponent("Six/Saves/cut"); try write(cut.appendingPathComponent("Data/a"), "half")
 try write(work.appendingPathComponent("six/State/unfinished.txt"), cut.path); six.store.tidy([six.game])
 check(!fm.fileExists(atPath: cut.path), "unfinished backup removed")
 try write(work.appendingPathComponent("six/State/unfinished.txt"), left.backups[0].url.path); six.store.tidy([six.game])
@@ -179,7 +186,7 @@ check(try two.report().state == .both && two.store.keepLatest(two.game, two.repo
 let gone = try two.store.shelves()[0]
 check(!gone.backups.isEmpty, "something to remove")
 try two.store.delete(gone)
-check(!fm.fileExists(atPath: gone.url.path) && fm.fileExists(atPath: two.store.root.path), "the game's folder goes, the others stay")
+check(!fm.fileExists(atPath: gone.url.deletingLastPathComponent().path) && fm.fileExists(atPath: two.store.root.path), "the game's folder goes, the others stay")
 // Links are refused.
 try fm.createSymbolicLink(at: six.path("Documents/Save/link"), withDestinationURL: work); fails("link") { try six.backUp() }
 print("PASS: saves.")

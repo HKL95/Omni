@@ -222,7 +222,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     private var launcherBody: some View {
         NavigationView {
             ZStack {
-                NavigationLink(destination: navigateTo?.strataControllerPanel(dismiss: closeNavigationView), isActive: $isNavigationActive) { EmptyView() }.hidden()
+                NavigationLink(destination: navigateTo?.strataControllerPanel(dismiss: closeNavigationView).navigationBarHidden(false), isActive: $isNavigationActive) { EmptyView() }.hidden()
                 if liveBoardMode == "switchboard" && !manageLibrary {
                     StrataSwitchboard(apps: orderedApps, launch: { app in Task { await launchFromLiveBoard(app) } }, manage: manageLauncherApp, openInterface: openInterface, openManagement: { manageLibrary = true })
                 } else if let style = StrataGalleryStyle(rawValue: liveBoardMode), !manageLibrary {
@@ -324,7 +324,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }
                 }
             }
-            .navigationBarHidden(!manageLibrary && !isNavigationActive)
+            // The launcher never has a bar. The page that is pushed shows its own, so none is left to slide away on the way back.
+            .navigationBarHidden(!manageLibrary)
             .navigationBarProgressBar(show:$installprogressVisible, progress: $installProgressPercentage)
             .coordinateSpace(name: "scroll")
             .onAppear {
@@ -341,7 +342,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 StrataControlsLibrary.publish(launcherApps); consumeControlsLaunch()
             }
             .onChange(of: launcherApps.map(liveBoardAppKey)) { _ in StrataControlsLibrary.publish(launcherApps); consumeControlsLaunch(); consumeResumeLaunch() }
-            .navigationTitle("LiveBoard")
+            .navigationTitle(manageLibrary ? "Manage Apps" : "")
+            .navigationBarTitleDisplayMode(manageLibrary ? .automatic : .inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if sharedModel.multiLCStatus != 2 {

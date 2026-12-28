@@ -21,7 +21,7 @@ enum StrataArtSlot: String, CaseIterable, Identifiable {
     var guidance: String {
         switch self {
         case .icon: return "One square icon for this game, the same in every interface, upright or sideways. A video or GIF plays while the game is selected in Cinematic and Big Picture."
-        case .background: return "Fills the screen behind the game when the screen is held sideways, and on a TV. The portrait background isn’t affected."
+        case .background: return "Fills the screen behind the game when the screen is held sideways, and on a TV. It fits either one by itself. The portrait background isn’t affected."
         case .tall: return "Fills the screen behind the game when the iPhone is held upright. The landscape background isn’t affected."
         }
     }
@@ -32,11 +32,11 @@ enum StrataArtSlot: String, CaseIterable, Identifiable {
         case .tall: return 0.462
         }
     }
-    /// The shape to crop to: this iPhone's own screen for backgrounds, or a TV's.
-    @MainActor func screenRatio(tv: Bool) -> CGFloat {
+    /// The shape to crop to: this iPhone's own screen for backgrounds.
+    @MainActor var screenRatio: CGFloat {
         let screen = UIScreen.main.bounds.size, long = max(screen.width, screen.height), short = min(screen.width, screen.height)
         guard short > 0, self != .icon else { return ratio }
-        if self == .background { return tv ? 16 / 9 : long / short }
+        if self == .background { return long / short }
         return short / long
     }
     /// The shape to look for online.

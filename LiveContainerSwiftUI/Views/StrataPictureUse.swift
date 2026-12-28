@@ -38,9 +38,8 @@ struct StrataPictureUse: View {
     @State private var saved = Set<StrataArtSlot>()
     @State private var saving = false
     @State private var note: String?
-    @AppStorage("StrataCropForTV", store: LCUtils.appGroupUserDefault) private var forTV = false
     private var target: StrataArtSlot { chosen ?? slot ?? .background }
-    private var ratio: CGFloat { target.screenRatio(tv: forTV) }
+    private var ratio: CGFloat { target.screenRatio }
 
     var body: some View {
         NavigationView {
@@ -102,7 +101,7 @@ struct StrataPictureUse: View {
                 Button("Reset") { crop = StrataCrop() }.font(.footnote.weight(.semibold)).buttonStyle(.strataPlain).disabled(crop == StrataCrop())
             }
             if target == .background {
-                Picker("Screen", selection: $forTV) { Text("Fit iPhone screen").tag(false); Text("Fit TV (16:9)").tag(true) }.pickerStyle(.segmented)
+                Label("Fits your iPhone and any TV by itself", systemImage: "tv").font(.caption).foregroundStyle(.secondary)
             }
             Text(sizes(still)).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button { Task { await save(target, still) } } label: {
@@ -127,7 +126,8 @@ struct StrataPictureUse: View {
     private func save(_ slot: StrataArtSlot, _ still: UIImage) async {
         saving = true; note = nil
         defer { saving = false }
-        let part = crop.rect(image: still.size, ratio: ratio)
+        // A little more than the frame, so a TV or monitor of another shape is filled as well.
+        let part = slot == .background ? crop.rect(image: still.size, ratio: ratio, others: [16.0 / 10, 16.0 / 9, 21.0 / 9]) : crop.rect(image: still.size, ratio: ratio)
         do {
             guard let result = StrataMediaCrop.image(still, to: part) else { throw CocoaError(.fileReadCorruptFile) }
             if let motion {

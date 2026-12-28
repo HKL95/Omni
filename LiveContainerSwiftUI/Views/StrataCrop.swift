@@ -16,6 +16,18 @@ struct StrataCrop: Equatable {
         let x = min(1 - width / 2, max(width / 2, center.x)), y = min(1 - height / 2, max(height / 2, center.y))
         return CGRect(x: x - width / 2, y: y - height / 2, width: width, height: height)
     }
+    /// The part to save so that its middle fills this frame exactly as chosen, and reaches as far as the picture allows for frames of `others`.
+    func rect(image: CGSize, ratio: CGFloat, others: [CGFloat]) -> CGRect {
+        let own = rect(image: image, ratio: ratio)
+        // The same distance on both sides, or the middle would move.
+        let roomX = 2 * min(own.midX, 1 - own.midX), roomY = 2 * min(own.midY, 1 - own.midY)
+        var width = own.width, height = own.height
+        for other in others {
+            let wanted = rect(image: image, ratio: other)
+            width = max(width, min(wanted.width, roomX)); height = max(height, min(wanted.height, roomY))
+        }
+        return CGRect(x: own.midX - width / 2, y: own.midY - height / 2, width: width, height: height)
+    }
     /// Moves the frame itself across a picture shown whole at this size.
     mutating func slide(by distance: CGSize, picture: CGSize, image: CGSize, ratio: CGFloat) {
         guard picture.width > 0, picture.height > 0 else { return }

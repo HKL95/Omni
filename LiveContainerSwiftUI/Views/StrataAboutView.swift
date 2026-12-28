@@ -16,6 +16,11 @@ struct StrataAboutView: View {
                 }.frame(maxWidth: .infinity).padding(.vertical, 14)
             }
             StrataUpdateSection()
+            Section("Omni") {
+                Link(destination: repository) {
+                    HStack { Label("HKL95/Omni", systemImage: "chevron.left.forwardslash.chevron.right"); Spacer(minLength: 8); Text("GitHub").foregroundStyle(.secondary); Image(systemName: "arrow.up.right").font(.footnote).foregroundStyle(.secondary) }
+                }.accessibilityIdentifier("strata.about.repository")
+            }
             Section("Upstream Credit") {
                 Link("huzaifahshahid71-ops", destination: URL(string: "https://github.com/huzaifahshahid71-ops")!).accessibilityIdentifier("strata.about.profile")
                 Link("LiveContainer", destination: URL(string: "https://github.com/LiveContainer/LiveContainer")!)

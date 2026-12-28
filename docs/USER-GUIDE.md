@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r05). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r06). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -52,13 +52,13 @@ Every picture is set once and used in all interfaces. Choose one from Photos or 
 
 ## Game music
 
-Select a game and its music fades in after a moment. iOS Home is quiet until you choose music for it, and holding an icon plays that game's.
+Select a game and its music fades in after a moment, starting at the best part of the track. iOS Home is quiet until you choose music for it, and holding an icon plays that game's.
 
 Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple's music search, which receives only the game's name, or freely licensed music from Openverse. No account or subscription is needed. What Omni found is remembered and reused. Turn that off with Customize › Sound › Game music › **Search online**. Music repeats while the game is selected and stops as soon as you move on.
 
-With an Apple Music subscription, turn on **Apple Music** on the same page. Omni then plays the whole signature song of each game, preferring music without singing. iOS Home can also play a mix of your games' songs or one of your playlists. Omni uses the subscription of this iPhone, so there is nothing to sign in to. Spotify and YouTube Music can't be connected, but music you start there is never interrupted.
+With an Apple Music subscription, iOS Home can play a mix of your games' songs or one of your playlists: Customize › Sound › Game music › **Plays**. These use your iPhone's own player and volume, and stay quiet while **Sync with silent mode** is on. Music you play in another app is never interrupted.
 
-In Game Design › **Music**, type your own words under **Online** if the wrong music was found, and tap the bin beside a track you never want to hear; **Restore** brings it back. You can also pick another track, choose a file, paste a link or turn it off. Shuffle, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**; its volume is on the Sound page. Whole Apple Music songs always play at the iPhone's volume, so lowering it uses 30-second clips. Music from another app is never interrupted.
+In Game Design › **Music**, type your own words under **Online** if the wrong music was found, and tap the bin beside a track you never want to hear; **Restore** brings it back. You can also pick another track, choose a file, paste a link or turn it off. Shuffle, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**; its volume is on the Sound page. Music from another app is never interrupted.
 
 ## Customize
 
@@ -69,7 +69,7 @@ Open **Customize** from the Layout menu or Settings:
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
 - **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one.
 - **Interface:** the shown interfaces, the order of games and rotation.
-- **Sound:** **Always play sound** is the main switch; off, Omni is silent. Below it are game music, navigation sounds and a volume for each. This never changes your games' sound.
+- **Sound:** **All sounds** is the main switch; off, Omni is silent. **Sync with silent mode** makes it quiet whenever your iPhone is. Below them are game music, navigation sounds and a volume for each. This never changes your games' sound.
 
 ## Return to Omni from a game
 
@@ -100,7 +100,7 @@ Settings › **Return to Omni** has every choice.
 
 ## Updates
 
-Once a day Omni looks at its [releases](https://github.com/HKL95/Omni/releases) and asks when there is a new one. **Update** opens SideStore with the right file; SideStore asks once more, then installs it over the old one. Connect LocalDevVPN first. Settings › About has **Check now** and a switch to turn this off.
+Once a day Omni looks at its [releases](https://github.com/HKL95/Omni/releases) and asks when there is a new one. **Update** opens SideStore with the right file; SideStore asks once more, then installs it over the old one. Connect LocalDevVPN first. Settings › About has **Check now**, a switch to turn this off, and **Beta updates**, which offers test versions too.
 
 ## Launch links
 
@@ -124,14 +124,14 @@ It works in games that support controllers. Touch buttons a game draws itself ca
 
 ## Backup & Saves
 
-Settings › **Backup & Saves** › **Choose main folder**: pick or make one folder in iCloud Drive. Omni makes a folder in it for each kind:
+Settings › **Backup & Saves** › **Choose main folder**: pick or make one folder in iCloud Drive. Omni makes two folders in it:
 
 | Folder | Holds |
 | --- | --- |
-| Saves | Game saves, with history |
-| Games | A folder for each game: Pictures, Icon, Music and Controller |
-| Wallpapers, Widget Photos | Pictures of Omni itself |
-| Settings, Playtime, Game Music | Everything else, and which song Omni found for each game |
+| Games | A folder for each game: Saves with history, Pictures, Icon, Music, Controller, and its own Music.json and Pictures.json |
+| Omni UI | Omni itself: Omni Backup.json, Wallpapers, Widget Photos, Playtime, Settings and sounds |
+
+An earlier **Saves** folder is moved into **Games** by itself.
 
 **Games in the backup** shows what each game takes. Tick games that aren't installed any more to remove them, with or without their saves.
 
@@ -139,7 +139,7 @@ Omni itself is backed up each time you leave it. **On a new iPhone**, install Om
 
 ### Game saves
 
-Pick **LiveContainer Sync** as the main folder to continue with the backups of the Scriptable save manager.
+Pick **LiveContainer Sync** as the main folder to continue with the backups of the Scriptable save manager. Omni moves them into **Games**, where the script no longer finds them.
 
 - Back up each game once. After that, Omni backs it up when you leave the game and the save changed.
 - **Sync now** backs up what is newer here and gets what is newer in iCloud. If a save changed in both places, Omni asks you to choose.
@@ -199,5 +199,5 @@ With a free Apple ID the app must be refreshed within 7 days. The status pill sh
 - **Omni won't open:** it has probably expired. Refresh or install it again over the old one. Don't delete it.
 - **A game closed while you were away:** iOS closes large games when memory is short. Turn on **Keep running app alive** in Settings, which uses more battery.
 - **A game misbehaves when kept open:** turn off **Keep games open**. It will then close when you return to Omni.
-- **No sound from Omni:** check that Customize › Sound › **Always play sound** is on.
+- **No sound from Omni:** check that Customize › Sound › **All sounds** is on, and your iPhone's silent mode if **Sync with silent mode** is on.
 - **An installed iPhone game won't open:** iOS refused it. Use the Shortcut option in Settings › **iPhone Apps**.

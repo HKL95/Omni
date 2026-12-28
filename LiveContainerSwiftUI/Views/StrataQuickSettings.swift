@@ -53,12 +53,12 @@ struct StrataQuickSettings: View {
         let smart = Binding<Bool>(get: { looks.common.style == .smart }, set: { on in var next = looks.common; next.style = on ? .smart : .artwork; looks.set(next, for: nil) })
         let display = Binding<Bool>(get: { external }, set: { external = $0; StrataExternalDisplay.shared.settingChanged() })
         let memory = Binding<Bool>(get: { overlay }, set: { overlay = $0; StrataMemoryOverlay.shared.apply() })
-        let always = Binding<Bool>(get: { !followsSilent }, set: { followsSilent = !$0 })
+        let always = Binding<Bool>(get: { !followsSilent }, set: { followsSilent = !$0; if !$0 { StrataGameSounds.shared.stop() } })
         return [toggle("external", "External display", "tv", .blue, display),
                 toggle("smart", "Smart background", "sparkles", .purple, smart),
                 toggle("sounds", "Navigation sounds", "speaker.wave.2.fill", .orange, $sounds),
                 toggle("previews", "Game music", "music.note", .pink, $previews),
-                toggle("always", "Always play sound", "bell.fill", .red, always),
+                toggle("always", "All sounds", "bell.fill", .red, always),
                 toggle("dark", "Dark icons", "moon.fill", .indigo, $darkIcons),
                 toggle("games", "Keep games open", "rectangle.stack.fill", .teal, $keepsGames),
                 toggle("alive", "Keep app alive", "moon.zzz.fill", .mint, $keepAlive),

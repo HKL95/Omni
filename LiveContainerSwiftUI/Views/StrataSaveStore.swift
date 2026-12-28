@@ -198,14 +198,14 @@ struct StrataSaveManifest: Equatable {
     var synced: Bool { usable && kind != "pre-restore" && kind != "export" }
 }
 
-/// Backs up, compares and restores saves in the folder layout of the Scriptable "LiveContainer Save Manager":
-/// Saves/<game>/<time>_<device>/Data and Manifest.json. Not thread-safe: used from one queue.
+/// Backs up, compares and restores saves in Games/<game>/Saves/<time>_<device>/Data and Manifest.json. Each backup looks like those of the
+/// Scriptable "LiveContainer Save Manager"; its folder, Saves/<game>, is moved over when found. Not thread-safe: used from one queue.
 final class StrataSaveStore {
     typealias Files = StrataSaveFiles
     typealias Manifest = StrataSaveManifest
     typealias Game = StrataSaveGame
     struct Backup: Identifiable, Equatable { var url: URL; var manifest: Manifest; var id: String { url.path }; var name: String { url.lastPathComponent } }
-    struct Shelf { var url: URL; var backups: [Backup]; var unread: Int }
+    struct Shelf { var url: URL; var backups: [Backup]; var unread: Int; var name: String { url.deletingLastPathComponent().lastPathComponent } }
     /// What this device last had in common with iCloud.
     struct Baseline: Codable, Equatable { var bundle: String; var revision: Int; var backup: String; var quick: String; var content: String; var include: [String]? }
     struct Snapshot { var files: [Files.File]; var hashes: [String: String]; var stage: URL; var roots: [String]; var include: [String] }
@@ -217,13 +217,15 @@ final class StrataSaveStore {
     }
     struct Report { var state: State; var local: Local?; var latest: Backup?; var backups: [Backup]; var hint = "" }
 
-    let root: URL, state: URL, device: String
+    static let folder = "Saves"
+    /// The folder of all games, and where saves were before.
+    let root: URL, old: URL?, state: URL, device: String
     var now: () -> Date = { Date() }
     private var fm: FileManager { .default }
     private var read: [String: Manifest] = [:]
 
-    init(root: URL, state: URL, device: String) throws {
-        self.root = root; self.state = state; self.device = StrataSaveGame.safe(device)
+    init(root: URL, state: URL, device: String, old: URL? = nil) throws {
+        self.root = root; self.old = old; self.state = state; self.device = StrataSaveGame.safe(device)
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
     }
 
@@ -262,11 +264,41 @@ final class StrataSaveStore {
 
     /// Every game folder in iCloud with its backups, newest first.
     func shelves() throws -> [Shelf] {
-        guard isFolder(root) else { return [] }
-        return try names(root).compactMap { name in
-            let url = root.appendingPathComponent(name)
-            return isFolder(url) ? try shelf(url) : nil
+        adopt()
+        var found: [String: Shelf] = [:]
+        // What couldn't be moved yet still counts, under the same game.
+        for (base, inner) in [(root, Self.folder), (old, "")] {
+            guard let base, isFolder(base) else { continue }
+            for name in try names(base) {
+                let url = inner.isEmpty ? base.appendingPathComponent(name) : base.appendingPathComponent(name).appendingPathComponent(inner)
+                guard isFolder(url) else { continue }
+                let more = try shelf(url), known = found[name]
+                found[name] = Shelf(url: place(name), backups: Self.sorted((known?.backups ?? []) + more.backups), unread: (known?.unread ?? 0) + more.unread)
+            }
         }
+        return found.keys.sorted().compactMap { found[$0] }
+    }
+    private func place(_ name: String) -> URL { root.appendingPathComponent(name).appendingPathComponent(Self.folder) }
+    /// Moves finished backups from Saves/<game> to Games/<game>/Saves. Nothing is copied, replaced or deleted; what fails is tried again next time.
+    private func adopt() {
+        guard let old, isFolder(old), let games = try? names(old) else { return }
+        for game in games {
+            let from = old.appendingPathComponent(game)
+            guard isFolder(from), let backups = try? names(from) else { continue }
+            for name in backups {
+                let folder = from.appendingPathComponent(name), target = place(game).appendingPathComponent(name)
+                guard isFolder(folder), (try? names(folder))?.contains("Manifest.json") == true, !fm.fileExists(atPath: target.path) else { continue }
+                guard (try? fm.createDirectory(at: place(game), withIntermediateDirectories: true)) != nil else { continue }
+                try? coordinated(writing: folder) { try fm.moveItem(at: $0, to: target) }
+                read[folder.path] = nil
+            }
+            removeEmpty(from)
+        }
+        removeEmpty(old)
+    }
+    private func removeEmpty(_ url: URL) {
+        guard let left = try? names(url), left.isEmpty else { return }
+        try? coordinated(writing: url, deleting: true) { try fm.removeItem(at: $0) }
     }
     private func shelf(_ url: URL) throws -> Shelf {
         var backups: [Backup] = [], unread = 0
@@ -287,7 +319,7 @@ final class StrataSaveStore {
     func shelf(for game: Game, in shelves: [Shelf], games: [Game]) -> Shelf? {
         func mine(_ shelf: Shelf) -> Bool { shelf.backups.contains { $0.manifest.bundle == game.bundle } }
         func only(_ shelf: Shelf) -> Shelf { var shelf = shelf; shelf.backups = shelf.backups.filter { $0.manifest.bundle == game.bundle }; return shelf }
-        if let exact = shelves.first(where: { $0.url.lastPathComponent == Game.safe(game.name) }), mine(exact) || (exact.backups.isEmpty && exact.unread > 0) { return only(exact) }
+        if let exact = shelves.first(where: { $0.name == Game.safe(game.name) }), mine(exact) || (exact.backups.isEmpty && exact.unread > 0) { return only(exact) }
         let others = shelves.filter(mine)
         if let same = others.first(where: { $0.backups.contains { $0.manifest.source == game.folder } }) { return only(same) }
         let twins = games.filter { $0.bundle == game.bundle }
@@ -412,8 +444,8 @@ final class StrataSaveStore {
         var known = shelf(for: game, in: shelves, games: games)
         if known == nil {
             var name = Game.safe(game.name)
-            if let taken = shelves.first(where: { $0.url.lastPathComponent.lowercased() == name.lowercased() }), !taken.backups.isEmpty || taken.unread > 0 { name += " (" + Game.safe(game.bundle) + ")" }
-            known = Shelf(url: root.appendingPathComponent(name), backups: [], unread: 0)
+            if let taken = shelves.first(where: { $0.name.lowercased() == name.lowercased() }), !taken.backups.isEmpty || taken.unread > 0 { name += " (" + Game.safe(game.bundle) + ")" }
+            known = Shelf(url: place(name), backups: [], unread: 0)
         }
         guard let shelf = known else { throw StrataSaveError("No folder for this game.") }
         let syncs = kind != "pre-restore", before = baseline(game), date = now()
@@ -468,13 +500,15 @@ final class StrataSaveStore {
         for name in (try? fm.contentsOfDirectory(atPath: state.path)) ?? [] where name.hasPrefix("work-") { try? fm.removeItem(at: state.appendingPathComponent(name)) }
     }
     private func inside(_ folder: URL) -> Bool {
-        folder.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path
+        let shelf = folder.deletingLastPathComponent(), game = shelf.deletingLastPathComponent()
+        if let old, game.standardizedFileURL.path == old.standardizedFileURL.path { return true }
+        return shelf.lastPathComponent == Self.folder && game.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path
     }
     /// All its backups, and the folder when nothing else is in it.
     func delete(_ shelf: Shelf) throws {
         for backup in shelf.backups { try delete(backup) }
-        guard shelf.url.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path, try names(shelf.url).isEmpty else { return }
-        try coordinated(writing: shelf.url, deleting: true) { try fm.removeItem(at: $0) }
+        guard inside(shelf.url.appendingPathComponent("x")) else { return }
+        removeEmpty(shelf.url); removeEmpty(shelf.url.deletingLastPathComponent())
     }
     func delete(_ backup: Backup) throws {
         guard inside(backup.url) else { throw StrataSaveError("This isn’t a backup.") }

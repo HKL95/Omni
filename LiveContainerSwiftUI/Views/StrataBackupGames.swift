@@ -21,6 +21,13 @@ import SwiftUI
         let hidden = hidden
         return result.filter { !hidden.contains($0.value) && $0.value != StrataGameSounds.home }
     }
+    /// The folder name of every game here, and of those that are gone but still have files.
+    static func folders() -> [String: String] {
+        let hidden = hidden
+        let keys = Set(owners().values).union(installed.map(liveBoardAppKey)).filter { !hidden.contains($0) && !$0.isEmpty }
+        let all = names(keys)
+        return Dictionary(uniqueKeysWithValues: keys.compactMap { key in all[key].map { (key, $0) } })
+    }
     private static var remembered: [String: String] { defaults.dictionary(forKey: namesKey) as? [String: String] ?? [:] }
     /// Remembers the names of the games that are here, for when they are gone. Two games never share one name.
     static func names(_ keys: Set<String>) -> [String: String] {
@@ -53,7 +60,7 @@ import SwiftUI
         guard !isHere(key) else { return }
         let artwork = LiveBoardArtworkStore()
         for kind in [LiveBoardArtworkStore.Kind.cover, .portrait, .background, .tall] { artwork.remove(for: key, kind: kind) }
-        StrataGameSounds.shared.remove(key); LiveBoardAppCustomization.shared.resetIcon(key)
+        StrataGameSounds.shared.forget(key); LiveBoardAppCustomization.shared.resetIcon(key)
         StrataOriginals.forget(key); StrataPads.forget(key)
         var names = remembered; names[key] = nil; defaults.set(names, forKey: namesKey)
     }
@@ -149,7 +156,7 @@ struct StrataBackupGames: View {
             row.saves += bytes; rows[id] = row
         }
         for shelf in saves.others {
-            let folder = shelf.url.lastPathComponent, bundles = Set(shelf.backups.map(\.manifest.bundle))
+            let folder = shelf.name, bundles = Set(shelf.backups.map(\.manifest.bundle))
             // Its pictures, if any, are listed under the same game.
             let match = rows.values.first { $0.app == nil && ($0.name == folder || bundles.contains($0.id)) }
             var row = match ?? Row(id: "saves:" + folder, name: folder)

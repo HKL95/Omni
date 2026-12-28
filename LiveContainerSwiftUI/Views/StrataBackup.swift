@@ -28,6 +28,7 @@ import UIKit
         let owners = StrataGameFiles.owners(), names = StrataGameFiles.names(Set(owners.values))
         return StrataBackupStore(root: root, parts: [
             "Settings": library.appendingPathComponent("StrataBackup/Settings"),
+            StrataBackupDetails.part: details(library),
             "Wallpapers": documents.appendingPathComponent("Artwork/Wallpapers"),
             "Game Pictures": documents.appendingPathComponent("Artwork"),
             "Game Music": documents.appendingPathComponent("Sounds"),
@@ -38,6 +39,8 @@ import UIKit
             "Playtime": library.appendingPathComponent("StrataPlaytime"),
         ], owner: { path in owners[path].flatMap { names[$0] } })
     }
+    private func details(_ library: URL) -> URL { library.appendingPathComponent("StrataBackup/Games") }
+    private static var foundMusic: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Sounds/Found Music.json") }
     private static var settings: URL? { library?.appendingPathComponent("StrataBackup/" + StrataBackupStore.settings) }
 
     func start() {
@@ -57,7 +60,7 @@ import UIKit
         let store: StrataBackupStore
         do {
             store = try self.store()
-            try StrataBackupSettings.save(defaults, to: settings)
+            try StrataBackupSettings.save(defaults, to: settings, games: StrataGameFiles.folders(), found: Self.foundMusic, details: Self.library.map(details))
         } catch { problem = error.localizedDescription; return }
         let seen = defaults.string(forKey: Self.seenKey), known = defaults.data(forKey: Self.listKey).flatMap { try? JSONDecoder().decode(StrataBackupStore.Manifest.self, from: $0) }
         let device = UIDevice.current.name
@@ -116,7 +119,8 @@ import UIKit
                 case .success(let (gone, found)):
                     if gone > 0 { self.missing = gone } else {
                         do {
-                            try StrataBackupSettings.load(settings, into: self.defaults)
+                            let lists = found.files.keys.filter { $0.hasPrefix(StrataBackupDetails.part + "/") }.sorted().compactMap(store.local)
+                            try StrataBackupSettings.load(settings, into: self.defaults, details: lists, found: Self.foundMusic)
                             self.other = nil; self.problem = nil; self.remember(found); self.finished = true
                         } catch { self.problem = error.localizedDescription }
                     }

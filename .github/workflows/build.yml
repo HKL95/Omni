@@ -104,9 +104,14 @@ jobs:
         run: |
           version=$(jq -r .version RELEASE.json)
           title="Omni $version ($(jq -r .revision RELEASE.json))"
+          tag="v$version"; beta=false
+          # "channel": "Beta" publishes a pre-release beside the release, which only Omni's beta updates offer.
+          if [ "$(jq -r .channel RELEASE.json)" = Beta ]; then tag="$tag-beta"; title="$title Beta"; beta=true; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "beta=$beta" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "title=$title" >> "$GITHUB_OUTPUT"
-          published=$(gh release view "v$version" --json name --jq .name 2>/dev/null || true)
+          published=$(gh release view "$tag" --json name --jq .name 2>/dev/null || true)
           if [ "$published" = "$title" ]
           then echo "new=false" >> "$GITHUB_OUTPUT"
           else echo "new=true" >> "$GITHUB_OUTPUT"
@@ -122,6 +127,8 @@ jobs:
         env:
           version: ${{ steps.version.outputs.version }}
           title: ${{ steps.version.outputs.title }}
+          tag: ${{ steps.version.outputs.tag }}
+          beta: ${{ steps.version.outputs.beta }}
         run: |
           find apps -type f
           # The part of the changelog about this version
@@ -130,12 +137,13 @@ jobs:
           full=$(find apps -type f -name 'Omni+SideStore.ipa')
           plain=$(find apps -type f -name Omni.ipa)
           test -s "$full" && test -s "$plain"
-          if gh release view "v$version" >/dev/null 2>&1
+          if [ "$beta" = true ]; then kind="--prerelease"; else kind="--latest"; fi
+          if gh release view "$tag" >/dev/null 2>&1
           then
-            gh release upload "v$version" "$full" "$plain" --clobber
-            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/v$version" -f sha="$GITHUB_SHA" -F force=true >/dev/null || echo "::warning::The tag still points at the earlier revision."
+            gh release upload "$tag" "$full" "$plain" --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null || echo "::warning::The tag still points at the earlier revision."
             # The title last: it marks the replacement as complete.
-            gh release edit "v$version" --title "$title" --notes-file notes.md --latest
+            gh release edit "$tag" --title "$title" --notes-file notes.md $kind
           else
-            gh release create "v$version" "$full" "$plain" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest
+            gh release create "$tag" "$full" "$plain" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md $kind
           fi

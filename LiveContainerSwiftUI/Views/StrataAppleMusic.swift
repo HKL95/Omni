@@ -2,7 +2,8 @@ import MediaPlayer
 import StoreKit
 import SwiftUI
 
-/// Plays whole songs with the person's own Apple Music subscription. Off until they turn it on.
+/// Plays playlists on iOS Home with the person's own Apple Music subscription. Off until they turn it on.
+/// iOS gives apps no control over this player's volume, so games' music never uses it.
 /// It uses the iPhone's music player, so there is no account to enter and nothing is stored but the choice.
 @MainActor final class StrataAppleMusic: ObservableObject {
     static let shared = StrataAppleMusic()
@@ -77,26 +78,7 @@ import SwiftUI
         if source.hasPrefix("list:") { return String(source.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).last ?? "Playlist") }
         return source == lastGame ? "Last played game" : "Nothing"
     }
-    /// How long the song playing now is.
-    var songLength: Double? { made?.nowPlayingItem.map { $0.playbackDuration }.flatMap { $0 > 5 ? $0 : nil } }
-    var songTitle: String? { made?.nowPlayingItem?.title }
-
     // MARK: Playing
-    /// Repeats the first `seconds`, or the whole song. False when it can't be played, so something else can.
-    func play(song: String, seconds: Double?) async -> Bool {
-        guard ready else { return false }
-        player.setQueue(with: [song])
-        guard await begin(repeating: .one, shuffle: .off) else { return false }
-        if let seconds { again(seconds, token) }
-        return true
-    }
-    private func again(_ seconds: Double, _ mine: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-            guard let self, self.token == mine, let made = self.made else { return }
-            if made.playbackState == .playing { made.currentPlaybackTime = 0 }
-            self.again(seconds, mine)
-        }
-    }
     func play(songs: [String]) async -> Bool {
         guard ready, !songs.isEmpty else { return false }
         player.setQueue(with: songs)
@@ -156,9 +138,9 @@ struct StrataAppleMusicRow: View {
     @ObservedObject private var music = StrataAppleMusic.shared
     private var note: String {
         switch music.status {
-        case .off: return "Whole songs, with your subscription"
+        case .off: return "A mix or your playlists, with your subscription"
         case .checking: return "Checking…"
-        case .on: return "Connected"
+        case .on: return StrataAudio.syncs ? "Quiet while Sync with silent mode is on" : "Plays at your iPhone’s volume"
         case .denied: return "Not allowed. Turn on Media & Apple Music for Omni in iPhone Settings"
         case .unsubscribed: return "No active subscription on this iPhone"
         case .failed: return "Apple Music didn’t answer. Try again"
@@ -181,9 +163,11 @@ struct StrataHomeMusicPicker: View {
                 row(StrataAppleMusic.lastGame, "Its own music")
                 if music.status == .on { row(StrataAppleMusic.mix, "Songs of the games you play most recently") }
             }
+            Section { StrataAppleMusicRow() }
             if !lists.isEmpty { Section("Your playlists") { ForEach(lists) { list in row(list.source, nil) } } }
         }.navigationTitle("On iOS Home").navigationBarTitleDisplayMode(.inline)
             .onAppear { lists = StrataAppleMusic.shared.playlists() }
+            .onChange(of: music.status) { _ in lists = StrataAppleMusic.shared.playlists() }
     }
     private func row(_ value: String, _ note: String?) -> some View {
         Button { source = value } label: {

@@ -3,7 +3,7 @@ import SwiftUI
 /// Looks for a new Omni on GitHub once a day and, when the person agrees, hands it to SideStore.
 @MainActor final class StrataUpdate: ObservableObject {
     static let shared = StrataUpdate()
-    static let onKey = "StrataUpdateCheck"
+    static let onKey = "StrataUpdateCheck", betaKey = "StrataUpdateBeta"
     private static let nextKey = "StrataUpdateNext"
     @Published private(set) var found: StrataRelease?
     @Published private(set) var note: String?
@@ -12,6 +12,10 @@ import SwiftUI
     @Published var asking = false
     private var defaults: UserDefaults { LCUtils.appGroupUserDefault }
     private var on: Bool { defaults.object(forKey: Self.onKey) as? Bool ?? true }
+
+    private var beta: Bool { defaults.bool(forKey: Self.betaKey) }
+    /// After the kind of updates was changed.
+    func startOver() { found = nil; note = nil; defaults.removeObject(forKey: Self.nextKey) }
 
     /// Quiet unless there is something new.
     func checkDaily() async -> Bool {
@@ -26,10 +30,12 @@ import SwiftUI
         guard !busy else { return }
         busy = true; note = nil
         defer { busy = false }
-        var request = URLRequest(url: StrataRelease.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        let beta = beta
+        var request = URLRequest(url: StrataRelease.feed(beta: beta), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         guard let (data, response) = try? await URLSession.shared.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200,
-              let release = StrataRelease(data, bundled: UserDefaults.sideStoreExist()) else { note = "Couldn’t check. Try again later."; return }
+              let release = StrataRelease.newest(data, bundled: UserDefaults.sideStoreExist(), beta: beta) else { note = "Couldn’t check. Try again later."; return }
+        guard beta == self.beta else { return }
         found = StrataRelease.isNewer(release.title, than: StrataVersion.display) ? release : nil
     }
     func install() {
@@ -74,10 +80,13 @@ struct StrataUpdateAlert: ViewModifier {
 struct StrataUpdateSection: View {
     @ObservedObject private var update = StrataUpdate.shared
     @AppStorage(StrataUpdate.onKey, store: LCUtils.appGroupUserDefault) private var on = true
+    @AppStorage(StrataUpdate.betaKey, store: LCUtils.appGroupUserDefault) private var beta = false
     @State private var checked = false
     var body: some View {
         Section("Updates") {
             Toggle("Check daily", isOn: $on)
+            StrataNotedToggle(title: "Beta updates", note: beta ? "On: releases and betas" : "Off: releases only", isOn: Binding(get: { beta }, set: { beta = $0; checked = false; update.startOver() }))
+                .disabled(update.busy)
             if let found = update.found {
                 Button("Update to " + found.title) { update.asking = true }
             } else {

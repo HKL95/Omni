@@ -16,7 +16,7 @@ A finished build has three downloads:
 
 ## Releases
 
-When a build finishes and the version in [RELEASE.json](../RELEASE.json) has no release yet, GitHub publishes one as `v<version>` with both IPAs and that version's part of the changelog. To release again, raise the version there, in `StrataVersion` and in the changelog.
+When a build finishes and the version in [RELEASE.json](../RELEASE.json) has no release yet, GitHub publishes one as `v<version>` with both IPAs and that version's part of the changelog. To release again, raise the version there, in `StrataVersion` and in the changelog. With `"channel": "Beta"` in both, it becomes the pre-release `v<version>-beta`, which only people with **Beta updates** on are offered.
 
 The IPAs are unsigned. SideStore signs them when you install.
 

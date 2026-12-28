@@ -1,9 +1,15 @@
 # What's new in Omni
 
-## 1.1 (r05)
+## 1.1 (r06)
 
-- Sound: "Always play sound" is the main switch; off, Omni is silent. Game music and navigation sounds have their own volume.
-- Fixed: the game music volume did nothing. Whole Apple Music songs can only play at the iPhone's volume, so moving the slider uses clips instead.
+- Backup: the main folder holds only **Games** and **Omni UI**. Each game's folder has its saves, pictures, music, controller, and its own Music.json and Pictures.json. Older backups are moved over by themselves.
+- Sound: "All sounds" is the main switch, and "Sync with silent mode" follows your iPhone. Game music and navigation sounds have their own volume.
+- Game music starts at the best part of each track instead of a quiet intro, and fades in and out.
+- The game music volume works for all game music. Apple Music is only used for playlists on iOS Home, because apps can't change its volume.
+- A game's size includes its data, not only the app.
+- One landscape background fits your iPhone and a TV by itself.
+- Settings › About links to Omni on GitHub, and can offer beta updates.
+- Fixed: a "LiveBoard" title pushed iOS Home down for a moment after App Settings.
 - Game music: search with your own words, and remove tracks for good. Both are in the backup.
 - Controller: standard PlayStation, Xbox and Switch layouts, fitted to your screen and clear of the camera.
 - Controller: choose an icon or letters for each button, per game. The D-pad comes as one cross, round or four buttons, and each arrow lights up when pressed.

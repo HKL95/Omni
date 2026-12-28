@@ -382,7 +382,7 @@ struct StrataCustomizeSections: View {
         if !home || split { StrataRotationPicker() }
     }
     @ViewBuilder private var soundRows: some View {
-        Section { StrataSoundModeToggle() }
+        Section { StrataSoundSwitches() }
         Group {
             Section {
                 StrataPageLink { StrataMusicSettings() } label: { HStack { Text("Game music"); Spacer(minLength: 8); Text(previews ? "On" : "Off").foregroundStyle(.secondary) } }

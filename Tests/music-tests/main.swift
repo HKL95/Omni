@@ -145,4 +145,14 @@ let json = #"{"results":[{"title":"Hades","url":"https://x.org/1.mp3","filetype"
 let free = try! JSONDecoder().decode(StrataMusicMatch.FreeAnswer.self, from: Data(json.utf8)).results
 check(StrataMusicMatch.best(free: free, term: "Tetris").map { $0.title } == ["Tetris Theme (Remix) · Bo · CC BY 4.0"], "playable, named and credited")
 check(StrataMusicMatch.best(free: free, term: "Hades").isEmpty, "one common word is not enough")
+// The best part: each value is half a second
+func levels(_ parts: (Double, Float)...) -> [Float] { parts.flatMap { Array(repeating: $0.1, count: Int($0.0 * 2)) } }
+check(StrataMusicHighlight.start(levels((200, 0.3)), length: 30) == 0, "an even track begins at its beginning")
+let intro = StrataMusicHighlight.start(levels((3, 0), (40, 0.05), (80, 0.5), (20, 0.1)), length: 30)
+check(intro >= 41 && intro <= 43, "a quiet intro is skipped: \(intro)")
+let chorus = StrataMusicHighlight.start(levels((40, 0.3), (40, 0.6), (40, 0.3)), length: 30)
+check(chorus >= 38 && chorus <= 41, "the chorus: \(chorus)")
+check(StrataMusicHighlight.start(levels((2, 0), (28, 0.4)), length: 30) == 2 && StrataMusicHighlight.start(levels((30, 0.4)), length: 30) == 0, "a short clip only loses its silence")
+check(StrataMusicHighlight.start([], length: 30) == 0 && StrataMusicHighlight.start([0, 0], length: 30) == 0 && StrataMusicHighlight.start([.nan, 1], length: 30) >= 0, "nothing to hear")
+for length in [15.0, 60, 120] { check(StrataMusicHighlight.start(levels((90, 0.1), (60, 0.5), (3, 0.9)), length: length) + min(length, 120) <= 153.5, "it fits") }
 print("PASS: music.")
