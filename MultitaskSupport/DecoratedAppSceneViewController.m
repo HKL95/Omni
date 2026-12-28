@@ -223,6 +223,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     CGFloat round = now.cornerRadius * from.size.width / MAX(1, now.bounds.size.width);
     BOOL seen = view.window && !view.hidden && view.alpha > 0.5 && from.size.width > 1 && from.size.height > 1;
     UIView *cover = seen ? [view snapshotViewAfterScreenUpdates:NO] : nil;
+    self.isLeaving = NO;
     [self.morphCover removeFromSuperview];
     [view.layer removeAllAnimations];
     [UIView performWithoutAnimation:^{
@@ -727,6 +728,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         NSArray<UIView *> *all = self.view.superview.subviews;
         for (DecoratedAppSceneViewController *other in [self strataOtherWindows]) {
             if (other.inCorner || [all indexOfObject:other.view] > [all indexOfObject:self.view]) continue;
+            other.isLeaving = NO;
             [other.view.layer removeAllAnimations];
             other.view.transform = CGAffineTransformIdentity;
             other.view.hidden = YES;
@@ -734,12 +736,14 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     }
     [self.morphCover removeFromSuperview];
     CGAffineTransform away = [self awayTransform];
+    self.isLeaving = YES;
     [UIView animateWithDuration:0.36 delay:0 usingSpringWithDamping:0.96 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
         self.view.transform = away;
         [self roundLikeIcon];
     } completion:^(BOOL finished) {
         // Brought back while it was leaving.
-        if (!finished) return;
+        if (!self.isLeaving) return;
+        self.isLeaving = NO;
         self.view.hidden = YES;
         self.view.transform = CGAffineTransformIdentity;
         [self dressWindow];

@@ -704,6 +704,7 @@ class AppInfoProvider {
         }
         
         if isHidden {
+            decoratedVC?.isLeaving = false
             view.layer.removeAllAnimations()
             view.isHidden = true
             view.transform = .identity

@@ -23,6 +23,8 @@ API_AVAILABLE(ios(16.0))
 /// The game's process isn't there yet.
 @property(nonatomic) BOOL isStarting;
 @property(nonatomic) BOOL isClosing;
+/// On its way into its icon.
+@property(nonatomic) BOOL isLeaving;
 /// Small in a corner while Omni is used; a touch brings it back.
 @property(nonatomic) BOOL inCorner;
 @property(nonatomic, readonly) UIInterfaceOrientationMask guestOrientationMask;
