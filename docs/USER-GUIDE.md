@@ -110,7 +110,7 @@ Game Design › **Controller** puts a controller on the screen of that one game.
 - **Buttons** changes them to Xbox, PlayStation or Nintendo. With **Game shows these too**, games that follow the controller's type show the same signs.
 - **Each button** has your own picture, another job, turbo, or staying down until the next tap.
 
- It steps aside while a real controller is connected.
+It steps aside while a real controller is connected.
 
 It works in games that support controllers. Touch buttons a game draws itself can't be moved, but many games hide them once a controller is there.
 

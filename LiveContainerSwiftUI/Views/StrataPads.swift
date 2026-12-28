@@ -142,7 +142,8 @@ struct StrataPadView: View {
         }
         unsupported = parts == nil
         // Moved buttons stay as they are; only an untouched layout follows the game.
-        if saved == nil || !layout.custom { layout.arrange(shown); if layout.style == .plain { layout.style = natural } }
+        if saved == nil || !layout.custom { layout.arrange(shown) }
+        if saved == nil { layout.style = natural }
         pictures = StrataPads.pictures(layout)
         ready = true
         if saved != nil { save() }
