@@ -76,7 +76,7 @@ struct LiveBoardJITSetup: View {
                         let url = try result.get()
                         try LiveBoardBuiltInJIT.importPairing(url)
                         hasPairing = true
-                        session.message = "Pairing file imported. Connect LocalDevVPN, then launch an app with JIT."
+                        session.message = "Pairing file imported. Now launch an app with JIT."
                     } catch { session.message = error.localizedDescription }
                 }
         }.navigationViewStyle(.stack)

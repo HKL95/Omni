@@ -16,17 +16,35 @@ for design in StrataOwnDesign.templates {
 }
 // Kept as saved, and unknown parts are left out alone.
 var all = StrataOwnInterfaces.decode("")
-check(all.designs.count == 1 && all == StrataOwnInterfaces.decode(""), "a stable first design")
-all.add(StrataOwnDesign.templates[0]); all.add(StrataOwnDesign.templates[0])
-check(all.designs.map(\.name) == ["Showcase", "Showcase 2", "Showcase 3"] && all.active == all.designs[2].id, "names")
+check(all.designs.isEmpty && all.current(false) == StrataOwnInterfaces.decode("").current(true), "a stable first design")
+let templates = StrataOwnDesign.templates
+let one = all.fresh(templates[0]); all.save(one)
+let two = all.fresh(templates[0]); all.save(two)
+let three = all.fresh(templates[1]); all.save(three)
+check(all.designs.map(\.name) == ["Showcase", "Showcase 2", "Handheld"] && all.active.isEmpty && all.activeWide == nil, "making one uses none")
+all.use(one.id, false); all.use(one.id, true)
+all.use(two.id, false); check(all.current(false).id == two.id && all.current(true).id == one.id, "portrait only")
+all.use(three.id, true); check(all.current(false).id == two.id && all.current(true).id == three.id, "landscape only")
+var older = StrataOwnInterfaces(); older.save(one); older.save(two); older.active = one.id
+older.use(two.id, false); check(older.current(true).id == one.id, "the first version had one for both")
 check(StrataOwnInterfaces.decode(all.encoded) == all, "round trip")
 let strange = StrataOwnInterfaces.decode(all.encoded.replacingOccurrences(of: "\"status\"", with: "\"hologram\""))
-check(strange.designs.count == 3 && strange.current.portrait.count == all.current.portrait.count - 1, "unknown part")
-let bare = StrataOwnInterfaces.decode(#"{"active":"a","designs":[{"id":"a","name":"A","portrait":[{"kind":"row"}],"landscape":[]}]}"#).current
+check(strange.designs.count == 3 && strange.current(false).portrait.count == all.current(false).portrait.count - 1, "unknown part")
+let bare = StrataOwnInterfaces.decode(#"{"active":"a","designs":[{"id":"a","name":"A","portrait":[{"kind":"row"}],"landscape":[]}]}"#).current(false)
 check(bare.portrait.contains { $0.kind == .buttons } && bare.landscape.count == 2, "repaired")
-all.remove(all.active); check(all.designs.count == 2 && all.current.name == "Showcase", "remove")
-for _ in 0..<20 { all.add(StrataOwnDesign.templates[1]) }
-check(all.designs.count == StrataOwnInterfaces.most, "limit")
+all.remove(three.id); check(all.designs.count == 2 && all.current(true).id == two.id, "remove")
+for _ in 0..<20 { all.save(all.fresh(templates[1])) }
+check(all.designs.count == StrataOwnInterfaces.most && !all.save(all.fresh(templates[2])), "limit")
+var renamed = all.designs[0]; renamed.name = "Mine"; check(all.save(renamed) && all.designs[0].name == "Mine", "a full list still takes changes")
+// Sharing
+var gift = templates[3]; gift.name = "../A/B: \u{1F3AE}"
+check(!gift.fileName.contains("/") && !gift.fileName.contains(":") && gift.fileName.hasSuffix(".omnilayout"), "file name")
+let back = StrataOwnDesign.read(gift.file!)!
+check(back.name == gift.name && back.id != gift.id && back.portrait.map(\.kind) == gift.portrait.map(\.kind) && back.landscape.map(\.x) == gift.landscape.map(\.x), "comes back the same")
+check(StrataOwnDesign.read(Data("{}".utf8)) == nil && StrataOwnDesign.read(Data(all.encoded.utf8)) == nil && StrataOwnDesign.read(Data([0, 1, 2])) == nil, "other files are refused")
+var crowd = gift; crowd.portrait = (0..<500).map { _ in Block(.text, 0, 0, 0.5, 0.1) }
+let few = StrataOwnDesign.read(crowd.file!)!
+check(few.portrait.count == 42 && few.portrait.contains { $0.kind.games } && Set(few.portrait.map(\.id)).count == 42, "a crowded file is cut, and works")
 
 var design = StrataOwnDesign.templates[0]
 let row = design.portrait.first { $0.kind == .row }!, buttons = design.portrait.first { $0.kind == .buttons }!

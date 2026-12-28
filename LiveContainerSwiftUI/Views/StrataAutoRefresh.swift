@@ -24,7 +24,14 @@ import Network
     private var lastAttempt: Date? { defaults.object(forKey: "StrataRefreshLastAttempt") as? Date }
     private init() {
         let previous = LCUtils.appGroupUserDefault.string(forKey: "StrataRefreshStatus") ?? "No refresh attempted yet."
-        status = previous.hasPrefix("Refreshing through") ? "The previous refresh did not return a result. Check SideStore's expiry date or refresh again." : previous
+        let earlier = LCUtils.appGroupUserDefault.object(forKey: "StrataRefreshExpiryBefore") as? Date
+        LCUtils.appGroupUserDefault.removeObject(forKey: "StrataRefreshExpiryBefore")
+        if previous.hasPrefix("Refreshing through"), let earlier, let now = StrataRefreshExpiry.installedExpiry(), now > earlier {
+            // Installing the refreshed Omni closed it before the answer came.
+            LCUtils.appGroupUserDefault.set(Date(), forKey: "StrataRefreshLastSuccess")
+            LCUtils.appGroupUserDefault.set("Refreshed.", forKey: "StrataRefreshStatus")
+            status = "Refreshed."
+        } else { status = previous.hasPrefix("Refreshing through") ? "The previous refresh did not return a result. Check SideStore's expiry date or refresh again." : previous }
         network.pathUpdateHandler = { [weak self] path in Task { @MainActor in self?.path = path } }
         network.start(queue: DispatchQueue(label: "Strata.Refresh.Network"))
     }
@@ -60,12 +67,20 @@ import Network
         } else {
             reminderMessage = "Your refresh interval is due. The installed expiry could not be read; check SideStore's expiry date."
         }
-        reminderMessage += defaults.bool(forKey: "StrataVPNAutomationSetupConfirmed") ? " Refresh runs Set VPN to connect LocalDevVPN and refresh through bundled SideStore." : " Set up the supplied Set VPN Shortcut once, then Refresh can connect LocalDevVPN and refresh through SideStore."
+        if StrataVPN.automatic { reminderMessage += " Omni connects LocalDevVPN by itself." }
+        else { reminderMessage += defaults.bool(forKey: "StrataVPNAutomationSetupConfirmed") ? " Refresh runs Set VPN to connect LocalDevVPN and refresh through bundled SideStore." : " Set up the supplied Set VPN Shortcut once, then Refresh can connect LocalDevVPN and refresh through SideStore." }
         lastPrompt = Date(); showReminder = true
     }
     func snooze() { defaults.set(Date().addingTimeInterval(6 * 3600).timeIntervalSince1970, forKey: "StrataRefreshSnoozedUntil") }
     func launchRefreshShortcut() {
         showReminder = false
+        guard StrataVPN.automatic else { openShortcut(); return }
+        Task {
+            // Without LocalDevVPN's answer, the person's own Shortcut is the other way.
+            if !(await StrataVPN.ready()), defaults.bool(forKey: "StrataVPNAutomationSetupConfirmed") { openShortcut() } else { run(manual: true) }
+        }
+    }
+    private func openShortcut() {
         guard defaults.bool(forKey: "StrataVPNAutomationSetupConfirmed") else {
             setStatus("Set up Set VPN in Refresh settings, then tap Refresh now.")
             NotificationCenter.default.post(name: Notification.Name("StrataOpenRefreshSetup"), object: nil)
@@ -94,6 +109,7 @@ import Network
         busy = true
         defaults.set(Date().timeIntervalSince1970 + 150, forKey: "StrataNativeRefreshRunningUntil")
         let current = UUID(); token = current
+        defaults.set(installedExpiry, forKey: "StrataRefreshExpiryBefore")
         setStatus("Refreshing through bundled SideStore… Keep LocalDevVPN connected.")
         watchdog = Task { @MainActor in
             do { try await Task.sleep(nanoseconds: 120_000_000_000) } catch { return }
@@ -142,11 +158,12 @@ struct StrataAutoRefreshSettings: View {
     @State private var setup = false
     var body: some View {
         Form {
+            StrataVPNSection()
             Section {
                 Toggle("Remind me when refresh is due", isOn: Binding(get: { enabled }, set: { value in
                     enabled = value
                 }))
-                Button(automationReady ? "Edit VPN Shortcut setup" : "Set up VPN Shortcut") { setup = true }
+                Button(automationReady ? "Edit daily Shortcut" : "Refresh daily with a Shortcut") { setup = true }
                 Picker("Refresh every", selection: $days) {
                     ForEach(1...5, id: \.self) { value in Text(value == 1 ? "1 day" : "\(value) days").tag(value) }
                 }

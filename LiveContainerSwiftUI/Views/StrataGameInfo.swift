@@ -46,16 +46,65 @@ struct StrataGameLine: View {
     let category: String
     let favorite: Bool
     var align = Alignment.leading
+    /// Without what it uses, for tight places.
+    var short = false
     /// The width it may use, for a line that sits in the middle or on the right.
     var width: CGFloat?
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                StrataGameFacts(app: app, category: category, favorite: favorite)
-                StrataGameTags(app: app)
-            }.frame(minWidth: width, alignment: align)
-        }.frame(height: 24)
+                StrataGameFacts(app: app, category: category, favorite: favorite, short: short)
+                if !short { StrataGameTags(app: app) }
+            }.padding(.trailing, 20).frame(minWidth: width, alignment: align)
+        }.frame(height: 24).strataFade(trailing: 20)
     }
+}
+
+/// The selected game in one bar: its name, what is known about it, and Play.
+struct StrataGameBar<Actions: View>: View {
+    let app: LCAppModel
+    let name: String
+    let category: String
+    let favorite: Bool
+    var place: String?
+    var size: CGFloat = 20
+    @ViewBuilder let actions: () -> Actions
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(name).font(.system(size: size, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .shadow(color: .black.opacity(0.4), radius: 8).accessibilityIdentifier("selected.title")
+                    if let place { Text(place).font(.caption).foregroundStyle(.white.opacity(0.6)).fixedSize() }
+                }
+                StrataGameLine(app: app, category: category, favorite: favorite)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            actions()
+        }
+    }
+}
+
+// MARK: Soft edges
+
+extension View {
+    /// Fades what scrolls out of sight, instead of cutting it off.
+    func strataFade(top: CGFloat = 0, bottom: CGFloat = 0, trailing: CGFloat = 0) -> some View {
+        mask {
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    if top > 0 { LinearGradient(stops: StrataFade.stops, startPoint: .top, endPoint: .bottom).frame(height: top) }
+                    Color.black
+                    if bottom > 0 { LinearGradient(stops: StrataFade.stops, startPoint: .bottom, endPoint: .top).frame(height: bottom) }
+                }
+                if trailing > 0 { LinearGradient(stops: StrataFade.stops, startPoint: .trailing, endPoint: .leading).frame(width: trailing) }
+            }.ignoresSafeArea(.container, edges: bottom > 0 || trailing > 0 ? [] : .bottom)
+        }
+    }
+}
+private enum StrataFade {
+    /// Slow at both ends, so that no line shows where the fade begins.
+    static let stops: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .black.opacity(0.16), location: 0.25), .init(color: .black.opacity(0.5), location: 0.5),
+                                         .init(color: .black.opacity(0.84), location: 0.75), .init(color: .black, location: 1)]
 }
 
 /// Play, and the button for everything else about a game.

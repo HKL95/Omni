@@ -1218,20 +1218,28 @@ struct LiveBoardHomeScreen: View {
     private var appLibrary: some View {
         GeometryReader { geometry in
             let side = max(120, (geometry.size.width - 48 - 18) / 2)
-            VStack(spacing: 16) {
-                Button { beginSearch() } label: {
-                    Label("App Library", systemImage: "magnifyingglass").font(.system(size: 20))
-                        .frame(maxWidth: .infinity).frame(height: 50).liveBoardGlass(radius: 25)
-                }.buttonStyle(.plain).padding(.horizontal, 20)
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVGrid(columns: [GridItem(.fixed(side), spacing: 18), GridItem(.fixed(side))], alignment: .center, spacing: 20) {
-                        ForEach(libraryGroups, id: \.0) { name, members in
-                            libraryCategory(name, members: members, side: side)
-                        }
-                    }.padding(.horizontal, 24).padding(.bottom, 30)
-                }
-            }.padding(.top, 12)
+            if #available(iOS 26.0, *) {
+                // iOS blurs what scrolls under the bar. A mask would switch off the glass of the groups.
+                libraryList(side).safeAreaBar(edge: .top) { librarySearch.padding(.top, 12).padding(.bottom, 8) }
+            } else {
+                VStack(spacing: 16) { librarySearch; libraryList(side) }.padding(.top, 12)
+            }
         }.accessibilityIdentifier("home.appLibrary")
+    }
+    private var librarySearch: some View {
+        Button { beginSearch() } label: {
+            Label("App Library", systemImage: "magnifyingglass").font(.system(size: 20))
+                .frame(maxWidth: .infinity).frame(height: 50).liveBoardGlass(radius: 25)
+        }.buttonStyle(.plain).padding(.horizontal, 20)
+    }
+    private func libraryList(_ side: CGFloat) -> some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            LazyVGrid(columns: [GridItem(.fixed(side), spacing: 18), GridItem(.fixed(side))], alignment: .center, spacing: 20) {
+                ForEach(libraryGroups, id: \.0) { name, members in
+                    libraryCategory(name, members: members, side: side)
+                }
+            }.padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 30)
+        }
     }
     private func libraryCategory(_ name: String, members: [LCAppModel], side: CGFloat) -> some View {
         let icon = (side - 34) / 2

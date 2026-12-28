@@ -290,8 +290,8 @@ struct LiveBoardConsoleScreen: View {
                             Text(name).font(.system(size: 13, weight: activeCategory == name ? .bold : .regular)).foregroundStyle(.white.opacity(activeCategory == name ? 1 : 0.55)).padding(.vertical, 6).contentShape(Rectangle())
                         }.accessibilityIdentifier("console.category." + name)
                     }
-                }
-            }
+                }.padding(.trailing, 20)
+            }.strataFade(trailing: 20)
             // Shares the category line instead of taking one of its own.
             StrataStatusPill()
         }.buttonStyle(.plain).frame(height: 28)

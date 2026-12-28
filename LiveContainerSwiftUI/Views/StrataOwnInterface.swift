@@ -217,40 +217,76 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
     }
 }
 
-/// Everything saved: the designs, and which one My Interface shows.
+/// Everything saved: the designs, and which one shows in portrait and in landscape.
 struct StrataOwnInterfaces: Codable, Equatable {
     static let key = "StrataOwnInterfaces"
     static let most = 12
     var active = ""
+    /// nil while landscape follows portrait.
+    var activeWide: String?
     var designs: [StrataOwnDesign] = []
-    static func decode(_ text: String) -> StrataOwnInterfaces {
-        var value = (try? JSONDecoder().decode(Self.self, from: Data(text.utf8))) ?? .init()
-        // Always the same ids, so an unsaved first design stays itself between two reads.
-        if value.designs.isEmpty { 
-            var first = StrataOwnDesign.templates[0]
-            first.id = "first"
-            for index in first.portrait.indices { first.portrait[index].id = "p\(index)" }
-            for index in first.landscape.indices { first.landscape[index].id = "l\(index)" }
-            value.designs = [first]
-        }
-        if !value.designs.contains(where: { $0.id == value.active }) { value.active = value.designs[0].id }
-        return value
-    }
+    static func decode(_ text: String) -> StrataOwnInterfaces { (try? JSONDecoder().decode(Self.self, from: Data(text.utf8))) ?? .init() }
     var encoded: String { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
-    var current: StrataOwnDesign {
-        get { designs.first { $0.id == active } ?? designs.first ?? StrataOwnDesign.templates[0] }
-        set { designs = designs.map { $0.id == newValue.id ? newValue : $0 } }
+    var full: Bool { designs.count >= Self.most }
+    func id(_ wide: Bool) -> String { wide ? activeWide ?? active : active }
+    /// What My Interface shows. Without any design it is always the same one, so nothing flickers between two reads.
+    func current(_ wide: Bool) -> StrataOwnDesign { designs.first { $0.id == id(wide) } ?? designs.first ?? .first }
+    /// Only for one way of holding the phone; the other keeps what it had.
+    mutating func use(_ id: String, _ wide: Bool) {
+        guard designs.contains(where: { $0.id == id }) else { return }
+        if wide { activeWide = id } else { activeWide = self.id(true); active = id }
     }
-    mutating func add(_ design: StrataOwnDesign) {
-        guard designs.count < Self.most else { return }
+    /// Keeps a changed design, or adds a new one. Which one shows stays as it is.
+    @discardableResult mutating func save(_ design: StrataOwnDesign) -> Bool {
+        if let index = designs.firstIndex(where: { $0.id == design.id }) { designs[index] = design; return true }
+        guard !full else { return false }
+        designs.append(design); return true
+    }
+    /// A copy with a name and ids of its own, not saved yet.
+    func fresh(_ design: StrataOwnDesign) -> StrataOwnDesign {
         var next = design, number = 2
         next.id = UUID().uuidString
         while designs.contains(where: { $0.name == next.name }) { next.name = design.name + " \(number)"; number += 1 }
-        designs.append(next); active = next.id
+        return next
     }
     mutating func remove(_ id: String) {
-        guard designs.count > 1 else { return }
         designs.removeAll { $0.id == id }
-        if active == id { active = designs[0].id }
+        if active == id { active = "" }
+        if activeWide == id { activeWide = nil }
+    }
+}
+
+extension StrataOwnDesign {
+    static var first: StrataOwnDesign {
+        var first = templates[0]
+        first.id = "first"
+        for index in first.portrait.indices { first.portrait[index].id = "p\(index)" }
+        for index in first.landscape.indices { first.landscape[index].id = "l\(index)" }
+        return first
+    }
+    // MARK: Sharing
+    static let ending = "omnilayout"
+    private struct Shared: Codable { var format = "omni-interface"; var version = 1; var design: StrataOwnDesign }
+    /// Only the layout and its texts: no games, pictures or settings.
+    var file: Data? {
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try? encoder.encode(Shared(design: self))
+    }
+    var fileName: String {
+        let kept = String(name.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || " -_".unicodeScalars.contains($0) ? Character($0) : "-" })
+        let clean = kept.trimmingCharacters(in: .whitespaces)
+        return (clean.isEmpty ? "My Interface" : clean) + "." + Self.ending
+    }
+    /// A file from someone else: checked, shortened and given ids of its own.
+    static func read(_ data: Data) -> StrataOwnDesign? {
+        guard data.count < 1_000_000, let shared = try? JSONDecoder().decode(Shared.self, from: data), shared.format == "omni-interface" else { return nil }
+        var next = shared.design
+        let name = next.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        next.id = UUID().uuidString; next.name = name.isEmpty ? "My Interface" : String(name.prefix(30))
+        for wide in [true, false] {
+            next.set(next.blocks(wide).prefix(40).map { var block = $0; block.id = UUID().uuidString; return block }, wide)
+            next.repair(wide)
+        }
+        return next
     }
 }

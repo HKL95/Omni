@@ -326,6 +326,48 @@ enum StrataInterfaceSplit {
         let keys = isOn ? [portraitKey, landscapeKey] : ["LiveBoardMode"]
         return keys.contains { (store.string(forKey: $0) ?? LiveBoardMode.ios.rawValue) == mode.rawValue }
     }
+    private static func text(_ key: String) -> String? { LCUtils.appGroupUserDefault.string(forKey: key).flatMap { $0.isEmpty ? nil : $0 } }
+    private static var mode: String { text("LiveBoardMode") ?? LiveBoardMode.ios.rawValue }
+    static var upright: String { isOn ? text(portraitKey) ?? mode : mode }
+    /// nil when Omni stays upright.
+    static var sideways: String? {
+        if isOn { return text(landscapeKey) ?? mode }
+        return mode == LiveBoardMode.ios.rawValue || text(StrataRotation.key) == StrataRotation.portrait.rawValue ? nil : mode
+    }
+    static func choose(upright next: String, sideways other: String?) {
+        let store = LCUtils.appGroupUserDefault
+        store.set(next, forKey: portraitKey); store.set(next, forKey: "LiveBoardMode")
+        guard let other else {
+            store.set(false, forKey: key)
+            store.set((next == LiveBoardMode.ios.rawValue ? StrataRotation.automatic : .portrait).rawValue, forKey: StrataRotation.key)
+            return
+        }
+        store.set(other, forKey: landscapeKey)
+        // Both can only appear if Omni may rotate.
+        if text(StrataRotation.key) != StrataRotation.automatic.rawValue { store.set(StrataRotation.automatic.rawValue, forKey: StrataRotation.key) }
+        store.set(next != other, forKey: key)
+    }
+    // MARK: The user's own designs
+    /// Shows a design only where asked; the other way of holding the phone keeps its interface.
+    @MainActor static func use(_ id: String, portrait: Bool, landscape: Bool) {
+        let own = LiveBoardMode.mine.rawValue
+        let up = portrait ? own : upright, side = landscape ? own : sideways
+        var all = StrataOwnEditor.all
+        if portrait { all.use(id, false) }
+        if landscape { all.use(id, true) }
+        StrataOwnEditor.all = all
+        choose(upright: up, sideways: side)
+    }
+    @MainActor static func shows(_ id: String, wide: Bool) -> Bool { (wide ? sideways : upright) == LiveBoardMode.mine.rawValue && StrataOwnEditor.all.current(wide).id == id }
+    @MainActor static func shows(_ id: String) -> Bool { shows(id, wide: false) || shows(id, wide: true) }
+    @MainActor static func `where`(_ id: String) -> String? {
+        switch (shows(id, wide: false), shows(id, wide: true)) {
+        case (true, true): return "Portrait and landscape"
+        case (true, false): return "Portrait"
+        case (false, true): return "Landscape"
+        default: return nil
+        }
+    }
 }
 // MARK: Customize panel
 
@@ -369,7 +411,7 @@ struct StrataCustomizePageView: View {
     @ObservedObject private var icons = StrataIcons.shared
     var body: some View {
         switch page {
-        case .interface: form { interfaceRows }
+        case .interface: form { Section { interfaceRows }; StrataOwnSection(apps: DataManager.shared.model.apps) }
         case .background: StrataLookEditor(app: nil, artwork: artwork)
         case .icons: form { iconRows }
         case .buttons: StrataDockEditor()
@@ -434,6 +476,7 @@ struct StrataCustomizeView<Advanced: View>: View {
     let artwork: LiveBoardArtworkStore
     /// Starts arranging on screen, where the interface supports it.
     var arrange: (() -> Void)?
+    var arrangeTitle = "Arrange on screen"
     @ViewBuilder let advanced: () -> Advanced
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -442,7 +485,7 @@ struct StrataCustomizeView<Advanced: View>: View {
                 if let arrange {
                     Section {
                         Button { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: arrange) } label: {
-                            Label("Arrange on screen", systemImage: "hand.draw.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34).contentShape(Rectangle())
+                            Label(arrangeTitle, systemImage: "hand.draw.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 34).contentShape(Rectangle())
                         }.buttonStyle(.strataPlain).accessibilityIdentifier("customize.arrange")
                     }
                 }

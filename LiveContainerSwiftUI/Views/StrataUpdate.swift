@@ -83,6 +83,7 @@ import SwiftUI
             }
             return nil
         case .sideStore, .altStore:
+            await StrataVPN.ready()
             guard let link = found.link(edition, way == .altStore ? "altstore" : "sidestore") else { return "That file isn’t in this release." }
             guard await UIApplication.shared.open(link) else { return way.title + " didn’t open. Is it installed?" }
         case .file:
@@ -153,7 +154,7 @@ struct StrataUpdateView: View {
                         HStack { Spacer(); if working { ProgressView() } else { Text(way == .file ? "Download" : "Install").font(.headline) }; Spacer() }
                     }.disabled(way == nil || working || update.found == nil)
                     if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
-                } footer: { Text(way == .file ? "Install it over your Omni. Don’t delete Omni first." : "Connect LocalDevVPN first. Your games stay.") }
+                } footer: { Text(way == .file ? "Install it over your Omni. Don’t delete Omni first." : (StrataVPN.automatic ? "Omni connects LocalDevVPN by itself." : "Connect LocalDevVPN first.") + " Your games stay.") }
             }
             .navigationTitle("Update").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { update.later(3); close() } } }

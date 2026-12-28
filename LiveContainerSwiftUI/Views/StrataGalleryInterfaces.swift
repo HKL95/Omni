@@ -15,6 +15,9 @@ struct StrataGalleryScreen: View {
     let manage: (LCAppModel) -> Void
     let openInterface: () -> Void
     let openManagement: () -> Void
+    /// Set when it only shows the editor for one of the user's designs, over another window.
+    var editing: StrataOwnDesign?
+    var ended: ((Bool) -> Void)?
 
     @StateObject private var controller = LiveBoardControllerInput()
     @StateObject private var artwork = LiveBoardArtworkStore()
@@ -42,6 +45,7 @@ struct StrataGalleryScreen: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var savedHomeName = ""
     @StateObject private var editor = StrataOwnEditor()
     @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var savedOwn = ""
+    @State private var ownWide = false
     @State private var visible = false
     @State private var busy = false
     @State private var details = false
@@ -87,8 +91,8 @@ struct StrataGalleryScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: .strataOpenCustomize)) { _ in if visible { controller.stop(); customizing = true } }
         .onAppear { visible = true; if !filtered.contains(where: { liveBoardAppKey($0) == selectedKey }) { selectedKey = StrataLastSelection.key.flatMap { key in filtered.contains { liveBoardAppKey($0) == key } ? key : nil } ?? filtered.first.map(liveBoardAppKey) ?? "" }; prefetch(); bind() }
         .onDisappear { visible = false; controller.stop(); audio.stop() }
-        .strataGamePreview(selectedKey.isEmpty ? nil : selectedKey, active: visible && !busy)
-        .sheet(isPresented: $customizing, onDismiss: bind) { StrataCustomizeView(app: selected, artwork: artwork, arrange: style == .mine ? { editor.start(); bind() } : nil, advanced: { EmptyView() }) }
+        .strataGamePreview(selectedKey.isEmpty ? nil : selectedKey, active: visible && !busy && editing == nil)
+        .sheet(isPresented: $customizing, onDismiss: bind) { StrataCustomizeView(app: selected, artwork: artwork, arrange: style == .mine ? { startEditing() } : nil, arrangeTitle: style == .mine ? "Edit this interface" : "Arrange on screen", advanced: { EmptyView() }) }
         .sheet(isPresented: $menuPanel, onDismiss: bind) { StrataMenuPanel(items: menuItems) }
         .sheet(item: $gameSheet, onDismiss: bind) { StrataGameSheetView(sheet: $0, artwork: artwork) }
         .onChange(of: selectedKey) { StrataLastSelection.key = $0; if sounds && audible { audio.play() }; prefetch() }
@@ -103,7 +107,7 @@ struct StrataGalleryScreen: View {
         .sheet(isPresented: $editingLibrary, onDismiss: bind) { StrataCategoriesSheet(apps: apps) }
         .sheet(isPresented: $jitSetup, onDismiss: bind) { LiveBoardJITSetup().strataControllerPanel() }
         .sheet(isPresented: $addingGame, onDismiss: bind) { StrataAddGameView().strataControllerPanel() }
-        .modifier(StrataOwnPanels(editor: editor, enabled: visible && style == .mine, apps: Array(apps.prefix(12)), opened: { controller.stop() }, dismissed: bind))
+        .onDisappear { if editing == nil, editor.active { editor.save() } }
         .onChange(of: library.categories) { names in if let category, !names.contains(category) { self.category = nil } }
     }
 
@@ -140,8 +144,8 @@ struct StrataGalleryScreen: View {
                             .overlay(alignment: .bottom) { if !selectedStyle && active { Capsule().fill(.white).frame(height: 2).offset(y: 4) } }
                     }.buttonStyle(.plain)
                 }
-            }.padding(.vertical, 4)
-        }
+            }.padding(.vertical, 4).padding(.trailing, 20)
+        }.strataFade(trailing: 20)
     }
     private var toolbarButtons: some View {
         HStack(spacing: 14) { dockButtons { Image(systemName: $0.symbol).frame(minWidth: 28, minHeight: 36).contentShape(Rectangle()) } }.buttonStyle(.plain).font(.headline)
@@ -202,10 +206,10 @@ struct StrataGalleryScreen: View {
         .onChange(of: gradientColors?.description) { _ in if let next = gradientColors { lastGradient = next } }
         .onAppear { if let next = gradientColors { lastGradient = next } }
     }
-    @ViewBuilder private func header(_ geo: GeometryProxy, tabs: Bool) -> some View {
-        if geo.size.height > geo.size.width { tallHeader(tabs: tabs).strataOccupied() } else { wideHeader(geo, tabs: tabs).strataOccupied() }
+    @ViewBuilder private func header(_ geo: GeometryProxy) -> some View {
+        if geo.size.height > geo.size.width { tallHeader.strataOccupied() } else { wideHeader.strataOccupied() }
     }
-    private func tallHeader(tabs: Bool) -> some View {
+    private var tallHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack { StrataStatusPill(); Spacer(minLength: 8); toolbarButtons }
             if let app = selected {
@@ -216,8 +220,23 @@ struct StrataGalleryScreen: View {
                 }
                 gameLine(app)
             }
-            if tabs { categoryTabs(selectedStyle: true) }
         }.padding(.horizontal, 16)
+    }
+    /// Arcade: Omni's own things on top, the selected game in a bar at the bottom.
+    @ViewBuilder private func arcadeHeader(_ geo: GeometryProxy) -> some View {
+        if geo.size.height > geo.size.width {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack { StrataStatusPill(); Spacer(minLength: 8); toolbarButtons }
+                categoryTabs(selectedStyle: true)
+            }.padding(.horizontal, 16).strataOccupied()
+        } else {
+            HStack(spacing: 14) { categoryTabs(selectedStyle: true); toolbarButtons; StrataStatusPill() }.strataOccupied()
+        }
+    }
+    private func arcadeBar(_ app: LCAppModel) -> some View {
+        StrataGameBar(app: app, name: customization.name(app), category: categoryName(app), favorite: favoriteKeys.contains(liveBoardAppKey(app)), place: "\(selectedIndex + 1) of \(filtered.count)", size: 19) { playButtons(app, compact: true) }
+            .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 8)
+            .liveBoardGlass(radius: 24, interactive: false)
     }
     private var audible: Bool { phase == .active || UIApplication.shared.applicationState == .active }
     private var menuItems: [StrataMenuPanel.Item] {
@@ -238,7 +257,7 @@ struct StrataGalleryScreen: View {
             Text("\(selectedIndex + 1) of \(filtered.count)").font(.caption).foregroundStyle(.white.opacity(0.6)).fixedSize()
         }
     }
-    private func wideHeader(_ geo: GeometryProxy, tabs: Bool) -> some View {
+    private var wideHeader: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 12) {
                 if let app = selected { headerTitle(app) }
@@ -247,10 +266,7 @@ struct StrataGalleryScreen: View {
                 toolbarButtons.padding(.leading, 6)
                 StrataStatusPill().padding(.leading, 6)
             }
-            HStack(spacing: 14) {
-                if tabs { categoryTabs(selectedStyle: true).frame(maxWidth: geo.size.width * 0.42).fixedSize(horizontal: false, vertical: true) }
-                if let app = selected { gameLine(app) }
-            }
+            if let app = selected { gameLine(app) }
         }
     }
     /// Six or eight columns across the whole screen width, including the landscape safe-area margins; fewer in portrait.
@@ -259,7 +275,7 @@ struct StrataGalleryScreen: View {
         let fullWidth = geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
         return max(40, (fullWidth - 32 - spacing * CGFloat(columnCount(geo) - 1)) / CGFloat(columnCount(geo)))
     }
-    private func fullGrid<Cell: View>(_ geo: GeometryProxy, spacing: CGFloat, @ViewBuilder cell: @escaping (LCAppModel, Bool) -> Cell) -> some View {
+    private func fullGrid<Cell: View>(_ geo: GeometryProxy, spacing: CGFloat, fade: CGFloat, @ViewBuilder cell: @escaping (LCAppModel, Bool) -> Cell) -> some View {
         let fullWidth = geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing
         let width = cellWidth(geo, spacing: spacing)
         let items = filtered, state = library, columns = columnCount(geo)
@@ -270,10 +286,11 @@ struct StrataGalleryScreen: View {
                         tileButton(app, side: width, radius: style == .shelf ? 8 : width * 0.22, visible: items, state: state) { cell(app, liveBoardAppKey(app) == selectedKey) }
                     }
                 }
-                .padding(.vertical, 16)
+                .padding(.top, 24).padding(.bottom, max(16, fade))
                 .frame(width: fullWidth)
             }
             .frame(width: fullWidth)
+            .strataFade(top: 24, bottom: fade)
             .ignoresSafeArea(.container, edges: .horizontal)
             .onChange(of: selectedKey) { key in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { proxy.scrollTo(key, anchor: .center) } }
             .onAppear { gridColumns = columns }
@@ -286,9 +303,9 @@ struct StrataGalleryScreen: View {
         let side = cellWidth(geo, spacing: 12)
         return ZStack(alignment: .topLeading) {
             gameGradient()
-            VStack(alignment: .leading, spacing: 6) {
-                header(geo, tabs: false).padding(.top, 8)
-                fullGrid(geo, spacing: 12) { app, isSelected in
+            VStack(alignment: .leading, spacing: 0) {
+                header(geo).padding(.top, 8)
+                fullGrid(geo, spacing: 12, fade: controller.connected ? 24 : 0) { app, isSelected in
                     // The selected tile is marked by its frame and scale only.
                     tileImage(app, side: side, radius: 8)
                         .overlay(RoundedRectangle(cornerRadius: icons.style.radius(8, size: side) + 2, style: .continuous).strokeBorder(.white, lineWidth: isSelected ? 3 : 0).padding(-3))
@@ -306,39 +323,62 @@ struct StrataGalleryScreen: View {
         let cell = cellWidth(geo, spacing: 14)
         return ZStack(alignment: .topLeading) {
             gameGradient()
-            VStack(alignment: .leading, spacing: 6) {
-                header(geo, tabs: true).padding(.top, 8)
-                fullGrid(geo, spacing: 14) { app, isSelected in
+            VStack(alignment: .leading, spacing: 0) {
+                arcadeHeader(geo).padding(.top, 8)
+                fullGrid(geo, spacing: 14, fade: 28) { app, isSelected in
                     tileImage(app, side: cell, radius: cell * 0.22)
                         .overlay(RoundedRectangle(cornerRadius: icons.style.radius(cell * 0.22, size: cell) + 4, style: .continuous).strokeBorder(.white, lineWidth: isSelected ? 3 : 0).padding(-5))
                         .scaleEffect(isSelected ? 1.08 : 1)
                         .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: isSelected)
                 }
-                if controller.connected { hints.padding(.bottom, 4) }
+                if let app = selected { arcadeBar(app).padding(.horizontal, 12).padding(.bottom, 6).strataOccupied() }
             }
         }
     }
 
     // MARK: My Interface — the parts the user placed
-    private var ownDesign: StrataOwnDesign { editor.draft ?? StrataOwnEditor.saved(savedOwn).current }
+    private var ownDesign: StrataOwnDesign { editor.draft ?? StrataOwnEditor.saved(savedOwn).current(ownWide) }
     /// How far up and down go: a row of the first grid, or nowhere in a design with only rows.
-    private var ownStep: Int { ownDesign.blocks(editor.wide).first { $0.kind == .grid }?.columns ?? 1 }
+    private var ownStep: Int { ownDesign.blocks(ownWide).first { $0.kind == .grid }?.columns ?? 1 }
+    private func startEditing() { editor.start(StrataOwnEditor.saved(savedOwn).current(ownWide), wide: ownWide); bind() }
     private func own(_ geo: GeometryProxy) -> some View {
-        let wide = geo.size.width > geo.size.height
+        let turned = geo.size.width > geo.size.height, active = editor.active
+        let wide = active ? editor.wide : turned
+        let fit = StrataOwnFit(geo, editing: active, wide: wide)
         return ZStack {
             gameGradient()
-            ForEach(ownDesign.blocks(wide)) { block in ownBlock(block, geo) }
-            if editor.active { StrataOwnTools(editor: editor, size: geo.size) }
-            else if filtered.isEmpty { Text("No games here. Add one, or change the category.").foregroundStyle(.white.opacity(0.7)) }
+            if active { Color.black.opacity(0.65).ignoresSafeArea() }
+            else { Color.clear.contentShape(Rectangle()).onLongPressGesture(minimumDuration: 0.5) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); startEditing() } }
+            ownCanvas(fit, wide: wide, edges: active ? EdgeInsets() : geo.safeAreaInsets)
+                .scaleEffect(fit.scale).position(fit.center)
+            if active { StrataOwnTools(editor: editor, size: geo.size) }
+            else if filtered.isEmpty { Text("No games here. Add one, or change the category.").foregroundStyle(.white.opacity(0.7)).allowsHitTesting(false) }
         }
         .frame(width: geo.size.width, height: geo.size.height)
-        .coordinateSpace(name: StrataOwnHandle.space)
-        .onAppear { editor.wide = wide }
-        .onChange(of: wide) { editor.wide = $0; editor.selected = nil }
+        .onAppear {
+            ownWide = turned
+            guard let editing, !editor.active else { return }
+            editor.ended = ended; editor.start(editing, wide: turned)
+        }
+        .onChange(of: turned) { ownWide = $0 }
     }
-    private func ownBlock(_ block: StrataOwnDesign.Block, _ geo: GeometryProxy) -> some View {
+    private func ownCanvas(_ fit: StrataOwnFit, wide: Bool, edges: EdgeInsets) -> some View {
+        ZStack {
+            if editor.active {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(LinearGradient(colors: gradientColors ?? lastGradient, startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1 / fit.scale))
+                    .contentShape(Rectangle()).onTapGesture { editor.selected = nil }
+            }
+            ForEach(ownDesign.blocks(wide)) { block in ownBlock(block, fit, edges) }
+            if editor.active { StrataOwnLines(editor: editor, size: fit.canvas, scale: fit.scale) }
+        }
+        .frame(width: fit.canvas.width, height: fit.canvas.height)
+        .coordinateSpace(name: StrataOwnHandle.space)
+    }
+    private func ownBlock(_ block: StrataOwnDesign.Block, _ fit: StrataOwnFit, _ edges: EdgeInsets) -> some View {
         // Rows, grids and panels that reach the edge of the safe area go on to the edge of the screen.
-        let bleeds = block.kind.games || block.kind == .panel, edges = geo.safeAreaInsets
+        let bleeds = block.kind.games || block.kind == .panel, room = fit.canvas
         var edge = EdgeInsets()
         if bleeds {
             if block.x < 0.005 { edge.leading = edges.leading }
@@ -346,16 +386,16 @@ struct StrataGalleryScreen: View {
             if block.kind != .row, block.y + block.height > 0.995 { edge.bottom = edges.bottom }
             if block.kind == .panel, block.y < 0.005 { edge.top = edges.top }
         }
-        let inner = CGSize(width: geo.size.width * block.width, height: geo.size.height * block.height)
+        let inner = CGSize(width: room.width * block.width, height: room.height * block.height)
         let size = CGSize(width: inner.width + edge.leading + edge.trailing, height: inner.height + edge.top + edge.bottom)
-        let x = geo.size.width * block.x - edge.leading + size.width / 2, y = geo.size.height * block.y - edge.top + size.height / 2
+        let x = room.width * block.x - edge.leading + size.width / 2, y = room.height * block.y - edge.top + size.height / 2
         let side: Alignment = !block.kind.aligns || block.align == .left ? .leading : block.align == .right ? .trailing : .center
         return ownContent(block, size, edge, side)
             .frame(width: size.width, height: size.height, alignment: side)
             .opacity(block.strength)
             .allowsHitTesting(!editor.active && block.kind != .panel)
             .background { if block.kind != .panel { Color.clear.strataOccupied() } }
-            .overlay { if editor.active { StrataOwnHandle(block: block, canvas: geo.size, editor: editor) } }
+            .overlay { if editor.active { StrataOwnHandle(block: block, canvas: room, scale: fit.scale, editor: editor) } }
             .position(x: x, y: y)
     }
     @ViewBuilder private func ownContent(_ block: StrataOwnDesign.Block, _ size: CGSize, _ edge: EdgeInsets, _ side: Alignment) -> some View {
@@ -436,10 +476,12 @@ struct StrataGalleryScreen: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(side), spacing: gap), count: columns), spacing: gap + 2) {
                     ForEach(items, id: \.self) { app in ownTile(app, side: side, items: items, state: state) }
                 }
-                .padding(.vertical, 10).padding(.bottom, edge.bottom)
+                .padding(.vertical, 18).padding(.bottom, edge.bottom)
                 .padding(.leading, 10 + edge.leading).padding(.trailing, 10 + edge.trailing)
             }
             .frame(width: size.width, height: size.height)
+            // At the edge of the screen it simply runs off.
+            .strataFade(top: block.y > 0.005 ? 18 : 0, bottom: edge.bottom > 0 || block.y + block.height > 0.995 ? 0 : 18)
             .onAppear { proxy.scrollTo(selectedKey, anchor: .center) }
             .onChange(of: selectedKey) { key in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { proxy.scrollTo(key, anchor: .center) } }
         }
@@ -508,7 +550,7 @@ struct StrataGalleryScreen: View {
         category = all[(current + delta + all.count) % all.count]
     }
     private func bind() {
-        guard visible, !editingLibrary, !jitSetup, !addingGame, !customizing, !menuPanel, gameSheet == nil, editor.panel == nil, !busy else { return }
+        guard visible, !editingLibrary, !jitSetup, !addingGame, !customizing, !menuPanel, gameSheet == nil, !busy else { return }
         controller.onCommand = { command in
             if style == .mine, editor.active { editor.handle(command); return }
             if details {

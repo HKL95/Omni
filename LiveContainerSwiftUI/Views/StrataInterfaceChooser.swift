@@ -4,64 +4,52 @@ import SwiftUI
 @MainActor struct StrataInterfaceChooser: View {
     let apps: [LCAppModel]
     let close: () -> Void
+    // Read here so that the marks follow a change.
     @AppStorage("LiveBoardMode", store: LCUtils.appGroupUserDefault) private var mode = "ios"
     @AppStorage("StrataHiddenInterfaces", store: LCUtils.appGroupUserDefault) private var hiddenModes = ""
     @AppStorage(StrataInterfaceSplit.key, store: LCUtils.appGroupUserDefault) private var split = false
     @AppStorage(StrataInterfaceSplit.portraitKey, store: LCUtils.appGroupUserDefault) private var portrait = ""
     @AppStorage(StrataInterfaceSplit.landscapeKey, store: LCUtils.appGroupUserDefault) private var landscape = ""
     @AppStorage(StrataRotation.key, store: LCUtils.appGroupUserDefault) private var rotation = StrataRotation.automatic
-
     @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var savedOwn = ""
+    @State private var editing: StrataOwnDesign?
     private var upright: String { split && !portrait.isEmpty ? portrait : mode }
     /// nil when Omni stays upright.
     private var sideways: String? {
         if split { return landscape.isEmpty ? mode : landscape }
         return mode == "ios" || rotation == .portrait ? nil : mode
     }
+    private var own: StrataOwnInterfaces { StrataOwnEditor.saved(savedOwn) }
     private func modes(_ wide: Bool) -> [LiveBoardMode] {
         let away = Set(hiddenModes.split(separator: ",").map(String.init))
         let current = wide ? sideways : upright
         // iOS Home is laid out for portrait only.
-        return LiveBoardMode.allCases.filter { !(wide && $0 == .ios) && (!away.contains($0.rawValue) || $0.rawValue == current) }
-    }
-    private func choose(upright next: String, sideways other: String?) {
-        portrait = next; mode = next
-        guard let other else { split = false; rotation = next == "ios" ? .automatic : .portrait; return }
-        landscape = other
-        // Both can only appear if Omni may rotate.
-        if rotation != .automatic { rotation = .automatic }
-        split = next != other
+        return LiveBoardMode.allCases.filter { !(wide && $0 == .ios) && $0 != .mine && (!away.contains($0.rawValue) || $0.rawValue == current) }
     }
     private func chooseUpright(_ id: String) {
         // Coming from iOS Home alone, the new interface serves both ways, as before.
         let other = sideways ?? (rotation == .portrait || id == "ios" ? nil : id)
-        choose(upright: id, sideways: other)
+        StrataInterfaceSplit.choose(upright: id, sideways: other)
     }
 
     var body: some View {
         NavigationView {
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 24) {
                     group("Portrait", symbol: "iphone") {
-                        LazyVGrid(columns: columns(96), spacing: 18) {
-                            ForEach(modes(false)) { item in tile(item, wide: false) }
-                        }
+                        StrataLoopRow(cells: modes(false).map { item in cell(item.rawValue) { tile(item, wide: false) } } + owned(false), rows: 1, width: 104, height: 236, start: startIndex(false))
                     }
                     group("Landscape", symbol: "iphone.landscape") {
-                        LazyVGrid(columns: columns(150), spacing: 18) {
-                            ForEach(modes(true)) { item in tile(item, wide: true) }
-                            stay
-                        }
+                        StrataLoopRow(cells: [cell("stay") { stay }] + modes(true).map { item in cell(item.rawValue) { tile(item, wide: true) } } + owned(true), rows: 2, width: 164, height: 106, start: startIndex(true))
                     }
                     group("Create your own", symbol: "wand.and.stars") {
-                        LazyVGrid(columns: columns(150), spacing: 18) {
-                            ForEach(StrataOwnDesign.templates, id: \.name) { template in create(template) }
-                        }
-                        if full { Text("You have \(StrataOwnInterfaces.most) designs. Remove one in My Interface first.").font(.footnote).foregroundStyle(.secondary) }
+                        StrataLoopRow(cells: StrataOwnDesign.templates.map { template in cell(template.name) { create(template) } }, rows: 1, width: 164, height: 106, start: 0)
+                        if own.full { Text("You have \(StrataOwnInterfaces.most). Remove one in Settings › Interface first.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 18) }
                     }
-                }.padding(18).frame(maxWidth: 820).frame(maxWidth: .infinity)
+                }.padding(.vertical, 18)
             }
             .navigationTitle("Choose Interface").navigationBarTitleDisplayMode(.inline)
+            .modifier(StrataOwnEditing(design: $editing, apps: apps))
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     NavigationLink { StrataShownInterfaces() } label: { Text("Shown") }.accessibilityIdentifier("interface.shown")
@@ -70,30 +58,42 @@ import SwiftUI
             }
         }.navigationViewStyle(.stack)
     }
-    private var full: Bool { StrataOwnEditor.saved(savedOwn).designs.count >= StrataOwnInterfaces.most }
-    /// A new design from a ready-made one, shown and ready to arrange.
+    /// A new design from a ready-made one. The interfaces in use stay until the person says where to use it.
     private func create(_ template: StrataOwnDesign) -> some View {
-        Button {
-            var all = StrataOwnEditor.saved(savedOwn)
-            all.add(template); savedOwn = all.encoded
-            choose(upright: LiveBoardMode.mine.rawValue, sideways: sideways == nil ? nil : LiveBoardMode.mine.rawValue)
-            close()
-            // Once this window is gone and the interface is on screen.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { NotificationCenter.default.post(name: .strataArrangeOwn, object: nil) }
-        } label: { caption(template.name, chosen: false) { StrataOwnPicture(design: template, wide: true, apps: apps) } }
-            .buttonStyle(.strataPlain).disabled(full).accessibilityLabel("Create from " + template.name).accessibilityIdentifier("interface.create." + template.name)
+        Button { editing = own.fresh(template) } label: { caption(template.name, chosen: false) { StrataOwnPicture(design: template, wide: true, apps: apps) } }
+            .buttonStyle(.strataPlain).disabled(own.full).accessibilityLabel("Create from " + template.name).accessibilityIdentifier("interface.create." + template.name)
     }
-    private func columns(_ least: CGFloat) -> [GridItem] { [GridItem(.adaptive(minimum: least), spacing: 14, alignment: .top)] }
+    private func ownTile(_ design: StrataOwnDesign, wide: Bool) -> some View {
+        let chosen = (wide ? sideways : upright) == LiveBoardMode.mine.rawValue && own.current(wide).id == design.id
+        return Button { StrataInterfaceSplit.use(design.id, portrait: !wide, landscape: wide) } label: {
+            caption(design.name, chosen: chosen) { StrataOwnPicture(design: design, wide: wide, apps: apps) }
+        }
+        .buttonStyle(.strataPlain)
+        .accessibilityLabel(design.name + (wide ? ", landscape" : ", portrait")).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+    private func cell<Content: View>(_ id: String, @ViewBuilder content: () -> Content) -> StrataLoopCell { StrataLoopCell(id: id, view: AnyView(content())) }
+    /// The user's designs, each one like an interface of its own.
+    private func owned(_ wide: Bool) -> [StrataLoopCell] {
+        let hidden = hiddenModes.split(separator: ",").contains("mine") && (wide ? sideways : upright) != "mine"
+        return hidden ? [] : own.designs.map { design in cell("own." + design.id) { ownTile(design, wide: wide) } }
+    }
+    /// The row opens on the interface in use.
+    private func startIndex(_ wide: Bool) -> Int {
+        let list = modes(wide), chosen = wide ? sideways : upright, before = wide ? 1 : 0
+        guard let chosen else { return 0 }
+        if chosen == "mine" { return before + list.count + (own.designs.firstIndex { $0.id == own.current(wide).id } ?? 0) }
+        return before + (list.firstIndex { $0.rawValue == chosen } ?? 0)
+    }
     private func group<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: symbol).font(.title3.weight(.semibold))
+            Label(title, systemImage: symbol).font(.title3.weight(.semibold)).padding(.horizontal, 18)
             content()
         }
     }
     private func tile(_ item: LiveBoardMode, wide: Bool) -> some View {
         let chosen = (wide ? sideways : upright) == item.rawValue
         return Button {
-            if wide { choose(upright: upright, sideways: item.rawValue) } else { chooseUpright(item.rawValue) }
+            if wide { StrataInterfaceSplit.choose(upright: upright, sideways: item.rawValue) } else { chooseUpright(item.rawValue) }
         } label: {
             caption(item.title, chosen: chosen) { StrataInterfacePicture(mode: item, wide: wide, apps: apps) }
         }
@@ -103,7 +103,7 @@ import SwiftUI
     }
     private var stay: some View {
         let chosen = sideways == nil
-        return Button { choose(upright: upright, sideways: nil) } label: {
+        return Button { StrataInterfaceSplit.choose(upright: upright, sideways: nil) } label: {
             caption("Stay in portrait", chosen: chosen) {
                 ZStack {
                     Color(white: 0.13)
@@ -121,6 +121,48 @@ import SwiftUI
                 Text(title).lineLimit(1).minimumScaleFactor(0.7)
             }.font(.caption.weight(chosen ? .semibold : .regular))
         }.contentShape(Rectangle())
+    }
+}
+
+struct StrataLoopCell: Identifiable {
+    let id: String
+    let view: AnyView
+}
+
+/// Tiles to swipe sideways. After the last one comes the first again, unless they all fit.
+struct StrataLoopRow: View {
+    let cells: [StrataLoopCell]
+    let rows: Int
+    let width: CGFloat
+    let height: CGFloat
+    let start: Int
+    private let gap: CGFloat = 14
+    private var total: CGFloat { height * CGFloat(rows) + gap * CGFloat(rows - 1) + 8 }
+    var body: some View {
+        GeometryReader { geo in
+            let columns = (cells.count + rows - 1) / rows
+            if CGFloat(columns) * (width + gap) - gap <= geo.size.width - 36 {
+                HStack(alignment: .top, spacing: gap) { ForEach(0..<columns, id: \.self) { column($0, loops: false) } }.padding(.horizontal, 18).padding(.vertical, 4)
+            } else { loop }
+        }.frame(height: total)
+    }
+    private var loop: some View {
+        // Far more than anyone swipes; only the ones on screen exist.
+        let count = max(1, cells.count), middle = 200 / count * count
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: gap) { ForEach(0..<(middle * 2), id: \.self) { column($0, loops: true).id($0) } }
+                    .padding(.horizontal, 18).padding(.vertical, 4)
+            }.onAppear { proxy.scrollTo(middle + start / rows, anchor: .center) }
+        }
+    }
+    private func column(_ index: Int, loops: Bool) -> some View {
+        VStack(spacing: gap) {
+            ForEach(0..<rows, id: \.self) { row in
+                let place = index * rows + row
+                if loops || place < cells.count { cells[place % cells.count].view.frame(width: width, height: height, alignment: .top) }
+            }
+        }
     }
 }
 
@@ -158,7 +200,7 @@ struct StrataInterfacePicture: View {
         case .switchboard: switchboard(size)
         case .shelf: grid(size, columns: wide ? 5 : 3, round: 0.12)
         case .arcade: grid(size, columns: wide ? 6 : 4, round: 0.26)
-        case .mine: StrataOwnPicture(design: StrataOwnEditor.all.current, wide: wide, apps: apps)
+        case .mine: StrataOwnPicture(design: StrataOwnEditor.all.current(wide), wide: wide, apps: apps)
         }
     }
     @ViewBuilder private func icon(_ index: Int, _ side: CGFloat, round: CGFloat = 0.23) -> some View {

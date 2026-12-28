@@ -1,5 +1,20 @@
 # What's new in Omni
 
+## 1.1 (r09) Beta
+
+A test version. 1.1 (r07) stays the normal release.
+
+- Omni switches LocalDevVPN on by itself for updates, refresh, SideStore and built-in JIT. It opens for about a second and comes back. The switch is in Settings › Refresh.
+- **Refresh now** works without the Shortcut.
+- Fixed: the built-in SideStore couldn't tell that LocalDevVPN is installed.
+- My Interface: making one no longer replaces your interfaces. Omni asks where to use it: portrait, landscape, both or not yet. Each can have a different one.
+- My Interface: a new editor. The screen is shown smaller with the tools beside it, both orientations can be edited without turning the iPhone, and nothing changes until **Save**.
+- My Interface: hold an empty spot to edit the one you see.
+- Settings › Interface keeps all of yours: edit, rename, duplicate, share as a file, and import.
+- Choose Interface: swipe sideways through the interfaces, round and round, with landscape in two rows. Your own appear there by name.
+- Switchboard describes the selected game under its tile, and Arcade in a bar at the bottom.
+- Rows and text that scroll out of sight fade instead of being cut off.
+
 ## 1.1 (r08) Beta
 
 A test version. 1.1 (r07) stays the normal release.

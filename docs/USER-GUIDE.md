@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r07) and the beta 1.1 (r08); what only the beta has is marked. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r07) and the beta 1.1 (r09); what only the beta has is marked. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -26,14 +26,16 @@ Pick one picture for portrait and one for landscape, or let Omni stay in portrai
 
 ### My Interface (beta)
 
-Under **Create your own** in Choose Interface, tap Showcase, Handheld, Library or Calm. It opens ready to arrange:
+Pick Showcase, Handheld, Library or Calm under **Create your own** in Choose Interface, or **New** in Settings › Interface. The editor shows the screen smaller, with the tools beside it:
 
-- Drag a part to move it, or its corner to resize it. Yellow lines show when it lines up with another.
-- **Add** has rows and grids of games, the game's picture, name, details and Play, categories, buttons, status, clock, your own text and panels.
-- The selected part has options, duplicate, front, back and remove. The last row or grid of games always stays.
-- **Designs** keeps up to 12. Turn the iPhone to arrange the other orientation.
+- Drag a part to move it, or its blue corner to resize it. Yellow lines show when it lines up with another.
+- Tap a part for what it can do. Tap beside the parts to add another one.
+- **Portrait** and **Landscape** on top switch sides; you don't have to turn the iPhone.
+- **Save** keeps it, **Cancel** leaves everything as it was.
 
-Later, open it again with Layout › Customize › **Arrange on screen**.
+A new one is only saved. Omni then asks where to use it: portrait, landscape, both or not yet. Each can have a different one.
+
+To edit the one on screen, hold an empty spot, or open Layout › Customize › **Edit this interface**. Settings › **Interface** lists all of yours, up to 12, to edit, rename, duplicate, share or remove. **Share** sends a small file with the layout and its texts, not your games or pictures. Open such a file with Omni, or use **Import**.
 
 ## iOS Home
 
@@ -126,7 +128,7 @@ The Update page fills in what Omni can tell, and you can change it:
 - **Install with:** the built-in SideStore, or the SideStore or AltStore app. If Omni can't tell, it asks. It remembers your answer. **Download the file** is for any other way.
 - **When asked about app extensions:** what to choose when SideStore asks, so that it matches the Omni you have. SideStore always asks this itself, and Omni can't answer for you.
 
-Connect LocalDevVPN first, then tap **Install**. SideStore asks once more and installs over the old one.
+Tap **Install**. The beta switches LocalDevVPN on by itself; before it, connect it first. SideStore asks once more and installs over the old one.
 
 ## Launch links
 
@@ -221,7 +223,7 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 
 ## Refresh
 
-With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. Settings › **Refresh** can remind you, and explains how to set up a Shortcut that connects LocalDevVPN and refreshes for you.
+With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. In the beta, **Refresh now** switches LocalDevVPN on and refreshes. It opens for about a second and replaces another VPN that is on; turn **Connect when needed** off there if you use a different one. Settings › **Refresh** can also remind you, and explains how to set up a Shortcut that connects LocalDevVPN and refreshes for you.
 
 ## If something goes wrong
 

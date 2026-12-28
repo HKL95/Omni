@@ -43,7 +43,7 @@ struct StrataSwitchboard: View {
             let margin = max(28, geo.safeAreaInsets.leading + 20)
             let tall = geo.size.height > geo.size.width
             // Landscape has little height, and the line about the game needs some of it.
-            let tile = max(96, min(geo.size.height * 0.46, geo.size.width * 0.62, 300, geo.size.height - (controller.connected ? 226 : 196)))
+            let tile = max(96, min(geo.size.height * 0.46, geo.size.width * 0.62, 300, geo.size.height - (controller.connected ? 214 : 190)))
             let items = filtered
             let state = library
             ZStack {
@@ -54,8 +54,11 @@ struct StrataSwitchboard: View {
                     .onChange(of: selected.flatMap { StrataGameColors.gradient(artwork, app: $0) }?.description) { _ in if let next = selected.flatMap({ StrataGameColors.gradient(artwork, app: $0) }) { lastGradient = next } }
                 liveBackdrop
                 VStack(alignment: .leading, spacing: 0) {
-                    heading(tall: tall).strataOccupied().padding(.horizontal, margin).padding(.top, tall ? 10 : 6)
-                    categoryStrip.strataOccupied().padding(.horizontal, margin).padding(.top, 4)
+                    // Only what belongs to Omni on top; the selected game is described under its tile.
+                    Group {
+                        if tall { VStack(alignment: .leading, spacing: 10) { StrataStatusPill(); categoryStrip } }
+                        else { HStack(spacing: 14) { categoryStrip; StrataStatusPill() } }
+                    }.strataOccupied().padding(.horizontal, margin).padding(.top, tall ? 10 : 6)
                     Spacer(minLength: 4)
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -75,6 +78,7 @@ struct StrataSwitchboard: View {
                         }
                     }
                     if filtered.isEmpty { Text("No apps here. Add apps or change this category.").foregroundStyle(.secondary).padding(.horizontal, margin) }
+                    if let app = selected { about(app, tall: tall).strataOccupied().padding(.horizontal, margin).padding(.top, tall ? 14 : 2) }
                     Spacer(minLength: 4)
                     shortcutButtons.strataOccupied().frame(maxWidth: .infinity)
                     Spacer(minLength: 4)
@@ -164,27 +168,16 @@ struct StrataSwitchboard: View {
         items.append(.init(title: "JIT setup", symbol: "bolt.fill") { controller.stop(); jitSetup = true })
         return items
     }
-    /// The selected game, as in Cinematic: its name, what is known about it, and Play.
-    @ViewBuilder private func heading(tall: Bool) -> some View {
-        if let app = selected {
-            let key = liveBoardAppKey(app)
-            VStack(alignment: .leading, spacing: tall ? 12 : 4) {
-                if tall {
-                    HStack { StrataStatusPill(); Spacer(minLength: 0) }
-                    name(app, size: 32)
-                } else {
-                    HStack(spacing: 12) { name(app, size: 24); Spacer(minLength: 8); playPair(app); StrataStatusPill() }
-                }
-                StrataGameLine(app: app, category: library.assignments[key] ?? "App", favorite: favoriteKeys.contains(key))
-                if tall { playPair(app) }
+    @ViewBuilder private func about(_ app: LCAppModel, tall: Bool) -> some View {
+        let key = liveBoardAppKey(app), category = library.assignments[key] ?? "App", favorite = favoriteKeys.contains(key)
+        if tall {
+            VStack(alignment: .leading, spacing: 14) {
+                StrataGameBar(app: app, name: customization.name(app), category: category, favorite: favorite, size: 30) { EmptyView() }
+                playPair(app)
             }
         } else {
-            HStack { Text("OMNI").font(.headline.weight(.semibold)).tracking(1.5); Spacer(); StrataStatusPill() }
+            StrataGameBar(app: app, name: customization.name(app), category: category, favorite: favorite, size: 21) { playPair(app) }
         }
-    }
-    private func name(_ app: LCAppModel, size: CGFloat) -> some View {
-        Text(customization.name(app)).font(.system(size: size, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
-            .shadow(color: .black.opacity(0.4), radius: 8).accessibilityIdentifier("switchboard.selected.title")
     }
     private func playPair(_ app: LCAppModel) -> some View {
         let category = library.assignments[liveBoardAppKey(app)]
@@ -195,8 +188,8 @@ struct StrataSwitchboard: View {
             HStack(spacing: 18) {
                 Button("All") { category = nil }.opacity(category == nil ? 1 : 0.55)
                 ForEach(library.visibleCategories(apps), id: \.self) { value in Button(value) { category = value }.opacity(category == value ? 1 : 0.55) }
-            }.font(.subheadline.weight(.semibold)).buttonStyle(.plain)
-        }
+            }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).padding(.trailing, 20)
+        }.frame(height: 30).strataFade(trailing: 20)
     }
     private var shortcutButtons: some View {
         HStack(spacing: 18) {

@@ -131,6 +131,7 @@ enum LiveBoardBuiltInJIT {
         guard !busy else { return }
         busy = true; success = nil; message = "Starting…"
         task = Task {
+            await StrataVPN.ready()
             success = await LiveBoardBuiltInJIT.enable(script: nil, operation: operation) { [weak self] in self?.message = $0 }
             busy = false
             task = nil

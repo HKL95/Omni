@@ -1,24 +1,20 @@
 import SwiftUI
 
-extension Notification.Name {
-    /// Asks My Interface, once it is on screen, to start arranging.
-    static let strataArrangeOwn = Notification.Name("StrataArrangeOwn")
-}
-
-/// Arranging My Interface on screen: what is selected, moved and undone. Every finished change is saved at once.
+/// Editing a design on a picture of the screen. Nothing changes until it is saved.
 @MainActor final class StrataOwnEditor: ObservableObject {
     typealias Block = StrataOwnDesign.Block
-    enum Panel: String, Identifiable { case add, designs, options; var id: String { rawValue } }
     @Published private(set) var active = false
-    /// The design as it is while a finger moves a part.
     @Published private(set) var draft: StrataOwnDesign?
     @Published var selected: String?
-    @Published var panel: Panel?
     @Published private(set) var lineX: Double?
     @Published private(set) var lineY: Double?
-    @Published private(set) var toolsOnTop = false
     @Published private(set) var history: [StrataOwnDesign] = []
-    var wide = false
+    /// The side being edited, whichever way the phone is held.
+    @Published var wide = false { didSet { if wide != oldValue { selected = nil; clearLines() } } }
+    @Published var asksToDiscard = false
+    /// Told whether the design was saved.
+    var ended: ((Bool) -> Void)?
+    private var original: StrataOwnDesign?
     private var origin: Block?
 
     private static var text: String?
@@ -32,16 +28,26 @@ extension Notification.Name {
         get { saved(LCUtils.appGroupUserDefault.string(forKey: StrataOwnInterfaces.key) ?? "") }
         set { LCUtils.appGroupUserDefault.set(newValue.encoded, forKey: StrataOwnInterfaces.key) }
     }
-    var design: StrataOwnDesign { draft ?? Self.all.current }
+    var design: StrataOwnDesign { draft ?? .first }
     var block: Block? { selected.flatMap { id in design.blocks(wide).first { $0.id == id } } }
+    var changed: Bool { draft != original }
 
-    func start() { active = true; draft = Self.all.current; history = []; selected = nil; toolsOnTop = false }
-    func finish() { store(); active = false; draft = nil; history = []; selected = nil; panel = nil; clearLines() }
-    private func store() {
-        guard let draft else { return }
+    func start(_ design: StrataOwnDesign, wide: Bool) {
+        draft = design; original = design; history = []; selected = nil; self.wide = wide; active = true
+    }
+    func save() {
+        guard active, let draft else { return }
         var all = Self.all
-        guard all.designs.contains(where: { $0.id == draft.id }), all.current != draft else { return }
-        all.current = draft; Self.all = all
+        let kept = all.save(draft)
+        if kept { Self.all = all }
+        close(kept)
+    }
+    func cancel() { if changed { asksToDiscard = true } else { close(false) } }
+    func discard() { close(false) }
+    private func close(_ saved: Bool) {
+        // Over another window the picture stays until that window is gone.
+        if let ended { ended(saved); return }
+        active = false; draft = nil; original = nil; history = []; selected = nil; clearLines()
     }
     /// One change that can be undone.
     func change(_ edit: (inout StrataOwnDesign) -> Void) {
@@ -49,21 +55,20 @@ extension Notification.Name {
         let before = next
         edit(&next)
         guard next != before else { return }
-        remember(before); draft = next; store(); settle()
+        remember(before); draft = next
     }
-    private func remember(_ design: StrataOwnDesign) { history = Array((history + [design]).suffix(30)) }
+    private func remember(_ design: StrataOwnDesign) { history = Array((history + [design]).suffix(40)) }
     func undo() {
         guard let last = history.popLast() else { return }
-        draft = last; store()
+        draft = last
         if block == nil { selected = nil }
-        settle()
     }
     func edit(_ change: (inout Block) -> Void) {
         guard var next = block else { return }
         change(&next)
         self.change { $0.replace(next, wide) }
     }
-    func add(_ kind: StrataOwnDesign.Kind) { var id: String?; change { id = $0.add(kind, wide) }; selected = id; settle() }
+    func add(_ kind: StrataOwnDesign.Kind) { var id: String?; change { id = $0.add(kind, wide) }; selected = id }
     func duplicate() {
         guard let block else { return }
         var copy = block; copy.id = UUID().uuidString; copy.x += 0.04; copy.y += 0.04; copy.clamp()
@@ -71,13 +76,6 @@ extension Notification.Name {
         selected = copy.id
     }
     func remove() { guard let selected else { return }; change { $0.remove(selected, wide) }; if block == nil { self.selected = nil } }
-    /// Another design, or a new one: undo starts over.
-    func switchTo(_ edit: (inout StrataOwnInterfaces) -> Void) {
-        store()
-        var all = Self.all
-        edit(&all); Self.all = all
-        if active { draft = all.current; history = []; selected = nil }
-    }
 
     // MARK: Fingers
     func drag(_ id: String, by translation: CGSize, in size: CGSize, resizing: Bool) {
@@ -85,10 +83,12 @@ extension Notification.Name {
         guard let origin, size.width > 0, size.height > 0 else { return }
         var next = origin
         let x = Double(translation.width / size.width), y = Double(translation.height / size.height)
+        // A tap is not a move.
+        guard abs(translation.width) + abs(translation.height) > 4 || draft != history.last else { return }
         if resizing { next.width = min(1 - origin.x, origin.width + x); next.height = min(1 - origin.y, origin.height + y) } else { next.x += x; next.y += y }
         next.clamp()
         let others = design.blocks(wide).filter { $0.id != id && $0.kind != .panel }
-        let pulled = StrataOwnDesign.snap(next, to: others, resizing: resizing, reach: (x: Double(7 / size.width), y: Double(7 / size.height)))
+        let pulled = StrataOwnDesign.snap(next, to: others, resizing: resizing, reach: (x: Double(8 / size.width), y: Double(8 / size.height)))
         if (pulled.x != nil && pulled.x != lineX) || (pulled.y != nil && pulled.y != lineY) { UISelectionFeedbackGenerator().selectionChanged() }
         if lineX != pulled.x { lineX = pulled.x }
         if lineY != pulled.y { lineY = pulled.y }
@@ -97,14 +97,13 @@ extension Notification.Name {
     func endDrag() {
         // Only a touch: nothing to undo.
         if let last = history.last, last == draft { history.removeLast() }
-        origin = nil; clearLines(); store(); settle()
+        origin = nil; clearLines()
     }
     private func clearLines() { lineX = nil; lineY = nil }
-    /// The tools keep out of the way of the selected part.
-    private func settle() { let top = block.map { $0.y + $0.height / 2 > 0.5 } ?? false; if top != toolsOnTop { toolsOnTop = top } }
 
-    // MARK: Controller: D-pad moves, shoulders resize, the main button goes to the next part.
+    // MARK: Controller: D-pad moves, shoulders resize, the main button goes to the next part, Menu saves.
     func handle(_ command: LiveBoardControllerInput.Command) {
+        if asksToDiscard { if command == .confirm { asksToDiscard = false; discard() } else if command == .back { asksToDiscard = false }; return }
         let step = 0.02
         switch command {
         case .left: edit { $0.x -= step }
@@ -117,33 +116,58 @@ extension Notification.Name {
             let list = design.blocks(wide)
             guard !list.isEmpty else { return }
             let index = selected.flatMap { id in list.firstIndex { $0.id == id } } ?? -1
-            selected = list[(index + 1) % list.count].id; settle()
-        case .details: if block != nil { panel = .options } else { panel = .add }
-        case .menu: panel = .add
+            selected = list[(index + 1) % list.count].id
+        case .details: wide.toggle()
+        case .menu: save()
         case .favorite: undo()
-        case .back: finish()
+        case .back: cancel()
         }
     }
 }
 
-/// The frame around a part while arranging, with a corner to resize it.
+/// Where the picture of the screen goes while editing, so that the tools never cover it.
+struct StrataOwnFit {
+    var canvas: CGSize
+    var scale: CGFloat = 1
+    var center: CGPoint
+    static let bar: CGFloat = 52
+    static func panel(_ size: CGSize) -> CGSize { size.width > size.height ? CGSize(width: min(270, size.width * 0.34), height: 0) : CGSize(width: 0, height: min(250, size.height * 0.33)) }
+    init(_ geo: GeometryProxy, editing: Bool, wide: Bool) {
+        let size = geo.size, edges = geo.safeAreaInsets
+        canvas = size; center = CGPoint(x: size.width / 2, y: size.height / 2)
+        guard editing else { return }
+        if wide != (size.width > size.height) {
+            // The other way of holding this phone: its margins move to the sides, or to the top and bottom.
+            let across = size.width + edges.leading + edges.trailing, down = size.height + edges.top + edges.bottom
+            let long = max(across, down), short = min(across, down)
+            canvas = wide ? CGSize(width: long - 118, height: short - 21) : CGSize(width: short, height: long - 93)
+        }
+        let panel = Self.panel(size)
+        let room = CGRect(x: 10, y: Self.bar + 4, width: size.width - 20 - panel.width, height: size.height - Self.bar - 12 - panel.height)
+        scale = max(0.1, min(room.width / canvas.width, room.height / canvas.height))
+        center = CGPoint(x: room.midX, y: room.midY)
+    }
+}
+
+/// The frame around a part while editing, with a corner to resize it.
 struct StrataOwnHandle: View {
     let block: StrataOwnDesign.Block
     let canvas: CGSize
+    let scale: CGFloat
     @ObservedObject var editor: StrataOwnEditor
     static let space = "strata.own"
     var body: some View {
         let chosen = editor.selected == block.id
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        shape.fill(Color.white.opacity(chosen ? 0.12 : 0.02))
-            .overlay(shape.strokeBorder(Color.white.opacity(chosen ? 1 : 0.45), style: StrokeStyle(lineWidth: chosen ? 2 : 1, dash: chosen ? [] : [5, 5])))
+        shape.fill(Color.white.opacity(chosen ? 0.14 : 0.01))
+            .overlay(shape.strokeBorder(chosen ? Color.blue : Color.white.opacity(0.35), style: StrokeStyle(lineWidth: (chosen ? 2.5 : 1) / scale, dash: chosen ? [] : [5, 5])))
             .contentShape(Rectangle())
             .gesture(drag(resizing: false))
             .overlay(alignment: .bottomTrailing) {
                 if chosen {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.black)
-                        .frame(width: 26, height: 26).background(Circle().fill(.white)).padding(9).contentShape(Rectangle())
-                        .gesture(drag(resizing: true)).offset(x: 13, y: 13).accessibilityLabel("Resize " + block.kind.title)
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13 / scale, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 30 / scale, height: 30 / scale).background(Circle().fill(.blue)).padding(8 / scale).contentShape(Rectangle())
+                        .gesture(drag(resizing: true)).offset(x: 16 / scale, y: 16 / scale).accessibilityLabel("Resize " + block.kind.title)
                 }
             }
             .accessibilityElement(children: .contain).accessibilityLabel(block.kind.title)
@@ -155,188 +179,288 @@ struct StrataOwnHandle: View {
     }
 }
 
-/// The snapping lines and the bar of tools over My Interface while arranging.
+/// The lines a part lines up with.
+struct StrataOwnLines: View {
+    @ObservedObject var editor: StrataOwnEditor
+    let size: CGSize
+    let scale: CGFloat
+    var body: some View {
+        ZStack {
+            if let x = editor.lineX { Rectangle().fill(Color.yellow).frame(width: 1 / scale, height: size.height).position(x: size.width * x, y: size.height / 2) }
+            if let y = editor.lineY { Rectangle().fill(Color.yellow).frame(width: size.width, height: 1 / scale).position(x: size.width / 2, y: size.height * y) }
+        }.allowsHitTesting(false)
+    }
+}
+
+/// Everything around the picture: Cancel and Save on top, and what can be done with the chosen part beside or below it.
 struct StrataOwnTools: View {
     @ObservedObject var editor: StrataOwnEditor
     let size: CGSize
+    @State private var typing = false
+    @State private var words = ""
     var body: some View {
-        ZStack {
-            if let x = editor.lineX { Rectangle().fill(Color.yellow).frame(width: 1, height: size.height).position(x: size.width * x, y: size.height / 2).allowsHitTesting(false) }
-            if let y = editor.lineY { Rectangle().fill(Color.yellow).frame(width: size.width, height: 1).position(x: size.width / 2, y: size.height * y).allowsHitTesting(false) }
-            VStack(spacing: 0) {
-                if !editor.toolsOnTop { Spacer(minLength: 0) }
-                bar
-                if editor.toolsOnTop { Spacer(minLength: 0) }
-            }.padding(8)
+        let panel = StrataOwnFit.panel(size)
+        VStack(spacing: 4) {
+            bar
+            if size.width > size.height {
+                HStack(spacing: 0) { Spacer(minLength: 0); tools.frame(width: panel.width) }.frame(maxHeight: .infinity)
+            } else {
+                Spacer(minLength: 0)
+                tools.frame(height: panel.height)
+            }
+        }
+        .buttonStyle(.plain).foregroundStyle(.white)
+        .alert("Discard your changes?", isPresented: $editor.asksToDiscard) {
+            Button("Discard", role: .destructive) { editor.discard() }
+            Button("Keep editing", role: .cancel) {}
+        }
+        .alert("Text", isPresented: $typing) {
+            TextField("Text", text: $words)
+            Button("OK") { editor.edit { $0.text = String(words.prefix(60)) } }
+            Button("Cancel", role: .cancel) {}
         }
     }
     private var bar: some View {
-        VStack(spacing: 4) {
-            if let block = editor.block { partTools(block) } else {
-                Text("Drag a part to move it").font(.caption).foregroundStyle(.white.opacity(0.8)).frame(height: 20)
-            }
-            HStack(spacing: 6) {
-                Button { editor.panel = .add } label: { word("Add", "plus") }
-                Button { editor.panel = .designs } label: { word("Designs", "square.on.square") }
-                symbol("arrow.uturn.backward", "Undo", disabled: editor.history.isEmpty) { editor.undo() }
-                Spacer(minLength: 0)
-                Button { editor.finish() } label: { Text("Done").font(.system(size: 16, weight: .bold)).padding(.horizontal, 10).frame(height: 40).contentShape(Rectangle()) }.accessibilityIdentifier("own.done")
+        HStack(spacing: 8) {
+            Button("Cancel") { editor.cancel() }.frame(height: 40).accessibilityIdentifier("own.cancel")
+            Spacer(minLength: 4)
+            Picker("Side", selection: $editor.wide) { Text("Portrait").tag(false); Text("Landscape").tag(true) }
+                .pickerStyle(.segmented).frame(maxWidth: 210).accessibilityIdentifier("own.side")
+            Spacer(minLength: 4)
+            Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 34, height: 40).contentShape(Rectangle()) }
+                .disabled(editor.history.isEmpty).opacity(editor.history.isEmpty ? 0.35 : 1).accessibilityLabel("Undo")
+            Button { editor.save() } label: { Text("Save").fontWeight(.bold).padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(.blue)).contentShape(Capsule()) }
+                .accessibilityIdentifier("own.save")
+        }.font(.system(size: 16)).padding(.horizontal, 12).frame(height: StrataOwnFit.bar)
+    }
+    private var tools: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let block = editor.block {
+                HStack {
+                    Label(block.kind.title, systemImage: block.kind.symbol).font(.headline).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Button { editor.selected = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.white.opacity(0.6)).frame(width: 34, height: 30).contentShape(Rectangle()) }.accessibilityLabel("Close")
+                }
+                ScrollView(.vertical, showsIndicators: false) { choices(block).padding(.bottom, 10) }
+            } else {
+                Text("Tap a part to change it, or add one").font(.subheadline).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8)], spacing: 8) { ForEach(StrataOwnDesign.Kind.allCases) { kind in adder(kind) } }.padding(.bottom, 10)
+                }
             }
         }
-        .buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: 440)
-        .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .liveBoardGlass(radius: 22, interactive: false)
+        .padding(.horizontal, 14).padding(.top, 12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(.horizontal, 6).padding(.bottom, 4)
     }
-    private func partTools(_ block: StrataOwnDesign.Block) -> some View {
-        HStack(spacing: 2) {
-            Text(block.kind.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-            Spacer(minLength: 4)
-            symbol("slider.horizontal.3", "Options") { editor.panel = .options }
-            symbol("plus.square.on.square", "Duplicate") { editor.duplicate() }
-            symbol("square.3.layers.3d.top.filled", "Bring to front") { editor.change { $0.reorder(block.id, front: true, editor.wide) } }
-            symbol("square.3.layers.3d.bottom.filled", "Send to back") { editor.change { $0.reorder(block.id, front: false, editor.wide) } }
-            symbol("trash", "Remove", disabled: !editor.design.canRemove(block.id, editor.wide)) { editor.remove() }
-        }.frame(height: 40)
+    private func adder(_ kind: StrataOwnDesign.Kind) -> some View {
+        Button { editor.add(kind) } label: {
+            VStack(spacing: 5) {
+                Image(systemName: kind.symbol).font(.system(size: 17)).frame(height: 20)
+                Text(kind.title).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+            }.frame(maxWidth: .infinity, minHeight: 54).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
+        }.accessibilityLabel("Add " + kind.title).accessibilityIdentifier("own.add." + kind.rawValue)
     }
-    private func word(_ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol).font(.system(size: 15, weight: .medium)).lineLimit(1).padding(.horizontal, 6).frame(height: 40).contentShape(Rectangle())
-    }
-    private func symbol(_ name: String, _ title: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: name).font(.system(size: 16, weight: .medium)).frame(width: 38, height: 40).contentShape(Rectangle()) }
-            .disabled(disabled).opacity(disabled ? 0.35 : 1).accessibilityLabel(title)
-    }
-}
-
-/// The windows of the editor, kept apart so the compiler checks them on their own.
-struct StrataOwnPanels: ViewModifier {
-    @ObservedObject var editor: StrataOwnEditor
-    let enabled: Bool
-    let apps: [LCAppModel]
-    let opened: () -> Void
-    let dismissed: () -> Void
-    func body(content: Content) -> some View {
-        content
-            .onReceive(NotificationCenter.default.publisher(for: .strataArrangeOwn)) { _ in if enabled, !editor.active { editor.start(); dismissed() } }
-            .onChange(of: editor.panel) { panel in if panel != nil { opened() } }
-            .onDisappear { if editor.active { editor.finish() } }
-            .sheet(item: $editor.panel, onDismiss: dismissed) { panel in
-                StrataOwnPanelView(editor: editor, panel: panel, apps: apps).preferredColorScheme(.dark).strataControllerPanel()
+    @ViewBuilder private func choices(_ block: StrataOwnDesign.Block) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if block.kind == .text { Button { words = block.text; typing = true } label: { action("Edit text", "character.cursor.ibeam") } }
+            if block.kind.aligns {
+                Picker("Align", selection: bind(\.align, block.align)) { ForEach(StrataOwnDesign.Align.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
             }
-    }
-}
-
-private struct StrataOwnPanelView: View {
-    @ObservedObject var editor: StrataOwnEditor
-    let panel: StrataOwnEditor.Panel
-    let apps: [LCAppModel]
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationView {
-            Group {
-                switch panel {
-                case .add: parts
-                case .designs: StrataOwnDesigns(editor: editor, apps: apps)
-                case .options: options
+            if block.kind == .grid { Stepper("\(block.columns) columns", value: bind(\.columns, block.columns), in: 2...10) }
+            if block.kind == .panel {
+                Picker("Look", selection: bind(\.tone, block.tone)) { ForEach(StrataOwnDesign.Tone.allCases, id: \.self) { Text($0 == .game ? "Game" : $0.title).tag($0) } }.pickerStyle(.segmented)
+            }
+            HStack(spacing: 10) { Text("Opacity"); Slider(value: bind(\.strength, block.strength), in: 0.2...1).accessibilityLabel("Opacity") }.font(.subheadline)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+                Button { editor.duplicate() } label: { action("Duplicate", "plus.square.on.square") }
+                Button { editor.change { $0.reorder(block.id, front: true, editor.wide) } } label: { action("To front", "square.3.layers.3d.top.filled") }
+                Button { editor.change { $0.reorder(block.id, front: false, editor.wide) } } label: { action("To back", "square.3.layers.3d.bottom.filled") }
+                if editor.design.canRemove(block.id, editor.wide) {
+                    Button { editor.remove() } label: { action("Remove", "trash").foregroundStyle(.red) }
                 }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }.navigationViewStyle(.stack)
+        }
     }
-    private var parts: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 98), spacing: 12)], spacing: 12) {
-                ForEach(StrataOwnDesign.Kind.allCases) { kind in
-                    Button { editor.add(kind); dismiss() } label: {
-                        VStack(spacing: 10) {
-                            Image(systemName: kind.symbol).font(.system(size: 24)).frame(height: 30)
-                            Text(kind.title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
-                        }.frame(maxWidth: .infinity, minHeight: 92).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).contentShape(Rectangle())
-                    }.buttonStyle(.strataPlain).accessibilityIdentifier("own.add." + kind.rawValue)
-                }
-            }.padding(16)
-        }.navigationTitle("Add")
-    }
-    @ViewBuilder private var options: some View {
-        if let block = editor.block {
-            Form {
-                if block.kind == .text { TextField("Text", text: bind(\.text, block.text)).submitLabel(.done) }
-                if block.kind.aligns {
-                    Picker("Align", selection: bind(\.align, block.align)) { ForEach(StrataOwnDesign.Align.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
-                }
-                if block.kind == .grid { StrataPicker("Columns", selection: bind(\.columns, block.columns), options: Array(2...10)) { "\($0)" } }
-                if block.kind == .panel { StrataPicker("Look", selection: bind(\.tone, block.tone), options: StrataOwnDesign.Tone.allCases) { $0.title } }
-                Section {
-                    slider("Width", \.width, block.width, 0.08...1)
-                    slider("Height", \.height, block.height, 0.03...1)
-                    slider("Opacity", \.strength, block.strength, 0.2...1)
-                }
-                if editor.design.canRemove(block.id, editor.wide) { Section { Button("Remove", role: .destructive) { editor.remove(); dismiss() } } }
-            }.navigationTitle(block.kind.title)
-        } else { Text("Choose a part first.").foregroundStyle(.secondary) }
+    private func action(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: 38).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 11, style: .continuous)).contentShape(Rectangle())
     }
     private func bind<Value>(_ path: WritableKeyPath<StrataOwnDesign.Block, Value>, _ usual: Value) -> Binding<Value> {
         Binding(get: { editor.block?[keyPath: path] ?? usual }, set: { value in editor.edit { $0[keyPath: path] = value } })
     }
-    private func slider(_ title: String, _ path: WritableKeyPath<StrataOwnDesign.Block, Double>, _ usual: Double, _ range: ClosedRange<Double>) -> some View {
-        HStack(spacing: 14) { Text(title).frame(width: 70, alignment: .leading); Slider(value: bind(path, usual), in: range).accessibilityLabel(title) }
+}
+
+/// The editor on its own, over Settings or Choose Interface. The interfaces in use stay as they are.
+struct StrataOwnEditScreen: View {
+    let design: StrataOwnDesign
+    let apps: [LCAppModel]
+    let ended: (Bool) -> Void
+    var body: some View {
+        StrataGalleryScreen(style: .mine, apps: apps, launch: { _ in }, manage: { _ in }, openInterface: {}, openManagement: {}, editing: design, ended: ended)
+            .background(Color.black.ignoresSafeArea())
     }
 }
 
-/// The user's own designs and the ready-made ones to start from.
-private struct StrataOwnDesigns: View {
-    @ObservedObject var editor: StrataOwnEditor
+/// Opens the editor, and asks where to use a design that was just made.
+struct StrataOwnEditing: ViewModifier {
+    @Binding var design: StrataOwnDesign?
+    let apps: [LCAppModel]
+    @State private var made: StrataOwnDesign?
+    @State private var asking = false
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: $design, onDismiss: { if made != nil { asking = true } }) { item in
+                StrataOwnEditScreen(design: item, apps: apps) { saved in
+                    let new = saved && !StrataInterfaceSplit.shows(item.id)
+                    made = new ? item : nil
+                    design = nil
+                }
+            }
+            .alert("Saved. Use it now?", isPresented: $asking, presenting: made) { item in
+                Button("Portrait") { use(item, true, false) }
+                Button("Landscape") { use(item, false, true) }
+                Button("Both") { use(item, true, true) }
+                Button("Not now", role: .cancel) { made = nil }
+            } message: { Text("“\($0.name)” only replaces what you choose.") }
+    }
+    private func use(_ item: StrataOwnDesign, _ upright: Bool, _ sideways: Bool) {
+        made = nil
+        StrataInterfaceSplit.use(item.id, portrait: upright, landscape: sideways)
+    }
+}
+
+// MARK: In Settings › Interface
+
+/// The user's designs, with everything that can be done with them.
+struct StrataOwnSection: View {
     let apps: [LCAppModel]
     @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var saved = ""
-    @State private var renaming: StrataOwnDesign?
-    @State private var name = ""
-    @State private var removing: StrataOwnDesign?
+    @State private var editing: StrataOwnDesign?
+    @State private var importing = false
+    @State private var answer: String?
     private var all: StrataOwnInterfaces { StrataOwnEditor.saved(saved) }
     var body: some View {
-        Form {
-            Section("Yours") { ForEach(all.designs) { design in row(design) } }
-            Section {
-                ForEach(StrataOwnDesign.templates, id: \.name) { template in
-                    Button { editor.switchTo { $0.add(template) } } label: {
-                        line(template) { Image(systemName: "plus.circle.fill").foregroundStyle(.green) }
-                    }.buttonStyle(.strataPlain).disabled(all.designs.count >= StrataOwnInterfaces.most).accessibilityLabel("New from " + template.name)
+        Section {
+            ForEach(all.designs) { design in
+                StrataPageLink { StrataOwnPage(id: design.id, apps: apps) } label: { row(design) }
+            }
+            Menu {
+                ForEach(StrataOwnDesign.templates, id: \.name) { template in Button(template.name) { editing = all.fresh(template) } }
+            } label: { Label("New", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .disabled(all.full).accessibilityIdentifier("own.new")
+                .modifier(StrataOwnEditing(design: $editing, apps: apps))
+            Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .buttonStyle(.strataPlain).disabled(all.full).accessibilityIdentifier("own.import")
+                .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
+                    if case .success(let url) = result { answer = StrataOwnFile.take(url) }
                 }
-            } header: { Text("Start from") } footer: { if all.designs.count >= StrataOwnInterfaces.most { Text("Remove one first: \(StrataOwnInterfaces.most) is the most.") } }
-        }
-        .navigationTitle("Designs")
-        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("Name", text: $name)
-            Button("Save") { rename() }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert("Remove this design?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { design in
-            Button("Remove", role: .destructive) { editor.switchTo { $0.remove(design.id) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text($0.name) }
-    }
-    private func rename() {
-        let next = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
-        guard let id = renaming?.id, !next.isEmpty else { return }
-        editor.switchTo { all in all.designs = all.designs.map { var design = $0; if design.id == id { design.name = next }; return design } }
+                .alert("Import", isPresented: Binding(get: { answer != nil }, set: { if !$0 { answer = nil } })) { Button("OK") { answer = nil } } message: { Text(answer ?? "") }
+        } header: { Text("My Interfaces · \(all.designs.count) of \(StrataOwnInterfaces.most)") }
     }
     private func row(_ design: StrataOwnDesign) -> some View {
-        let chosen = design.id == all.active
-        return HStack(spacing: 4) {
-            Button { editor.switchTo { $0.active = design.id } } label: { line(design) { if chosen { Image(systemName: "checkmark").foregroundStyle(.blue) } } }
-                .buttonStyle(.strataPlain).accessibilityAddTraits(chosen ? .isSelected : [])
-            Button { name = design.name; renaming = design } label: { Image(systemName: "pencil").frame(width: 36, height: 36).contentShape(Rectangle()) }.buttonStyle(.strataPlain).accessibilityLabel("Rename " + design.name)
-            if all.designs.count > 1 {
-                Button { removing = design } label: { Image(systemName: "trash").foregroundStyle(.red).frame(width: 36, height: 36).contentShape(Rectangle()) }.buttonStyle(.strataPlain).accessibilityLabel("Remove " + design.name)
+        HStack(spacing: 12) {
+            StrataOwnPicture(design: design, wide: true, apps: apps).frame(width: 96)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(design.name).lineLimit(1)
+                if let use = StrataInterfaceSplit.where(design.id) { Text(use).font(.caption).foregroundStyle(.secondary) }
             }
         }
     }
-    private func line<Mark: View>(_ design: StrataOwnDesign, @ViewBuilder mark: () -> Mark) -> some View {
-        HStack(spacing: 12) {
-            StrataOwnPicture(design: design, wide: true, apps: apps).frame(width: 104)
-            Text(design.name).lineLimit(1)
-            Spacer(minLength: 4)
-            mark()
-        }.contentShape(Rectangle())
+}
+
+/// One design.
+private struct StrataOwnPage: View {
+    let id: String
+    let apps: [LCAppModel]
+    @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var saved = ""
+    // Read here so that the marks follow a change.
+    @AppStorage("LiveBoardMode", store: LCUtils.appGroupUserDefault) private var mode = "ios"
+    @AppStorage(StrataInterfaceSplit.key, store: LCUtils.appGroupUserDefault) private var split = false
+    @State private var editing: StrataOwnDesign?
+    @State private var name = ""
+    @State private var removing = false
+    @State private var file: URL?
+    @State private var note: String?
+    @Environment(\.dismiss) private var dismiss
+    private var all: StrataOwnInterfaces { StrataOwnEditor.saved(saved) }
+    private var design: StrataOwnDesign? { all.designs.first { $0.id == id } }
+    var body: some View {
+        Form {
+            if let design {
+                Section {
+                    HStack(alignment: .center, spacing: 14) {
+                        StrataOwnPicture(design: design, wide: false, apps: apps).frame(width: 84)
+                        StrataOwnPicture(design: design, wide: true, apps: apps)
+                    }.padding(.vertical, 6)
+                    button("Edit", "pencil") { editing = design }.accessibilityIdentifier("own.edit")
+                    TextField("Name", text: $name).submitLabel(.done).onSubmit(rename)
+                }
+                Section("Use in") {
+                    place("Portrait", on: StrataInterfaceSplit.shows(id, wide: false)) { StrataInterfaceSplit.use(id, portrait: true, landscape: false) }
+                    place("Landscape", on: StrataInterfaceSplit.shows(id, wide: true)) { StrataInterfaceSplit.use(id, portrait: false, landscape: true) }
+                }
+                Section {
+                    button("Duplicate", "plus.square.on.square") { duplicate(design) }.disabled(all.full)
+                    if #available(iOS 16.0, *), let file { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") }.accessibilityIdentifier("own.share") }
+                    Button(role: .destructive) { removing = true } label: { Label("Remove", systemImage: "trash").foregroundStyle(.red) }.buttonStyle(.strataPlain)
+                } footer: { Text(note ?? "Share sends the layout and its texts, not your games or pictures.") }
+            }
+        }
+        .navigationTitle(design?.name ?? "").navigationBarTitleDisplayMode(.inline)
+        .onAppear { name = design?.name ?? ""; file = design.flatMap { StrataOwnFile.write($0) } }
+        .onDisappear(perform: rename)
+        .onChange(of: saved) { _ in file = design.flatMap { StrataOwnFile.write($0) } }
+        .modifier(StrataOwnEditing(design: $editing, apps: apps))
+        .alert("Remove this interface?", isPresented: $removing) {
+            Button("Remove", role: .destructive) { var next = all; next.remove(id); dismiss(); saved = next.encoded }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text(StrataInterfaceSplit.shows(id) ? "It is in use. Another of yours takes its place, or Showcase." : "This can’t be undone.") }
+    }
+    private func button(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: symbol).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.strataPlain)
+    }
+    private func place(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack { Text(title); Spacer(minLength: 8); Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.blue : .secondary) }.contentShape(Rectangle())
+        }.buttonStyle(.strataPlain).disabled(on).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func rename() {
+        let next = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
+        guard var design, !next.isEmpty, next != design.name else { return }
+        design.name = next
+        var list = all; list.save(design); saved = list.encoded
+    }
+    private func duplicate(_ design: StrataOwnDesign) {
+        var list = all
+        let copy = list.fresh(design)
+        if list.save(copy) { saved = list.encoded; note = "Added “\(copy.name)”." }
+    }
+}
+
+/// Designs as files.
+@MainActor enum StrataOwnFile {
+    static func write(_ design: StrataOwnDesign) -> URL? {
+        guard let data = design.file else { return nil }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Shared interfaces/" + design.id, isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        let url = folder.appendingPathComponent(design.fileName)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch { return nil }
+    }
+    /// Adds a file to the designs and says what happened.
+    static func take(_ url: URL) -> String {
+        let open = url.startAccessingSecurityScopedResource()
+        defer { if open { url.stopAccessingSecurityScopedResource() } }
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 1_000_000,
+              let data = try? Data(contentsOf: url), let design = StrataOwnDesign.read(data) else { return "This isn’t an Omni interface." }
+        var all = StrataOwnEditor.all
+        let next = all.fresh(design)
+        guard all.save(next) else { return "You have \(StrataOwnInterfaces.most) interfaces. Remove one first." }
+        StrataOwnEditor.all = all
+        return "Added “\(next.name)”. Choose it when you like."
     }
 }
 

@@ -28,6 +28,7 @@ check music            swiftc $V/StrataGameArchive.swift $V/StrataMusicMatch.swi
 check backup           swiftc $V/LiveBoardArtworkFiles.swift $V/StrataSaveStore.swift $V/StrataBackupStore.swift Tests/backup-tests/main.swift
 check pad              swiftc $V/StrataPadLayout.swift Tests/pad-tests/main.swift
 check own              swiftc $V/StrataOwnInterface.swift Tests/own-tests/main.swift
+check tunnel           swiftc $V/StrataTunnel.swift Tests/tunnel-tests/main.swift
 check release          swiftc $V/StrataRelease.swift Tests/release-tests/main.swift
 check storage          swiftc LiveContainerSwiftUI/Models/StrataGameStorage.swift LiveContainerSwiftUI/Models/StrataStorageIndex.swift $V/StrataSaveStore.swift Tests/storage-tests/main.swift
 check layout           swiftc $V/LiveBoardConsoleLayout.swift Tests/layout-tests/main.swift
