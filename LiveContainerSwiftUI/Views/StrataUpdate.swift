@@ -154,7 +154,7 @@ struct StrataUpdateView: View {
                         HStack { Spacer(); if working { ProgressView() } else { Text(way == .file ? "Download" : "Install").font(.headline) }; Spacer() }
                     }.disabled(way == nil || working || update.found == nil)
                     if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
-                } footer: { Text(way == .file ? "Install it over your Omni. Don’t delete Omni first." : (StrataVPN.automatic ? "Omni connects LocalDevVPN by itself." : "Connect LocalDevVPN first.") + " Your games stay.") }
+                } footer: { Text(way == .file ? "Install it over your Omni. Don’t delete Omni first." : (StrataVPN.automatic || StrataVPN.connected ? "Omni takes care of the VPN." : "Switch the VPN on first: Settings › Refresh.") + " Your games stay.") }
             }
             .navigationTitle("Update").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { update.later(3); close() } } }

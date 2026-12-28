@@ -1,4 +1,5 @@
 import SwiftUI
+import GameController
 
 /// Widgets as big as an app icon, or two of them: one fact or one tap.
 struct StrataLittleWidget: View {
@@ -8,7 +9,13 @@ struct StrataLittleWidget: View {
     @ObservedObject private var playtime = StrataPlaytime.shared
     @ObservedObject private var saves = StrataSaves.shared
     @ObservedObject private var names = LiveBoardAppCustomization.shared
+    @ObservedObject private var vpn = StrataVPNStatus.shared
+    @ObservedObject private var refresh = StrataAutoRefresh.shared
+    @ObservedObject private var music = StrataNowPlaying.shared
+    @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var plays = true
     @State private var reading = StrataReading()
+    /// Changes when a controller comes or goes.
+    @State private var pads = 0
     /// What every shape shows: a sign, a value and what it means.
     private struct Fact { var symbol = "", head = "", value = "", title = "", part: Double?, color = Color.white }
     private var kind: Kind { widget.kind }
@@ -19,9 +26,13 @@ struct StrataLittleWidget: View {
         switch widget.kind {
         case .tool: return context.tools.first { $0.id == widget.option }?.title ?? widget.kind.title
         case .game: return game(widget, context).map { LiveBoardAppCustomization.shared.name($0) } ?? widget.kind.title
+        case .toggle: return StrataSwitches.shared.find(widget.option)?.title ?? widget.kind.title
+        case .countdown: return LiveBoardHomeLayout.Countdown(widget.option).map { $0.name.isEmpty ? "Countdown" : $0.name } ?? widget.kind.title
+        case .world: return city(widget.option)
         default: return widget.kind.title
         }
     }
+    static func city(_ id: String?) -> String { (id ?? "Asia/Tokyo").split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? "" }
     private static func game(_ widget: LiveBoardHomeLayout.Widget, _ context: StrataWidgetContext) -> LCAppModel? {
         widget.option.flatMap { context.apps[$0] } ?? context.recent.first
     }
@@ -29,9 +40,15 @@ struct StrataLittleWidget: View {
     var body: some View {
         TimelineView(.everyMinute) { timeline in shape(fact(timeline.date)) }
             .task(id: kind) { await follow() }
+            .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in pads += 1 }
+            .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in pads += 1 }
             .task(id: saves.ready) { if kind == .saves, saves.ready, saves.rows.isEmpty { saves.show() } }
     }
     private func follow() async {
+        if kind == .vpn {
+            while !Task.isCancelled { await vpn.look(); try? await Task.sleep(nanoseconds: 5_000_000_000) }
+            return
+        }
         guard gauge else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true
         while !Task.isCancelled {
@@ -56,8 +73,42 @@ struct StrataLittleWidget: View {
             let tool = context.tools.first { $0.id == widget.option }
             return Fact(symbol: tool?.symbol ?? kind.symbol, title: tool?.title ?? "Choose a tool")
         case .surprise: return Fact(symbol: kind.symbol, title: "Surprise Me", color: .yellow)
+        case .vpn:
+            let short = vpn.state == .on ? "On" : vpn.state == .connecting ? "…" : vpn.state == .silent ? "No answer" : "Off"
+            return Fact(symbol: vpn.state == .on ? "checkmark.shield.fill" : "shield.slash.fill", value: short, title: vpn.name.isEmpty ? "VPN" : vpn.name, color: vpn.state == .on ? .green : vpn.state == .silent ? .orange : .white)
+        case .renew: return renewFact(date)
+        case .music:
+            let title = !plays ? "Game music is off" : music.title ?? "Nothing plays"
+            return Fact(symbol: plays ? "music.note" : "speaker.slash.fill", title: title, color: plays ? .pink : .white)
+        case .countdown:
+            guard let count = LiveBoardHomeLayout.Countdown(widget.option) else { return Fact(symbol: kind.symbol, title: "Choose a date") }
+            let days = count.days(date), name = count.name.isEmpty ? count.date.formatted(.dateTime.day().month(.abbreviated)) : count.name
+            return Fact(symbol: days == 0 ? "party.popper.fill" : kind.symbol, value: days == 0 ? "Today" : "\(abs(days)) d", title: days < 0 ? "since " + name : name, color: .yellow)
+        case .world:
+            let zone = TimeZone(identifier: widget.option ?? "Asia/Tokyo") ?? .current
+            var time = Date.FormatStyle(date: .omitted, time: .shortened); time.timeZone = zone
+            var day = Date.FormatStyle().weekday(.abbreviated); day.timeZone = zone
+            return Fact(head: date.formatted(day), value: date.formatted(time), title: Self.city(widget.option))
+        case .streak:
+            let days = playtime.log.streak(today: date)
+            return Fact(symbol: kind.symbol, value: "\(days)", title: days == 1 ? "day in a row" : "days in a row", color: days > 0 ? .orange : .white)
+        case .pad: return padFact
         default: return Fact(symbol: kind.symbol, title: kind.title)
         }
+    }
+    private func renewFact(_ date: Date) -> Fact {
+        if refresh.busy { return Fact(symbol: "hourglass", value: "…", title: "Refreshing", color: .cyan) }
+        guard let expiry = refresh.installedExpiry else { return Fact(symbol: kind.symbol, title: "Refresh Now", color: .cyan) }
+        let left = max(0, expiry.timeIntervalSince(date)), days = Int(left / 86_400)
+        return Fact(symbol: kind.symbol, value: days > 0 ? "\(days) d" : "\(Int(left / 3_600)) h", title: refresh.result == .failed ? "Couldn’t refresh" : "Refresh Now", color: left < 2 * 86_400 || refresh.result == .failed ? .orange : .cyan)
+    }
+    private var padFact: Fact {
+        _ = pads
+        guard let pad = GCController.current ?? GCController.controllers().first else { return Fact(symbol: "gamecontroller", title: "No controller") }
+        let name = pad.vendorName ?? "Controller"
+        guard let battery = pad.battery, battery.batteryState != .unknown else { return Fact(symbol: "gamecontroller.fill", title: name, color: .green) }
+        let level = Double(battery.batteryLevel), charging = battery.batteryState == .charging
+        return Fact(symbol: "gamecontroller.fill", value: "\(Int((level * 100).rounded()))%", title: charging ? name + ", charging" : name, part: level, color: level < 0.2 && !charging ? .orange : .green)
     }
     private var savesFact: Fact {
         guard saves.ready else { return Fact(symbol: kind.symbol, value: "Set up", title: kind.title) }

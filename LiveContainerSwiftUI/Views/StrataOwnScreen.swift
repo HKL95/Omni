@@ -338,10 +338,15 @@ struct StrataOwnSection: View {
     @State private var editing: StrataOwnDesign?
     @State private var importing = false
     @State private var answer: String?
+    @AppStorage(StrataInterfaceOrder.key, store: LCUtils.appGroupUserDefault) private var order = ""
     private var all: StrataOwnInterfaces { StrataOwnEditor.saved(saved) }
+    private var sorted: [StrataOwnDesign] {
+        let designs = all.designs
+        return StrataInterfaceOrder.sorted(designs.map { StrataInterfaceOrder.own($0.id) }, saved: order).compactMap { id in designs.first { StrataInterfaceOrder.own($0.id) == id } }
+    }
     var body: some View {
         Section {
-            ForEach(all.designs) { design in
+            ForEach(sorted) { design in
                 StrataPageLink { StrataOwnPage(id: design.id, apps: apps) } label: { row(design) }
             }
             Menu {

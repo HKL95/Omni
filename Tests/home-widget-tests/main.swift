@@ -1,4 +1,14 @@
 import Foundation
+do {
+    typealias Countdown = LiveBoardHomeLayout.Countdown
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
+    let count = Countdown("2027-01-01|New | Year", calendar: calendar)!
+    precondition(count.name == "New | Year" && count.text(calendar) == "2027-01-01|New | Year")
+    let evening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 23))!
+    precondition(count.days(evening, calendar) == 4 && count.days(calendar.date(byAdding: .day, value: 10, to: evening)!, calendar) == -6)
+    precondition(Countdown(nil) == nil && Countdown("soon") == nil && Countdown("2027-01|x") == nil)
+    for kind in LiveBoardHomeLayout.Widget.Kind.allCases { precondition(!kind.designs.isEmpty && kind.sizes.contains(.small)) }
+}
 func assertValid(_ layout: LiveBoardHomeLayout, keys: [String]) {
     var all: [String] = layout.dock.filter { !$0.hasPrefix("folder:") } + layout.hidden + layout.folders.flatMap(\.apps)
     for p in layout.pages.indices {

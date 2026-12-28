@@ -9,12 +9,13 @@ struct StrataWidgetGallery: View {
     let close: () -> Void
     private struct Group: Identifiable { let id: String; let kinds: [Widget.Kind]; var little = false }
     private let groups = [
-        Group(id: "Icon Size", kinds: [.surprise, .saves, .playtime, .game, .battery, .refresh, .storage, .memory, .clock, .calendar, .tool, .search], little: true),
+        Group(id: "Icon Size", kinds: [.toggle, .renew, .vpn, .music, .surprise, .game, .streak, .playtime, .countdown, .world, .clock, .calendar, .battery, .pad, .refresh, .saves, .storage, .memory, .tool, .search], little: true),
+        Group(id: "Switches", kinds: [.controls, .toggle, .vpn, .renew]),
         Group(id: "Combined", kinds: [.status, .today, .hub]),
-        Group(id: "Games", kinds: [.recent, .favorites, .game, .playtime, .search]),
+        Group(id: "Games", kinds: [.recent, .favorites, .fresh, .forgotten, .shelf, .game, .playtime, .streak, .music, .search]),
         Group(id: "Pictures & Style", kinds: [.photo, .motion, .name, .note]),
         Group(id: "Omni", kinds: [.interface, .tool, .refresh, .memory, .storage]),
-        Group(id: "iPhone", kinds: [.clock, .calendar, .battery])
+        Group(id: "iPhone", kinds: [.clock, .world, .calendar, .countdown, .battery, .pad])
     ]
     var body: some View {
         NavigationView {
@@ -66,7 +67,14 @@ struct StrataWidgetGallery: View {
         case .status: widget.size = .medium; widget.appearance = .glass
         case .today: widget.appearance = .color; widget.tint = StrataLook.Palette.ocean.rawValue
         case .hub: widget.size = .medium
-        case .surprise, .saves: widget.appearance = .glass
+        case .surprise, .saves, .vpn, .renew, .music, .world, .pad: widget.appearance = .glass
+        case .toggle: widget.appearance = .glass; widget.option = "previews"
+        case .controls: widget.appearance = .glass; widget.size = .medium
+        case .streak: widget.appearance = .color; widget.tint = StrataLook.Palette.gold.rawValue
+        case .countdown:
+            widget.appearance = .color; widget.tint = StrataLook.Palette.violet.rawValue
+            let year = Calendar.current.component(.year, from: Date()) + 1
+            widget.option = "\(year)-01-01|New Year"
         case .name: widget.appearance = .live; widget.tint = StrataLook.Palette.violet.rawValue
         case .note: widget.appearance = .color; widget.tint = StrataLook.Palette.gold.rawValue
         case .interface, .search: widget.appearance = .glass
@@ -86,6 +94,7 @@ struct StrataWidgetChooser: View {
     var change: (() -> Void)? = nil
     let done: (Widget) -> Void
     @ObservedObject private var names = LiveBoardAppCustomization.shared
+    @ObservedObject private var switches = StrataSwitches.shared
     private var ratio: CGFloat {
         switch widget.size { case .small, .large: return 1; case .medium: return 2.1; case .extraLarge: return 0.7; case .mini: return 1; case .wide: return 2.5; case .upright: return 0.42 }
     }
@@ -135,6 +144,36 @@ struct StrataWidgetChooser: View {
             Section("Tool") {
                 Picker("Tool", selection: text) { ForEach(context.tools) { tool in Label(tool.title, systemImage: tool.symbol).tag(tool.id) } }
             }
+        case .toggle:
+            Section("Switch") {
+                Picker("Switch", selection: text) { ForEach(switches.all) { item in Label(item.title, systemImage: item.symbol).tag(item.id) } }.accessibilityIdentifier("home.widget.switch")
+            }
+        case .controls:
+            let chosen = StrataControlsWidget.ids(widget.option), room = StrataControlsWidget.room(widget.size)
+            Section("Switches · \(min(chosen.count, room)) of \(room)") {
+                ForEach(switches.all) { item in
+                    Button { pick(item.id, chosen) } label: {
+                        HStack { Label(item.title, systemImage: item.symbol); Spacer(minLength: 8); Image(systemName: chosen.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(chosen.contains(item.id) ? Color.blue : .secondary) }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(!chosen.contains(item.id) && chosen.count >= room)
+                }
+            }
+        case .shelf:
+            Section("Category") {
+                Picker("Category", selection: text) {
+                    let names = context.categories().map { $0.0 }
+                    if !names.contains(widget.option ?? "") { Text("First").tag(widget.option ?? "") }
+                    ForEach(names, id: \.self) { Text($0).tag($0) }
+                }
+            }
+        case .countdown:
+            Section("Date") {
+                DatePicker("Date", selection: Binding(get: { countdown.date }, set: { date in var next = countdown; next.date = date; widget.option = next.text() }), displayedComponents: .date)
+                TextField("Name", text: Binding(get: { countdown.name }, set: { name in var next = countdown; next.name = name; widget.option = next.text() }))
+            }
+        case .world:
+            Section("City") {
+                NavigationLink { StrataCityList(chosen: $widget.option) } label: { HStack { Text("City"); Spacer(minLength: 8); Text(StrataLittleWidget.city(widget.option)).foregroundStyle(.secondary) } }
+            }
         case .note:
             Section("Text") { TextField("Your note", text: text) }
         case .photo, .motion:
@@ -142,6 +181,12 @@ struct StrataWidgetChooser: View {
             if widget.shownDesign == "Caption" { Section("Caption") { TextField("Caption", text: text) } }
         default: EmptyView()
         }
+    }
+    private var countdown: LiveBoardHomeLayout.Countdown { .init(widget.option) ?? .init(date: Date().addingTimeInterval(7 * 86_400), name: "") }
+    private func pick(_ id: String, _ chosen: [String]) {
+        var next = chosen
+        if let index = next.firstIndex(of: id) { next.remove(at: index) } else { next.append(id) }
+        widget.option = next.joined(separator: ",")
     }
     private func name(_ key: String) -> String { context.apps[key].map { names.name($0) } ?? key }
     private func swatch(_ palette: StrataLook.Palette) -> some View {
@@ -151,6 +196,21 @@ struct StrataWidgetChooser: View {
             Circle().fill(LinearGradient(colors: [colors[2], colors[1], colors[0]], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 34, height: 34).overlay(Circle().strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
         }.buttonStyle(.plain).accessibilityLabel(palette.title).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// Every city iOS knows a time for.
+private struct StrataCityList: View {
+    @Binding var chosen: String?
+    @State private var query = ""
+    @Environment(\.dismiss) private var dismiss
+    private static let all = TimeZone.knownTimeZoneIdentifiers.filter { $0.contains("/") }.sorted { StrataLittleWidget.city($0) < StrataLittleWidget.city($1) }
+    var body: some View {
+        List(Self.all.filter { query.isEmpty || StrataLittleWidget.city($0).localizedCaseInsensitiveContains(query) }, id: \.self) { id in
+            Button { chosen = id; dismiss() } label: {
+                HStack { Text(StrataLittleWidget.city(id)); Spacer(minLength: 8); if id == chosen { Image(systemName: "checkmark").foregroundStyle(.blue) } }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }.searchable(text: $query, prompt: "Search cities").navigationTitle("City").navigationBarTitleDisplayMode(.inline)
     }
 }
 

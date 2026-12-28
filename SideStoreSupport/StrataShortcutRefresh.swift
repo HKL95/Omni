@@ -7,7 +7,7 @@ private enum StrataShortcutRefreshState {
     static var defaults: UserDefaults { UserDefaults(suiteName: LCSharedUtils.appGroupID()) ?? .standard }
     static func due() -> Bool {
         let d = defaults, now = Date()
-        return StrataAutomationPolicy.due(enabled: d.bool(forKey: "StrataAutoRefreshEnabled"),
+        return StrataAutomationPolicy.due(enabled: d.object(forKey: "StrataAutoRefreshEnabled") as? Bool ?? true,
             days: d.object(forKey: "StrataAutoRefreshDays") as? Int ?? 3,
             success: d.object(forKey: "StrataRefreshLastSuccess") as? Date,
             attempt: d.object(forKey: "StrataRefreshLastAttempt") as? Date,
@@ -18,7 +18,7 @@ private enum StrataShortcutRefreshState {
 @available(iOS 17, *)
 public struct StrataRefreshDueIntent: AppIntent {
     public static var title: LocalizedStringResource = "Is Omni Refresh Due?"
-    public static var description = IntentDescription("Checks the enabled 1–5 day schedule before your Shortcut connects LocalDevVPN.")
+    public static var description = IntentDescription("Checks the Auto Refresh setting before your Shortcut connects the VPN.")
     public static var openAppWhenRun = false
     public init() {}
     public func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
@@ -31,7 +31,7 @@ public struct StrataRefreshDueIntent: AppIntent {
 @available(iOS 17, *)
 public struct StrataScheduledRefreshIntent: AppIntent {
     public static var title: LocalizedStringResource = "Run Omni Scheduled Refresh"
-    public static var description = IntentDescription("Waits for bundled SideStore to finish. Returns result text instead of throwing a signing error, so your Shortcut can run its VPN cleanup step. Connect LocalDevVPN first.")
+    public static var description = IntentDescription("Waits for bundled SideStore to finish. Returns result text instead of throwing a signing error, so your Shortcut can run its VPN cleanup step. Connect the VPN first.")
     public static var openAppWhenRun = false
     public init() {}
     @MainActor public func perform() async throws -> some IntentResult & ReturnsValue<String> {

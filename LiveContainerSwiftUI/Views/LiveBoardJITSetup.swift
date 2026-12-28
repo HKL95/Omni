@@ -30,7 +30,7 @@ struct LiveBoardJITSetup: View {
                                 catch { session.message = error.localizedDescription }
                             }
                         }
-                        Text("Needs Developer Mode, LocalDevVPN and Wi-Fi.")
+                        Text("Needs Developer Mode, Wi-Fi and a VPN (Settings › Refresh).")
                         Label(LCUtils.strataCanDebug() ? "Debugging permission available" : "Re-signing required: debugging permission missing", systemImage: LCUtils.strataCanDebug() ? "checkmark.shield" : "exclamationmark.shield")
                     }
                     Section("Device connection") {

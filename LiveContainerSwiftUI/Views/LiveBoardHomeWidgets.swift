@@ -89,6 +89,18 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .playtime: return "Playtime"
         case .surprise: return "Surprise Me"
         case .saves: return "Game Saves"
+        case .toggle: return "Switch"
+        case .controls: return "Control Panel"
+        case .vpn: return "VPN"
+        case .renew: return "Refresh Now"
+        case .music: return "Game Music"
+        case .countdown: return "Countdown"
+        case .world: return "World Clock"
+        case .streak: return "Streak"
+        case .pad: return "Controller"
+        case .fresh: return "New Games"
+        case .forgotten: return "Play Again"
+        case .shelf: return "Category"
         }
     }
     var symbol: String {
@@ -115,6 +127,18 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .playtime: return "clock.fill"
         case .surprise: return "dice.fill"
         case .saves: return "icloud.fill"
+        case .toggle: return "switch.2"
+        case .controls: return "slider.horizontal.3"
+        case .vpn: return "shield.fill"
+        case .renew: return "arrow.triangle.2.circlepath.circle.fill"
+        case .music: return "music.note"
+        case .countdown: return "hourglass"
+        case .world: return "globe"
+        case .streak: return "flame.fill"
+        case .pad: return "gamecontroller.fill"
+        case .fresh: return "sparkles"
+        case .forgotten: return "arrow.counterclockwise"
+        case .shelf: return "tag.fill"
         }
     }
     var detail: String {
@@ -141,6 +165,18 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .playtime: return "Hours played"
         case .surprise: return "Opens any game"
         case .saves: return "Backed up or not"
+        case .toggle: return "One tap"
+        case .controls: return "Your switches together"
+        case .vpn: return "Tap to connect"
+        case .renew: return "Refreshes with one tap"
+        case .music: return "What plays, on and off"
+        case .countdown: return "Days to a date"
+        case .world: return "Time in another city"
+        case .streak: return "Days played in a row"
+        case .pad: return "Its battery"
+        case .fresh: return "Added last"
+        case .forgotten: return "Not opened for a while"
+        case .shelf: return "One of your categories"
         }
     }
     static let picks: [Self] = [.photo, .motion]
@@ -159,9 +195,30 @@ struct StrataWidgetContext {
     var artwork: LiveBoardArtworkStore? = nil
     var dark = false
     var active = true
+    /// The user's categories with their games.
+    var categories: () -> [(String, [LCAppModel])] = { [] }
     var launch: (LCAppModel) -> Void = { _ in }
     var openInterface: () -> Void = {}
     var search: () -> Void = {}
+}
+
+@MainActor enum StrataWidgetGames {
+    private static func games(_ context: StrataWidgetContext) -> [LCAppModel] {
+        context.apps.values.filter { !($0.appInfo is StrataSettingsAppInfo) && !($0.appInfo is BuiltInSideStoreAppInfo) }
+    }
+    static func fresh(_ context: StrataWidgetContext) -> [LCAppModel] {
+        games(context).compactMap { app in (app.appInfo.installationDate as Date?).map { (app, $0) } }.sorted { $0.1 > $1.1 }.prefix(12).map { $0.0 }
+    }
+    /// Played before, but not in the last week; the longest ago first.
+    static func forgotten(_ context: StrataWidgetContext) -> [LCAppModel] {
+        let week = Date().addingTimeInterval(-7 * 86_400)
+        return games(context).compactMap { app in (app.appInfo.lastLaunched as Date?).map { (app, $0) } }.filter { $0.1 < week }.sorted { $0.1 < $1.1 }.prefix(12).map { $0.0 }
+    }
+    static func shelf(_ name: String?, _ context: StrataWidgetContext) -> (name: String, games: [LCAppModel]) {
+        let all = context.categories()
+        let found = all.first { $0.0 == name } ?? all.first
+        return (found?.0 ?? "Category", found?.1 ?? [])
+    }
 }
 
 struct LiveBoardHomeWidgetCard: View {
@@ -182,11 +239,19 @@ struct LiveBoardHomeWidgetCard: View {
     private var small: Bool { widget.size == .small }
 
     @ViewBuilder private var content: some View {
-        if widget.size.little && !LiveBoardHomeLayout.Widget.Kind.picks.contains(widget.kind) { StrataLittleWidget(widget: widget, context: context) } else { full }
+        if widget.kind == .toggle { StrataSwitchWidget(id: widget.option, size: widget.size) }
+        else if widget.size.little && !LiveBoardHomeLayout.Widget.Kind.picks.contains(widget.kind) { StrataLittleWidget(widget: widget, context: context) } else { full }
     }
     @ViewBuilder private var full: some View {
         switch widget.kind {
-        case .surprise, .saves: StrataLittleWidget(widget: widget, context: context)
+        case .surprise, .saves, .vpn, .renew, .music, .countdown, .world, .streak, .pad: StrataLittleWidget(widget: widget, context: context)
+        case .toggle: StrataSwitchWidget(id: widget.option, size: widget.size)
+        case .controls: StrataControlsWidget(option: widget.option, names: design == "Names", size: widget.size)
+        case .fresh: games(StrataWidgetGames.fresh(context), "Games you add appear here")
+        case .forgotten: games(StrataWidgetGames.forgotten(context), "Nothing is waiting")
+        case .shelf:
+            let shelf = StrataWidgetGames.shelf(widget.option, context)
+            games(shelf.games, "No games in it", title: shelf.name)
         case .photo, .motion: StrataPhotoWidget(widget: widget, active: context.active)
         case .clock: StrataClockWidget(design: design, small: small)
         case .calendar: StrataCalendarWidget(month: design == "Month", small: small)
@@ -209,6 +274,9 @@ struct LiveBoardHomeWidgetCard: View {
         case .hub: StrataHubWidget(poster: design == "Poster", size: widget.size, context: context)
         case .playtime: StrataPlaytimeWidget(week: design == "Week", size: widget.size, context: context)
         }
+    }
+    private func games(_ apps: [LCAppModel], _ empty: String, title: String? = nil) -> some View {
+        StrataGamesWidget(title: title ?? widget.kind.title, symbol: widget.kind.symbol, apps: apps, empty: empty, list: design == "List", size: widget.size, context: context)
     }
     @ViewBuilder private var toolCard: some View {
         let tool = context.tools.first { $0.id == widget.option }
@@ -681,10 +749,12 @@ private struct StrataInterfaceWidget: View {
     let open: () -> Void
     @AppStorage("LiveBoardMode", store: LCUtils.appGroupUserDefault) private var mode = "ios"
     @AppStorage("StrataHiddenInterfaces", store: LCUtils.appGroupUserDefault) private var hidden = ""
+    @AppStorage(StrataInterfaceOrder.key, store: LCUtils.appGroupUserDefault) private var order = ""
     @AppStorage(StrataInterfaceSplit.key, store: LCUtils.appGroupUserDefault) private var split = false
     private var modes: [LiveBoardMode] {
         let away = Set(hidden.split(separator: ",").map(String.init))
-        return LiveBoardMode.allCases.filter { !away.contains($0.rawValue) || $0.rawValue == mode }
+        let shown = LiveBoardMode.allCases.filter { !away.contains($0.rawValue) || $0.rawValue == mode }.map(\.rawValue)
+        return StrataInterfaceOrder.sorted(shown, saved: order).compactMap { LiveBoardMode(rawValue: $0) }
     }
     var body: some View {
         if buttons {

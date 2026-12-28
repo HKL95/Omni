@@ -23,3 +23,7 @@ Pinned revision: c6e5f49cb4eb1a466eca1c66e3bf200ebbdab9e9. MIT license, retained
 ## ryC0
 
 Strata 4.0's app switcher was adapted from ryC0 (https://github.com/Sami-Wali/ryC0, AGPL-3.0). Omni 1.0 replaced the switcher, so none of that code remains, only its earlier versions in this repository's history.
+
+## WireGuard
+
+Omni can be the other end of a tunnel in the WireGuard app on the same iPhone. LiveContainerSwiftUI/Views/StrataWireGuard.swift was written from the protocol's description (https://www.wireguard.com/protocol/); no WireGuard code is included. The key pair is the public one of em_proxy and SideStore (https://github.com/jkcoxson/em_proxy), so the tunnel is not a secret and only reaches the iPhone itself. WireGuard is a registered trademark of Jason A. Donenfeld.

@@ -129,6 +129,7 @@ struct StrataStatusPill: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             cachedExpiry = StrataRefreshExpiry.installedExpiry(); expiry = cachedExpiry
         }
+        .onReceive(NotificationCenter.default.publisher(for: StrataAutoRefresh.changed)) { _ in cachedExpiry = StrataRefreshExpiry.installedExpiry(); expiry = cachedExpiry }
         .accessibilityElement(children: .combine).accessibilityIdentifier("strata.status")
     }
     private func refresh(_ seconds: TimeInterval) -> some View {

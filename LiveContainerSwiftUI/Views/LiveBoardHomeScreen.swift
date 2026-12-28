@@ -524,7 +524,7 @@ struct LiveBoardHomeScreen: View {
         func date(_ app: LCAppModel) -> Date { (app.appInfo.lastLaunched as Date?) ?? .distantPast }
         let played = apps.filter { date($0) > .distantPast }.sorted { date($0) > date($1) }
         return StrataWidgetContext(apps: appMap, recent: played, favorites: favoriteKeys.compactMap { appMap[$0] }, tools: homeTools, artwork: artwork, dark: darkIcons,
-                                   active: scenePhase == .active && !searching && !customizing && !addingWidget, launch: { app in launch(app) }, openInterface: openInterface, search: { beginSearch() })
+                                   active: scenePhase == .active && !searching && !customizing && !addingWidget, categories: { libraryGroups }, launch: { app in launch(app) }, openInterface: openInterface, search: { beginSearch() })
     }
     private func useWidget(_ widget: LiveBoardHomeLayout.Widget) {
         if editing { configuringWidget = widget; return }
@@ -547,7 +547,13 @@ struct LiveBoardHomeScreen: View {
         case .surprise:
             let games = apps.filter { !($0.appInfo is StrataSettingsAppInfo) && !($0.appInfo is BuiltInSideStoreAppInfo) && !$0.isAppRunning && !$0.isSigningInProgress }
             if let app = games.randomElement() { launch(app) }
-        case .clock, .calendar, .battery, .recent, .favorites, .today, .hub: break
+        case .toggle: if let id = widget.option { StrataSwitches.shared.flip(id) } else { configuringWidget = widget }
+        case .vpn: if StrataVPNStatus.shared.state == .off, StrataVPN.automatic || StrataVPN.app == .localDevVPN { StrataVPNStatus.shared.connect() } else { refreshSetup = true }
+        case .renew: if !StrataAutoRefresh.shared.busy { StrataAutoRefresh.shared.refreshNow() } else { refreshSetup = true }
+        case .music: StrataSwitches.shared.flip("previews")
+        case .countdown, .world: configuringWidget = widget
+        case .streak: playtimePage = true
+        case .clock, .calendar, .battery, .recent, .favorites, .today, .hub, .controls, .pad, .fresh, .forgotten, .shelf: break
         }
     }
     /// Little widgets are as wide and high as icons, so they line up with them.
@@ -903,7 +909,7 @@ struct LiveBoardHomeScreen: View {
         [
             .init(id: "runtimes", title: "Runtime Manager", detail: "Guests · Files · Backups · Signing", symbol: "shippingbox.fill", action: { runtimeSetup = true }),
             .init(id: "interface", title: "Interface", detail: "iOS Home Screen", symbol: "square.grid.3x3.fill", action: openInterface),
-            .init(id: "refresh", title: "Automatic refresh", detail: toolsRefresh.enabled ? "Every \(toolsRefresh.days) days · SideStore" : "Schedule & refresh apps", symbol: "arrow.triangle.2.circlepath", action: { refreshSetup = true }),
+            .init(id: "refresh", title: "Automatic refresh", detail: toolsRefresh.enabled ? "With \(toolsRefresh.daysLeft) days left" : "Off", symbol: "arrow.triangle.2.circlepath", action: { refreshSetup = true }),
             .init(id: "framegen", title: "Frame Generation", detail: "2× Metal · experimental", symbol: "square.3.layers.3d", action: { frameGenApp = nil; frameGenSetup = true }),
             .init(id: "sources", title: "lc.tabView.sources".loc, detail: secondaryInstance ? "Manage in primary instance" : "Discover & install", symbol: "books.vertical", disabled: secondaryInstance, action: { openTab(.sources) }),
             .init(id: "tweaks", title: "lc.tabView.tweaks".loc, detail: secondaryInstance ? "Manage in primary instance" : "App extensions", symbol: "wrench.and.screwdriver", disabled: secondaryInstance, action: { openTab(.tweaks) }),

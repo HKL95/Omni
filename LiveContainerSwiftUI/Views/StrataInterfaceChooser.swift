@@ -12,7 +12,12 @@ import SwiftUI
     @AppStorage(StrataInterfaceSplit.landscapeKey, store: LCUtils.appGroupUserDefault) private var landscape = ""
     @AppStorage(StrataRotation.key, store: LCUtils.appGroupUserDefault) private var rotation = StrataRotation.automatic
     @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var savedOwn = ""
+    @AppStorage(StrataInterfaceOrder.key, store: LCUtils.appGroupUserDefault) private var order = ""
     @State private var editing: StrataOwnDesign?
+    @State private var removing: StrataOwnDesign?
+    @State private var renaming: StrataOwnDesign?
+    @State private var name = ""
+    @State private var sharing: StrataSharedFile?
     private var upright: String { split && !portrait.isEmpty ? portrait : mode }
     /// nil when Omni stays upright.
     private var sideways: String? {
@@ -37,10 +42,10 @@ import SwiftUI
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     group("Portrait", symbol: "iphone") {
-                        StrataLoopRow(cells: modes(false).map { item in cell(item.rawValue) { tile(item, wide: false) } } + owned(false), rows: 1, width: 104, height: 236, start: startIndex(false))
+                        StrataLoopRow(cells: cells(false), rows: 1, width: 104, height: 236, start: startIndex(false))
                     }
                     group("Landscape", symbol: "iphone.landscape") {
-                        StrataLoopRow(cells: [cell("stay") { stay }] + modes(true).map { item in cell(item.rawValue) { tile(item, wide: true) } } + owned(true), rows: 2, width: 164, height: 106, start: startIndex(true))
+                        StrataLoopRow(cells: [cell("stay") { stay }] + cells(true), rows: 2, width: 164, height: 106, start: startIndex(true))
                     }
                     group("Create your own", symbol: "wand.and.stars") {
                         StrataLoopRow(cells: StrataOwnDesign.templates.map { template in cell(template.name) { create(template) } }, rows: 1, width: 164, height: 106, start: 0)
@@ -50,9 +55,16 @@ import SwiftUI
             }
             .navigationTitle("Choose Interface").navigationBarTitleDisplayMode(.inline)
             .modifier(StrataOwnEditing(design: $editing, apps: apps))
+            .modifier(StrataOwnRemoval(design: $removing))
+            .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Name", text: $name)
+                Button("Save") { rename() }
+                Button("Cancel", role: .cancel) { renaming = nil }
+            }
+            .sheet(item: $sharing) { file in ActivityViewController(activityItems: [file.url]) }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    NavigationLink { StrataShownInterfaces() } label: { Text("Shown") }.accessibilityIdentifier("interface.shown")
+                    NavigationLink { StrataShownInterfaces(apps: apps) } label: { Text("Arrange") }.accessibilityIdentifier("interface.shown")
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
             }
@@ -72,17 +84,62 @@ import SwiftUI
         .accessibilityLabel(design.name + (wide ? ", landscape" : ", portrait")).accessibilityAddTraits(chosen ? .isSelected : [])
     }
     private func cell<Content: View>(_ id: String, @ViewBuilder content: () -> Content) -> StrataLoopCell { StrataLoopCell(id: id, view: AnyView(content())) }
-    /// The user's designs, each one like an interface of its own.
-    private func owned(_ wide: Bool) -> [StrataLoopCell] {
-        let hidden = hiddenModes.split(separator: ",").contains("mine") && (wide ? sideways : upright) != "mine"
-        return hidden ? [] : own.designs.map { design in cell("own." + design.id) { ownTile(design, wide: wide) } }
+    // MARK: Order
+    /// Every id there is, in the usual order.
+    static func everything(_ own: [StrataOwnDesign]) -> [String] {
+        LiveBoardMode.allCases.filter { $0 != .mine }.map(\.rawValue) + own.map { StrataInterfaceOrder.own($0.id) }
+    }
+    private func shown(_ wide: Bool) -> [String] {
+        StrataInterfaceOrder.sorted(modes(wide).map(\.rawValue) + own.designs.map { StrataInterfaceOrder.own($0.id) }, saved: order)
+    }
+    private func cells(_ wide: Bool) -> [StrataLoopCell] {
+        let designs = own.designs
+        return shown(wide).compactMap { id in
+            if let mode = LiveBoardMode(rawValue: id) { return cell(id) { tile(mode, wide: wide).contextMenu { sorting(id, wide); hiding(mode) } } }
+            guard let design = designs.first(where: { StrataInterfaceOrder.own($0.id) == id }) else { return nil }
+            return cell(id) { ownTile(design, wide: wide).contextMenu { menu(design); sorting(id, wide); removal(design) } }
+        }
     }
     /// The row opens on the interface in use.
     private func startIndex(_ wide: Bool) -> Int {
-        let list = modes(wide), chosen = wide ? sideways : upright, before = wide ? 1 : 0
-        guard let chosen else { return 0 }
-        if chosen == "mine" { return before + list.count + (own.designs.firstIndex { $0.id == own.current(wide).id } ?? 0) }
-        return before + (list.firstIndex { $0.rawValue == chosen } ?? 0)
+        guard let chosen = wide ? sideways : upright else { return 0 }
+        let id = chosen == LiveBoardMode.mine.rawValue ? StrataInterfaceOrder.own(own.current(wide).id) : chosen
+        return (wide ? 1 : 0) + (shown(wide).firstIndex(of: id) ?? 0)
+    }
+
+    // MARK: Held down
+    @ViewBuilder private func menu(_ design: StrataOwnDesign) -> some View {
+        Button("Edit", systemImage: "pencil") { editing = design }
+        Button("Rename", systemImage: "character.cursor.ibeam") { name = design.name; renaming = design }
+        Button("Duplicate", systemImage: "plus.square.on.square") { var all = own; all.save(all.fresh(design)); StrataOwnEditor.all = all }.disabled(own.full)
+        Button("Share", systemImage: "square.and.arrow.up") { sharing = StrataOwnFile.write(design).map { StrataSharedFile(url: $0) } }
+    }
+    @ViewBuilder private func sorting(_ id: String, _ wide: Bool) -> some View {
+        let list = shown(wide)
+        Section {
+            Button("Move Earlier", systemImage: "arrow.left") { move(id, -1, list) }.disabled(list.first == id)
+            Button("Move Later", systemImage: "arrow.right") { move(id, 1, list) }.disabled(list.last == id)
+        }
+    }
+    private func move(_ id: String, _ step: Int, _ list: [String]) {
+        guard let next = StrataInterfaceOrder.moved(id, by: step, shown: list, all: Self.everything(own.designs), saved: order) else { return }
+        withAnimation(.easeOut(duration: 0.2)) { order = next }
+    }
+    private func hiding(_ mode: LiveBoardMode) -> some View {
+        Button("Hide", systemImage: "eye.slash") {
+            let hidden = Set(hiddenModes.split(separator: ",").map(String.init)).union([mode.rawValue])
+            hiddenModes = hidden.sorted().joined(separator: ",")
+        }.disabled(StrataInterfaceSplit.uses(mode))
+    }
+    private func removal(_ design: StrataOwnDesign) -> some View {
+        Button("Remove", systemImage: "trash", role: .destructive) { removing = design }
+    }
+    private func rename() {
+        let next = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
+        guard var design = renaming, !next.isEmpty else { return }
+        design.name = next
+        var all = own; all.save(design); StrataOwnEditor.all = all
+        renaming = nil
     }
     private func group<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -122,6 +179,11 @@ import SwiftUI
             }.font(.caption.weight(chosen ? .semibold : .regular))
         }.contentShape(Rectangle())
     }
+}
+
+struct StrataSharedFile: Identifiable {
+    let url: URL
+    var id: String { url.path }
 }
 
 struct StrataLoopCell: Identifiable {
@@ -261,20 +323,55 @@ struct StrataInterfacePicture: View {
     }
 }
 
-/// Which interfaces are offered in Choose Interface.
+/// Which interfaces Choose Interface offers, and in what order.
 struct StrataShownInterfaces: View {
+    let apps: [LCAppModel]
     @AppStorage("StrataHiddenInterfaces", store: LCUtils.appGroupUserDefault) private var hiddenModes = ""
+    @AppStorage(StrataInterfaceOrder.key, store: LCUtils.appGroupUserDefault) private var order = ""
+    @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var savedOwn = ""
+    @State private var removing: StrataOwnDesign?
+    private var own: [StrataOwnDesign] { StrataOwnEditor.saved(savedOwn).designs }
+    private var ids: [String] { StrataInterfaceOrder.sorted(StrataInterfaceChooser.everything(own), saved: order) }
     var body: some View {
-        let hidden = Set(hiddenModes.split(separator: ",").map(String.init))
-        Form {
-            ForEach(LiveBoardMode.allCases) { item in
-                let used = StrataInterfaceSplit.uses(item)
-                Toggle(isOn: Binding(get: { !hidden.contains(item.rawValue) || used }, set: { shown in
-                    var next = hidden
-                    if shown { next.remove(item.rawValue) } else { next.insert(item.rawValue) }
-                    hiddenModes = next.sorted().joined(separator: ",")
-                })) { Label(item.title, systemImage: item.symbol) }.disabled(used)
+        List {
+            Section {
+                ForEach(ids, id: \.self) { id in row(id).deleteDisabled(!id.hasPrefix("own:")) }
+                    .onMove { from, to in var next = ids; next.move(fromOffsets: from, toOffset: to); order = next.joined(separator: ",") }
+                    .onDelete { places in
+                        let list = ids
+                        guard let id = places.first.map({ list[$0] }) else { return }
+                        removing = own.first { StrataInterfaceOrder.own($0.id) == id }
+                    }
+            } footer: { Text("Drag to sort.") }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle("Arrange").navigationBarTitleDisplayMode(.inline)
+        .modifier(StrataOwnRemoval(design: $removing))
+    }
+    @ViewBuilder private func row(_ id: String) -> some View {
+        if let mode = LiveBoardMode(rawValue: id) {
+            let hidden = Set(hiddenModes.split(separator: ",").map(String.init)), used = StrataInterfaceSplit.uses(mode)
+            Toggle(isOn: Binding(get: { !hidden.contains(id) || used }, set: { shown in
+                hiddenModes = (shown ? hidden.subtracting([id]) : hidden.union([id])).sorted().joined(separator: ",")
+            })) { Label(mode.title, systemImage: mode.symbol) }.disabled(used)
+        } else if let design = own.first(where: { StrataInterfaceOrder.own($0.id) == id }) {
+            HStack(spacing: 12) {
+                StrataOwnPicture(design: design, wide: true, apps: apps).frame(width: 64).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Text(design.name).lineLimit(1)
             }
-        }.navigationTitle("Shown interfaces").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// Asks before one of the user's own interfaces goes.
+struct StrataOwnRemoval: ViewModifier {
+    @Binding var design: StrataOwnDesign?
+    func body(content: Content) -> some View {
+        content.alert("Remove this interface?", isPresented: Binding(get: { design != nil }, set: { if !$0 { design = nil } }), presenting: design) { item in
+            Button("Remove", role: .destructive) { var all = StrataOwnEditor.all; all.remove(item.id); StrataOwnEditor.all = all; design = nil }
+            Button("Cancel", role: .cancel) { design = nil }
+        } message: { item in
+            Text(StrataInterfaceSplit.shows(item.id) ? "“\(item.name)” is in use. Another of yours takes its place, or Showcase." : "“\(item.name)” can’t be brought back.")
+        }
     }
 }

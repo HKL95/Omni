@@ -14,6 +14,9 @@ struct LiveBoardHomeLayout: Codable, Equatable {
             case name, note, refresh, storage, memory
             case status, today, hub, playtime
             case surprise, saves
+            case toggle, controls, vpn, renew, music
+            case countdown, world, streak, pad
+            case fresh, forgotten, shelf
             /// Layouts to choose from, the first being the usual one.
             var designs: [String] {
                 switch self {
@@ -32,14 +35,16 @@ struct LiveBoardHomeLayout: Codable, Equatable {
                 case .today: return ["Clock", "Calendar"]
                 case .hub: return ["Poster", "Icons"]
                 case .playtime: return ["Games", "Week"]
-                case .surprise, .saves: return ["Card"]
+                case .controls: return ["Names", "Icons"]
+                case .fresh, .forgotten, .shelf: return ["Icons", "List"]
+                case .surprise, .saves, .toggle, .vpn, .renew, .music, .countdown, .world, .streak, .pad: return ["Card"]
                 }
             }
             /// Everything that says something useful in one cell comes in the little sizes too.
             var sizes: [Size] {
                 switch self {
                 case .search: return [.mini, .wide, .small, .medium]
-                case .surprise, .saves: return [.mini, .wide, .upright, .small]
+                case .surprise, .saves, .toggle, .vpn, .renew, .music, .countdown, .world, .streak, .pad: return [.mini, .wide, .upright, .small]
                 case .clock, .calendar, .battery, .refresh, .storage, .memory, .game, .tool, .playtime, .photo, .motion: return Size.allCases
                 default: return Size.allCases.filter { !$0.little }
                 }
@@ -89,6 +94,26 @@ struct LiveBoardHomeLayout: Codable, Equatable {
             design = try? c.decode(String.self, forKey: .design)
             option = try? c.decode(String.self, forKey: .option)
             tint = try? c.decode(String.self, forKey: .tint)
+        }
+    }
+    /// What a countdown counts to: "2027-01-01|New Year".
+    struct Countdown: Equatable {
+        var date: Date
+        var name: String
+        init(date: Date, name: String) { self.date = date; self.name = name }
+        init?(_ text: String?, calendar: Calendar = .current) {
+            guard let text, let cut = text.firstIndex(of: "|") else { return nil }
+            let parts = text[..<cut].split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3, let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+            self.date = date; name = String(text[text.index(after: cut)...])
+        }
+        func text(_ calendar: Calendar = .current) -> String {
+            let parts = calendar.dateComponents([.year, .month, .day], from: date)
+            return String(format: "%04d-%02d-%02d|", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0) + name.prefix(30)
+        }
+        /// Whole days from today; below zero once it has passed.
+        func days(_ now: Date, _ calendar: Calendar = .current) -> Int {
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
         }
     }
     /// One widget this version doesn't know must not take the others with it.

@@ -10,12 +10,29 @@ struct StrataQuickItem: Identifiable {
     let tint: Color
     var detail = ""
     let kind: Kind
+    var acts = false
     var isWidget: Bool { if case .widget = kind { return true }; return false }
     var isOn: Bool? { if case .toggle(let value) = kind { return value.wrappedValue }; return nil }
-    /// Live readings need room; everything else fits any size.
-    var sizes: [StrataQuickTile.Size] { isWidget ? [.square, .large] : StrataQuickTile.Size.allCases }
+    /// Live readings come in the sizes their widget has; everything else fits any size.
+    var sizes: [StrataQuickTile.Size] {
+        guard case .widget(let kind, _) = self.kind else { return StrataQuickTile.Size.allCases }
+        return StrataQuickTile.Size.allCases.filter { size in size.widget.map { kind.sizes.contains($0) } ?? false }
+    }
     var group: String {
-        switch kind { case .page: return "Open a page"; case .toggle: return "Switches"; case .widget: return "Live" }
+        switch kind { case .page: return acts ? "Actions" : "Open a page"; case .toggle: return "Switches"; case .widget: return "Live" }
+    }
+}
+
+extension StrataQuickTile.Size {
+    /// The Home widget that fills this tile.
+    var widget: LiveBoardHomeLayout.Widget.Size? {
+        switch self {
+        case .small: return .mini
+        case .medium: return .wide
+        case .square: return .small
+        case .large: return .medium
+        case .wide: return nil
+        }
     }
 }
 
@@ -26,16 +43,9 @@ struct StrataQuickSettings: View {
     let open: (String) -> Void
     var editing = false
     @AppStorage("StrataQuickSettings", store: LCUtils.appGroupUserDefault) private var saved = ""
-    @AppStorage(StrataExternalDisplay.key, store: LCUtils.appGroupUserDefault) private var external = true
-    @AppStorage("StrataSeamlessSwitching", store: LCUtils.appGroupUserDefault) private var keepsGames = true
-    @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault) private var keepAlive = false
-    @AppStorage("StrataResumeAfterSystemClose", store: LCUtils.appGroupUserDefault) private var reopen = false
-    @AppStorage(StrataMemoryOverlay.key, store: LCUtils.appGroupUserDefault) private var overlay = false
-    @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
-    @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
-    @AppStorage(StrataAudio.silentKey, store: LCUtils.appGroupUserDefault) private var followsSilent = false
-    @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkIcons = false
-    @ObservedObject private var looks = StrataLooks.shared
+    @ObservedObject private var switchboard = StrataSwitches.shared
+    @ObservedObject private var refresh = StrataAutoRefresh.shared
+    @ObservedObject private var vpn = StrataVPNStatus.shared
     @State private var dragged: String?
     @State private var chosen: StrataQuickTile?
     @State private var adding = false
@@ -46,40 +56,37 @@ struct StrataQuickSettings: View {
         var next = layout; action(&next)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { saved = next.encoded }
     }
-    private func toggle(_ id: String, _ title: String, _ symbol: String, _ tint: Color, _ value: Binding<Bool>) -> StrataQuickItem {
-        StrataQuickItem(id: "toggle." + id, title: title, symbol: symbol, tint: tint, detail: value.wrappedValue ? "On" : "Off", kind: .toggle(value))
-    }
     private var switches: [StrataQuickItem] {
-        let smart = Binding<Bool>(get: { looks.common.style == .smart }, set: { on in var next = looks.common; next.style = on ? .smart : .artwork; looks.set(next, for: nil) })
-        let display = Binding<Bool>(get: { external }, set: { external = $0; StrataExternalDisplay.shared.settingChanged() })
-        let memory = Binding<Bool>(get: { overlay }, set: { overlay = $0; StrataMemoryOverlay.shared.apply() })
-        let always = Binding<Bool>(get: { !followsSilent }, set: { followsSilent = !$0; if !$0 { StrataGameSounds.shared.stop() } })
-        return [toggle("external", "External display", "tv", .blue, display),
-                toggle("smart", "Smart background", "sparkles", .purple, smart),
-                toggle("sounds", "Navigation sounds", "speaker.wave.2.fill", .orange, $sounds),
-                toggle("previews", "Game music", "music.note", .pink, $previews),
-                toggle("always", "All sounds", "bell.fill", .red, always),
-                toggle("dark", "Dark icons", "moon.fill", .indigo, $darkIcons),
-                toggle("games", "Keep games open", "rectangle.stack.fill", .teal, $keepsGames),
-                toggle("alive", "Keep app alive", "moon.zzz.fill", .mint, $keepAlive),
-                toggle("reopen", "Reopen closed app", "arrow.uturn.backward", .green, $reopen),
-                toggle("overlay", "Memory overlay", "gauge.with.needle", .green, memory)]
+        switchboard.all.map { item in
+            let on = switchboard.on.contains(item.id)
+            let value = Binding<Bool>(get: { on }, set: { switchboard.turn(item.id, $0) })
+            return StrataQuickItem(id: "toggle." + item.id, title: item.title, symbol: item.symbol, tint: item.tint, detail: on ? "On" : "Off", kind: .toggle(value))
+        }
+    }
+    private var actions: [StrataQuickItem] {
+        func item(_ id: String, _ title: String, _ symbol: String, _ tint: Color, _ detail: String, _ action: @escaping () -> Void) -> StrataQuickItem {
+            StrataQuickItem(id: "do." + id, title: title, symbol: symbol, tint: tint, detail: detail, kind: .page(action), acts: true)
+        }
+        return [item("refresh", "Refresh Now", "arrow.triangle.2.circlepath", .cyan, refresh.busy ? "Refreshing…" : refresh.status) { if refresh.busy { open("refresh") } else { refresh.refreshNow() } },
+                item("vpn", "Connect VPN", "shield.fill", .green, vpn.text) { if vpn.state == .off, StrataVPN.automatic || StrataVPN.app == .localDevVPN { vpn.connect() } else { open("refresh") } },
+                item("interface", "Choose Interface", "square.grid.3x3.fill", .indigo, "", openInterface)]
     }
     private var live: [StrataQuickItem] {
         func item(_ kind: LiveBoardHomeLayout.Widget.Kind, _ tint: Color, _ action: @escaping () -> Void) -> StrataQuickItem {
             StrataQuickItem(id: "gauge." + kind.rawValue, title: kind.title, symbol: kind.symbol, tint: tint, detail: kind.detail, kind: .widget(kind, action))
         }
         return [item(.status, .indigo) { open("about") }, item(.memory, .green) { open("memory") }, item(.storage, .gray) { open("storage") }, item(.refresh, .cyan) { open("refresh") },
-                item(.battery, .green) {}, item(.interface, .indigo, openInterface), item(.clock, .orange) {}, item(.calendar, .red) {}]
+                item(.vpn, .green) { open("refresh") }, item(.playtime, .cyan) { open("playtime") }, item(.streak, .orange) { open("playtime") }, item(.saves, .blue) { open("saves") },
+                item(.music, .pink) { open("sound") }, item(.battery, .green) {}, item(.pad, .indigo) { open("return") }, item(.interface, .indigo, openInterface), item(.clock, .orange) {}, item(.calendar, .red) {}]
     }
-    private var items: [StrataQuickItem] { pages + switches + live }
+    private var items: [StrataQuickItem] { pages + actions + switches + live }
 
     private func remove(_ id: String) { change { state in state.tiles.removeAll { $0.id == id } } }
     private func replace(_ value: StrataQuickTile) {
         change { state in if let index = state.tiles.firstIndex(where: { $0.id == value.id }) { state.tiles[index] = value } }
     }
     private func append(_ item: StrataQuickItem) {
-        let tile = StrataQuickTile(item: item.id, size: item.isWidget ? .square : .medium)
+        let tile = StrataQuickTile(item: item.id, size: item.isWidget ? .square : item.isOn != nil ? .small : .medium)
         change { state in state.tiles.append(tile) }
     }
     var body: some View {
@@ -166,8 +173,12 @@ struct StrataQuickSettings: View {
     }
     @ViewBuilder private func face(_ tile: StrataQuickTile, _ item: StrataQuickItem) -> some View {
         if case .widget(let kind, let action) = item.kind {
-            let widget = LiveBoardHomeLayout.Widget(kind: kind, size: tile.size == .large ? .medium : .small, appearance: .clear, design: tile.design)
-            LiveBoardHomeWidgetCard(widget: widget, context: StrataWidgetContext(active: false, openInterface: action))
+            let widget = LiveBoardHomeLayout.Widget(kind: kind, size: tile.size.widget.flatMap { kind.sizes.contains($0) ? $0 : nil } ?? .small, appearance: .clear, design: tile.design)
+            VStack(spacing: 0) {
+                LiveBoardHomeWidgetCard(widget: widget, context: StrataWidgetContext(active: false, openInterface: action))
+                // One cell shows a sign and a number; the name says what they are.
+                if tile.size == .small { Text(item.title).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 4).padding(.bottom, 7) }
+            }
                 .background { StrataQuickSurface(tile: tile, tint: item.tint, active: true, dark: true) }
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         } else { StrataQuickFace(tile: tile, item: item) }
@@ -203,12 +214,15 @@ private struct StrataQuickFace: View {
     let tile: StrataQuickTile
     let item: StrataQuickItem
     private var active: Bool { item.isOn ?? true }
-    private var bright: Bool { active && (tile.style == .solid || tile.style == .gradient) }
+    /// A small switch lights up as a whole, so it reads at a glance.
+    private var lit: Bool { tile.size == .small && item.isOn == true }
+    private var bright: Bool { lit || active && (tile.style == .solid || tile.style == .gradient) }
     private var color: Color { StrataQuickColor.color(tile.color, or: item.tint) }
     var body: some View {
         content.frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(bright ? Color.white : Color.primary)
-            .background(StrataQuickSurface(tile: tile, tint: item.tint, active: active))
+            .background { if lit, tile.style == .card || tile.style == .tinted { color } else { StrataQuickSurface(tile: tile, tint: item.tint, active: active) } }
+            .animation(.easeOut(duration: 0.18), value: active)
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
     private func icon(_ side: CGFloat) -> some View {
@@ -327,7 +341,7 @@ private struct StrataQuickCatalogue: View {
     var body: some View {
         NavigationView {
             List {
-                ForEach(["Live", "Switches", "Open a page"], id: \.self) { group in
+                ForEach(["Switches", "Actions", "Live", "Open a page"], id: \.self) { group in
                     Section(group) { ForEach(items.filter { $0.group == group }) { item in row(item) } }
                 }
             }

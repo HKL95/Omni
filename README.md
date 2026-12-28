@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r07)</b>, beta 1.1 (r09) · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r10)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -17,9 +17,9 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | --- | --- |
 | Run IPAs without installing each one | Yes, inside Omni, so they don't each use one of a free Apple ID's app slots |
 | SideStore | Included in **Omni+SideStore.ipa** |
-| JIT | Built in; needs a pairing file and the free LocalDevVPN app. StikDebug, StosDebug, SideStore and others can be used instead |
+| JIT | Built in; needs a pairing file and a VPN app (see below). StikDebug, StosDebug, SideStore and others can be used instead |
 | RAM tools | Included: requests Apple's increased memory limit, and its debugging limit for JIT. Live memory display |
-| VPN | Not built in, because a free Apple ID may not sign one. JIT and SideStore use the free LocalDevVPN app, which Omni switches on by itself in the beta |
+| VPN | Not built in, because a free Apple ID may not sign one. JIT and SideStore work with LocalDevVPN, the free WireGuard app, or others through a Shortcut |
 | Background running | Included: games stay open behind Omni, with an optional keep-alive |
 | Multitasking | Included: games in windows, iOS 16.1 or later |
 | Tweaks | Included: a global folder and one per app |
@@ -33,10 +33,10 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 ### Interfaces and looks
 
 - **Six interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade. You can use one in portrait and another in landscape.
-- **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and widgets such as Omni, Today, Game Hub and Playtime.
+- **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and 34 kinds of widgets, from 1×1 switches to Game Hub.
 - **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
 - **Your look:** live and smart backgrounds, seven icon styles, a home name in the background, and buttons and sizes you arrange on screen.
-- **My Interface** (beta): build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
+- **My Interface:** build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
 - **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
 - **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. Your games are left as they are.
 
@@ -66,8 +66,8 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **JIT** per game, with a choice of JIT enablers and scripts.
 - **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
 - **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** at 2× to 4×, which is experimental.
-- **Refresh:** days left on every interface, reminders, and a Shortcut that connects LocalDevVPN and refreshes.
-- **Quick Settings** and searchable settings, with tiles you choose, size and colour.
+- **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it.
+- **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose.
 
 ### From LiveContainer
 

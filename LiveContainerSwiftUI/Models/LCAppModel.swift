@@ -235,7 +235,7 @@ class LCAppModel: ObservableObject, Hashable {
             return true
         }
         guard acquired else { return }
-        // SideStore and the built-in debugger talk to this iPhone through LocalDevVPN.
+        // SideStore and the built-in debugger talk to this iPhone through the VPN.
         if appInfo is BuiltInSideStoreAppInfo || LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue && (forceJIT ?? (appInfo.isJITNeeded || appInfo.is32bit)) { await StrataVPN.ready() }
         defer { Task { await MainActor.run { self.isAppRunning = false } } }
         if appInfo.is32bit {

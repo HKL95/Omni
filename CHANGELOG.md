@@ -1,8 +1,32 @@
 # What's new in Omni
 
+## 1.1 (r10)
+
+The normal release. It also holds everything from the r08 and r09 betas.
+
+**New since the beta**
+
+- Refresh page, new: days left and **Refresh Now** on top, then **Auto Refresh**. Omni refreshes when you open it with the number of days left you choose, and also in the background when iOS allows it and the VPN is on.
+- VPN: LocalDevVPN is no longer the only choice. The free WireGuard app works too, with a file Omni makes for you, and other VPN apps through a Shortcut.
+- Fixed: the days left stayed wrong after a refresh.
+- Quick Settings: 25 switches, all possible as 1×1 tiles that light up when on, actions such as Refresh Now and Connect VPN, and more live tiles.
+- iOS Home: 12 new widgets: Switch, Control Panel, VPN, Refresh Now, Game Music, Countdown, World Clock, Streak, Controller, New Games, Play Again and Category. Most fit 1×1, 2×1, 1×2 and 2×2.
+- Choose Interface: hold one of yours to edit, rename, duplicate, share, move or remove it. Hold a built-in one to move or hide it. **Arrange** sorts them all by dragging.
+
+**From the betas**
+
+- **My Interface:** build your own from Showcase, Handheld, Library or Calm, separately for portrait and landscape. Keep up to 12, and share them as files.
+- Choose Interface: swipe sideways through the interfaces, round and round, with landscape in two rows.
+- Omni switches the VPN on by itself for updates, refresh, SideStore and built-in JIT.
+- Switchboard, Shelf and Arcade show more about the selected game, with Play beside it.
+- Settings is the one place for every setting, without duplicates.
+- Categories and hidden games have one page, the same in every interface.
+- Buttons: Play Together, Backup & Saves and Playtime can be added.
+- Windows: they open at a size that fits, stay on the screen, and a controller plays the game without moving Omni behind it.
+
 ## 1.1 (r09) Beta
 
-A test version. 1.1 (r07) stays the normal release.
+A test version.
 
 - Omni switches LocalDevVPN on by itself for updates, refresh, SideStore and built-in JIT. It opens for about a second and comes back. The switch is in Settings › Refresh.
 - **Refresh now** works without the Shortcut.
@@ -17,7 +41,7 @@ A test version. 1.1 (r07) stays the normal release.
 
 ## 1.1 (r08) Beta
 
-A test version. 1.1 (r07) stays the normal release.
+A test version.
 
 - **My Interface:** build your own from Showcase, Handheld, Library or Calm. Add, drag, resize and layer 12 kinds of parts, separately for portrait and landscape, with undo. Keep up to 12 designs.
 - Switchboard, Shelf and Arcade show the selected game's name, category, playtime, when you last played, version, and what it uses, with Play beside it. Cinematic and Big Picture show more too.

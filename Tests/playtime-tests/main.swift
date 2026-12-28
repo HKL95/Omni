@@ -34,4 +34,12 @@ for byte in all { buffer.append(byte); got += StrataPlayMessage.take(from: &buff
 precondition(got.count == 2 && got[0].name.count == 24 && got[0].games == [game] && got[1] == invite && buffer.isEmpty)
 buffer = all; precondition(StrataPlayMessage.take(from: &buffer).count == 2)
 precondition(StrataPlayMessage.same(game, .init(bundle: "c.d", name: "mario-kart")) && !StrataPlayMessage.same(game, .init(bundle: "c.d", name: "Zelda")))
+var streak = StrataPlaytimeLog()
+let noon = Date(timeIntervalSince1970: midnight + 12 * 3600)
+for back in [1, 2, 3, 5] { streak.days[StrataPlaytimeLog.day(noon.addingTimeInterval(Double(-back) * 86_400), calendar)] = ["zelda": 600] }
+precondition(streak.streak(today: noon, calendar: calendar) == 3)
+streak.days[StrataPlaytimeLog.day(noon, calendar)] = ["zelda": 30]
+precondition(streak.streak(today: noon, calendar: calendar) == 3)
+streak.days[StrataPlaytimeLog.day(noon, calendar)] = ["zelda": 90]
+precondition(streak.streak(today: noon, calendar: calendar) == 4 && StrataPlaytimeLog().streak(today: noon, calendar: calendar) == 0)
 print("PASS: playtime and messages.")

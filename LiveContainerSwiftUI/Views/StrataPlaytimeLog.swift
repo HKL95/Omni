@@ -55,6 +55,16 @@ struct StrataPlaytimeLog: Codable, Equatable {
             return (date: date, seconds: seconds)
         }
     }
+    /// Days played in a row. Today only counts once something was played, so a streak lasts until the day is over.
+    func streak(today: Date = Date(), calendar: Calendar = .current) -> Int {
+        func played(_ back: Int) -> Bool {
+            guard let date = calendar.date(byAdding: .day, value: -back, to: today) else { return false }
+            return (days[Self.day(date, calendar)] ?? [:]).values.reduce(0, +) >= 60
+        }
+        var count = played(0) ? 1 : 0, back = 1
+        while played(back) { count += 1; back += 1 }
+        return count
+    }
     static func text(_ seconds: Double) -> String {
         let minutes = Int(seconds / 60)
         if minutes < 1 { return seconds > 0 ? "< 1 min" : "0 min" }

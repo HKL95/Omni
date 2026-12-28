@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r07) and the beta 1.1 (r09); what only the beta has is marked. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -20,11 +20,13 @@ Open the Layout menu and pick **Choose Interface**.
 | Switchboard | One row of large square tiles |
 | Shelf | A full-screen grid of portrait covers |
 | Arcade | A full-screen grid of rounded icons with category tabs |
-| My Interface (beta) | What you build yourself |
+| My Interface | What you build yourself |
 
-Pick one picture for portrait and one for landscape, or let Omni stay in portrait. Settings › Interface has the rest: sort games by last opened, name, favorites, date added or size, and lock the rotation. **Shown** in Choose Interface decides which ones are offered; before the beta it is in Customize › Interface.
+Pick one picture for portrait and one for landscape, or let Omni stay in portrait. Settings › Interface has the rest: sort games by last opened, name, favorites, date added or size, and lock the rotation. **Arrange** in Choose Interface sorts them by dragging and decides which ones are offered.
 
-### My Interface (beta)
+Hold an interface for its menu: move or hide a built-in one; edit, rename, duplicate, share, move or remove one of yours.
+
+### My Interface
 
 Pick Showcase, Handheld, Library or Calm under **Create your own** in Choose Interface, or **New** in Settings › Interface. The editor shows the screen smaller, with the tools beside it:
 
@@ -46,6 +48,7 @@ Hold an empty spot to arrange. Tap apps to select several, then **Move here**, p
 - **Customize › Wallpaper:** add your own, hold one to remove it, or **Shuffle** all, the portrait or the landscape ones each time Omni opens.
 - Swipe right on the first page for the left page. It holds the same widgets as the other pages, and scrolls.
 - **Omni**, **Today** and **Game Hub** each combine several things in one widget. Omni shows the version, refresh time left, memory and storage.
+- **Switch** is one of Omni's switches in 1×1; **Control Panel** holds up to 24 of them. Hold one to choose.
 
 ## The game menu
 
@@ -76,12 +79,12 @@ In Game Design › **Music**, type your own words under **Online** to search App
 
 ## Customize
 
-In the beta, these pages are at the top of **Settings**; Customize in the Layout menu opens the same ones. Before it, open **Customize** from either place.
+These pages are at the top of **Settings**; Customize in the Layout menu opens the same ones.
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
 - **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. Choose its letters, size, how it blends in (Natural, Frosted, Solid or Glow), colour, angle and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
-- **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. The beta adds Play Together, Backup & Saves and Playtime, and shows 5 at most, or 4 in Cinematic and Big Picture.
+- **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. An interface shows 5 at most, Cinematic and Big Picture 4.
 - **Interface:** the order of games and rotation.
 - **Sound:** **All sounds** is the main switch; off, Omni is silent. **Sync with silent mode** makes it quiet whenever your iPhone is. Below them are game music, navigation sounds and a volume for each. This never changes your games' sound.
 
@@ -102,9 +105,9 @@ Settings › **Return to Omni** has every choice.
 
 ## Windows
 
-Games can open in windows over Omni, on iOS 16.1 or later. For one game, use its App Settings; for all, Settings › **Windows** in the beta, or the multitask page under Settings › Advanced before it.
+Games can open in windows over Omni, on iOS 16.1 or later. For one game, use its App Settings; for all, Settings › **Windows**.
 
-In the beta, tap a window's name to give it half the screen, share the screen with the other window, or use picture in picture. Drag the bar to move it and the corner to resize it. Put it away with **–**; opening the game again brings it back.
+Tap a window's name to give it half the screen, share the screen with the other window, or use picture in picture. Drag the bar to move it and the corner to resize it. Put it away with **–**; opening the game again brings it back.
 
 ## Controller
 
@@ -128,7 +131,7 @@ The Update page fills in what Omni can tell, and you can change it:
 - **Install with:** the built-in SideStore, or the SideStore or AltStore app. If Omni can't tell, it asks. It remembers your answer. **Download the file** is for any other way.
 - **When asked about app extensions:** what to choose when SideStore asks, so that it matches the Omni you have. SideStore always asks this itself, and Omni can't answer for you.
 
-Tap **Install**. The beta switches LocalDevVPN on by itself; before it, connect it first. SideStore asks once more and installs over the old one.
+Tap **Install**. Omni switches the VPN on by itself. SideStore asks once more and installs over the old one.
 
 ## Launch links
 
@@ -191,7 +194,7 @@ Omni counts how long each game is on screen. See it in Settings › **Playtime**
 
 ## Play Together
 
-Open Settings › **Play Together** on two iPhones (the beta can also show it as a button), choose a game you both have and tap **Invite**. When the other person joins, it opens on both. Then start local multiplayer inside the game.
+Open Settings › **Play Together** on two iPhones (it can also be a button), choose a game you both have and tap **Invite**. When the other person joins, it opens on both. Then start local multiplayer inside the game.
 
 - The game needs its own local multiplayer. Omni can't add it.
 - iOS may stop a game inside Omni from finding the other iPhone by itself. If the game can join by address, copy it from this page. The iPhones must then be on the same Wi-Fi or hotspot.
@@ -199,7 +202,7 @@ Open Settings › **Play Together** on two iPhones (the beta can also show it as
 
 ## Quick Settings
 
-Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can open a page, be a switch, or show live information such as memory, storage or days until refresh.
+Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can be a switch, an action such as Refresh Now, live information, or open a page. Switches can be as small as 1×1 and light up when on.
 
 ## External display
 
@@ -212,7 +215,7 @@ Only Omni's own screens move. Games decide for themselves how to use the display
 Some games need JIT, which iOS only allows while a debugger is attached.
 
 1. Enable Developer Mode in iPhone Settings.
-2. Install LocalDevVPN and connect it.
+2. Set up a VPN app, see [VPN](#vpn).
 3. In Omni, open Settings › **JIT**, import your pairing file and tap **Prepare device**.
 4. In the game's menu, open **App Settings** and turn on **Launch with JIT**. From then on Launch uses JIT.
 
@@ -223,12 +226,27 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 
 ## Refresh
 
-With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. In the beta, **Refresh now** switches LocalDevVPN on and refreshes. It opens for about a second and replaces another VPN that is on; turn **Connect when needed** off there if you use a different one. Settings › **Refresh** can also remind you, and explains how to set up a Shortcut that connects LocalDevVPN and refreshes for you.
+With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. Open Settings › **Refresh**:
+
+- **Refresh Now** switches the VPN on and refreshes. It needs Omni + SideStore, signed in.
+- **Auto Refresh** does the same when you open Omni with the chosen number of days left, or fewer.
+- **In the background** also tries while Omni is closed. iOS decides when, or whether, that happens, and the VPN has to be on already.
+- A daily Shortcut can do it at a fixed time; the page explains how.
+
+## VPN
+
+JIT, refresh and installing need a VPN app, because a free Apple ID may not sign a built-in one. Choose yours in Settings › Refresh:
+
+- **LocalDevVPN:** Omni switches it on by itself. It opens for about a second.
+- **WireGuard** (free in the App Store): the page makes a tunnel file. Share it to WireGuard once and switch it on. Omni answers at the other end; nothing leaves your iPhone. On iOS 26.4 or later it needs a new kind of pairing file.
+- **Another app:** make a Shortcut named "Omni VPN" that connects it.
+
+iOS allows one VPN at a time, so this one replaces any other that is on.
 
 ## If something goes wrong
 
 - **Omni won't open:** it has probably expired. Refresh or install it again over the old one. Don't delete it.
-- **A game closed while you were away:** iOS closes large games when memory is short. Turn on **Keep running app alive** in Settings (beta: Settings › Return to Omni), which uses more battery.
+- **A game closed while you were away:** iOS closes large games when memory is short. Turn on **Keep running app alive** in Settings › Return to Omni, which uses more battery.
 - **A game misbehaves when kept open:** turn off **Keep games open**. It will then close when you return to Omni.
 - **No sound from Omni:** check that Customize › Sound › **All sounds** is on, and your iPhone's silent mode if **Sync with silent mode** is on.
 - **An installed iPhone game won't open:** iOS refused it. Use the Shortcut option in Settings › **iPhone Apps**.

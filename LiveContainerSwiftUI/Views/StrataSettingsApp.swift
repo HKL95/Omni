@@ -3,8 +3,8 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     static let marketing = "1.1"
-    static let revision = "r09"
-    static let channel = "Beta"
+    static let revision = "r10"
+    static let channel = "Release"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
 }
@@ -65,7 +65,7 @@ struct StrataSettingsApp: View {
 
     private var entries: [Entry] {
         [
-            look(.interface, .teal, "choose interface sort order rotation portrait landscape my interface create own"),
+            look(.interface, .teal, "choose interface sort order arrange rotation portrait landscape my interface create own"),
             look(.background, .pink, "background effect smart picture colours movement transition"),
             look(.icons, .orange, "icons style 3d depth corners dark"),
             look(.buttons, .purple, "buttons dock play together layout maximum"),
@@ -87,7 +87,7 @@ struct StrataSettingsApp: View {
             Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView()) },
             Entry(id: "tweaks", title: "Tweaks", symbol: "wrench.and.screwdriver", tint: .pink, section: "Apps", keywords: "tweaks dylib inject") { AnyView(LCTweaksView()) },
             Entry(id: "runtime", title: "Runtime Manager", symbol: "shippingbox.fill", tint: .brown, section: "System", keywords: "runtime guests files backups restore containers hostjit") { if #available(iOS 16.0, *) { return AnyView(runtimeCenter) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
-            Entry(id: "refresh", title: "Refresh", symbol: "arrow.triangle.2.circlepath", tint: .cyan, section: "System", keywords: "refresh localdevvpn connect sidestore expiry certificate vpn shortcut automation") { AnyView(StrataAutoRefreshSettings()) },
+            Entry(id: "refresh", title: "Refresh", symbol: "arrow.triangle.2.circlepath", tint: .cyan, section: "System", keywords: "refresh auto background wireguard localdevvpn connect sidestore expiry certificate vpn shortcut automation") { AnyView(StrataAutoRefreshSettings()) },
             Entry(id: "identity", title: "Signing Identity", symbol: "signature", tint: .mint, section: "System", keywords: "signing identity certificate localsigner keychain") { if #available(iOS 16.0, *) { return AnyView(StrataIdentitySettings()) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
             Entry(id: "advanced", title: "Advanced (LiveContainer)", symbol: "gearshape.2", tint: .gray, section: "System", keywords: "advanced livecontainer settings certificate import jit-less multiple 32-bit emulator links notifications developer") { AnyView(LCSettingsView()) },
             Entry(id: "about", title: "About", symbol: "info.circle", tint: .blue, section: "About", keywords: "about version update runtime credits github") { AnyView(StrataAboutView()) },

@@ -9,8 +9,6 @@ import Foundation
 import SwiftUI
 
 struct LCTabView: View {
-    @ObservedObject private var refreshReminder = StrataAutoRefresh.shared
-    @State private var refreshSetup = false
     @State private var sharedInterface: String?
     @State var errorShow = false
     @State var crashReportShow = false
@@ -26,12 +24,7 @@ struct LCTabView: View {
     
     var body: some View {
         LiveBoardRootView()
-        .alert("Refresh Omni", isPresented: $refreshReminder.showReminder) {
-            Button("Refresh") { refreshReminder.launchRefreshShortcut() }
-            Button("Later", role: .cancel) { refreshReminder.snooze() }
-        } message: { Text(refreshReminder.reminderMessage) }
-        .sheet(isPresented: $refreshSetup) { NavigationView { StrataAutoRefreshSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { refreshSetup = false } } } } }
-        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("StrataOpenRefreshSetup"))) { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { refreshSetup = true } }
+        .modifier(StrataRefreshBanner())
         .alert("Interface", isPresented: Binding(get: { sharedInterface != nil }, set: { if !$0 { sharedInterface = nil } })) {
             Button("Choose Interface") { sharedInterface = nil; NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
             Button("OK", role: .cancel) { sharedInterface = nil }
