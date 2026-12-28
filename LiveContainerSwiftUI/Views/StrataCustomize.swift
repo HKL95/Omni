@@ -350,6 +350,7 @@ struct StrataCustomizeSections: View {
     }
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
+    @AppStorage(StrataAudio.silentKey, store: LCUtils.appGroupUserDefault) private var muted = false
     @AppStorage("LiveBoardLargeIcons", store: LCUtils.appGroupUserDefault) private var largeIcons = false
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkIcons = false
     var body: some View {
@@ -381,12 +382,20 @@ struct StrataCustomizeSections: View {
         if !home || split { StrataRotationPicker() }
     }
     @ViewBuilder private var soundRows: some View {
-        if !home || previews { StrataSoundModeToggle() }
-        if !home {
-            Toggle("Navigation sounds", isOn: $sounds)
-            if sounds { StrataSoundSettings() }
-        }
-        StrataPageLink { StrataMusicSettings() } label: { HStack { Text("Game music"); Spacer(minLength: 8); Text(previews ? "On" : "Off").foregroundStyle(.secondary) } }
+        Section { StrataSoundModeToggle() }
+        Group {
+            Section {
+                StrataPageLink { StrataMusicSettings() } label: { HStack { Text("Game music"); Spacer(minLength: 8); Text(previews ? "On" : "Off").foregroundStyle(.secondary) } }
+                if !home {
+                    Toggle("Navigation sounds", isOn: $sounds)
+                    if sounds { StrataSoundSettings() }
+                }
+            }
+            Section("Volume") {
+                StrataMusicVolume().disabled(!previews).opacity(previews ? 1 : 0.45)
+                if !home { StrataCueVolume().disabled(!sounds).opacity(sounds ? 1 : 0.45) }
+            }
+        }.disabled(muted).opacity(muted ? 0.45 : 1)
     }
     @ViewBuilder private var lookRows: some View {
         Toggle("Smart background for each game", isOn: smart).accessibilityIdentifier("customize.smart")

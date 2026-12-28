@@ -1,5 +1,6 @@
 #import "StrataTouchPad.h"
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
 
@@ -116,6 +117,10 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
 @property(nonatomic) UIImage *picture;
 @property(nonatomic) UIColor *tint;
 @property(nonatomic) BOOL lit, chosen;
+/// The D-pad's shape, and its arrows: up, down, left, right.
+@property(nonatomic) NSString *cross;
+@property(nonatomic) NSArray<UIView *> *arms;
+@property(nonatomic) CAShapeLayer *plus;
 @end
 /// What a button says in each style: a symbol after "#", or text. The same table is in StrataPadLayout.face.
 static NSString *StrataFace(NSString *name, NSString *style) {
@@ -132,15 +137,19 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
     return own[name] ?: UIColor.whiteColor;
 }
 @implementation StrataPadPart
-- (instancetype)initWithName:(NSString *)name style:(NSString *)style colors:(BOOL)colors picture:(UIImage *)picture {
+- (instancetype)initWithName:(NSString *)name style:(NSString *)style colors:(BOOL)colors picture:(UIImage *)picture label:(NSString *)label cross:(NSString *)cross {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     self.name = name;
     self.kind = [name hasSuffix:@"Stick"] ? StrataPartStick : [name isEqualToString:@"dpad"] ? StrataPartDpad : StrataPartButton;
     self.userInteractionEnabled = NO;
     self.picture = picture;
     self.tint = colors ? StrataTint(name, style) : UIColor.whiteColor;
+    self.cross = cross;
     UIView *content;
-    if (picture) {
+    if (self.kind == StrataPartDpad && !picture) {
+        content = [UIView new];
+        if ([cross isEqualToString:@"cross"]) { self.plus = [CAShapeLayer layer]; [content.layer addSublayer:self.plus]; }
+    } else if (picture) {
         // On a stick, the picture is its top.
         UIImageView *image = [[UIImageView alloc] initWithImage:picture];
         image.contentMode = UIViewContentModeScaleAspectFill; image.clipsToBounds = YES;
@@ -149,7 +158,7 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
         content = [UIView new];
         content.backgroundColor = [UIColor colorWithWhite:1 alpha:0.7];
     } else {
-        NSString *face = StrataFace(name, style);
+        NSString *face = label ?: StrataFace(name, style);
         UIImageConfiguration *bold = [UIImageSymbolConfiguration configurationWithWeight:UIImageSymbolWeightBold];
         UIImage *symbol = [face hasPrefix:@"#"] ? [UIImage systemImageNamed:[face substringFromIndex:1] withConfiguration:bold] ?: [UIImage systemImageNamed:@"circle.grid.cross"] : nil;
         if (symbol) {
@@ -166,26 +175,87 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
     }
     self.knob = content;
     [self addSubview:content];
+    if (self.kind == StrataPartDpad) {
+        NSMutableArray *arms = [NSMutableArray array];
+        for (NSString *symbol in @[@"arrowtriangle.up.fill", @"arrowtriangle.down.fill", @"arrowtriangle.left.fill", @"arrowtriangle.right.fill"]) {
+            UIView *arm = [UIView new];
+            if (!picture) {
+                UIImageView *arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]];
+                arrow.contentMode = UIViewContentModeScaleAspectFit; arrow.tintColor = UIColor.whiteColor;
+                [arm addSubview:arrow];
+            }
+            [self addSubview:arm]; [arms addObject:arm];
+        }
+        self.arms = arms;
+    }
     [self paint];
     return self;
 }
 - (void)paint {
+    if (self.kind == StrataPartDpad) {
+        // The whole stays as it is; only the pressed arrows light up.
+        BOOL round = !self.picture && [self.cross isEqualToString:@"round"];
+        CGColorRef line = (self.chosen ? UIColor.systemYellowColor : [UIColor colorWithWhite:1 alpha:0.75]).CGColor;
+        CGFloat width = self.chosen ? 3 : 1.5;
+        self.backgroundColor = round ? [UIColor colorWithWhite:0 alpha:0.45] : nil;
+        self.layer.borderColor = line; self.layer.borderWidth = round || (self.picture && self.chosen) ? width : 0;
+        self.plus.fillColor = [UIColor colorWithWhite:0 alpha:0.45].CGColor; self.plus.strokeColor = line; self.plus.lineWidth = width;
+        BOOL apart = !self.picture && [self.cross isEqualToString:@"separate"];
+        for (UIView *arm in self.arms) { arm.layer.borderColor = line; arm.layer.borderWidth = apart ? width : 0; }
+        [self aim:CGPointZero];
+        return;
+    }
     BOOL bare = self.picture && self.kind != StrataPartStick;
     self.backgroundColor = bare ? nil : self.lit ? [UIColor colorWithWhite:1 alpha:0.45] : [UIColor colorWithWhite:0 alpha:0.45];
     self.knob.alpha = bare && self.lit ? 0.6 : 1;
     self.layer.borderColor = (self.chosen ? UIColor.systemYellowColor : [self.tint colorWithAlphaComponent:0.75]).CGColor;
     self.layer.borderWidth = self.chosen ? 3 : bare ? 0 : 1.5;
 }
-- (void)setLit:(BOOL)lit { if (_lit != lit) { _lit = lit; [self paint]; } }
+/// Lights the arrows of this direction, two of them for a diagonal. They grow a little at once and settle softly.
+- (void)aim:(CGPoint)way {
+    BOOL down[4] = {way.y < 0, way.y > 0, way.x < 0, way.x > 0};
+    BOOL apart = !self.picture && [self.cross isEqualToString:@"separate"];
+    for (NSUInteger i = 0; i < self.arms.count; i++) {
+        UIView *arm = self.arms[i]; BOOL on = down[i];
+        UIColor *color = on ? [UIColor colorWithWhite:1 alpha:0.6] : apart ? [UIColor colorWithWhite:0 alpha:0.45] : UIColor.clearColor;
+        [UIView animateWithDuration:on ? 0.05 : 0.18 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+            arm.backgroundColor = color;
+            arm.transform = on ? CGAffineTransformMakeScale(1.14, 1.14) : CGAffineTransformIdentity;
+            ((UIView *)arm.subviews.firstObject).tintColor = on ? UIColor.blackColor : UIColor.whiteColor;
+        } completion:nil];
+    }
+}
+- (void)setLit:(BOOL)lit { if (_lit != lit) { _lit = lit; if (self.kind != StrataPartDpad) [self paint]; } }
 - (void)setChosen:(BOOL)chosen { if (_chosen != chosen) { _chosen = chosen; [self paint]; } }
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGSize size = self.bounds.size;
     self.layer.cornerRadius = MIN(size.width, size.height) / 2;
-    if (self.kind == StrataPartStick) { self.knob.layer.cornerRadius = size.width * 0.22; [self push:CGPointZero]; }
+    if (self.kind == StrataPartDpad) {
+        CGFloat side = size.width; BOOL apart = [self.cross isEqualToString:@"separate"], round = [self.cross isEqualToString:@"round"];
+        self.knob.frame = self.bounds; self.knob.layer.cornerRadius = self.picture ? self.layer.cornerRadius : 0;
+        static const CGFloat ways[4][2] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+        for (NSUInteger i = 0; i < self.arms.count; i++) {
+            UIView *arm = self.arms[i];
+            CGFloat away = side * (round ? 0.3 : 0.33), wide = side * (apart ? 0.36 : round ? 0.3 : 0.34);
+            arm.bounds = CGRectMake(0, 0, wide, wide); arm.center = CGPointMake(side / 2 + ways[i][0] * away, side / 2 + ways[i][1] * away);
+            arm.layer.cornerRadius = apart || round || self.picture ? wide / 2 : side * 0.06;
+            ((UIView *)arm.subviews.firstObject).frame = CGRectInset(arm.bounds, wide * 0.28, wide * 0.28);
+        }
+        if (self.plus) {
+            CGFloat near = side * 0.33, far = side * 0.67, bend = side * 0.06;
+            CGPoint corners[12] = {{near, 0}, {far, 0}, {far, near}, {side, near}, {side, far}, {far, far}, {far, side}, {near, side}, {near, far}, {0, far}, {0, near}, {near, near}};
+            CGMutablePathRef path = CGPathCreateMutable();
+            CGPathMoveToPoint(path, NULL, side / 2, 0);
+            for (int i = 1; i <= 12; i++) { CGPoint one = corners[i % 12], two = corners[(i + 1) % 12]; CGPathAddArcToPoint(path, NULL, one.x, one.y, two.x, two.y, bend); }
+            CGPathCloseSubpath(path);
+            self.plus.frame = self.bounds; self.plus.path = path; CGPathRelease(path);
+        }
+    }
+    else if (self.kind == StrataPartStick) { self.knob.layer.cornerRadius = size.width * 0.22; [self push:CGPointZero]; }
     else if (self.picture) { self.knob.frame = self.bounds; self.knob.layer.cornerRadius = self.layer.cornerRadius; }
     else {
-        CGFloat edge = self.kind == StrataPartDpad ? 14 : self.name.length == 1 && [self.knob isKindOfClass:UIImageView.class] ? size.width * 0.27 : 8;
+        CGFloat edge = self.name.length == 1 && [self.knob isKindOfClass:UIImageView.class] ? size.width * 0.27 : 8;
         self.knob.frame = CGRectInset(self.bounds, edge, edge);
     }
 }
@@ -230,11 +300,12 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
     self.sent = [NSMutableDictionary dictionary];
     self.tap = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     NSMutableDictionary *parts = [NSMutableDictionary dictionary];
+    NSString *cross = [@[@"round", @"separate"] containsObject:self.settings[@"cross"] ?: @""] ? self.settings[@"cross"] : @"cross";
     for (NSString *name in @[@"leftStick", @"rightStick", @"dpad", @"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"]) {
         NSDictionary *pictures = [self.settings[@"pictures"] isKindOfClass:NSDictionary.class] ? self.settings[@"pictures"] : nil;
         NSString *picture = [pictures[name] isKindOfClass:NSString.class] ? [pictures[name] lastPathComponent] : nil;
         UIImage *image = picture ? [UIImage imageWithContentsOfFile:[[file URLByDeletingLastPathComponent] URLByAppendingPathComponent:[@"Pictures/" stringByAppendingString:picture]].path] : nil;
-        parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[self.settings[@"colors"] boolValue] picture:image];
+        parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[self.settings[@"colors"] boolValue] picture:image label:[self text:@"labels" for:name] cross:cross];
         [self addSubview:parts[name]];
     }
     self.stuck = [NSMutableSet set]; self.firing = [NSMutableSet set]; self.past = [NSMutableArray array];
@@ -375,7 +446,7 @@ static CGSize StrataPartSize(NSString *name) {
 /// `way` is -1 to 1 both ways, up is negative.
 - (void)aim:(NSString *)name way:(CGPoint)way {
     StrataPadPart *part = self.parts[name];
-    [part push:way];
+    [part push:way]; [part aim:way];
     part.lit = way.x != 0 || way.y != 0;
     id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
     id<StrataTouchDirection> direction = [name isEqualToString:@"dpad"] ? pad.dpad : [name isEqualToString:@"leftStick"] ? pad.leftThumbstick : pad.rightThumbstick;

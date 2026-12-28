@@ -152,12 +152,14 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         let known = Set(keys)
         var seen = Set<String>()
         hidden = hidden.filter { known.contains($0) && seen.insert($0).inserted }
-        dock = Array(dock.filter { known.contains($0) && seen.insert($0).inserted }.prefix(4))
+        dock = Array(dock.filter { (known.contains($0) || $0.hasPrefix("folder:")) && seen.insert($0).inserted }.prefix(4))
         for index in folders.indices { folders[index].apps = folders[index].apps.filter { known.contains($0) && seen.insert($0).inserted } }
         folders.removeAll { $0.apps.isEmpty }
         var unique = Set<String>()
         widgets = widgets.filter { $0.id.hasPrefix("widget:") && unique.insert($0.id).inserted }
-        let folderIDs = Set(folders.map { $0.id }), widgetIDs = Set(widgets.map { $0.id })
+        let folderIDs = Set(folders.map { $0.id })
+        dock.removeAll { $0.hasPrefix("folder:") && !folderIDs.contains($0) }
+        let widgetIDs = Set(widgets.map { $0.id })
         side = side.filter { widgetIDs.contains($0) && seen.insert($0).inserted }
         let oldPages = pages.isEmpty ? [Array<String?>(repeating: nil, count: Self.capacity)] : pages
         pages = oldPages.map { _ in Array(repeating: nil, count: Self.capacity) }
@@ -269,9 +271,9 @@ struct LiveBoardHomeLayout: Codable, Equatable {
     }
     mutating func hide(_ key: String) { removePlacement(key); hidden.append(key) }
     func shows(_ key: String) -> Bool { !hidden.contains(key) }
-    /// Adds to the dock at a position. A full dock gives its last app back to the page.
+    /// Adds an app or folder to the dock at a position. A full dock gives its last one back to the page.
     mutating func putInDock(_ key: String, at index: Int? = nil, overflow page: Int = 0) {
-        guard !key.hasPrefix("folder:"), !key.hasPrefix("widget:") else { return }
+        guard !key.hasPrefix("widget:") else { return }
         removePlacement(key)
         if dock.count >= 4 { place(dock[dock.count - 1], on: page) }
         dock.insert(key, at: min(max(0, index ?? dock.count), dock.count))
@@ -334,7 +336,8 @@ struct LiveBoardHomeLayout: Codable, Equatable {
             guard let key else { continue }
             if let folder = folders.first(where: { $0.id == key }) { all += folder.apps } else { all.append(key) }
         }
-        return (all + dock).filter { keys.contains($0) }
+        for key in dock { if let folder = folders.first(where: { $0.id == key }) { all += folder.apps } else { all.append(key) } }
+        return all.filter { keys.contains($0) }
     }
     /// Moves apps together to a page: into the free places from `slot` on, then before it, then on the next pages.
     mutating func gather(_ keys: [String], on page: Int, from slot: Int = 0) {
@@ -349,7 +352,7 @@ struct LiveBoardHomeLayout: Codable, Equatable {
     }
     /// Adds up to four apps to the dock together; the ones they push out go back to the page.
     mutating func putInDock(_ keys: [String], at index: Int, overflow page: Int) {
-        let keys = Array(keys.filter { !$0.hasPrefix("folder:") && !$0.hasPrefix("widget:") }.prefix(4))
+        let keys = Array(keys.filter { !$0.hasPrefix("widget:") }.prefix(4))
         for key in keys { removePlacement(key) }
         while dock.count + keys.count > 4 { place(dock[dock.count - 1], on: page) }
         dock.insert(contentsOf: keys, at: min(max(0, index), dock.count))

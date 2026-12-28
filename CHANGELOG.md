@@ -1,7 +1,15 @@
 # What's new in Omni
 
-## 1.1 (r04)
+## 1.1 (r05)
 
+- Sound: "Always play sound" is the main switch; off, Omni is silent. Game music and navigation sounds have their own volume.
+- Fixed: the game music volume did nothing. Whole Apple Music songs can only play at the iPhone's volume, so moving the slider uses clips instead.
+- Game music: search with your own words, and remove tracks for good. Both are in the backup.
+- Controller: standard PlayStation, Xbox and Switch layouts, fitted to your screen and clear of the camera.
+- Controller: choose an icon or letters for each button, per game. The D-pad comes as one cross, round or four buttons, and each arrow lights up when pressed.
+- Shuffle several pictures of a game, for landscape and portrait separately, and the wallpapers of iOS Home.
+- Fixed: folders can be put in the dock of iOS Home.
+- iOS Home’s Wallpaper page is new: a preview of your real Home Screen, your wallpapers and the built-in ones in even tiles. Hold one of yours to remove it.
 - Omni looks for a new version once a day and asks before it updates, through SideStore. Settings › About has "Check now" and the switch.
 - Fixed: the last game's music kept playing after changing to iOS Home, and behind Settings, the interface chooser and web games. iOS Home is quiet unless you choose music for it.
 - Game music is found by the game's core name when the full name finds nothing, ignoring signs like "-", "~" and ":".

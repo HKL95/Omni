@@ -94,6 +94,10 @@ struct LiveBoardHomeScreen: View {
     @State private var editingLook = false
     @ObservedObject private var wallpapers = StrataWallpapers.shared
     @AppStorage("StrataSelectedWallpaper", store: LCUtils.appGroupUserDefault) private var selectedWallpaper = ""
+    @AppStorage(StrataWallpapers.shuffleKey, store: LCUtils.appGroupUserDefault) private var wallpaperShuffle = StrataWallpapers.Shuffle.off
+    @State private var wasAway = false
+    /// The wallpaper that was held, to remove it.
+    @State private var heldWallpaper: StrataWallpaper?
     @Environment(\.scenePhase) private var scenePhase
     @State private var importingWallpaper = false
     @State private var wallpaperImportBusy = false
@@ -170,9 +174,15 @@ struct LiveBoardHomeScreen: View {
                 fillSide()
                 wallpaper = UIImage(contentsOfFile: wallpaperURL.path)
                 wallpapers.reload()
+                shuffleWallpaper()
             }
         }
-        .onChange(of: scenePhase) { phase in if phase == .active { wallpapers.reload() } }
+        .onChange(of: scenePhase) { phase in
+            if phase == .background { wasAway = true }
+            guard phase == .active else { return }
+            wallpapers.reload()
+            if wasAway { wasAway = false; shuffleWallpaper() }
+        }
         .strataGamePreview(musicKey, active: musicActive)
         .background(LiveBoardOrientationLock(mask: splitInterfaces ? rotation.mask : .portrait))
         .onChange(of: categories) { _ in LiveBoardSharedCategories.importFromHome() }
@@ -241,6 +251,11 @@ struct LiveBoardHomeScreen: View {
     }
 
     private var background: some View { wallpaperSurface(animate: true) }
+    /// Another of the user's wallpapers each time Omni opens.
+    private func shuffleWallpaper() {
+        guard let next = wallpapers.pool(wallpaperShuffle).filter({ $0.id != selectedWallpaper }).randomElement() else { return }
+        selectedWallpaper = next.id; wallpaperStyle = "catalogue"
+    }
     /// The common background effect; Home has no single game to take a picture from.
     private var homeLook: StrataLook {
         var look = looks.common
@@ -254,14 +269,15 @@ struct LiveBoardHomeScreen: View {
         if look.palette == .game { look.palette = .midnight }
         return look
     }
-    private func wallpaperSurface(animate: Bool) -> some View {
+    /// The preview plays while Customize is open.
+    private func wallpaperSurface(animate: Bool, preview: Bool = false) -> some View {
         GeometryReader { geometry in
             ZStack {
                 Color.black
                 if let item = wallpapers.items.first(where: { $0.id == selectedWallpaper }), wallpaperStyle == "catalogue" || wallpaperStyle == "photo" {
-                    if item.live && animate { StrataLiveWallpaper(url: wallpapers.url(item), playing: scenePhase == .active && !reduceMotion && !customizing && !searching && expandedCategory == nil, fit: wallpaperFit).allowsHitTesting(false) }
+                    if item.live && animate { StrataLiveWallpaper(url: wallpapers.url(item), playing: scenePhase == .active && !reduceMotion && (preview || !customizing) && !searching && expandedCategory == nil, fit: wallpaperFit).allowsHitTesting(false) }
                     else if let image = wallpapers.image(item), !item.live, let movement = StrataLook.Style(rawValue: wallpaperMovement), movement != .artwork, movement != .smart {
-                        StrataBackdropView(look: movingLook(movement), colors: movingLook(movement).palette.colors, playing: animate && scenePhase == .active && !customizing && !searching,
+                        StrataBackdropView(look: movingLook(movement), colors: movingLook(movement).palette.colors, playing: animate && scenePhase == .active && (preview || !customizing) && !searching,
                                            picture: StrataBackdropPicture(id: "wallpaper:" + item.id, image: image, strength: 0.9))
                     }
                     else if let image = wallpapers.image(item) { Image(uiImage: image).resizable().aspectRatio(contentMode: wallpaperFit ? .fit : .fill).frame(width: geometry.size.width, height: geometry.size.height).clipped() }
@@ -269,7 +285,7 @@ struct LiveBoardHomeScreen: View {
                     Image(uiImage: wallpaper).resizable().aspectRatio(contentMode: wallpaperFit ? .fit : .fill)
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                 } else if wallpaperStyle == "effect" {
-                    StrataBackdropView(look: homeLook, colors: homeLook.palette.colors, playing: animate && scenePhase == .active && !customizing && !searching)
+                    StrataBackdropView(look: homeLook, colors: homeLook.palette.colors, playing: animate && scenePhase == .active && (preview || !customizing) && !searching)
                 } else if wallpaperStyle != "black" {
                     LiveBoardRibbonWallpaper(blue: wallpaperStyle == "blue").drawingGroup(opaque: true)
                 }
@@ -685,10 +701,18 @@ struct LiveBoardHomeScreen: View {
             let count = layout.dock.count, cell = (width - 32) / 4
             let start = (width - 24 - CGFloat(count) * cell) / 2
             let place = count == 0 ? 0 : min(count, max(0, Int(((location.x - start) / cell).rounded())))
+            // The middle of a folder in the dock takes the app in.
+            let over = cell > 0 ? Int((location.x - start) / cell) : -1
+            let middle = abs(location.x - start - (CGFloat(over) + 0.5) * cell) < iconSize * 0.3
+            let inside = location.x >= start && middle && layout.dock.indices.contains(over) ? layout.dock[over] : nil
             return acceptDrop(providers) { key in
                 endDrag()
                 if !editing { startEditing() }
                 let keys = group(key)
+                if let folder = inside, folder.hasPrefix("folder:"), appMap[key] != nil {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) { for app in keys where appMap[app] != nil { layout.put(app, in: folder) }; selected = []; reconcile() }
+                    return
+                }
                 let target = place - layout.dock.prefix(place).filter { keys.contains($0) }.count
                 let home = max(0, min(page, layout.pages.count) - 1)
                 withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86)) {
@@ -767,6 +791,7 @@ struct LiveBoardHomeScreen: View {
             Button("Rename", systemImage: "pencil") { renameKey = folder.id; renameValue = folder.name }
             Menu("Move to Page") {
                 ForEach(layout.pages.indices, id: \.self) { index in Button("Page \(index + 1)") { layout.place(folder.id, on: index) } }
+                if !layout.dock.contains(folder.id) { Button("Dock") { layout.putInDock(folder.id, overflow: max(0, min(page, layout.pages.count) - 1)); reconcile() } }
             }
             Button("Remove Folder", systemImage: "folder.badge.minus", role: .destructive) { layout.dissolveFolder(folder.id); reconcile() }
         }
@@ -988,83 +1013,125 @@ struct LiveBoardHomeScreen: View {
             do { let item = try await wallpapers.add(video: url); selectedWallpaper = item.id; wallpaperStyle = "catalogue" } catch { wallpaperError = error.localizedDescription }
         }
     }
-    private func wallpaperPreview(apps: Bool) -> some View {
-        GeometryReader { geo in
-            ZStack {
-                wallpaperSurface(animate: false)
-                if apps {
-                    VStack(spacing: 8) {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 10) {
-                            ForEach(0..<24) { _ in RoundedRectangle(cornerRadius: 7).fill(.white.opacity(0.35)).aspectRatio(1, contentMode: .fit) }
-                        }
-                        Spacer(minLength: 2)
-                        RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.2)).frame(height: 30)
-                    }.padding(10).padding(.top, 16)
+    /// The first page as it looks now, with its own icons.
+    private var wallpaperPreview: some View {
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        return Color.black.aspectRatio(0.47, contentMode: .fit)
+            .overlay { wallpaperSurface(animate: true, preview: true) }
+            .overlay { wallpaperPreviewIcons }
+            .clipShape(shape).overlay(shape.strokeBorder(.white.opacity(0.18), lineWidth: 1.5))
+            .allowsHitTesting(false).accessibilityElement(children: .ignore).accessibilityLabel("Your Home Screen now")
+    }
+    private var wallpaperPreviewIcons: some View {
+        let slots: [String?] = layout.pages.first ?? []
+        return GeometryReader { geo in
+            let side = geo.size.width * 0.16
+            VStack(spacing: 0) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: side * 0.42) {
+                    ForEach(Array(slots.enumerated()), id: \.offset) { _, key in miniature(key, side) }
+                }.padding(.top, geo.size.height * 0.07)
+                Spacer(minLength: 0)
+                HStack(spacing: side * 0.4) { ForEach(layout.dock, id: \.self) { key in miniature(key, side) } }
+                    .frame(maxWidth: .infinity).padding(.vertical, side * 0.3)
+                    .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: side * 0.5, style: .continuous))
+            }.padding(geo.size.width * 0.05)
+        }
+    }
+    @ViewBuilder private func miniature(_ key: String?, _ side: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: side * 0.23, style: .continuous)
+        if let key, let app = appMap[key] { LiveBoardIconImage(app: app, dark: darkIcons).frame(width: side, height: side).clipShape(shape) }
+        else { shape.fill(.white.opacity(key == nil ? 0 : 0.3)).frame(width: side, height: side) }
+    }
+    private var wallpaperName: String {
+        if let item = ownWallpaper { return item.name }
+        switch wallpaperStyle {
+        case "effect": return homeLook.style.title
+        case "blue": return "Blue"
+        case "black": return "Black"
+        case "photo", "catalogue": return "Your photo"
+        default: return "Red"
+        }
+    }
+    private var wallpaperHero: some View {
+        HStack(alignment: .center, spacing: 18) {
+            wallpaperPreview.frame(height: 300)
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("ON NOW").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(.secondary)
+                    Text(wallpaperName).font(.title3.weight(.semibold)).lineLimit(2)
                 }
-            }.frame(width: geo.size.width, height: geo.size.height).clipped()
-        }.aspectRatio(0.47, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 24))
+                Menu {
+                    Button("Photo or Video", systemImage: "photo.on.rectangle") { choosingWallpaper = true }
+                    Button("From Files", systemImage: "folder") { importingWallpaper = true }
+                } label: { Label("Add", systemImage: "plus").font(.body.weight(.semibold)).padding(.horizontal, 18).padding(.vertical, 9).foregroundStyle(.white).background(Color.blue, in: Capsule()) }
+                if wallpaperStyle == "effect" { Button("Edit effect") { editingLook = true }.buttonStyle(.strataPlain).foregroundStyle(.blue) }
+                if wallpaperImportBusy { ProgressView() }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.vertical, 6)
     }
-    private var wallpaperOverview: some View {
-        VStack(spacing: 18) {
-            Text("CURRENT").font(.subheadline).foregroundStyle(.secondary)
-            HStack(spacing: 12) { wallpaperPreview(apps: false); wallpaperPreview(apps: true) }
-                .frame(maxHeight: 330)
-            Menu {
-                Button("Choose Photo or Video", systemImage: "photo.on.rectangle") { choosingWallpaper = true }
-                Button("Import from Files", systemImage: "folder") { importingWallpaper = true }
-            } label: { Label("Add New Wallpaper", systemImage: "plus").padding(.horizontal, 18).padding(.vertical, 10) }
-                .buttonStyle(.borderedProminent).tint(.blue)
-            if wallpaperImportBusy { ProgressView("Importing wallpaper…") }
-        }.padding(18)
+    private let wallpaperColumns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
+    /// Every tile has the same shape; what is in it never decides the size.
+    private func wallpaperTile<Picture: View>(_ title: String, on: Bool, live: Bool = false, @ViewBuilder picture: () -> Picture) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return VStack(spacing: 6) {
+            Color(white: 0.14).aspectRatio(0.65, contentMode: .fit)
+                .overlay { picture() }
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(on ? Color.blue : .white.opacity(0.12), lineWidth: on ? 3 : 1))
+                .overlay(alignment: .topTrailing) { if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(.white, .blue).padding(7) } }
+                .overlay(alignment: .bottomLeading) { if live { Image(systemName: "play.circle.fill").foregroundStyle(.white).shadow(radius: 3).padding(7) } }
+            Text(title).font(.caption).lineLimit(1)
+        }.contentShape(Rectangle())
     }
-    private var effectTile: some View {
-        Button { wallpaperStyle = "effect"; selectedWallpaper = ""; editingLook = true } label: {
-            VStack(spacing: 5) {
-                StrataBackdropView(look: homeLook, colors: homeLook.palette.colors)
-                    .aspectRatio(0.65, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
-                    .overlay(alignment: .topTrailing) { if wallpaperStyle == "effect" { Image(systemName: "checkmark.circle.fill").padding(6).foregroundStyle(.blue) } }
-                Text("Effect").font(.caption); Text("LIVE").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
-            }
-        }.buttonStyle(.plain)
-            .sheet(isPresented: $editingLook) {
-                NavigationView { StrataLookEditor(app: nil, artwork: artwork, home: true).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editingLook = false } } } }.navigationViewStyle(.stack)
-            }
-    }
-    private var wallpaperCatalogue: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            effectTile
-            ForEach(["red", "blue", "black"], id: \.self) { style in
-                Button { wallpaperStyle = style; selectedWallpaper = "" } label: {
-                    VStack(spacing: 5) {
-                        ZStack { Color.black; if style != "black" { LiveBoardRibbonWallpaper(blue: style == "blue") } }
-                            .aspectRatio(0.65, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
-                            .overlay(alignment: .topTrailing) { if wallpaperStyle == style { Image(systemName: "checkmark.circle.fill").padding(6).foregroundStyle(.blue) } }
-                        Text(style.capitalized).font(.caption); Text("STATIC").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+    private var ownWallpapers: some View {
+        LazyVGrid(columns: wallpaperColumns, spacing: 14) {
+            ForEach(wallpapers.items) { item in
+                Button { if heldWallpaper == nil { selectedWallpaper = item.id; wallpaperStyle = "catalogue" } } label: {
+                    wallpaperTile(item.name, on: ownWallpaper?.id == item.id, live: item.live) {
+                        if let image = wallpapers.image(item) { Image(uiImage: image).resizable().scaledToFill() }
                     }
                 }.buttonStyle(.plain)
+                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in UIImpactFeedbackGenerator(style: .medium).impactOccurred(); heldWallpaper = item })
+                    .accessibilityAction(named: "Remove") { heldWallpaper = item }
+                    .accessibilityLabel("Apply \(item.name), \(item.live ? "live" : "static") wallpaper")
             }
-            ForEach(wallpapers.items) { item in
-                Button { selectedWallpaper = item.id; wallpaperStyle = "catalogue" } label: {
-                    VStack(spacing: 5) {
-                        Group { if let image = wallpapers.image(item) { Image(uiImage: image).resizable().scaledToFill() } else { Color.gray } }
-                            .frame(height: 135).frame(maxWidth: .infinity).clipped().clipShape(RoundedRectangle(cornerRadius: 14))
-                            .overlay(alignment: .topTrailing) { if selectedWallpaper == item.id && (wallpaperStyle == "catalogue" || wallpaperStyle == "photo") { Image(systemName: "checkmark.circle.fill").padding(6).foregroundStyle(.blue) } }
-                        Text(item.name).font(.caption).lineLimit(1)
-                        Label(item.live ? "LIVE" : "STATIC", systemImage: item.live ? "play.circle" : "photo").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
-                    }
-                }.buttonStyle(.plain).accessibilityLabel("Apply \(item.name), \(item.live ? "live" : "static") wallpaper")
+        }.padding(.vertical, 6)
+    }
+    private var builtInWallpapers: some View {
+        LazyVGrid(columns: wallpaperColumns, spacing: 14) {
+            Button { if wallpaperStyle == "effect" { editingLook = true } else { wallpaperStyle = "effect"; selectedWallpaper = "" } } label: {
+                wallpaperTile("Effect", on: wallpaperStyle == "effect", live: true) { StrataBackdropView(look: homeLook, colors: homeLook.palette.colors) }
+            }.buttonStyle(.plain)
+            ForEach(["red", "blue", "black"], id: \.self) { style in
+                Button { wallpaperStyle = style; selectedWallpaper = "" } label: {
+                    wallpaperTile(style.capitalized, on: wallpaperStyle == style) { ZStack { Color.black; if style != "black" { LiveBoardRibbonWallpaper(blue: style == "blue") } } }
+                }.buttonStyle(.plain)
             }
-        }.padding(.vertical, 8)
+        }.padding(.vertical, 6)
     }
     private var ownWallpaper: StrataWallpaper? {
         guard wallpaperStyle == "catalogue" || wallpaperStyle == "photo" else { return nil }
         return wallpapers.items.first { $0.id == selectedWallpaper }
     }
+    private func removeWallpaper(_ item: StrataWallpaper) {
+        let used = ownWallpaper?.id == item.id
+        do { try wallpapers.remove(item) } catch { wallpaperError = error.localizedDescription; return }
+        guard used else { return }
+        if let next = wallpapers.items.last { selectedWallpaper = next.id } else { selectedWallpaper = ""; wallpaperStyle = "red" }
+    }
     private var wallpaperPage: some View {
         Form {
-            Section { wallpaperOverview.listRowInsets(EdgeInsets()) }
-            Section { wallpaperCatalogue }
+            Section { wallpaperHero.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            if !wallpapers.items.isEmpty { Section { ownWallpapers } header: { Text("Yours") } footer: { Text("Hold one to remove it") } }
+            Section("Built in") { builtInWallpapers }
             Section {
+                if wallpapers.items.count > 1 {
+                    StrataPicker("Shuffle", selection: $wallpaperShuffle, options: StrataWallpapers.Shuffle.allCases) { $0.title }
+                    if wallpaperShuffle != .off {
+                        let count = wallpapers.pool(wallpaperShuffle).count
+                        Text(count > 1 ? "Another of \(count) each time you open Omni" : "Add more pictures of this shape").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 // Only a picture or video of your own can be fitted, and only a picture can be set in motion.
                 if let item = ownWallpaper {
                     if !item.live {
@@ -1077,7 +1144,15 @@ struct LiveBoardHomeScreen: View {
                 }
                 VStack(alignment: .leading) { Text("Dim wallpaper"); Slider(value: $wallpaperDim, in: 0...0.7) }
             }
-        }.navigationTitle("Wallpaper").navigationBarTitleDisplayMode(.inline)
+        }
+            .sheet(isPresented: $editingLook) {
+                NavigationView { StrataLookEditor(app: nil, artwork: artwork, home: true).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editingLook = false } } } }.navigationViewStyle(.stack)
+            }
+            .navigationTitle("Wallpaper").navigationBarTitleDisplayMode(.inline)
+            .alert("Remove this wallpaper?", isPresented: Binding(get: { heldWallpaper != nil }, set: { if !$0 { heldWallpaper = nil } }), presenting: heldWallpaper) { item in
+                Button("Remove", role: .destructive) { removeWallpaper(item) }
+                Button("Cancel", role: .cancel) {}
+            } message: { item in Text(item.name) }
     }
     private var customizeSheet: some View {
         NavigationView {

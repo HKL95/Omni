@@ -40,3 +40,9 @@ precondition(LiveBoardArtworkFiles.folder(mode: "shared", kind: "background") ==
 let icons = LiveBoardArtworkFiles.oldIcons(["shared:portrait:local:A.app": "p.jpg", "cinematic:cover:local:A.app": "c.jpg", "portrait:local:B.app": "b.jpg", "shared:background:local:C.app": "x.jpg"])
 precondition(icons == ["local:A.app": "cover", "local:B.app": "portrait"])
 print("PASS: earlier landscape and portrait icons become one icon, the landscape one first.")
+
+// Several pictures of one game
+let first = LiveBoardArtworkFiles.moreID(kind: "background", key: "shared:com.a.app"), otherGame = LiveBoardArtworkFiles.moreID(kind: "background", key: "local:shared:com.a.app"), upright = LiveBoardArtworkFiles.moreID(kind: "backgroundPortrait", key: "shared:com.a.app")
+precondition(LiveBoardArtworkFiles.more([first: "1", otherGame: "2", upright: "3", "shared:background:shared:com.a.app": "4"], kind: "background", key: "shared:com.a.app").map { $0.file } == ["1"])
+precondition(LiveBoardArtworkFiles.owner(first) == "shared:com.a.app" && LiveBoardArtworkFiles.owner("shared:cover:local:x") == "local:x" && LiveBoardArtworkFiles.owner("cover:local:x") == "local:x")
+print("PASS: more pictures.")

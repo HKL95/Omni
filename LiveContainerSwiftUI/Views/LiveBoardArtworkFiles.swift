@@ -53,6 +53,20 @@ struct LiveBoardArtworkFiles {
         }
         return result
     }
+    // MARK: Further pictures of the same kind, to shuffle
+    static func moreID(kind: String, key: String) -> String { "more:" + kind + ":" + UUID().uuidString + ":" + key }
+    static func more(_ map: [String: String], kind: String, key: String) -> [(id: String, file: String)] {
+        let start = "more:" + kind + ":", end = ":" + key
+        // The mark between them is always 36 characters, so one key is never taken for the end of another.
+        return map.filter { $0.key.hasPrefix(start) && $0.key.hasSuffix(end) && $0.key.count == start.count + 36 + end.count }.map { (id: $0.key, file: $0.value) }.sorted { $0.id < $1.id }
+    }
+    /// The game a picture is recorded for.
+    static func owner(_ id: String) -> String? {
+        let parts = id.split(separator: ":", maxSplits: 3).map(String.init)
+        if parts.first == "more" { return parts.count == 4 ? parts[3] : nil }
+        if parts.count > 2, ["shared", "cinematic", "bigPicture", "switchboard"].contains(parts[0]) { return parts[2...].joined(separator: ":") }
+        return id.firstIndex(of: ":").map { String(id[id.index(after: $0)...]) }
+    }
     static let videoExtensions = ["mp4", "mov", "m4v"]
     static let motionExtensions = ["gif"] + videoExtensions
     static func filename(key: String, ext: String = "jpg") -> String {
@@ -67,7 +81,7 @@ struct LiveBoardArtworkFiles {
             guard !filename.contains("/"), let source = existingURL(filename) else { continue }
             let parts = id.split(separator: ":", maxSplits: 2).map(String.init)
             let modern = parts.count == 3 && ["cinematic", "bigPicture", "switchboard"].contains(parts[0])
-            guard parts.first != "shared" else { continue }
+            guard parts.first != "shared", parts.first != "more" else { continue }
             let mode = modern ? parts[0] : "bigPicture"
             let kind = modern ? parts[1] : parts.first ?? ""
             let key = modern ? parts[2] : String(id.dropFirst(kind.count + 1))

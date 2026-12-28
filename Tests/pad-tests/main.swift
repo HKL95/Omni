@@ -24,6 +24,30 @@ for (width, height, tall) in [(667.0, 375.0, false), (844, 390, false), (956, 44
         }
     }
 }
+// Standard layouts: clear of each other, the camera and the home bar on every iPhone
+typealias Screen = StrataPadLayout.Screen
+let round: Set<Part> = [.leftStick, .rightStick, .dpad, .a, .b, .x, .y, .menu, .options, .l3, .r3]
+for screen in [Screen(width: 320, height: 568, top: 20), Screen(width: 375, height: 667, top: 20), Screen(width: 375, height: 812, top: 50, bottom: 34), Screen(width: 390, height: 844, top: 47, bottom: 34), Screen(width: 393, height: 852, top: 59, bottom: 34),
+               Screen(width: 402, height: 874, top: 62, bottom: 34), Screen(width: 420, height: 912, top: 68, bottom: 34), Screen(width: 440, height: 956, top: 62, bottom: 34), Screen(width: 820, height: 1180, top: 24, bottom: 20)] {
+    for style in Layout.Style.allCases {
+        let layout = Layout.standard(style, all, screen), both = Layout.screens(screen)
+        for (room, places) in [(both.wide, layout.landscape), (both.tall, layout.portrait)] {
+            func box(_ part: Part) -> (x: Double, y: Double, w: Double, h: Double) { let p = places[part]!; return (p.x * room.width, p.y * room.height, part.size.width * p.scale, part.size.height * p.scale) }
+            for part in Part.allCases {
+                let one = box(part), what = "\(style) \(part) on \(room.width)x\(room.height)"
+                check(one.x - one.w / 2 >= room.left && one.x + one.w / 2 <= room.width - room.right && one.y - one.h / 2 >= room.top && one.y + one.h / 2 <= room.height - room.bottom, what + " is covered")
+                for other in Part.allCases where other.rawValue > part.rawValue {
+                    let two = box(other), dx = abs(one.x - two.x), dy = abs(one.y - two.y)
+                    let apart = round.contains(part) && round.contains(other) ? (dx * dx + dy * dy).squareRoot() >= (one.w + two.w) / 2 : dx >= (one.w + two.w) / 2 || dy >= (one.h + two.h) / 2
+                    check(apart, what + " overlaps \(other)")
+                }
+            }
+        }
+        check(layout.preset == style && (layout.landscape[.dpad]!.y < layout.landscape[.leftStick]!.y) == (style == .playstation), "the sticks of \(style)")
+        check(abs(layout.landscape[.leftStick]!.y - layout.landscape[.rightStick]!.y) < 1e-9 || style != .playstation, "even sticks")
+    }
+}
+var kept = Layout.automatic([.a, .dpad]); kept.apply(.xbox, on: Screen(width: 390, height: 844, top: 47, bottom: 34)); check(kept.shows(.a) && !kept.shows(.y), "hidden stays hidden")
 // The file
 var mine = Layout.automatic([.a, .leftStick]); mine.on = true; mine.landscape[.a]!.x = 0.5; mine.show(.b, true); mine.opacity = 0.8
 let back = Layout(try! mine.data(defaults: .automatic(all)))
@@ -31,7 +55,7 @@ check(back == mine && back!.custom && back!.shows(.b) && !back!.shows(.x), "roun
 check(Layout(Data("junk".utf8)) == nil, "a damaged file is not used")
 check(Layout.fileName("shared:com.a.b_1.app/é") == "shared_com.a.b_1.app__.plist", "file name")
 // Older files, and everything new
-var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]
+var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]; full.cross = .separate; full.labels = [.a: "#bolt.fill", .b: "JUMP"]; full.preset = .xbox
 check(Layout(try! full.data(defaults: .automatic(all))) == full, "round trip of everything")
 // Arranging
 let room: Layout.Room = (width: 844, height: 390)
@@ -51,6 +75,7 @@ check(abs(pad.landscape[.r1]!.x - 0.8) < 1e-9 && pad.landscape[.r1]!.scale == 1.
 let line = pad.snap(.r3, x: 0.503, y: 0.305, wide: true, room: room); check(line.x == 0.5 && abs(line.y! - 0.3) < 1e-9, "snap")
 check(pad.snap(.r3, x: 0.47, y: 0.7, wide: true, room: room, near: 1).x == nil, "no line near")
 check(Layout.face(.a, .nintendo) == "B" && Layout.name(.a, .playstation) == "Cross" && Layout.name(.l1, .xbox) == "LB", "names")
+check(full.face(.b) == "JUMP" && full.face(.x) == "#square", "own signs")
 // A small program with one section of names
 func le(_ value: Int) -> [UInt8] { var bytes: [UInt8] = []; for step in 0..<4 { bytes.append(UInt8((value >> (step * 8)) & 255)) }; return bytes }
 func text(_ value: String) -> [UInt8] { var bytes = Array(value.utf8); while bytes.count < 16 { bytes.append(0) }; return bytes }

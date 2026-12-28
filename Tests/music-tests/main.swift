@@ -134,6 +134,12 @@ check(terms("Hades") == ["Hades"] && terms("Mario Kart 8 Deluxe") == ["Mario Kar
 check(pick("NieR:Automata The End of YoRHa Edition", [song("Significance", "NieR:Automata (Original Soundtrack)")]) == "Significance · NieR:Automata (Original Soundtrack)", "core name")
 check(pick("Hyrule~Tales", [song("Intro Song", "Hyrule Original Soundtrack"), song("Song", "Hyrule Warriors Soundtrack")]) == "Intro Song · Hyrule Original Soundtrack", "the series' own soundtrack, not another part")
 check(StrataMusicMatch.order(["a", "b", "a", "c"], after: "b", shuffled: false) == ["c", "a"] && StrataMusicMatch.order(["a", "b"], after: "b", shuffled: true) == ["a"] && StrataMusicMatch.order(["a"], after: "a", shuffled: false).isEmpty, "order")
+// Removed tracks stay away, also under a new address; the user's own words take what comes
+let gone = "o/Main Theme · Hades\nhttps://a.apple.com/1.m4a\n42"
+check(StrataMusicMatch.kept([gone, "o/Main theme · Hades\nhttps://b.apple.com/2.m4a\n43", "o/Other · X\nhttps://a.apple.com/3.m4a\n42", "o/Other · Y\nhttps://a.apple.com/4.m4a\n44", "d/a.mp3"], without: [gone]) == ["o/Other · Y\nhttps://a.apple.com/4.m4a\n44", "d/a.mp3"], "removed for good")
+check(!StrataMusicMatch.same("d/a.mp3", "d/b.mp3") && StrataMusicMatch.same("d/a.mp3", "d/a.mp3"), "files by name")
+check(StrataMusicMatch.playable([song("Love", "Celeste", "Pop"), song("Love", "Celeste", "Pop"), Song(trackName: "No sound")]).map { $0.title } == ["Love · Celeste"], "as typed")
+check(StrataMusicMatch.address(typed: "a b", country: "US")!.absoluteString.contains("term=a%20b&"), "typed words alone")
 // Freely licensed
 let json = #"{"results":[{"title":"Hades","url":"https://x.org/1.mp3","filetype":"mp3"},{"title":"Tetris Theme","creator":"Ann","url":"https://x.org/2.ogg","filetype":"ogg"},{"title":"Tetris Theme (Remix)","creator":"Bo","url":"https://x.org/3.mp3","filetype":"mp32","duration":90000,"license":"by","license_version":"4.0","mature":false},{"title":"Tetris theme","url":"http://x.org/4.mp3"}]}"#
 let free = try! JSONDecoder().decode(StrataMusicMatch.FreeAnswer.self, from: Data(json.utf8)).results

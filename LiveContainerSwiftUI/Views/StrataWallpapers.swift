@@ -13,6 +13,25 @@ struct StrataWallpaper: Codable, Identifiable, Equatable {
 }
 @MainActor final class StrataWallpapers: ObservableObject {
     static let shared = StrataWallpapers()
+    static let shuffleKey = "StrataWallpaperShuffle"
+    enum Shuffle: String, CaseIterable {
+        case off, all, portrait, landscape
+        var title: String {
+            switch self {
+            case .off: return "Off"
+            case .all: return "All"
+            case .portrait: return "Portrait ones"
+            case .landscape: return "Landscape ones"
+            }
+        }
+    }
+    func pool(_ kind: Shuffle) -> [StrataWallpaper] {
+        switch kind {
+        case .off: return []
+        case .all: return items
+        case .portrait, .landscape: return items.filter { item in image(item).map { ($0.size.height > $0.size.width) == (kind == .portrait) } ?? false }
+        }
+    }
     @Published private(set) var items: [StrataWallpaper] = []
     private let cache = NSCache<NSString, UIImage>()
     let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Artwork/Wallpapers", isDirectory: true)
@@ -21,7 +40,8 @@ struct StrataWallpaper: Codable, Identifiable, Equatable {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         reload()
         let old = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LiveBoard/wallpaper.jpg")
-        if items.isEmpty, FileManager.default.fileExists(atPath: old.path), let image = UIImage(contentsOfFile: old.path), let item = try? add(image: image, name: "Your photo") {
+        let taken = "StrataOldWallpaperTaken"
+        if items.isEmpty, !LCUtils.appGroupUserDefault.bool(forKey: taken), FileManager.default.fileExists(atPath: old.path), let image = UIImage(contentsOfFile: old.path), let item = try? add(image: image, name: "Your photo") {
             if LCUtils.appGroupUserDefault.string(forKey: "LiveBoardWallpaperStyle") == "photo" { LCUtils.appGroupUserDefault.set(item.id, forKey: "StrataSelectedWallpaper") }
         }
     }
@@ -37,6 +57,14 @@ struct StrataWallpaper: Codable, Identifiable, Equatable {
         let next = items + [item]
         try JSONEncoder().encode(next).write(to: directory.appendingPathComponent("Wallpapers.json"), options: .atomic)
         items = next
+    }
+    func remove(_ item: StrataWallpaper) throws {
+        let next = items.filter { $0.id != item.id }
+        try JSONEncoder().encode(next).write(to: directory.appendingPathComponent("Wallpapers.json"), options: .atomic)
+        items = next; cache.removeObject(forKey: item.thumbnail as NSString)
+        for file in Set([item.file, item.thumbnail]) { try? FileManager.default.removeItem(at: directory.appendingPathComponent(file)) }
+        // The photo of an early version must not come back once the list is empty.
+        LCUtils.appGroupUserDefault.set(true, forKey: "StrataOldWallpaperTaken")
     }
     @discardableResult func add(image: UIImage, name: String = "Photo") throws -> StrataWallpaper {
         let id = UUID().uuidString

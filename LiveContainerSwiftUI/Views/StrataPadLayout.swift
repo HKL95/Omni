@@ -61,6 +61,17 @@ struct StrataPadLayout: Equatable {
             }
         }
     }
+    /// How the D-pad is drawn. Its four arrows light up one by one in each.
+    enum Cross: String, CaseIterable {
+        case cross, round, separate
+        var title: String { self == .cross ? "One cross" : self == .round ? "Round" : "Four buttons" }
+    }
+    /// The middle and size of one arrow as shares of the D-pad: up, down, left, right. The same numbers are in StrataTouchPad.m.
+    static func arm(_ index: Int, _ cross: Cross) -> (x: Double, y: Double, side: Double) {
+        let ways = [(0.0, -1.0), (0, 1), (-1, 0), (1, 0)], away = cross == .round ? 0.3 : 0.33
+        return (x: 0.5 + ways[index].0 * away, y: 0.5 + ways[index].1 * away, side: cross == .separate ? 0.36 : cross == .cross ? 0.34 : 0.3)
+    }
+    static let arrows = ["arrowtriangle.up.fill", "arrowtriangle.down.fill", "arrowtriangle.left.fill", "arrowtriangle.right.fill"]
     enum Mode: String, CaseIterable {
         case normal, hold, turbo
         var title: String { self == .normal ? "Normal" : self == .hold ? "Stays down until the next tap" : "Turbo" }
@@ -77,6 +88,10 @@ struct StrataPadLayout: Equatable {
         }
         return own[part] ?? all[part] ?? part.rawValue.uppercased()
     }
+    /// Its own sign, else the style's.
+    func face(_ part: Part) -> String { labels[part] ?? Self.face(part, style) }
+    /// Signs to choose from; all are in iOS 15.
+    static let signs = ["bolt.fill", "flame.fill", "shield.fill", "burst.fill", "scope", "target", "hand.raised.fill", "hare.fill", "tortoise.fill", "figure.walk", "arrow.up", "arrow.down", "arrow.left", "arrow.right", "arrow.clockwise", "xmark", "circle", "square", "triangle", "plus", "minus", "star.fill", "heart.fill", "crown.fill", "key.fill", "bag.fill", "map.fill", "eye.fill", "magnifyingglass", "hammer.fill", "wrench.fill", "bandage.fill", "drop.fill", "leaf.fill", "snowflake", "wind", "sun.max.fill", "moon.fill", "car.fill", "airplane", "camera.fill", "message.fill", "person.2.fill", "house.fill", "gearshape.fill", "play.fill", "pause.fill", "line.3.horizontal"]
     static func name(_ part: Part, _ style: Style) -> String {
         if style == .playstation, let own = [Part.a: "Cross", .b: "Circle", .x: "Square", .y: "Triangle"][part] { return own }
         let face = face(part, style)
@@ -84,6 +99,11 @@ struct StrataPadLayout: Equatable {
     }
     var on = false
     var style = Style.plain
+    var cross = Cross.cross
+    /// The user's own signs: an SF Symbol after "#", or a few letters.
+    var labels: [Part: String] = [:]
+    /// The standard layout it started from; "Reset" goes back to it.
+    var preset: Style?
     var tell = true
     var colors = false
     /// A, B, X and Y move as one, and so do the shoulder buttons of each side.
@@ -116,9 +136,61 @@ struct StrataPadLayout: Equatable {
         portrait = tall.reduce(into: [:]) { $0[$1.key] = Place(x: $1.value.0, y: $1.value.1, hidden: !parts.contains($1.key)) }
         custom = false
     }
+    // MARK: Standard layouts
+    /// The screen in points with what covers it: the rounded corners, the camera and the home bar.
+    struct Screen: Equatable { var width: Double; var height: Double; var left = 0.0; var right = 0.0; var top = 0.0; var bottom = 0.0 }
+    /// Both ways to hold this iPhone, from its upright one. On its side the camera is left or right, so both are kept clear.
+    static func screens(_ upright: Screen) -> (wide: Screen, tall: Screen) {
+        let camera = upright.top > 24 ? upright.top : 0
+        return (wide: Screen(width: upright.height, height: upright.width, left: camera, right: camera, bottom: upright.bottom > 0 ? 21 : 0), tall: upright)
+    }
+    static func standard(_ style: Style, _ parts: Set<Part>, _ screen: Screen) -> StrataPadLayout {
+        var layout = automatic(parts)
+        layout.apply(style, on: screen)
+        return layout
+    }
+    /// What "Reset" goes back to.
+    func fresh(_ parts: Set<Part>, _ screen: Screen) -> StrataPadLayout { preset.map { Self.standard($0, parts, screen) } ?? .automatic(parts) }
+    /// The places of a real controller, sized for this screen. Buttons that were hidden stay hidden.
+    mutating func apply(_ style: Style, on upright: Screen) {
+        let screens = Self.screens(upright)
+        self.style = style; preset = style; custom = true
+        cross = style == .playstation ? .separate : style == .xbox ? .round : .cross
+        labels = [:]
+        put(style, screens.wide, wide: true); put(style, screens.tall, wide: false)
+    }
+    private mutating func put(_ style: Style, _ screen: Screen, wide: Bool) {
+        let width = screen.width, height = screen.height
+        guard width > 0, height > 0 else { return }
+        let size = min(1.3, max(0.8, min(width, height) / 390)), left = max(8, screen.left + 4), right = width - max(8, screen.right + 4)
+        // The thumbs rest on two clusters at each side: one high at the edge, one low and further in.
+        let half = 72 * size
+        let low = height - screen.bottom - 6 - 62 * size
+        let high = low - (wide ? 150 : 140) * size
+        let far = wide ? 98 * size : max(0, min(98 * size, width / 2 - 66 * size - left - half))
+        let shoulders = max(screen.top + 8 + 20 * size, high - half - 30 * size)
+        var spots: [Part: (Double, Double)] = [.l2: (left + 34 * size, shoulders), .l1: (left + 110 * size, shoulders), .r2: (right - 34 * size, shoulders), .r1: (right - 110 * size, shoulders)]
+        // PlayStation has its D-pad high and both sticks low; Xbox and Switch have the left stick high.
+        let sony = style == .playstation
+        spots[sony ? .dpad : .leftStick] = (left + half, high)
+        spots[sony ? .leftStick : .dpad] = (left + half + far, low)
+        spots[.rightStick] = (right - half - far, low)
+        let reach = 54 * size * 0.84
+        spots[.a] = (right - half, high + reach); spots[.b] = (right - half + reach, high); spots[.x] = (right - half - reach, high); spots[.y] = (right - half, high - reach)
+        if wide {
+            let apart = (sony ? 78 : 58) * size
+            spots[.options] = (width / 2 - apart, 8 + 18 * size); spots[.menu] = (width / 2 + apart, 8 + 18 * size)
+            spots[.l3] = (left + half + far + 86 * size, low + 40 * size); spots[.r3] = (right - half - far - 86 * size, low + 40 * size)
+        } else {
+            spots[.options] = (width / 2 - 22 * size, high - 60 * size); spots[.menu] = (width / 2 + 22 * size, high - 60 * size)
+            spots[.l3] = (left + 20 * size, low + 40 * size); spots[.r3] = (right - 20 * size, low + 40 * size)
+        }
+        for (part, spot) in spots { change(wide, part) { $0.x = spot.0 / width; $0.y = spot.1 / height; $0.scale = size } }
+    }
+
     /// One orientation only.
-    mutating func reset(wide: Bool, _ parts: Set<Part>) {
-        let fresh = Self.automatic(parts)
+    mutating func reset(wide: Bool, _ parts: Set<Part>, _ screen: Screen) {
+        let fresh = fresh(parts, screen)
         if wide { landscape = fresh.landscape } else { portrait = fresh.portrait }
     }
     func shows(_ part: Part) -> Bool { landscape[part]?.hidden == false || portrait[part]?.hidden == false }
@@ -225,7 +297,9 @@ struct StrataPadLayout: Equatable {
     }
     /// `defaults` is what "Reset" inside the game goes back to.
     func data(defaults: StrataPadLayout) throws -> Data {
-        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo]
+        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue]
+        if let preset { values["preset"] = preset.rawValue }
+        values["labels"] = Dictionary(uniqueKeysWithValues: labels.map { ($0.key.rawValue, $0.value) })
         values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
         values["modes"] = Dictionary(uniqueKeysWithValues: modes.map { ($0.key.rawValue, $0.value.rawValue) })
         values["pictures"] = Dictionary(uniqueKeysWithValues: pictures.map { ($0.key.rawValue, $0.value) })
@@ -242,6 +316,9 @@ struct StrataPadLayout: Equatable {
         style = (values["style"] as? String).flatMap { Style(rawValue: $0) } ?? .plain
         tell = values["tell"] as? Bool ?? true; colors = values["colors"] as? Bool ?? false; linked = values["linked"] as? Bool ?? true
         sense = min(2, max(0.5, values["sense"] as? Double ?? 1)); turbo = min(30, max(2, values["turbo"] as? Double ?? 10))
+        cross = (values["cross"] as? String).flatMap { Cross(rawValue: $0) } ?? .cross
+        preset = (values["preset"] as? String).flatMap { Style(rawValue: $0) }
+        for (name, value) in values["labels"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), !value.isEmpty { labels[part] = String(value.prefix(40)) } }
         for (name, value) in values["sends"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value) { sends[part] = other } }
         for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
         for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }

@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r04). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r05). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -28,6 +28,8 @@ Pick one picture for portrait and one for landscape, or let Omni stay in portrai
 Hold an empty spot to arrange. Tap apps to select several, then **Move here**, put them in a folder or remove them; dragging one brings the others along. The **Edit** menu then has Add Widget, Add Apps, Edit Pages and Customize.
 
 - Drag an app to move it, onto another to make a folder, or down to the dock.
+- Folders fit in the dock too.
+- **Customize › Wallpaper:** add your own, hold one to remove it, or **Shuffle** all, the portrait or the landscape ones each time Omni opens.
 - Swipe right on the first page for the left page. It holds the same widgets as the other pages, and scrolls.
 - **Omni**, **Today** and **Game Hub** each combine several things in one widget. Omni shows the version, refresh time left, memory and storage.
 
@@ -46,7 +48,7 @@ On iOS Home the menu also has **Edit Home Screen** and adding or removing the ic
 
 ## Game Design
 
-Every picture is set once and used in all interfaces. Choose one from Photos or Files, paste a link, or search online with Bing, Google or DuckDuckGo. GIFs and videos work too. You can crop before saving. Online pictures belong to their owners and are saved only on your iPhone.
+Every picture is set once and used in all interfaces. Choose one from Photos or Files, paste a link, or search online with Bing, Google or DuckDuckGo. GIFs and videos work too. You can crop before saving. Turn on **Shuffle** for the landscape or portrait picture to keep several and see another at each visit. Online pictures belong to their owners and are saved only on your iPhone.
 
 ## Game music
 
@@ -56,7 +58,7 @@ Omni looks for the theme in the game's own files, also inside romfs.img. A game 
 
 With an Apple Music subscription, turn on **Apple Music** on the same page. Omni then plays the whole signature song of each game, preferring music without singing. iOS Home can also play a mix of your games' songs or one of your playlists. Omni uses the subscription of this iPhone, so there is nothing to sign in to. Spotify and YouTube Music can't be connected, but music you start there is never interrupted.
 
-In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Shuffle, volume, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**. Music from another app is never interrupted.
+In Game Design › **Music**, type your own words under **Online** if the wrong music was found, and tap the bin beside a track you never want to hear; **Restore** brings it back. You can also pick another track, choose a file, paste a link or turn it off. Shuffle, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**; its volume is on the Sound page. Whole Apple Music songs always play at the iPhone's volume, so lowering it uses 30-second clips. Music from another app is never interrupted.
 
 ## Customize
 
@@ -67,7 +69,7 @@ Open **Customize** from the Layout menu or Settings:
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
 - **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one.
 - **Interface:** the shown interfaces, the order of games and rotation.
-- **Sound:** always play or follow silent mode, navigation sounds and game music. This never changes your games' sound.
+- **Sound:** **Always play sound** is the main switch; off, Omni is silent. Below it are game music, navigation sounds and a volume for each. This never changes your games' sound.
 
 ## Return to Omni from a game
 
@@ -110,9 +112,11 @@ If **Keep games open** is off and a game is running, return to Omni before using
 
 Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. Tap the preview to arrange them at full size; turn the iPhone for the other orientation, which is remembered separately. In the game, **•••** does the same.
 
+- **Standard layouts** places everything like a PlayStation, Xbox or Switch controller, sized for your screen and clear of the camera.
+- **D-pad** is one cross, round or four buttons. The arrow you press lights up.
 - **Link** moves and resizes A, B, X and Y as one. **Align** puts them in an even diamond.
 - **Buttons** changes them to Xbox, PlayStation or Nintendo. With **Game shows these too**, games that follow the controller's type show the same signs.
-- **Each button** has your own picture, another job, turbo, or staying down until the next tap.
+- **Icons & jobs** gives each button an icon, letters or your own picture, another job, turbo, or staying down until the next tap.
 
 It steps aside while a real controller is connected.
 
@@ -195,5 +199,5 @@ With a free Apple ID the app must be refreshed within 7 days. The status pill sh
 - **Omni won't open:** it has probably expired. Refresh or install it again over the old one. Don't delete it.
 - **A game closed while you were away:** iOS closes large games when memory is short. Turn on **Keep running app alive** in Settings, which uses more battery.
 - **A game misbehaves when kept open:** turn off **Keep games open**. It will then close when you return to Omni.
-- **No sound from Omni:** check Customize › Sound, and the silent switch if it follows silent mode.
+- **No sound from Omni:** check that Customize › Sound › **Always play sound** is on.
 - **An installed iPhone game won't open:** iOS refused it. Use the Shortcut option in Settings › **iPhone Apps**.

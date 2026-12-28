@@ -82,6 +82,33 @@ enum StrataMusicMatch {
         parts?.queryItems = [URLQueryItem(name: "term", value: term + (loose ? " theme" : " soundtrack")), URLQueryItem(name: "media", value: "music"), URLQueryItem(name: "entity", value: "song"), URLQueryItem(name: "limit", value: "50"), URLQueryItem(name: "country", value: country)]
         return parts?.url
     }
+    static func address(typed words: String, country: String) -> URL? {
+        var parts = URLComponents(string: "https://itunes.apple.com/search")
+        parts?.queryItems = [URLQueryItem(name: "term", value: words), URLQueryItem(name: "media", value: "music"), URLQueryItem(name: "entity", value: "song"), URLQueryItem(name: "limit", value: "50"), URLQueryItem(name: "country", value: country)]
+        return parts?.url
+    }
+    /// Everything that can be heard, in the order it came.
+    static func playable(_ songs: [Song]) -> [Hit] {
+        var seen = Set<String>()
+        return songs.compactMap { song in hit(song).flatMap { seen.insert($0.title.lowercased()).inserted ? $0 : nil } }
+    }
+    private static func hit(_ song: Song) -> Hit? {
+        guard let text = song.previewUrl, let url = URL(string: text), url.scheme == "https", (url.host ?? "").hasSuffix(".apple.com") else { return nil }
+        let title = [song.trackName ?? "", song.collectionName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        return Hit(url: url, title: title, song: song.isStreamable == false ? nil : song.trackId.map { String($0) })
+    }
+    // MARK: Removed tracks
+    /// The same song again, even when its address changed or another shop lists it: by number, else by name.
+    static func same(_ one: String, _ other: String) -> Bool {
+        if one == other { return true }
+        guard one.hasPrefix("o/"), other.hasPrefix("o/") else { return false }
+        let first = one.components(separatedBy: "\n"), second = other.components(separatedBy: "\n")
+        if first.count > 2, second.count > 2, first[2] == second[2] { return true }
+        return first[0].lowercased() == second[0].lowercased()
+    }
+    static func kept(_ tracks: [String], without removed: [String]) -> [String] {
+        removed.isEmpty ? tracks : tracks.filter { track in !removed.contains { same($0, track) } }
+    }
     /// `loose` also takes covers of the game's theme.
     static func score(_ song: Song, term: String, series: Bool, loose: Bool = false) -> Double? {
         let wanted = key(term), track = key(song.trackName ?? ""), from = key(song.collectionName ?? "")
@@ -114,10 +141,8 @@ enum StrataMusicMatch {
     static func best(_ songs: [Song], term: String, series: Bool, loose: Bool = false, limit: Int = 8) -> [Hit] {
         var rows: [(hit: Hit, points: Double, place: Int)] = [], seen = Set<String>()
         for (place, song) in songs.enumerated() {
-            guard let points = score(song, term: term, series: series, loose: loose), points > 20, let text = song.previewUrl, let url = URL(string: text), url.scheme == "https", (url.host ?? "").hasSuffix(".apple.com") else { continue }
-            let title = [song.trackName ?? "", song.collectionName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-            guard seen.insert(title.lowercased()).inserted else { continue }
-            rows.append((Hit(url: url, title: title, song: song.isStreamable == false ? nil : song.trackId.map { String($0) }), points, place))
+            guard let points = score(song, term: term, series: series, loose: loose), points > 20, let hit = hit(song), seen.insert(hit.title.lowercased()).inserted else { continue }
+            rows.append((hit, points, place))
         }
         return rows.sorted { $0.points != $1.points ? $0.points > $1.points : $0.place < $1.place }.prefix(limit).map { $0.hit }
     }

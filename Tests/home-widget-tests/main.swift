@@ -1,6 +1,6 @@
 import Foundation
 func assertValid(_ layout: LiveBoardHomeLayout, keys: [String]) {
-    var all: [String] = layout.dock + layout.hidden + layout.folders.flatMap(\.apps)
+    var all: [String] = layout.dock.filter { !$0.hasPrefix("folder:") } + layout.hidden + layout.folders.flatMap(\.apps)
     for p in layout.pages.indices {
         var occupied = Set<Int>()
         for (slot, key) in layout.pages[p].enumerated() {
@@ -168,3 +168,14 @@ for start in 0...4 {
     precondition(row.dock.count <= 4 && row.dock.filter { some.contains($0) } == some); assertValid(row, keys: keys)
 }
 print("PASS: moving several apps together.")
+
+// Folders in the dock stay there, open to more apps, and go when they are empty.
+var shelf = LiveBoardHomeLayout(); shelf.reconcile(keys, favorites: [])
+let docked = shelf.createFolder(of: [keys[10], keys[11]], on: 0)!
+shelf.putInDock(docked, at: 1); shelf.reconcile(keys, favorites: [])
+precondition(shelf.dock.count == 4 && shelf.dock[1] == docked && !shelf.pages.joined().contains(docked)); assertValid(shelf, keys: keys)
+shelf = LiveBoardHomeLayout.decode(shelf.encoded); shelf.reconcile(keys, favorites: []); precondition(shelf.dock[1] == docked)
+shelf.put(keys[12], in: docked); precondition(shelf.ordered([keys[12], shelf.dock[0]]) == [shelf.dock[0], keys[12]])
+shelf.place(docked, on: 0); shelf.reconcile(keys, favorites: []); precondition(!shelf.dock.contains(docked) && shelf.pages[0].contains(docked)); assertValid(shelf, keys: keys)
+shelf.putInDock([docked, keys[13]], at: 0, overflow: 0); precondition(Array(shelf.dock.prefix(2)) == [docked, keys[13]] && shelf.dock.count == 4)
+shelf.dissolveFolder(docked); shelf.reconcile(keys, favorites: []); precondition(!shelf.dock.contains(docked)); assertValid(shelf, keys: keys)

@@ -12,10 +12,7 @@ import SwiftUI
     static func owners() -> [String: String] {
         var result: [String: String] = [:]
         for (id, file) in defaults.dictionary(forKey: "LiveBoardConsoleArtwork") as? [String: String] ?? [:] {
-            let parts = id.split(separator: ":", maxSplits: 2).map(String.init)
-            let named = parts.count == 3 && ["shared", "cinematic", "bigPicture", "switchboard"].contains(parts[0])
-            guard let kind = named ? parts[1] : parts.first else { continue }
-            result["Game Pictures/" + file] = named ? parts[2] : String(id.dropFirst(kind.count + 1))
+            if let key = LiveBoardArtworkFiles.owner(id) { result["Game Pictures/" + file] = key }
         }
         for (key, file) in defaults.dictionary(forKey: "StrataGamePreviews") as? [String: String] ?? [:] { result["Game Music/Games/" + file] = key }
         for (key, file) in defaults.dictionary(forKey: "StrataAppIcons") as? [String: String] ?? [:] { result["Game Icons/" + file] = key }

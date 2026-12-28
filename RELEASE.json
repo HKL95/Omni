@@ -1,7 +1,7 @@
 {
   "name": "Omni",
   "version": "1.1",
-  "revision": "r04",
+  "revision": "r05",
   "channel": "Release",
   "basedOn": {
     "name": "Strata",

@@ -1,8 +1,18 @@
 import SwiftUI
+import UIKit
 
 /// Keeps each game's on-screen controller. The controller itself runs in the game: LiveContainer/StrataTouchPad.m.
 @MainActor enum StrataPads {
     private static var folder: URL? { LCSharedUtils.appGroupPath()?.appendingPathComponent("Library/StrataPads", isDirectory: true) }
+    /// This iPhone held upright, with its camera and home bar.
+    static var screen: StrataPadLayout.Screen {
+        let size = UIScreen.main.bounds.size
+        let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.filter { $0.screen == UIScreen.main }.flatMap { $0.windows }.first { !$0.isHidden && $0.bounds.width > 200 }
+        let safe = window?.safeAreaInsets ?? .zero
+        // Held on its side, the camera's inset is at the sides.
+        let camera = max(safe.top, safe.left, safe.right)
+        return .init(width: Double(min(size.width, size.height)), height: Double(max(size.width, size.height)), top: Double(camera), bottom: safe.bottom > 0 ? 34 : 0)
+    }
     static func supports(_ app: LCAppModel) -> Bool { !(app.appInfo is StrataPhoneAppInfo) && !(app.appInfo is BuiltInSideStoreAppInfo) && !(app.appInfo is StrataSettingsAppInfo) }
     static func load(_ key: String) -> StrataPadLayout? {
         folder.flatMap { try? Data(contentsOf: $0.appendingPathComponent(StrataPadLayout.fileName(key))) }.flatMap { StrataPadLayout($0) }
@@ -10,10 +20,11 @@ import SwiftUI
     static func save(_ layout: StrataPadLayout, parts: Set<StrataPadLayout.Part>, for key: String) {
         guard let folder else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? layout.data(defaults: .automatic(parts)).write(to: folder.appendingPathComponent(StrataPadLayout.fileName(key)), options: .atomic)
+        try? layout.data(defaults: layout.fresh(parts, screen)).write(to: folder.appendingPathComponent(StrataPadLayout.fileName(key)), options: .atomic)
     }
     static func detail(_ key: String) -> String {
         guard let layout = load(key), layout.on else { return "Off" }
+        if let preset = layout.preset { return preset.title }
         return layout.style != .plain ? layout.style.title : layout.custom ? "Your layout" : "Automatic"
     }
     static func forget(_ key: String) {
@@ -63,6 +74,8 @@ struct StrataPadView: View {
     @State private var ready = false
     @State private var unsupported = false
     @State private var isSwitch = false
+    /// Before a standard layout was chosen.
+    @State private var before: StrataPadLayout?
     private var key: String { liveBoardAppKey(app) }
     private var note: String {
         if !ready { return "Checking this game…" }
@@ -80,11 +93,17 @@ struct StrataPadView: View {
                         }.contentShape(Rectangle())
                     }.buttonStyle(.strataPlain).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)).accessibilityLabel("Edit layout")
                 }
+                Section("Standard layouts") {
+                    HStack(spacing: 10) { ForEach([StrataPadLayout.Style.playstation, .xbox, .nintendo], id: \.self) { style in standard(style) } }
+                        .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
+                    if let old = before { Button("Undo") { layout = old; before = nil; save() } }
+                }
                 Section {
                     StrataPicker("Buttons", selection: change(\.style), options: StrataPadLayout.Style.allCases) { $0.title }
                     if layout.style != .nintendo { Toggle("Coloured", isOn: change(\.colors)) }
                     if layout.style != .plain { StrataNotedToggle(title: "Game shows these too", note: "If it follows the controller’s type. Reopen the game", isOn: change(\.tell)) }
-                    StrataPageLink { partList } label: { Text("Each button") }
+                    StrataPicker("D-pad", selection: change(\.cross), options: StrataPadLayout.Cross.allCases) { $0.title }
+                    StrataPageLink { partList } label: { HStack { Text("Icons & jobs"); Spacer(minLength: 8); Text("Each button").foregroundStyle(.secondary) } }
                 }
                 Section {
                     HStack(spacing: 12) { Text("Opacity"); Slider(value: change(\.opacity), in: 0.15...1) }
@@ -97,7 +116,7 @@ struct StrataPadView: View {
                         guard resetting else { resetting = true; return }
                         for part in Array(layout.pictures.keys) { StrataPads.setPicture(nil, part, &layout, key) }
                         var fresh = StrataPadLayout.automatic(shown); fresh.on = true; fresh.style = natural
-                        layout = fresh; pictures = [:]; resetting = false; save()
+                        layout = fresh; before = nil; pictures = [:]; resetting = false; save()
                     }
                 }
             }
@@ -105,6 +124,20 @@ struct StrataPadView: View {
         .navigationTitle("Controller").navigationBarTitleDisplayMode(.inline)
         .task { await look() }
         .fullScreenCover(isPresented: $editing) { StrataPadEditor(app: app, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures, save: save) }
+    }
+    /// Fitted to this iPhone's shape and camera.
+    private func standard(_ style: StrataPadLayout.Style) -> some View {
+        var sample = StrataPadLayout.standard(style, shown, StrataPads.screen); sample.opacity = 1; sample.colors = layout.colors
+        let on = layout.preset == style, shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return Button {
+            if before == nil { before = layout }
+            layout.apply(style, on: StrataPads.screen); save()
+        } label: {
+            VStack(spacing: 6) {
+                StrataPadPicture(layout: sample, pictures: [:]).background(Color(white: 0.1), in: shape).overlay(shape.strokeBorder(on ? Color.blue : .white.opacity(0.12), lineWidth: on ? 2 : 1))
+                Text(style == .nintendo ? "Switch" : style.title).font(.caption.weight(on ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.strataPlain).accessibilityLabel(style.title + " layout")
     }
     private var partList: some View {
         Form {
@@ -119,7 +152,7 @@ struct StrataPadView: View {
                     Toggle("Show", isOn: Binding(get: { layout.shows(part) }, set: { layout.show(part, $0); save() })).labelsHidden()
                 }
             }
-        }.navigationTitle("Each button").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("Icons & jobs").navigationBarTitleDisplayMode(.inline)
     }
     /// NX2Apple's games are Switch games, with A at the right.
     private var natural: StrataPadLayout.Style { isSwitch ? .nintendo : .plain }

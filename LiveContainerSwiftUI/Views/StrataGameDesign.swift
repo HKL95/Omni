@@ -49,7 +49,7 @@ enum StrataArtSlot: String, CaseIterable, Identifiable {
         case .tall: return [("Phone wallpaper", "phone wallpaper vertical"), ("Poster", "game poster"), ("Key art", "key art vertical"), ("Character", "character art full body"), ("Box art", "game box art"), ("Fan art", "fan art phone wallpaper")]
         }
     }
-    private var kind: LiveBoardArtworkStore.Kind { self == .tall ? .tall : self == .background ? .background : .cover }
+    var kind: LiveBoardArtworkStore.Kind { self == .tall ? .tall : self == .background ? .background : .cover }
 
     @MainActor func image(_ app: LCAppModel, _ store: LiveBoardArtworkStore) -> UIImage? {
         self == .icon ? LiveBoardIconStore.image(app, dark: false) : store.image(for: liveBoardAppKey(app), kind: kind)
@@ -329,8 +329,9 @@ private struct StrataArtSlotView: View {
                     StrataDesignPageButton { StrataArtworkBrowser(app: app, slot: slot, artwork: artwork) } label: { row("Find online", detail: "Pictures, GIFs and videos by the game’s name", symbol: "magnifyingglass", tint: .blue) }
                     StrataLinkBar(app: app, slot: slot, artwork: artwork)
                     if slot.isSet(app, artwork) {
-                        Button { cropping = slot.copy(app, artwork) } label: { row("Adjust crop", detail: "Move or resize the part that shows", symbol: "crop", tint: .orange) }.buttonStyle(.strataPlain)
-                        Button { slot.remove(app, artwork) } label: { row("Remove", detail: slot == .icon ? "Use the original icon" : "Use the automatic picture", symbol: "trash.fill", tint: .red) }.buttonStyle(.strataPlain)
+                        if slot != .icon { StrataShuffleCard(key: liveBoardAppKey(app), kind: slot.kind, ratio: slot.ratio, artwork: artwork) }
+                        Button { artwork.replacesNext = true; cropping = slot.copy(app, artwork) } label: { row("Adjust crop", detail: "Move or resize the part that shows", symbol: "crop", tint: .orange) }.buttonStyle(.strataPlain)
+                        Button { slot.remove(app, artwork) } label: { row(slot != .icon && artwork.pictures(liveBoardAppKey(app), slot.kind).count > 1 ? "Remove all" : "Remove", detail: slot == .icon ? "Use the original icon" : "Use the automatic picture", symbol: "trash.fill", tint: .red) }.buttonStyle(.strataPlain)
                     }
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
@@ -344,7 +345,7 @@ private struct StrataArtSlotView: View {
                 picking = false
             }
         }
-        .sheet(item: $cropping) { StrataPictureUse(app: app, slot: slot, picture: $0, referer: nil, artwork: artwork) }
+        .sheet(item: $cropping, onDismiss: { artwork.replacesNext = false }) { StrataPictureUse(app: app, slot: slot, picture: $0, referer: nil, artwork: artwork) }
     }
     @ViewBuilder private var preview: some View {
         if let video = slot.motion(app, artwork) {
@@ -358,6 +359,35 @@ private struct StrataArtSlotView: View {
             VStack(alignment: .leading, spacing: 2) { Text(title).font(.body.weight(.semibold)); Text(detail).font(.caption).foregroundStyle(.secondary) }
             Spacer(minLength: 0)
         }.padding(12).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+    }
+}
+
+/// Several pictures for one orientation, a different one at each visit.
+private struct StrataShuffleCard: View {
+    let key: String
+    let kind: LiveBoardArtworkStore.Kind
+    let ratio: CGFloat
+    @ObservedObject var artwork: LiveBoardArtworkStore
+    private var on: Bool { StrataMorePictures.shuffles(kind, key) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            StrataNotedToggle(title: "Shuffle", note: on ? "Every picture you choose joins these" : "Show another picture at each visit", isOn: Binding(get: { on }, set: { artwork.shuffle($0, key, kind) }))
+            if on {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) { ForEach(artwork.pictures(key, kind), id: \.self) { file in tile(file) } }.padding(.top, 6)
+                }
+            }
+        }.padding(12).background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+    private func tile(_ file: String) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return Color(white: 0.14).frame(width: 96 * ratio, height: 96)
+            .overlay { if let image = artwork.picture(file, key, kind) { Image(uiImage: image).resizable().scaledToFill() } }
+            .clipShape(shape)
+            .overlay(alignment: .topTrailing) {
+                Button { artwork.removePicture(file, key, kind) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(.white, .black.opacity(0.6)).padding(3) }
+                    .buttonStyle(.strataPlain).accessibilityLabel("Remove this picture")
+            }
     }
 }
 
