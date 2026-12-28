@@ -15,6 +15,8 @@ final class LiveBoardControllerInput: ObservableObject {
     static weak var current: LiveBoardControllerInput?
     /// Set while something else, such as a web game, owns the gamepad.
     static var suspended = false
+    /// Set while a game is open in a window over Omni.
+    static var windowOpen = false
     private static let owners = NSMapTable<GCExtendedGamepad, LiveBoardControllerInput>.weakToWeakObjects()
     private var active = false
     private var observers: [NSObjectProtocol] = []
@@ -23,7 +25,7 @@ final class LiveBoardControllerInput: ObservableObject {
     private var heldDirection: Command?
 
     func start() {
-        guard !Self.suspended, StrataControllerScope.allows(self) else { return }
+        guard !Self.suspended, !Self.windowOpen, StrataControllerScope.allows(self) else { return }
         Self.current = self
         guard !active else {
             for controller in GCController.controllers() { attach(controller) }

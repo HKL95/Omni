@@ -329,45 +329,63 @@ enum StrataInterfaceSplit {
 }
 // MARK: Customize panel
 
-/// One row for each subject, each with its own page, which only holds what changes something in this interface.
-struct StrataCustomizeSections: View {
+/// The pages about how Omni looks and sounds. Settings holds them; an interface's Customize opens the very same ones.
+enum StrataCustomizePage: String, CaseIterable, Identifiable {
+    case interface, background, icons, buttons, sound, name
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .interface: return "Interface"
+        case .background: return "Background"
+        case .icons: return "Icons"
+        case .buttons: return "Buttons"
+        case .sound: return "Sound"
+        case .name: return "Home name"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .interface: return "square.grid.3x3.fill"
+        case .background: return "sparkles"
+        case .icons: return "cube.fill"
+        case .buttons: return "circle.grid.2x1.fill"
+        case .sound: return "speaker.wave.2.fill"
+        case .name: return "textformat"
+        }
+    }
+    /// iOS Home has its own wallpapers and no round buttons.
+    var home: Bool { self != .background && self != .buttons && self != .name }
+}
+
+struct StrataCustomizePageView: View {
+    let page: StrataCustomizePage
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
-    /// iOS Home has its own wallpapers and order, and no navigation sounds.
-    var home = false
-    /// Only Cinematic and Big Picture turn the icons at the sides.
-    var turns = false
     let close: () -> Void
-    @AppStorage(StrataInterfaceSplit.key, store: LCUtils.appGroupUserDefault) private var split = false
-    @ObservedObject private var looks = StrataLooks.shared
-    @ObservedObject private var icons = StrataIcons.shared
-    private var smart: Binding<Bool> {
-        Binding(get: { looks.common.style == .smart }, set: { on in
-            var next = looks.common
-            next.style = on ? .smart : .artwork
-            looks.set(next, for: nil)
-        })
-    }
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
     @AppStorage(StrataAudio.silentKey, store: LCUtils.appGroupUserDefault) private var muted = false
-    @AppStorage("LiveBoardLargeIcons", store: LCUtils.appGroupUserDefault) private var largeIcons = false
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkIcons = false
+    @ObservedObject private var icons = StrataIcons.shared
     var body: some View {
-        if !home { StrataPageLink { page("Background") { lookRows } } label: { Label("Background", systemImage: "sparkles") } }
-        StrataPageLink { page("Icons") { iconRows } } label: { Label("Icons", systemImage: "cube.fill") }
-        if !home { StrataPageLink { StrataDockEditor() } label: { Label("Buttons", systemImage: "circle.grid.2x1.fill") } }
-        StrataPageLink { page("Interface") { interfaceRows } } label: { Label("Interface", systemImage: "square.grid.3x3.fill") }.accessibilityIdentifier("customize.interfaces")
-        StrataPageLink { page("Sound") { soundRows } } label: { Label("Sound", systemImage: "speaker.wave.2.fill") }
+        switch page {
+        case .interface: form { interfaceRows }
+        case .background: StrataLookEditor(app: nil, artwork: artwork)
+        case .icons: form { iconRows }
+        case .buttons: StrataDockEditor()
+        case .sound: form { soundRows }
+        case .name: StrataHomeNameEditor()
+        }
     }
-    private func page<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
-        Form { rows() }.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+    private func form<Rows: View>(@ViewBuilder rows: () -> Rows) -> some View {
+        Form { rows() }.navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private var iconRows: some View {
+        // Only Cinematic and Big Picture turn the icons at the sides.
+        let turns = StrataInterfaceSplit.uses(.cinematic) || StrataInterfaceSplit.uses(.bigPicture)
         StrataPicker("Icon style", selection: $icons.style.preset, options: StrataIconStyle.Preset.allCases) { $0.title }
         StrataPageLink { StrataIconEditor(app: app, turns: turns) } label: { Text(turns ? "Depth, corners & 3D" : "Depth & corners") }
         Toggle("Dark app icons", isOn: $darkIcons)
-        if home { Toggle("Large icons", isOn: $largeIcons) }
     }
     @ViewBuilder private var interfaceRows: some View {
         Button {
@@ -376,44 +394,46 @@ struct StrataCustomizeSections: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
         } label: { Text("Choose Interface").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
             .buttonStyle(.strataPlain).accessibilityIdentifier("customize.interface")
-        StrataPageLink { StrataShownInterfaces() } label: { Text("Shown interfaces") }
-        if !home { StrataSortPicker() }
+        StrataSortPicker()
         // On its own, iOS Home always stays upright.
-        if !home || split { StrataRotationPicker() }
+        if LiveBoardMode.allCases.contains(where: { $0 != .ios && StrataInterfaceSplit.uses($0) }) { StrataRotationPicker() }
     }
     @ViewBuilder private var soundRows: some View {
         Section { StrataSoundSwitches() }
         Group {
             Section {
                 StrataPageLink { StrataMusicSettings() } label: { HStack { Text("Game music"); Spacer(minLength: 8); Text(previews ? "On" : "Off").foregroundStyle(.secondary) } }
-                if !home {
-                    Toggle("Navigation sounds", isOn: $sounds)
-                    if sounds { StrataSoundSettings() }
-                }
+                Toggle("Navigation sounds", isOn: $sounds)
+                if sounds { StrataSoundSettings() }
             }
             Section("Volume") {
                 StrataMusicVolume().disabled(!previews).opacity(previews ? 1 : 0.45)
-                if !home { StrataCueVolume().disabled(!sounds).opacity(sounds ? 1 : 0.45) }
+                StrataCueVolume().disabled(!sounds).opacity(sounds ? 1 : 0.45)
             }
         }.disabled(muted).opacity(muted ? 0.45 : 1)
     }
-    @ViewBuilder private var lookRows: some View {
-        Toggle("Smart background for each game", isOn: smart).accessibilityIdentifier("customize.smart")
-        StrataPageLink { StrataLookEditor(app: nil, artwork: artwork) } label: { Text("For all games") }
-        if let app {
-            StrataPageLink { StrataLookEditor(app: app, artwork: artwork) } label: { Text("Only for \(LiveBoardAppCustomization.shared.name(app))").lineLimit(1) }
+}
+
+/// The rows to those pages, in an interface's own Customize.
+struct StrataCustomizeSections: View {
+    let app: LCAppModel?
+    let artwork: LiveBoardArtworkStore
+    var home = false
+    let close: () -> Void
+    var body: some View {
+        ForEach(StrataCustomizePage.allCases.filter { !home || $0.home }) { page in
+            StrataPageLink { StrataCustomizePageView(page: page, app: app, artwork: artwork, close: close) } label: { Label(page.title, systemImage: page.symbol) }
+                .accessibilityIdentifier("customize." + page.rawValue)
         }
-        StrataPageLink { StrataHomeNameEditor() } label: { Text("Home name") }
     }
 }
 
-/// The one place to change how Strata looks and sounds.
+/// What can be arranged in the interface on screen, then the same pages as in Settings.
 struct StrataCustomizeView<Advanced: View>: View {
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
     /// Starts arranging on screen, where the interface supports it.
     var arrange: (() -> Void)?
-    var turns = false
     @ViewBuilder let advanced: () -> Advanced
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -426,14 +446,14 @@ struct StrataCustomizeView<Advanced: View>: View {
                         }.buttonStyle(.strataPlain).accessibilityIdentifier("customize.arrange")
                     }
                 }
-                Section {
-                    if Advanced.self != EmptyView.self {
+                if Advanced.self != EmptyView.self {
+                    Section {
                         StrataPageLink {
                             Form { advanced() }.navigationTitle("Sizes & layout").navigationBarTitleDisplayMode(.inline)
                         } label: { Label("Sizes & layout", systemImage: "slider.horizontal.3") }
                     }
-                    StrataCustomizeSections(app: app, artwork: artwork, turns: turns) { dismiss() }
                 }
+                Section { StrataCustomizeSections(app: app, artwork: artwork) { dismiss() } } footer: { Text("Also in Settings") }
             }
             .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

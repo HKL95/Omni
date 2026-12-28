@@ -22,9 +22,12 @@ struct StrataAboutView: View {
                     HStack { Label("HKL95/Omni", systemImage: "chevron.left.forwardslash.chevron.right"); Spacer(minLength: 8); Text("GitHub").foregroundStyle(.secondary); Image(systemName: "arrow.up.right").font(.footnote).foregroundStyle(.secondary) }
                 }.accessibilityIdentifier("strata.about.repository")
             }
+            Section { HStack { Text("Runtime"); Spacer(minLength: 12); Text("LiveContainer nightly 9d6ea09").foregroundStyle(.secondary) } }
             Section("Upstream Credit") {
                 Link("huzaifahshahid71-ops", destination: URL(string: "https://github.com/huzaifahshahid71-ops")!).accessibilityIdentifier("strata.about.profile")
                 Link("LiveContainer", destination: URL(string: "https://github.com/LiveContainer/LiveContainer")!)
+                Link("khanhduytran0", destination: URL(string: "https://twitter.com/khanhduytran0")!)
+                Link("hugeBlack", destination: URL(string: "https://github.com/hugeBlack")!)
                 Link("SideStore", destination: URL(string: "https://github.com/SideStore/SideStore")!)
                 Link("StikJIT", destination: URL(string: "https://github.com/StikDebug/StikJIT")!)
                 Link("LiveExec32", destination: URL(string: "https://github.com/LiveContainer/LiveExec32")!)
@@ -34,20 +37,5 @@ struct StrataAboutView: View {
         }.navigationTitle("About").navigationBarTitleDisplayMode(.inline)
         // Opens over Settings, so nothing has to close first.
         .sheet(isPresented: $updating) { StrataUpdateView(close: { updating = false }).preferredColorScheme(.dark).strataControllerPanel(dismiss: { updating = false }) }
-    }
-}
-
-struct StrataCreditsButton: View {
-    var location = "strata.about.button"
-    @State private var showingAbout = false
-    var body: some View {
-        Button { showingAbout = true } label: {
-            Label("About", systemImage: "info.circle").frame(maxWidth: .infinity, alignment: .leading)
-        }.accessibilityIdentifier(location)
-        .sheet(isPresented: $showingAbout) {
-            NavigationView {
-                StrataAboutView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingAbout = false } } }
-            }.navigationViewStyle(.stack)
-        }
     }
 }

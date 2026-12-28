@@ -897,7 +897,7 @@ struct LiveBoardHomeScreen: View {
     private func fillSide() {
         guard !layout.sideReady else { return }
         layout.sideReady = true
-        for widget in StrataToolsPage.widgets(available: homeTools.map(\.id)) { layout.addSide(widget) }
+        for widget in StrataToolsPage.widgets(available: homeTools.map(\.id).filter { !["together", "saves", "playtime"].contains($0) }) { layout.addSide(widget) }
     }
     private var homeTools: [StrataToolsPage.Tool] {
         [
@@ -907,6 +907,9 @@ struct LiveBoardHomeScreen: View {
             .init(id: "framegen", title: "Frame Generation", detail: "2× Metal · experimental", symbol: "square.3.layers.3d", action: { frameGenApp = nil; frameGenSetup = true }),
             .init(id: "sources", title: "lc.tabView.sources".loc, detail: secondaryInstance ? "Manage in primary instance" : "Discover & install", symbol: "books.vertical", disabled: secondaryInstance, action: { openTab(.sources) }),
             .init(id: "tweaks", title: "lc.tabView.tweaks".loc, detail: secondaryInstance ? "Manage in primary instance" : "App extensions", symbol: "wrench.and.screwdriver", disabled: secondaryInstance, action: { openTab(.tweaks) }),
+            .init(id: "together", title: "Play Together", detail: "Nearby iPhones", symbol: "person.2.fill", action: { openSettings("together") }),
+            .init(id: "saves", title: "Backup & Saves", detail: "Saves and settings", symbol: "externaldrive.fill", action: { openSettings("saves") }),
+            .init(id: "playtime", title: "Playtime", detail: "Hours played", symbol: "clock.fill", action: { openSettings("playtime") }),
             .init(id: "wallpaper", title: "Wallpaper", detail: "Customize", symbol: "photo", action: { customizing = true }),
             .init(id: "addgame", title: "Add game", detail: "Web or iPhone game", symbol: "plus.circle", action: { addingGame = true }),
             .init(id: "apps", title: "Apps", detail: "Install & manage", symbol: "square.stack.3d.up", action: openManagement),
@@ -916,6 +919,7 @@ struct LiveBoardHomeScreen: View {
             .init(id: "memory", title: "Memory", detail: toolsMemoryDetail, symbol: "memorychip", action: { memorySetup = true })
         ]
     }
+    private func openSettings(_ page: String) { NotificationCenter.default.post(name: .strataOpenSettings, object: page) }
     private var toolsStorageDetail: String {
         if let breakdown = toolsStorage.breakdown { return ByteCountFormatter.string(fromByteCount: breakdown.totalSize, countStyle: .file) + " used by Omni" }
         return toolsStorage.errorInfo == nil ? "Calculating…" : "Open storage management"
@@ -1168,7 +1172,7 @@ struct LiveBoardHomeScreen: View {
                     // The name shows here only in a Name widget.
                     if layout.widgets.contains(where: { $0.kind == .name }) { StrataPageLink { StrataHomeNameEditor() } label: { Label("Home name", systemImage: "textformat") } }
                 }
-                Section { Toggle("Reduce motion", isOn: $customReduceMotion) }
+                Section { Toggle("Large icons", isOn: $largeIcons); Toggle("Reduce motion", isOn: $customReduceMotion) }
             }
             .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { customizing = false } } }

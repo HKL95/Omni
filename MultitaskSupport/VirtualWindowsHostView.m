@@ -33,6 +33,12 @@
         return nil;
     } else {
         self.shouldForwardTapAction = YES;
+        // The window under the finger comes to the front.
+        UIView *window = hitView;
+        while (window && window.superview != self) window = window.superview;
+        if (window && window != self.subviews.lastObject && event.type == UIEventTypeTouches) {
+            dispatch_async(dispatch_get_main_queue(), ^{ if (window.superview == self && !window.hidden) [self bringSubviewToFront:window]; });
+        }
         return hitView;
     }
 }

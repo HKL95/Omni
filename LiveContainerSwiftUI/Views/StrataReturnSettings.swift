@@ -21,6 +21,8 @@ struct StrataReturnSettings: View {
     @AppStorage(StrataReturn.comboKey, store: LCUtils.appGroupUserDefault) private var combo = "menuOptions"
     @AppStorage(StrataReturn.confirmKey, store: LCUtils.appGroupUserDefault) private var confirm = true
     @AppStorage("StrataSeamlessSwitching", store: LCUtils.appGroupUserDefault) private var keepsGames = true
+    @AppStorage("StrataResumeAfterSystemClose", store: LCUtils.appGroupUserDefault) private var reopens = false
+    @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault) private var alive = false
     @State private var unavailable = false
     var body: some View {
         Form {
@@ -35,7 +37,11 @@ struct StrataReturnSettings: View {
             Section {
                 StrataNotedToggle(title: "Keep games open", note: "Continue where you left off", isOn: $keepsGames)
                 Toggle("Ask before closing a game", isOn: $confirm)
-            }
+            } header: { Text("Leaving a game") }
+            Section {
+                StrataNotedToggle(title: "Keep running app alive", note: "Uses more battery", isOn: $alive)
+                Toggle("Reopen app after iOS closes it", isOn: $reopens)
+            } header: { Text("In the background") }
         }
         .navigationTitle("Return to Omni").navigationBarTitleDisplayMode(.inline)
         .alert("Couldn’t open that setting", isPresented: $unavailable) { Button("OK") {} } message: { Text("Needs iOS 27 and a connected controller.") }

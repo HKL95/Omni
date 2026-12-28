@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// Additional controller-first launcher interfaces. They share one engine (selection, controller, sounds,
+/// Shelf, Arcade and the one the user puts together. They share one engine (selection, controller, sounds,
 /// universal categories, shared order, launch options, artwork) and differ only in layout.
 /// Artwork is reused from the existing interfaces: backgrounds from Cinematic/Big Picture, posters from
 /// Big Picture, square covers from Switchboard.
 enum StrataGalleryStyle: String, CaseIterable {
-    case shelf, arcade
-    var isGrid: Bool { true }
+    case shelf, arcade, mine
 }
 
 struct StrataGalleryScreen: View {
@@ -41,7 +40,8 @@ struct StrataGalleryScreen: View {
     @ObservedObject private var display = StrataExternalDisplay.shared
     @ObservedObject private var looks = StrataLooks.shared
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var savedHomeName = ""
-    @State private var newCategory = ""
+    @StateObject private var editor = StrataOwnEditor()
+    @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var savedOwn = ""
     @State private var visible = false
     @State private var busy = false
     @State private var details = false
@@ -51,10 +51,6 @@ struct StrataGalleryScreen: View {
 
     private var libraries: [String: LiveBoardModeLibrary] { LiveBoardLibraryCache.decode(savedLibrary) }
     private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(libraries, mode: style.rawValue) }
-    private func update(_ change: (inout LiveBoardModeLibrary) -> Void) {
-        var all = libraries; var state = library; change(&state); LiveBoardSharedCategories.store(state, mode: style.rawValue, into: &all)
-        if let data = try? JSONEncoder().encode(all), let value = String(data: data, encoding: .utf8) { savedLibrary = value }
-    }
     private var filtered: [LCAppModel] {
         let state = library
         return apps.filter { !state.hidden.contains(liveBoardAppKey($0)) && (category == nil || state.assignments[liveBoardAppKey($0)] == category) }
@@ -79,6 +75,7 @@ struct StrataGalleryScreen: View {
                 switch style {
                 case .shelf: shelf(geo)
                 case .arcade: arcade(geo)
+                case .mine: own(geo)
                 }
                 if details, let app = selected { detailsPanel(app, height: geo.size.height).transition(.opacity) }
             }
@@ -91,7 +88,7 @@ struct StrataGalleryScreen: View {
         .onAppear { visible = true; if !filtered.contains(where: { liveBoardAppKey($0) == selectedKey }) { selectedKey = StrataLastSelection.key.flatMap { key in filtered.contains { liveBoardAppKey($0) == key } ? key : nil } ?? filtered.first.map(liveBoardAppKey) ?? "" }; prefetch(); bind() }
         .onDisappear { visible = false; controller.stop(); audio.stop() }
         .strataGamePreview(selectedKey.isEmpty ? nil : selectedKey, active: visible && !busy)
-        .sheet(isPresented: $customizing, onDismiss: bind) { StrataCustomizeView(app: selected, artwork: artwork, advanced: { EmptyView() }) }
+        .sheet(isPresented: $customizing, onDismiss: bind) { StrataCustomizeView(app: selected, artwork: artwork, arrange: style == .mine ? { editor.start(); bind() } : nil, advanced: { EmptyView() }) }
         .sheet(isPresented: $menuPanel, onDismiss: bind) { StrataMenuPanel(items: menuItems) }
         .sheet(item: $gameSheet, onDismiss: bind) { StrataGameSheetView(sheet: $0, artwork: artwork) }
         .onChange(of: selectedKey) { StrataLastSelection.key = $0; if sounds && audible { audio.play() }; prefetch() }
@@ -103,9 +100,11 @@ struct StrataGalleryScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.pauseNotification)) { _ in controller.stop() }
         .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.resumeNotification)) { _ in busy = false; bind() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in artwork.reloadFromDisk() }
-        .sheet(isPresented: $editingLibrary, onDismiss: bind) { librarySheet.strataControllerPanel() }
+        .sheet(isPresented: $editingLibrary, onDismiss: bind) { StrataCategoriesSheet(apps: apps) }
         .sheet(isPresented: $jitSetup, onDismiss: bind) { LiveBoardJITSetup().strataControllerPanel() }
         .sheet(isPresented: $addingGame, onDismiss: bind) { StrataAddGameView().strataControllerPanel() }
+        .modifier(StrataOwnPanels(editor: editor, enabled: visible && style == .mine, apps: Array(apps.prefix(12)), opened: { controller.stop() }, dismissed: bind))
+        .onChange(of: library.categories) { names in if let category, !names.contains(category) { self.category = nil } }
     }
 
     // MARK: Shared pieces
@@ -145,16 +144,17 @@ struct StrataGalleryScreen: View {
         }
     }
     private var toolbarButtons: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) { dockButtons { Image(systemName: $0.symbol).frame(minWidth: 28, minHeight: 36).contentShape(Rectangle()) } }.buttonStyle(.plain).font(.headline)
+    }
+    private func dockButtons<Icon: View>(@ViewBuilder icon: @escaping (StrataDockButton) -> Icon) -> some View {
             ForEach(StrataDockButton.shown(savedButtons, mode: style.rawValue)) { button in
                 if button == .layout {
                     StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
-                                     categories: { controller.stop(); editingLibrary = true }, customize: { controller.stop(); customizing = true }) { Image(systemName: button.symbol) }
+                                     categories: { controller.stop(); editingLibrary = true }, customize: { controller.stop(); customizing = true }) { icon(button) }
                 } else {
-                    Button { press(button) } label: { Image(systemName: button.symbol).frame(minWidth: 28, minHeight: 36).contentShape(Rectangle()) }.accessibilityLabel(button.title)
+                    Button { press(button) } label: { icon(button) }.accessibilityLabel(button.title)
                 }
             }
-        }.buttonStyle(.plain).font(.headline)
     }
     private func press(_ button: StrataDockButton) {
         controller.stop()
@@ -166,6 +166,7 @@ struct StrataGalleryScreen: View {
         case .add: addingGame = true
         case .design: if let app = selected { gameSheet = StrataGameSheet(app: app) } else { bind() }
         case .app: if let app = selected { manage(app) } else { bind() }
+        case .together, .saves, .playtime: NotificationCenter.default.post(name: .strataOpenSettings, object: button.page)
         }
     }
     private var hints: some View {
@@ -178,30 +179,11 @@ struct StrataGalleryScreen: View {
         }.font(.footnote).foregroundStyle(.white.opacity(0.75))
     }
     private func playButtons(_ app: LCAppModel, compact: Bool = false) -> some View {
-        HStack(spacing: 10) {
-            Button { activate(app) } label: {
-                Label(categoryName(app) == "Games" || categoryName(app) == "Ports" ? "Play" : "Open", systemImage: "play.fill")
-                    .font(.system(size: compact ? 15 : 17, weight: .semibold)).padding(.horizontal, compact ? 16 : 22).frame(height: compact ? 38 : 46)
-                    .background(Capsule().fill(Color.white)).foregroundStyle(.black)
-            }.disabled(busy).accessibilityIdentifier("gallery.play")
-            Button { showDetails() } label: {
-                Image(systemName: "ellipsis").font(.system(size: 18, weight: .bold)).frame(width: compact ? 38 : 46, height: compact ? 38 : 46)
-                    .background(Circle().fill(Color.white.opacity(0.18)))
-            }.accessibilityLabel("Options").accessibilityIdentifier("gallery.options")
-        }.buttonStyle(.plain)
+        let name = categoryName(app)
+        return StrataPlayPair(title: name == "Games" || name == "Ports" ? "Play" : "Open", compact: compact, busy: busy, play: { activate(app) }, more: showDetails)
     }
-    private func titleBlock(_ app: LCAppModel, size: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(categoryName(app).uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.5)
-                    .padding(.horizontal, 8).padding(.vertical, 4).background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 4))
-                if favoriteKeys.contains(liveBoardAppKey(app)) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
-                StrataPlaytimeLabel(key: liveBoardAppKey(app))
-            }
-            Text(customization.name(app)).font(.system(size: size, weight: .bold)).lineLimit(2).minimumScaleFactor(0.5)
-                .shadow(color: .black.opacity(0.5), radius: 10)
-                .accessibilityIdentifier("gallery.selected.title")
-        }
+    private func gameLine(_ app: LCAppModel, align: Alignment = .leading, width: CGFloat? = nil) -> some View {
+        StrataGameLine(app: app, category: categoryName(app), favorite: favoriteKeys.contains(liveBoardAppKey(app)), align: align, width: width)
     }
 
     // MARK: Background that follows the selected game's colours
@@ -232,6 +214,7 @@ struct StrataGalleryScreen: View {
                     Spacer(minLength: 8)
                     playButtons(app, compact: true)
                 }
+                gameLine(app)
             }
             if tabs { categoryTabs(selectedStyle: true) }
         }.padding(.horizontal, 16)
@@ -250,19 +233,24 @@ struct StrataGalleryScreen: View {
         return items
     }
     private func headerTitle(_ app: LCAppModel) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(customization.name(app)).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("gallery.selected.title")
-            Text(categoryName(app) + " · \(selectedIndex + 1) of \(filtered.count)").font(.caption).foregroundStyle(.white.opacity(0.7))
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(customization.name(app)).font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("gallery.selected.title")
+            Text("\(selectedIndex + 1) of \(filtered.count)").font(.caption).foregroundStyle(.white.opacity(0.6)).fixedSize()
         }
     }
     private func wideHeader(_ geo: GeometryProxy, tabs: Bool) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            if let app = selected { headerTitle(app) }
-            if tabs { categoryTabs(selectedStyle: true).frame(maxWidth: geo.size.width * 0.4) }
-            Spacer(minLength: 8)
-            if let app = selected { playButtons(app, compact: true) }
-            toolbarButtons.padding(.leading, 6)
-            StrataStatusPill().padding(.leading, 6)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: 12) {
+                if let app = selected { headerTitle(app) }
+                Spacer(minLength: 8)
+                if let app = selected { playButtons(app, compact: true) }
+                toolbarButtons.padding(.leading, 6)
+                StrataStatusPill().padding(.leading, 6)
+            }
+            HStack(spacing: 14) {
+                if tabs { categoryTabs(selectedStyle: true).frame(maxWidth: geo.size.width * 0.42).fixedSize(horizontal: false, vertical: true) }
+                if let app = selected { gameLine(app) }
+            }
         }
     }
     /// Six or eight columns across the whole screen width, including the landscape safe-area margins; fewer in portrait.
@@ -331,6 +319,132 @@ struct StrataGalleryScreen: View {
         }
     }
 
+    // MARK: My Interface — the parts the user placed
+    private var ownDesign: StrataOwnDesign { editor.draft ?? StrataOwnEditor.saved(savedOwn).current }
+    /// How far up and down go: a row of the first grid, or nowhere in a design with only rows.
+    private var ownStep: Int { ownDesign.blocks(editor.wide).first { $0.kind == .grid }?.columns ?? 1 }
+    private func own(_ geo: GeometryProxy) -> some View {
+        let wide = geo.size.width > geo.size.height
+        return ZStack {
+            gameGradient()
+            ForEach(ownDesign.blocks(wide)) { block in ownBlock(block, geo) }
+            if editor.active { StrataOwnTools(editor: editor, size: geo.size) }
+            else if filtered.isEmpty { Text("No games here. Add one, or change the category.").foregroundStyle(.white.opacity(0.7)) }
+        }
+        .frame(width: geo.size.width, height: geo.size.height)
+        .coordinateSpace(name: StrataOwnHandle.space)
+        .onAppear { editor.wide = wide }
+        .onChange(of: wide) { editor.wide = $0; editor.selected = nil }
+    }
+    private func ownBlock(_ block: StrataOwnDesign.Block, _ geo: GeometryProxy) -> some View {
+        // Rows, grids and panels that reach the edge of the safe area go on to the edge of the screen.
+        let bleeds = block.kind.games || block.kind == .panel, edges = geo.safeAreaInsets
+        var edge = EdgeInsets()
+        if bleeds {
+            if block.x < 0.005 { edge.leading = edges.leading }
+            if block.x + block.width > 0.995 { edge.trailing = edges.trailing }
+            if block.kind != .row, block.y + block.height > 0.995 { edge.bottom = edges.bottom }
+            if block.kind == .panel, block.y < 0.005 { edge.top = edges.top }
+        }
+        let inner = CGSize(width: geo.size.width * block.width, height: geo.size.height * block.height)
+        let size = CGSize(width: inner.width + edge.leading + edge.trailing, height: inner.height + edge.top + edge.bottom)
+        let x = geo.size.width * block.x - edge.leading + size.width / 2, y = geo.size.height * block.y - edge.top + size.height / 2
+        let side: Alignment = !block.kind.aligns || block.align == .left ? .leading : block.align == .right ? .trailing : .center
+        return ownContent(block, size, edge, side)
+            .frame(width: size.width, height: size.height, alignment: side)
+            .opacity(block.strength)
+            .allowsHitTesting(!editor.active && block.kind != .panel)
+            .background { if block.kind != .panel { Color.clear.strataOccupied() } }
+            .overlay { if editor.active { StrataOwnHandle(block: block, canvas: geo.size, editor: editor) } }
+            .position(x: x, y: y)
+    }
+    @ViewBuilder private func ownContent(_ block: StrataOwnDesign.Block, _ size: CGSize, _ edge: EdgeInsets, _ side: Alignment) -> some View {
+        switch block.kind {
+        case .row: ownRow(size, edge)
+        case .grid: ownGrid(block, size, edge)
+        case .picture: if let app = selected { let width = max(24, min(size.width, size.height)); tileImage(app, side: width, radius: width * 0.18).shadow(color: .black.opacity(0.4), radius: 16, y: 6) }
+        case .title:
+            if let app = selected {
+                Text(customization.name(app)).font(.system(size: min(64, max(14, size.height * (size.height > 90 ? 0.42 : 0.72))), weight: .bold)).lineLimit(size.height > 90 ? 2 : 1).minimumScaleFactor(0.4)
+                    .multilineTextAlignment(block.align == .center ? .center : block.align == .right ? .trailing : .leading)
+                    .shadow(color: .black.opacity(0.5), radius: 10).accessibilityIdentifier("gallery.selected.title")
+            }
+        case .facts: if let app = selected { gameLine(app, align: side, width: size.width) }
+        case .play: if let app = selected { playButtons(app, compact: size.height < 46 || size.width < 180) }
+        case .categories: categoryTabs(selectedStyle: true)
+        case .buttons:
+            let count = CGFloat(StrataDockButton.shown(savedButtons, mode: style.rawValue).count)
+            let width = min(56, max(22, min(size.width / max(1, count), size.height * 1.15)))
+            HStack(spacing: 0) {
+                dockButtons { button in Image(systemName: button.symbol).font(.system(size: min(24, width * 0.46), weight: .semibold)).frame(width: width, height: max(30, min(size.height, 60))).contentShape(Rectangle()) }
+            }.buttonStyle(.plain)
+        case .status: StrataStatusPill()
+        case .clock: ownClock(block, size)
+        case .text:
+            Text(block.text).font(.system(size: min(60, max(11, size.height * 0.62)), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.4).shadow(color: .black.opacity(0.4), radius: 6)
+        case .panel: ownPanel(block, edge)
+        }
+    }
+    private func ownClock(_ block: StrataOwnDesign.Block, _ size: CGSize) -> some View {
+        TimelineView(.periodic(from: Date(), by: 10)) { context in
+            VStack(alignment: block.align == .left ? .leading : block.align == .right ? .trailing : .center, spacing: 0) {
+                Text(context.date, style: .time).font(.system(size: max(14, min(size.height * 0.62, size.width * 0.3)), weight: .light)).monospacedDigit()
+                if size.height > 54 { Text(context.date, format: .dateTime.weekday(.wide).day().month()).font(.system(size: max(11, min(18, size.height * 0.17)), weight: .medium)).opacity(0.75) }
+            }.lineLimit(1).minimumScaleFactor(0.4).shadow(color: .black.opacity(0.4), radius: 8)
+        }
+    }
+    private func ownPanel(_ block: StrataOwnDesign.Block, _ edge: EdgeInsets) -> some View {
+        let round: CGFloat = edge.leading + edge.trailing + edge.top + edge.bottom > 0 ? 0 : 22
+        let shape = RoundedRectangle(cornerRadius: round, style: .continuous)
+        return ZStack {
+            switch block.tone {
+            case .glass: shape.fill(.ultraThinMaterial)
+            case .dark: shape.fill(Color.black.opacity(0.5))
+            case .light: shape.fill(Color.white.opacity(0.2))
+            case .game: shape.fill(LinearGradient(colors: gradientColors ?? lastGradient, startPoint: .top, endPoint: .bottom))
+            }
+            shape.strokeBorder(Color.white.opacity(round > 0 ? 0.12 : 0), lineWidth: 1)
+        }
+    }
+    private func ownTile(_ app: LCAppModel, side: CGFloat, items: [LCAppModel], state: LiveBoardModeLibrary) -> some View {
+        let isSelected = liveBoardAppKey(app) == selectedKey, radius = side * 0.16
+        return tileButton(app, side: side, radius: radius, visible: items, state: state) {
+            tileImage(app, side: side, radius: radius)
+                .overlay(RoundedRectangle(cornerRadius: icons.style.radius(radius, size: side) + 3, style: .continuous).strokeBorder(.white, lineWidth: isSelected ? 3 : 0).padding(-4))
+                .scaleEffect(isSelected ? 1.05 : 1)
+                .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85), value: isSelected)
+        }.zIndex(isSelected ? 1 : 0)
+    }
+    private func ownRow(_ size: CGSize, _ edge: EdgeInsets) -> some View {
+        let side = max(32, size.height - 18), items = filtered, state = library
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: max(10, side * 0.1)) { ForEach(items, id: \.self) { app in ownTile(app, side: side, items: items, state: state) } }
+                    .padding(.leading, 14 + edge.leading).padding(.trailing, 14 + edge.trailing)
+            }
+            .frame(width: size.width, height: size.height)
+            .onAppear { proxy.scrollTo(selectedKey, anchor: .center) }
+            .onChange(of: selectedKey) { key in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { proxy.scrollTo(key, anchor: .center) } }
+        }
+    }
+    private func ownGrid(_ block: StrataOwnDesign.Block, _ size: CGSize, _ edge: EdgeInsets) -> some View {
+        let columns = max(1, block.columns), gap: CGFloat = 12, items = filtered, state = library
+        let room = size.width - edge.leading - edge.trailing - 20 - gap * CGFloat(columns - 1)
+        let side = max(26, room / CGFloat(columns))
+        return ScrollViewReader { proxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(side), spacing: gap), count: columns), spacing: gap + 2) {
+                    ForEach(items, id: \.self) { app in ownTile(app, side: side, items: items, state: state) }
+                }
+                .padding(.vertical, 10).padding(.bottom, edge.bottom)
+                .padding(.leading, 10 + edge.leading).padding(.trailing, 10 + edge.trailing)
+            }
+            .frame(width: size.width, height: size.height)
+            .onAppear { proxy.scrollTo(selectedKey, anchor: .center) }
+            .onChange(of: selectedKey) { key in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { proxy.scrollTo(key, anchor: .center) } }
+        }
+    }
+
     // MARK: Options panel (shared)
     private func actions(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         let key = liveBoardAppKey(app)
@@ -371,24 +485,6 @@ struct StrataGalleryScreen: View {
             .liveBoardGlass(radius: 24, interactive: false).contentShape(Rectangle()).onTapGesture {}.padding(.trailing, 16)
         }.accessibilityAddTraits(.isModal)
     }
-    private var librarySheet: some View {
-        NavigationView {
-            Form {
-                Section("Categories") {
-                    HStack { TextField("New category", text: $newCategory); Button("Add") { update { _ = $0.addCategory(newCategory) }; newCategory = "" }.disabled(newCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
-                    ForEach(library.categories, id: \.self) { value in HStack { Text(value); Spacer(); Button("Remove") { update { $0.removeCategory(value) }; if category == value { category = nil } } } }
-                }
-                Section("Shown games") {
-                    ForEach(apps, id: \.self) { app in
-                        let key = liveBoardAppKey(app)
-                        Toggle(customization.name(app), isOn: Binding(get: { !library.hidden.contains(key) }, set: { show in update { if show { $0.hidden.remove(key) } else { $0.hidden.insert(key) } } }))
-                    }
-                }
-            }.navigationTitle("Library")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editingLibrary = false } } }
-        }.navigationViewStyle(.stack)
-    }
-
     // MARK: Behaviour
     private func toggleFavorite(_ key: String) {
         var keys = favoriteKeys
@@ -412,8 +508,9 @@ struct StrataGalleryScreen: View {
         category = all[(current + delta + all.count) % all.count]
     }
     private func bind() {
-        guard visible, !editingLibrary, !jitSetup, !addingGame, !customizing, !menuPanel, gameSheet == nil, !busy else { return }
+        guard visible, !editingLibrary, !jitSetup, !addingGame, !customizing, !menuPanel, gameSheet == nil, editor.panel == nil, !busy else { return }
         controller.onCommand = { command in
+            if style == .mine, editor.active { editor.handle(command); return }
             if details {
                 let count = selected.map { actions($0).count } ?? 0
                 switch command {
@@ -426,12 +523,12 @@ struct StrataGalleryScreen: View {
                 return
             }
             let index = selectedIndex
-            let step = style.isGrid ? max(1, gridColumns) : 1
+            let step = style == .mine ? ownStep : max(1, gridColumns)
             switch command {
             case .left: select(index - 1)
             case .right: select(index + 1)
-            case .up: if style.isGrid { select(index - step) }
-            case .down: if style.isGrid { select(min(filtered.count - 1, index + step)) }
+            case .up: if step > 1 { select(index - step) }
+            case .down: if step > 1 { select(min(filtered.count - 1, index + step)) }
             case .confirm: if let app = selected { activate(app) }
             case .details: showDetails()
             case .favorite: if let app = selected { toggleFavorite(liveBoardAppKey(app)) }

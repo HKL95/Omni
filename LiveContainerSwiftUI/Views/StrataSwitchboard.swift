@@ -26,7 +26,6 @@ struct StrataSwitchboard: View {
     @ObservedObject private var display = StrataExternalDisplay.shared
     @ObservedObject private var looks = StrataLooks.shared
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var savedHomeName = ""
-    @State private var newCategory = ""
     @State private var visible = false
     @State private var busy = false
     @Environment(\.scenePhase) private var phase
@@ -36,17 +35,15 @@ struct StrataSwitchboard: View {
     private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(libraries, mode: "switchboard") }
     private var filtered: [LCAppModel] { let state = library; return apps.filter { !state.hidden.contains(liveBoardAppKey($0)) && (category == nil || state.assignments[liveBoardAppKey($0)] == category) } }
     private var selected: LCAppModel? { filtered.first { liveBoardAppKey($0) == selectedKey } ?? filtered.first }
-    private func update(_ change: (inout LiveBoardModeLibrary) -> Void) {
-        var all = libraries; var state = library; change(&state); LiveBoardSharedCategories.store(state, mode: "switchboard", into: &all)
-        if let data = try? JSONEncoder().encode(all), let value = String(data: data, encoding: .utf8) { savedLibrary = value }
-    }
     var body: some View {
         GeometryReader { geo in
             // Console-style home: one edge-to-edge row of large square tiles. The row scrolls only as far as
             // needed to keep the selection visible, so tiles run off the screen edge instead of being clipped
             // inside an inset page.
             let margin = max(28, geo.safeAreaInsets.leading + 20)
-            let tile = max(96, min(geo.size.height * 0.46, geo.size.width * 0.62, 300))
+            let tall = geo.size.height > geo.size.width
+            // Landscape has little height, and the line about the game needs some of it.
+            let tile = max(96, min(geo.size.height * 0.46, geo.size.width * 0.62, 300, geo.size.height - (controller.connected ? 226 : 196)))
             let items = filtered
             let state = library
             ZStack {
@@ -57,7 +54,7 @@ struct StrataSwitchboard: View {
                     .onChange(of: selected.flatMap { StrataGameColors.gradient(artwork, app: $0) }?.description) { _ in if let next = selected.flatMap({ StrataGameColors.gradient(artwork, app: $0) }) { lastGradient = next } }
                 liveBackdrop
                 VStack(alignment: .leading, spacing: 0) {
-                    statusBar.strataOccupied().padding(.horizontal, margin).padding(.top, 10)
+                    heading(tall: tall).strataOccupied().padding(.horizontal, margin).padding(.top, tall ? 10 : 6)
                     categoryStrip.strataOccupied().padding(.horizontal, margin).padding(.top, 4)
                     Spacer(minLength: 4)
                     ScrollViewReader { proxy in
@@ -68,7 +65,7 @@ struct StrataSwitchboard: View {
                             .padding(.horizontal, margin)
                             .padding(.vertical, 8)
                         }
-                        .frame(height: tile + 64).strataOccupied()
+                        .frame(height: tile + 26).strataOccupied()
                         .ignoresSafeArea(.container, edges: .horizontal)
                         .accessibilityIdentifier("switchboard.row")
                         .onChange(of: selectedKey) { key in
@@ -81,14 +78,10 @@ struct StrataSwitchboard: View {
                     Spacer(minLength: 4)
                     shortcutButtons.strataOccupied().frame(maxWidth: .infinity)
                     Spacer(minLength: 4)
-                    Divider().overlay(Color.white.opacity(0.12))
-                    HStack {
-                        Image(systemName: "gamecontroller.fill").foregroundStyle(.secondary)
-                        Spacer()
-                        if controller.connected {
-                            HStack(spacing: 18) { Label("Options", systemImage: controller.detailsSymbol); Label("Open", systemImage: controller.confirmSymbol) }
-                        }
-                    }.font(.subheadline).padding(.horizontal, margin).padding(.vertical, 10).strataOccupied()
+                    if controller.connected {
+                        HStack(spacing: 18) { Spacer(); Label("Options", systemImage: controller.detailsSymbol); Label("Open", systemImage: controller.confirmSymbol) }
+                            .font(.footnote).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, margin).padding(.bottom, 8).strataOccupied()
+                    }
                 }
             }
         }.foregroundStyle(.white)
@@ -104,23 +97,9 @@ struct StrataSwitchboard: View {
         .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.pauseNotification)) { _ in controller.stop() }
         .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.resumeNotification)) { _ in busy = false; bind() }
         .onChange(of: filtered.map(liveBoardAppKey)) { keys in if !keys.contains(selectedKey) { selectedKey = keys.first ?? "" } }
-        .sheet(isPresented: $editingLibrary, onDismiss: bind) {
-            NavigationView {
-                Form {
-                    Section("Categories") {
-                        HStack { TextField("New category", text: $newCategory); Button("Add") { update { _ = $0.addCategory(newCategory) }; newCategory = "" } }
-                        ForEach(library.categories, id: \.self) { value in HStack { Text(value); Spacer(); Button("Remove") { update { $0.removeCategory(value) }; if category == value { category = nil } } } }
-                    }
-                Section("Shown games") {
-                    ForEach(apps, id: \.self) { app in
-                        let key = liveBoardAppKey(app)
-                        Toggle(customization.name(app), isOn: Binding(get: { !library.hidden.contains(key) }, set: { show in update { if show { $0.hidden.remove(key) } else { $0.hidden.insert(key) } } }))
-                    }
-                }
-                }.navigationTitle("Switchboard Library")
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { editingLibrary = false } } }
-            }.navigationViewStyle(.stack).strataControllerPanel()
-        }.onChange(of: editingLibrary) { value in if value { controller.stop() } }
+        .sheet(isPresented: $editingLibrary, onDismiss: bind) { StrataCategoriesSheet(apps: apps) }
+        .onChange(of: editingLibrary) { value in if value { controller.stop() } }
+        .onChange(of: library.categories) { names in if let category, !names.contains(category) { self.category = nil } }
         .sheet(isPresented: $jitSetup, onDismiss: bind) { LiveBoardJITSetup().strataControllerPanel() }
         .sheet(isPresented: $addingGame, onDismiss: bind) { StrataAddGameView().strataControllerPanel() }
     }
@@ -131,21 +110,16 @@ struct StrataSwitchboard: View {
         return Button {
                                         if selectedKey == key { activate(app) } else { selectedKey = key }
                                     } label: {
-                                        VStack(spacing: 8) {
-                                            // Name sits above the selected tile only; space is reserved so the row never jumps.
-                                            Text(customization.name(app)).font(.system(size: max(15, tile * 0.075), weight: .medium))
-                                                .foregroundStyle(Color(red: 0.25, green: 0.85, blue: 1)).lineLimit(1)
-                                                .minimumScaleFactor(0.6).frame(width: tile + 10).opacity(isSelected ? 1 : 0)
-                                            ZStack {
-                                                Color(white: 0.2)
-                                                LiveBoardIconImage(app: app, dark: false)
-                                            }
-                                            .frame(width: tile, height: tile)
-                                            .strataIcon(radius: radius, size: tile)
-                                            .padding(5)
-                                            .overlay(RoundedRectangle(cornerRadius: icons.style.radius(radius, size: tile) + 5, style: .continuous)
-                                                .strokeBorder(Color(red: 0.25, green: 0.85, blue: 1), lineWidth: isSelected ? 4 : 0))
-                                        }.frame(width: tile + 10).contentShape(.interaction, Rectangle())
+                                        ZStack {
+                                            Color(white: 0.2)
+                                            LiveBoardIconImage(app: app, dark: false)
+                                        }
+                                        .frame(width: tile, height: tile)
+                                        .strataIcon(radius: radius, size: tile)
+                                        .padding(5)
+                                        .overlay(RoundedRectangle(cornerRadius: icons.style.radius(radius, size: tile) + 5, style: .continuous)
+                                            .strokeBorder(Color(red: 0.25, green: 0.85, blue: 1), lineWidth: isSelected ? 4 : 0))
+                                        .contentShape(.interaction, Rectangle())
                                     }.buttonStyle(.plain).id(key)
                                     .strataReorderable(key, all: apps, lift: StrataLiftShape(size: tile, radius: icons.style.radius(radius, size: tile), edge: .bottom, inset: 5))
                                     .accessibilityLabel(customization.name(app))
@@ -190,12 +164,31 @@ struct StrataSwitchboard: View {
         items.append(.init(title: "JIT setup", symbol: "bolt.fill") { controller.stop(); jitSetup = true })
         return items
     }
-    private var statusBar: some View {
-        HStack(spacing: 14) {
-            Text("OMNI").font(.headline.weight(.semibold)).tracking(1.5)
-            Spacer()
-            StrataStatusPill()
-        }.font(.headline)
+    /// The selected game, as in Cinematic: its name, what is known about it, and Play.
+    @ViewBuilder private func heading(tall: Bool) -> some View {
+        if let app = selected {
+            let key = liveBoardAppKey(app)
+            VStack(alignment: .leading, spacing: tall ? 12 : 4) {
+                if tall {
+                    HStack { StrataStatusPill(); Spacer(minLength: 0) }
+                    name(app, size: 32)
+                } else {
+                    HStack(spacing: 12) { name(app, size: 24); Spacer(minLength: 8); playPair(app); StrataStatusPill() }
+                }
+                StrataGameLine(app: app, category: library.assignments[key] ?? "App", favorite: favoriteKeys.contains(key))
+                if tall { playPair(app) }
+            }
+        } else {
+            HStack { Text("OMNI").font(.headline.weight(.semibold)).tracking(1.5); Spacer(); StrataStatusPill() }
+        }
+    }
+    private func name(_ app: LCAppModel, size: CGFloat) -> some View {
+        Text(customization.name(app)).font(.system(size: size, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+            .shadow(color: .black.opacity(0.4), radius: 8).accessibilityIdentifier("switchboard.selected.title")
+    }
+    private func playPair(_ app: LCAppModel) -> some View {
+        let category = library.assignments[liveBoardAppKey(app)]
+        return StrataPlayPair(title: category == "Games" || category == "Ports" ? "Play" : "Open", compact: true, busy: busy, play: { activate(app) }, more: { controller.stop(); gamePanel = true })
     }
     private var categoryStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -206,7 +199,7 @@ struct StrataSwitchboard: View {
         }
     }
     private var shortcutButtons: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 18) {
             ForEach(StrataDockButton.shown(savedButtons, mode: "switchboard")) { button in
                 if button == .layout {
                     StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
@@ -231,6 +224,7 @@ struct StrataSwitchboard: View {
         case .add: addingGame = true
         case .design: if let app = selected { gameSheet = StrataGameSheet(app: app) } else { bind() }
         case .app: if let app = selected { manage(app) } else { bind() }
+        case .together, .saves, .playtime: NotificationCenter.default.post(name: .strataOpenSettings, object: button.page)
         }
     }
 

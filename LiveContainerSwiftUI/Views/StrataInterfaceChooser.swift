@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Picks the interface for each way of holding the phone, from small pictures of them.
-struct StrataInterfaceChooser: View {
+@MainActor struct StrataInterfaceChooser: View {
     let apps: [LCAppModel]
     let close: () -> Void
     @AppStorage("LiveBoardMode", store: LCUtils.appGroupUserDefault) private var mode = "ios"
@@ -11,6 +11,7 @@ struct StrataInterfaceChooser: View {
     @AppStorage(StrataInterfaceSplit.landscapeKey, store: LCUtils.appGroupUserDefault) private var landscape = ""
     @AppStorage(StrataRotation.key, store: LCUtils.appGroupUserDefault) private var rotation = StrataRotation.automatic
 
+    @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var savedOwn = ""
     private var upright: String { split && !portrait.isEmpty ? portrait : mode }
     /// nil when Omni stays upright.
     private var sideways: String? {
@@ -52,11 +53,35 @@ struct StrataInterfaceChooser: View {
                             stay
                         }
                     }
+                    group("Create your own", symbol: "wand.and.stars") {
+                        LazyVGrid(columns: columns(150), spacing: 18) {
+                            ForEach(StrataOwnDesign.templates, id: \.name) { template in create(template) }
+                        }
+                        if full { Text("You have \(StrataOwnInterfaces.most) designs. Remove one in My Interface first.").font(.footnote).foregroundStyle(.secondary) }
+                    }
                 }.padding(18).frame(maxWidth: 820).frame(maxWidth: .infinity)
             }
             .navigationTitle("Choose Interface").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    NavigationLink { StrataShownInterfaces() } label: { Text("Shown") }.accessibilityIdentifier("interface.shown")
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
+            }
         }.navigationViewStyle(.stack)
+    }
+    private var full: Bool { StrataOwnEditor.saved(savedOwn).designs.count >= StrataOwnInterfaces.most }
+    /// A new design from a ready-made one, shown and ready to arrange.
+    private func create(_ template: StrataOwnDesign) -> some View {
+        Button {
+            var all = StrataOwnEditor.saved(savedOwn)
+            all.add(template); savedOwn = all.encoded
+            choose(upright: LiveBoardMode.mine.rawValue, sideways: sideways == nil ? nil : LiveBoardMode.mine.rawValue)
+            close()
+            // Once this window is gone and the interface is on screen.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { NotificationCenter.default.post(name: .strataArrangeOwn, object: nil) }
+        } label: { caption(template.name, chosen: false) { StrataOwnPicture(design: template, wide: true, apps: apps) } }
+            .buttonStyle(.strataPlain).disabled(full).accessibilityLabel("Create from " + template.name).accessibilityIdentifier("interface.create." + template.name)
     }
     private func columns(_ least: CGFloat) -> [GridItem] { [GridItem(.adaptive(minimum: least), spacing: 14, alignment: .top)] }
     private func group<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
@@ -122,9 +147,10 @@ struct StrataInterfacePicture: View {
         case .switchboard: return [Color(white: 0.27), Color(white: 0.16)]
         case .shelf: return [Color(red: 0.36, green: 0.16, blue: 0.52), Color(red: 0.07, green: 0.02, blue: 0.12)]
         case .arcade: return [Color(red: 0.08, green: 0.42, blue: 0.40), Color(red: 0.01, green: 0.09, blue: 0.11)]
+        case .mine: return [Color(red: 0.30, green: 0.22, blue: 0.62), Color(red: 0.05, green: 0.04, blue: 0.14)]
         }
     }
-    @ViewBuilder private func drawing(_ size: CGSize) -> some View {
+    @MainActor @ViewBuilder private func drawing(_ size: CGSize) -> some View {
         switch mode {
         case .ios: home(size)
         case .cinematic: cinematic(size)
@@ -132,6 +158,7 @@ struct StrataInterfacePicture: View {
         case .switchboard: switchboard(size)
         case .shelf: grid(size, columns: wide ? 5 : 3, round: 0.12)
         case .arcade: grid(size, columns: wide ? 6 : 4, round: 0.26)
+        case .mine: StrataOwnPicture(design: StrataOwnEditor.all.current, wide: wide, apps: apps)
         }
     }
     @ViewBuilder private func icon(_ index: Int, _ side: CGFloat, round: CGFloat = 0.23) -> some View {
@@ -194,17 +221,17 @@ struct StrataInterfacePicture: View {
 
 /// Which interfaces are offered in Choose Interface.
 struct StrataShownInterfaces: View {
-    @AppStorage("LiveBoardMode", store: LCUtils.appGroupUserDefault) private var mode = "ios"
     @AppStorage("StrataHiddenInterfaces", store: LCUtils.appGroupUserDefault) private var hiddenModes = ""
     var body: some View {
         let hidden = Set(hiddenModes.split(separator: ",").map(String.init))
         Form {
             ForEach(LiveBoardMode.allCases) { item in
-                Toggle(isOn: Binding(get: { !hidden.contains(item.rawValue) || item.rawValue == mode }, set: { shown in
+                let used = StrataInterfaceSplit.uses(item)
+                Toggle(isOn: Binding(get: { !hidden.contains(item.rawValue) || used }, set: { shown in
                     var next = hidden
                     if shown { next.remove(item.rawValue) } else { next.insert(item.rawValue) }
                     hiddenModes = next.sorted().joined(separator: ",")
-                })) { Label(item.title, systemImage: item.symbol) }.disabled(item.rawValue == mode)
+                })) { Label(item.title, systemImage: item.symbol) }.disabled(used)
             }
         }.navigationTitle("Shown interfaces").navigationBarTitleDisplayMode(.inline)
     }

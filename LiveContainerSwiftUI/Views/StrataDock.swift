@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The round buttons of an interface: which show, and in what order.
 enum StrataDockButton: String, CaseIterable, Identifiable {
-    case liveboard, layout, settings, interface, add, design, app
+    case liveboard, layout, settings, interface, add, design, app, together, saves, playtime
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -13,6 +13,16 @@ enum StrataDockButton: String, CaseIterable, Identifiable {
         case .add: return "Add Game"
         case .design: return "Game Design"
         case .app: return "App Settings"
+        case .together: return "Play Together"
+        case .saves: return "Backup & Saves"
+        case .playtime: return "Playtime"
+        }
+    }
+    /// The Settings page it opens, if it is one.
+    var page: String? {
+        switch self {
+        case .together, .saves, .playtime: return rawValue
+        default: return nil
         }
     }
     var symbol: String {
@@ -24,6 +34,9 @@ enum StrataDockButton: String, CaseIterable, Identifiable {
         case .add: return "plus.circle"
         case .design: return "paintpalette"
         case .app: return "slider.horizontal.3"
+        case .together: return "person.2"
+        case .saves: return "externaldrive"
+        case .playtime: return "clock"
         }
     }
     var filled: String { self == .app || self == .layout ? symbol : symbol + ".fill" }
@@ -36,6 +49,9 @@ enum StrataDockButton: String, CaseIterable, Identifiable {
         case .add: return .green
         case .design: return .blue
         case .app: return .orange
+        case .together: return .yellow
+        case .saves: return .mint
+        case .playtime: return .cyan
         }
     }
 
@@ -45,13 +61,18 @@ enum StrataDockButton: String, CaseIterable, Identifiable {
     static let usual: [StrataDockButton] = [.liveboard, .layout, .settings]
     static func decode(_ text: String) -> [String: [String]] { (try? JSONDecoder().decode([String: [String]].self, from: Data(text.utf8))) ?? [:] }
     static func encode(_ all: [String: [String]]) -> String { (try? JSONEncoder().encode(all)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
+    /// More than this crowds the interface; Cinematic and Big Picture share the line with Library, Favorites and search.
+    static let most = 5
+    static func most(_ mode: String) -> Int { mode == "cinematic" || mode == "bigPicture" ? 4 : most }
     /// An interface's own buttons, or the shared ones. Layout always stays: it leads back here.
     static func shown(_ text: String, mode: String) -> [StrataDockButton] {
         let all = decode(text)
         guard let names = all[mode] ?? all[everywhere] else { return usual }
         var seen: Set<StrataDockButton> = []
         var list = names.compactMap { StrataDockButton(rawValue: $0) }.filter { seen.insert($0).inserted }
-        if !seen.contains(.layout) { list.append(.layout) }
+        let most = most(mode)
+        if list.count > most { list = Array(list.prefix(most)) }
+        if !list.contains(.layout) { list = Array(list.prefix(most - 1)) + [.layout] }
         return list
     }
 }
@@ -75,16 +96,19 @@ struct StrataDockEditor: View {
                 }
             }
             if place == StrataDockButton.everywhere || own {
-                Section("Shown") {
+                Section {
                     ForEach(Array(shown.enumerated()), id: \.element) { index, button in row(button, index: index) }
+                } header: { Text("Shown · \(shown.count) of \(StrataDockButton.most(place))") } footer: {
+                    if place == StrataDockButton.everywhere, shown.count > StrataDockButton.most("cinematic") { Text("Cinematic and Big Picture have room for 4.") }
                 }
                 let rest = StrataDockButton.allCases.filter { !shown.contains($0) }
                 if !rest.isEmpty {
-                    Section("More") {
+                    let full = shown.count >= StrataDockButton.most(place)
+                    Section(full ? "Remove one to add another" : "More") {
                         ForEach(rest) { button in
                             Button { store(shown + [button]) } label: {
-                                HStack { Label(button.title, systemImage: button.symbol); Spacer(); Image(systemName: "plus.circle.fill").foregroundStyle(.green) }.contentShape(Rectangle())
-                            }.buttonStyle(.strataPlain).accessibilityLabel("Add " + button.title)
+                                HStack { Label(button.title, systemImage: button.symbol); Spacer(); Image(systemName: "plus.circle.fill").foregroundStyle(full ? Color.gray.opacity(0.4) : .green) }.contentShape(Rectangle())
+                            }.buttonStyle(.strataPlain).disabled(full).accessibilityLabel("Add " + button.title)
                         }
                     }
                 }
@@ -116,7 +140,7 @@ struct StrataDockEditor: View {
 
 // MARK: About the selected game
 
-/// Small signs at the bottom of Cinematic and Big Picture: size, saves, controller, JIT and what plays.
+/// Small signs about a game: size, saves, controller, JIT and what plays.
 struct StrataGameTags: View {
     let app: LCAppModel
     @ObservedObject private var sizes = StrataGameSizes.shared

@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r07). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r07) and the beta 1.1 (r08); what only the beta has is marked. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -20,8 +20,20 @@ Open the Layout menu and pick **Choose Interface**.
 | Switchboard | One row of large square tiles |
 | Shelf | A full-screen grid of portrait covers |
 | Arcade | A full-screen grid of rounded icons with category tabs |
+| My Interface (beta) | What you build yourself |
 
-Pick one picture for portrait and one for landscape, or let Omni stay in portrait. Customize › Interface has the rest: sort games by last opened, name, favorites, date added or size, lock the rotation, and choose which interfaces are offered.
+Pick one picture for portrait and one for landscape, or let Omni stay in portrait. Settings › Interface has the rest: sort games by last opened, name, favorites, date added or size, and lock the rotation. **Shown** in Choose Interface decides which ones are offered; before the beta it is in Customize › Interface.
+
+### My Interface (beta)
+
+Under **Create your own** in Choose Interface, tap Showcase, Handheld, Library or Calm. It opens ready to arrange:
+
+- Drag a part to move it, or its corner to resize it. Yellow lines show when it lines up with another.
+- **Add** has rows and grids of games, the game's picture, name, details and Play, categories, buttons, status, clock, your own text and panels.
+- The selected part has options, duplicate, front, back and remove. The last row or grid of games always stays.
+- **Designs** keeps up to 12. Turn the iPhone to arrange the other orientation.
+
+Later, open it again with Layout › Customize › **Arrange on screen**.
 
 ## iOS Home
 
@@ -62,13 +74,13 @@ In Game Design › **Music**, type your own words under **Online** to search App
 
 ## Customize
 
-Open **Customize** from the Layout menu or Settings:
+In the beta, these pages are at the top of **Settings**; Customize in the Layout menu opens the same ones. Before it, open **Customize** from either place.
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
 - **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. Choose its letters, size, how it blends in (Natural, Frosted, Solid or Glow), colour, angle and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
-- **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one.
-- **Interface:** the shown interfaces, the order of games and rotation.
+- **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. The beta adds Play Together, Backup & Saves and Playtime, and shows 5 at most, or 4 in Cinematic and Big Picture.
+- **Interface:** the order of games and rotation.
 - **Sound:** **All sounds** is the main switch; off, Omni is silent. **Sync with silent mode** makes it quiet whenever your iPhone is. Below them are game music, navigation sounds and a volume for each. This never changes your games' sound.
 
 ## Return to Omni from a game
@@ -85,6 +97,12 @@ Settings › **Return to Omni** has every choice.
 - Games that run inside Omni itself, such as those using HostJIT or Classic Mode, **close** when you return and lose unsaved progress. Omni asks you to do it twice first.
 - iOS may use the Home button for something else. Change that in iPhone Settings › General › Game Controller, or hold the button combination.
 - A new touch gesture applies the next time a game opens.
+
+## Windows
+
+Games can open in windows over Omni, on iOS 16.1 or later. For one game, use its App Settings; for all, Settings › **Windows** in the beta, or the multitask page under Settings › Advanced before it.
+
+In the beta, tap a window's name to give it half the screen, share the screen with the other window, or use picture in picture. Drag the bar to move it and the corner to resize it. Put it away with **–**; opening the game again brings it back.
 
 ## Controller
 
@@ -171,7 +189,7 @@ Omni counts how long each game is on screen. See it in Settings › **Playtime**
 
 ## Play Together
 
-Open Settings › **Play Together** on two iPhones, choose a game you both have and tap **Invite**. When the other person joins, it opens on both. Then start local multiplayer inside the game.
+Open Settings › **Play Together** on two iPhones (the beta can also show it as a button), choose a game you both have and tap **Invite**. When the other person joins, it opens on both. Then start local multiplayer inside the game.
 
 - The game needs its own local multiplayer. Omni can't add it.
 - iOS may stop a game inside Omni from finding the other iPhone by itself. If the game can join by address, copy it from this page. The iPhones must then be on the same Wi-Fi or hotspot.
@@ -208,7 +226,7 @@ With a free Apple ID the app must be refreshed within 7 days. The status pill sh
 ## If something goes wrong
 
 - **Omni won't open:** it has probably expired. Refresh or install it again over the old one. Don't delete it.
-- **A game closed while you were away:** iOS closes large games when memory is short. Turn on **Keep running app alive** in Settings, which uses more battery.
+- **A game closed while you were away:** iOS closes large games when memory is short. Turn on **Keep running app alive** in Settings (beta: Settings › Return to Omni), which uses more battery.
 - **A game misbehaves when kept open:** turn off **Keep games open**. It will then close when you return to Omni.
 - **No sound from Omni:** check that Customize › Sound › **All sounds** is on, and your iPhone's silent mode if **Sync with silent mode** is on.
 - **An installed iPhone game won't open:** iOS refused it. Use the Shortcut option in Settings › **iPhone Apps**.

@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+/// Games in windows over Omni, instead of full screen.
 struct LCMultitaskSettingView: View {
     @AppStorage("LCMultitaskMode", store: LCUtils.appGroupUserDefault) var multitaskMode: MultitaskMode = .virtualWindow
     @AppStorage("LCLaunchInMultitaskMode") var launchInMultitaskMode = false
@@ -16,77 +17,35 @@ struct LCMultitaskSettingView: View {
     @AppStorage("LCSkipTerminatedScreen", store: LCUtils.appGroupUserDefault) var skipTerminatedScreen = false
     @AppStorage("LCRestartTerminatedApp", store: LCUtils.appGroupUserDefault) var restartTerminatedApp = false
     @AppStorage("LCMaxOneAppOnStage", store: LCUtils.appGroupUserDefault) var onlyOneAppOnStage = false
-    @AppStorage("LCDockWidth", store: LCUtils.appGroupUserDefault) var dockWidth: Double = 80
-    @AppStorage("LCHideCollapsedDock", store: LCUtils.appGroupUserDefault) var hideCollapsedDock: Bool = false
     @AppStorage("LCRedirectURLToHost", store: LCUtils.appGroupUserDefault) var redirectURLToHost = false
-    
-    var body: some View {
-        List {
-            Section {
-                if(UIApplication.shared.supportsMultipleScenes) {
-                    Picker(selection: $multitaskMode) {
-                        Text("lc.settings.multitaskMode.virtualWindow".loc).tag(MultitaskMode.virtualWindow)
-                        Text("lc.settings.multitaskMode.nativeWindow".loc).tag(MultitaskMode.nativeWindow)
-                    } label: {
-                        Text("lc.settings.multitaskMode".loc)
-                    }
-                }
-                Toggle(isOn: $launchInMultitaskMode) {
-                    Text("lc.settings.autoLaunchInMultitaskMode".loc)
-                }
-                
-                if multitaskMode == .virtualWindow {
-                    Toggle(isOn: $launchMultitaskMaximized) {
-                        Text("lc.settings.launchMultitaskMaximized".loc)
-                    }
-                    if launchMultitaskMaximized {
-                        Toggle(isOn: $onlyOneAppOnStage) {
-                            Text("lc.settings.onlyOneAppOnStage".loc)
-                        }
-                    }
-                    Toggle(isOn: $autoEndPiP) {
-                        Text("lc.settings.autoEndPiP".loc)
-                    }
-                    Toggle(isOn: $skipTerminatedScreen) {
-                        Text("lc.settings.skipTerminatedScreen".loc)
-                    }
-                    if skipTerminatedScreen {
-                        Toggle(isOn: $restartTerminatedApp) {
-                            Text("lc.settings.restartTerminatedApp".loc)
-                        }
-                    }
-                    Toggle(isOn: $bottomWindowBar) {
-                        Text("lc.settings.bottomWindowBar".loc)
-                    }
-                    Toggle(isOn: $redirectURLToHost) {
-                        Text("lc.settings.redirectURLToHost".loc)
-                    }
 
-                }
-            }
-            
+    var body: some View {
+        Form {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("lc.settings.dockWidth".loc)
-                            .foregroundColor(.primary)
-                        Spacer()
-                        Text("\(Int(dockWidth))px")
-                            .foregroundColor(.secondary)
-                            .font(.caption)
+                StrataNotedToggle(title: "Open games in windows", note: "One game only: its App Settings", isOn: $launchInMultitaskMode)
+                if UIApplication.shared.supportsMultipleScenes {
+                    Picker("Windows", selection: $multitaskMode) {
+                        Text("Inside Omni").tag(MultitaskMode.virtualWindow)
+                        Text("Made by iPadOS").tag(MultitaskMode.nativeWindow)
                     }
-                    Slider(value: $dockWidth, in: 20...120) {
-                        Text("lc.settings.dockWidth".loc)
-                    }
-                    .tint(.accentColor)
                 }
-                .padding(.vertical, 4)
-                Toggle(isOn: $hideCollapsedDock) {
-                    Text("lc.settings.hideCollapsedDock".loc)
+            } footer: { Text("Tap a window’s name to place it. Put away with –, it comes back when you open the game again.") }
+            if multitaskMode == .virtualWindow {
+                Section("New windows") {
+                    Toggle("Start full size", isOn: $launchMultitaskMaximized)
+                    if launchMultitaskMaximized { Toggle("Show one at a time", isOn: $onlyOneAppOnStage) }
+                    Toggle("Bar at the bottom", isOn: $bottomWindowBar)
+                }
+                Section("When a game ends by itself") {
+                    Toggle("Close its window", isOn: $skipTerminatedScreen)
+                    if skipTerminatedScreen { Toggle("Open it again", isOn: $restartTerminatedApp) }
+                }
+                Section {
+                    Toggle("End picture in picture on return", isOn: $autoEndPiP)
+                    Toggle("Open links in Omni", isOn: $redirectURLToHost)
                 }
             }
         }
-        .navigationTitle("lc.appBanner.multitask".loc)
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Windows").navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -3,8 +3,8 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     static let marketing = "1.1"
-    static let revision = "r07"
-    static let channel = "Release"
+    static let revision = "r08"
+    static let channel = "Beta"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
 }
@@ -19,7 +19,7 @@ enum StrataName {
 }
 
 extension Notification.Name {
-    /// Any interface posts this to open the Settings app.
+    /// Any interface posts this to open the Settings app, on the page named by its object if there is one.
     static let strataOpenSettings = Notification.Name("StrataOpenSettings")
     /// Asks the interface on screen to open its Customize window.
     static let strataOpenCustomize = Notification.Name("StrataOpenCustomize")
@@ -41,10 +41,6 @@ struct StrataSettingsApp: View {
     @State private var query = ""
     @State private var errorInfo: String?
     @AppStorage(StrataExternalDisplay.key, store: LCUtils.appGroupUserDefault) private var externalDisplay = true
-    @AppStorage("StrataResumeAfterSystemClose", store: LCUtils.appGroupUserDefault) private var resumeAfterSystemClose = false
-    @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault) private var keepGuestAlive = false
-    @AppStorage("StrataSeamlessSwitching", store: LCUtils.appGroupUserDefault) private var seamlessSwitching = true
-    @AppStorage(StrataMemoryOverlay.key, store: LCUtils.appGroupUserDefault) private var memoryOverlay = false
 
     private struct Entry: Identifiable {
         let id: String
@@ -56,19 +52,36 @@ struct StrataSettingsApp: View {
         let destination: () -> AnyView
     }
 
+    @StateObject private var artwork = LiveBoardArtworkStore()
+    private var launcherApps: [LCAppModel] { sharedModel.apps + StrataPhoneApps.shared.models }
+    private func look(_ page: StrataCustomizePage, _ tint: Color, _ keywords: String) -> Entry {
+        Entry(id: page.rawValue, title: page.title, symbol: page.symbol, tint: tint, section: "Customize", keywords: "customize " + keywords) {
+            AnyView(StrataCustomizePageView(page: page, app: sharedModel.apps.first { liveBoardAppKey($0) == StrataLastSelection.key }, artwork: artwork, close: close))
+        }
+    }
+    /// Whether the interfaces in use have something to arrange on screen.
+    private var arranges: Bool { [LiveBoardMode.ios, .cinematic, .bigPicture, .mine].contains { StrataInterfaceSplit.uses($0) } }
     private var allApps: [LCAppModel] { sharedModel.apps + sharedModel.hiddenApps }
 
     private var entries: [Entry] {
         [
-            Entry(id: "customize", title: "Customize", symbol: "paintbrush.fill", tint: .pink, section: "Interface", keywords: "customize interface sound style navigation silent mode previews background name rotation portrait landscape categories effect") { AnyView(EmptyView()) },
-            Entry(id: "jit", title: "JIT", symbol: "bolt.fill", tint: .yellow, section: "Performance", keywords: "jit enabler stikjit debugger script universal localdevvpn pairing") { AnyView(LiveBoardJITSetup()) },
-            Entry(id: "memory", title: "Memory & Signing", symbol: "memorychip", tint: .green, section: "Performance", keywords: "ram memory limit bypass entitlement increased capability apple id") { AnyView(StrataMemorySettings()) },
+            look(.interface, .teal, "choose interface sort order rotation portrait landscape my interface create own"),
+            look(.background, .pink, "background effect smart picture colours movement transition"),
+            look(.icons, .orange, "icons style 3d depth corners dark"),
+            look(.buttons, .purple, "buttons dock play together layout maximum"),
+            look(.sound, .red, "sound game music navigation sounds volume silent mode previews apple music"),
+            look(.name, .indigo, "home name font animation"),
+            Entry(id: "categories", title: "Categories & visibility", symbol: "tag.fill", tint: .green, section: "Customize", keywords: "categories hide hidden shown games visibility library") { AnyView(StrataCategoriesView(apps: launcherApps)) },
+            Entry(id: "customize", title: "On this interface", symbol: "paintbrush.fill", tint: .blue, section: "Customize", keywords: "customize arrange on screen layout sizes wallpaper edit home large icons") { AnyView(EmptyView()) },
+            Entry(id: "jit", title: "JIT", symbol: "bolt.fill", tint: .yellow, section: "Performance", keywords: "jit enabler stikjit debugger script universal localdevvpn pairing sidejitserver jitstreamer address udid") { AnyView(LiveBoardJITSetup()) },
+            Entry(id: "memory", title: "Memory & Signing", symbol: "memorychip", tint: .green, section: "Performance", keywords: "ram memory limit bypass entitlement increased capability apple id overlay") { AnyView(StrataMemorySettings()) },
             Entry(id: "framegen", title: "Frame Generation", symbol: "square.3.layers.3d", tint: .purple, section: "Performance", keywords: "fps frame generation metal 120hz") { AnyView(StrataFrameGenSettings(apps: sharedModel.apps)) },
             Entry(id: "storage", title: "Storage", symbol: "internaldrive", tint: .gray, section: "Performance", keywords: "storage space size cache data") { AnyView(LCStorageManagementView()) },
-            Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Interface", keywords: "return home button controller three finger tap gesture leave game close menu combination multitask") { AnyView(StrataReturnSettings()) },
+            Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Playing", keywords: "return home button controller three finger tap gesture leave game close menu combination keep open alive background reopen") { AnyView(StrataReturnSettings()) },
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
             Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Playing", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
+            Entry(id: "windows", title: "Windows", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
             Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView()) },
@@ -76,8 +89,8 @@ struct StrataSettingsApp: View {
             Entry(id: "runtime", title: "Runtime Manager", symbol: "shippingbox.fill", tint: .brown, section: "System", keywords: "runtime guests files backups restore containers hostjit") { if #available(iOS 16.0, *) { return AnyView(runtimeCenter) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
             Entry(id: "refresh", title: "Refresh", symbol: "arrow.triangle.2.circlepath", tint: .cyan, section: "System", keywords: "refresh sidestore expiry certificate vpn shortcut automation") { AnyView(StrataAutoRefreshSettings()) },
             Entry(id: "identity", title: "Signing Identity", symbol: "signature", tint: .mint, section: "System", keywords: "signing identity certificate localsigner keychain") { if #available(iOS 16.0, *) { return AnyView(StrataIdentitySettings()) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
-            Entry(id: "advanced", title: "Advanced (LiveContainer)", symbol: "gearshape.2", tint: .gray, section: "System", keywords: "advanced livecontainer settings multitask jit enabler data management") { AnyView(LCSettingsView()) },
-            Entry(id: "about", title: "About", symbol: "info.circle", tint: .blue, section: "About", keywords: "about version update credits github") { AnyView(StrataAboutView()) },
+            Entry(id: "advanced", title: "Advanced (LiveContainer)", symbol: "gearshape.2", tint: .gray, section: "System", keywords: "advanced livecontainer settings certificate import jit-less multiple 32-bit emulator links notifications developer") { AnyView(LCSettingsView()) },
+            Entry(id: "about", title: "About", symbol: "info.circle", tint: .blue, section: "About", keywords: "about version update runtime credits github") { AnyView(StrataAboutView()) },
         ]
     }
 
@@ -157,7 +170,7 @@ struct StrataSettingsApp: View {
                 Button("Edit") { open("quick") }.buttonStyle(.strataPlain).font(.subheadline.weight(.semibold)).foregroundStyle(.blue).accessibilityIdentifier("settings.quick.edit")
             }.textCase(nil)
         }
-        Section { link("customize") }
+        Section("Customize") { ForEach(StrataCustomizePage.allCases) { link($0.rawValue) }; link("categories"); if arranges { link("customize") } }
         Section {
             Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Omni on external display", symbol: "tv", tint: .blue, note: StrataExternalDisplay.shared.status) }
         } header: { Text("External Display") }
@@ -165,30 +178,19 @@ struct StrataSettingsApp: View {
             actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }
             link("iphone"); link("extensions"); link("sources"); link("tweaks")
         }
-        Section {
-            Toggle(isOn: $seamlessSwitching) { row("Keep games open", symbol: "rectangle.stack.fill", tint: .indigo, note: "Continue where you left off") }
-            link("return"); link("saves"); link("playtime"); link("together")
-        } header: { Text("Playing") }
-        Section {
-            Toggle(isOn: $keepGuestAlive) { row("Keep running app alive", symbol: "moon.zzz.fill", tint: .teal, note: "Uses more battery") }
-            Toggle(isOn: $resumeAfterSystemClose) { row("Reopen app after iOS closes it", symbol: "arrow.uturn.backward.circle.fill", tint: .green) }
-        } header: { Text("Background") }
-        Section {
-            link("jit"); link("memory")
-            Toggle(isOn: Binding(get: { memoryOverlay }, set: { memoryOverlay = $0; StrataMemoryOverlay.shared.apply() })) { row("Memory overlay", symbol: "gauge.with.needle", tint: .green) }
-            link("framegen"); link("storage")
-        } header: { Text("Performance") }
+        Section("Playing") { link("return"); link("windows"); link("saves"); link("playtime"); link("together") }
+        Section("Performance") { link("jit"); link("memory"); link("framegen"); link("storage") }
         Section("System") { link("runtime"); link("refresh"); link("identity"); link("advanced") }
-        Section("About") {
-            link("about")
-            valueRow("Version", StrataVersion.full)
-            valueRow("Runtime", "LiveContainer nightly 9d6ea09")
-        }
+        Section { link("about") }
     }
 
     @ViewBuilder private func destination(_ id: String) -> some View {
         if id == "quick" { quick(editing: true) }
-        else if let entry = entries.first(where: { $0.id == id }) { entry.destination().navigationTitle(entry.title) }
+        else if let entry = entries.first(where: { $0.id == id }) {
+            entry.destination().navigationTitle(entry.title)
+                // Opened straight from an interface's button, so it also closes from here.
+                .toolbar { ToolbarItem(placement: .confirmationAction) { if start == id, path.count == 1, StrataDockButton(rawValue: id)?.page != nil { Button("Done") { close() } } } }
+        }
     }
     private func open(_ id: String) { path.append(id) }
 
@@ -206,7 +208,7 @@ struct StrataSettingsApp: View {
     @ViewBuilder private func link(_ id: String) -> some View {
         if let entry = entries.first(where: { $0.id == id }) {
             if id == "customize" {
-                actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.customize") { openCustomize() }
+                actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.customize", note: "Arrange, sizes and wallpaper") { openCustomize() }
             } else if #available(iOS 16.0, *) {
                 actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.row." + id, chevron: true, note: note(id)) { open(id) }
             } else {
@@ -226,9 +228,6 @@ struct StrataSettingsApp: View {
         }
         .buttonStyle(.strataPlain)
         .accessibilityIdentifier(id)
-    }
-    private func valueRow(_ title: String, _ value: String) -> some View {
-        HStack { Text(title); Spacer(minLength: 12); Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
     }
     private func row(_ title: String, symbol: String, tint: Color, note: String? = nil) -> some View {
         HStack(spacing: 12) {

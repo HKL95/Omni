@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum LiveBoardMode: String, CaseIterable, Identifiable {
-    case ios, cinematic, bigPicture, switchboard, shelf, arcade
+    case ios, cinematic, bigPicture, switchboard, shelf, arcade, mine
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum LiveBoardMode: String, CaseIterable, Identifiable {
         case .switchboard: return "Switchboard"
         case .shelf: return "Shelf"
         case .arcade: return "Arcade"
+        case .mine: return "My Interface"
         }
     }
     var symbol: String {
@@ -21,6 +22,7 @@ enum LiveBoardMode: String, CaseIterable, Identifiable {
         case .switchboard: return "rectangle.split.3x1.fill"
         case .shelf: return "square.grid.3x2.fill"
         case .arcade: return "app.badge.fill"
+        case .mine: return "wand.and.stars"
         }
     }
 }
@@ -46,7 +48,7 @@ struct LiveBoardRootView: View {
             memoryNotice = true
         }
         .alert("Extra memory is off", isPresented: $memoryNotice) {
-            Button("Fix") { settingsStart = "memory"; NotificationCenter.default.post(name: .strataOpenSettings, object: nil) }
+            Button("Fix") { NotificationCenter.default.post(name: .strataOpenSettings, object: "memory") }
             Button("Not now", role: .cancel) {}
         } message: { Text("Large games may close by themselves. You can turn it on later in Settings › Memory & Signing.") }
         .modifier(StrataUpdatePrompt())
@@ -69,7 +71,8 @@ struct LiveBoardRootView: View {
                 }
             }.strataControllerPanel(dismiss: { destinationPresented = false })
         }
-        .onReceive(NotificationCenter.default.publisher(for: .strataOpenSettings)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .strataOpenSettings)) { note in
+            settingsStart = note.object as? String
             NotificationCenter.default.post(name: LiveBoardControllerInput.pauseNotification, object: nil)
             if interfacePresented { interfacePresented = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { settingsPresented = true } } else { settingsPresented = true }
         }

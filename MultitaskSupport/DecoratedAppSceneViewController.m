@@ -60,11 +60,9 @@
     [self setupDecoratedView];
     
     [MultitaskDockManager.shared addRunningApp:windowName appUUID:dataUUID view:self.view];
+    if (!fullScreen && _isMaximized && [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMaxOneAppOnStage"]) [MultitaskDockManager.shared minimizeAllWindowsWithExcept:self];
     
     NSArray *menuItems = @[
-        [UIAction actionWithTitle:@"lc.multitask.copyPid".loc image:[UIImage systemImageNamed:@"doc.on.doc"] identifier:nil handler:^(UIAction * _Nonnull action) {
-            UIPasteboard.generalPasteboard.string = @(self.appSceneVC.pid).stringValue;
-        }],
         [UIAction actionWithTitle:@"lc.multitask.enablePip".loc image:[UIImage systemImageNamed:@"pip.enter"] identifier:nil handler:^(UIAction * _Nonnull action) {
             if ([PiPManager.shared isPiPWithVC:self.appSceneVC]) {
                 [PiPManager.shared stopPiP];
@@ -83,26 +81,25 @@
         if(!weakSelf.appSceneVC.isAppRunning) {
             return [UIMenu menuWithTitle:NSLocalizedString(@"lc.multitaskAppWindow.appTerminated", nil) children:@[]];
         } else {
-            NSString *pidText = [NSString stringWithFormat:@"PID: %d", weakSelf.pid];
-            return [UIMenu menuWithTitle:pidText children:menuItems];
+            return [UIMenu menuWithTitle:@"" children:[[weakSelf placeItems] arrayByAddingObjectsFromArray:menuItems]];
         }
     }];
     
     UIImage *minimizeImage = [UIImage systemImageNamed:@"minus.circle"];
-    UIImageConfiguration *minimizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
+    UIImageConfiguration *minimizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
     minimizeImage = [minimizeImage imageWithConfiguration:minimizeConfig];
     UIBarButtonItem *minimizeButton = [[UIBarButtonItem alloc] initWithImage:minimizeImage style:UIBarButtonItemStylePlain target:self action:@selector(minimizeWindow)];
     minimizeButton.tintColor = [UIColor systemYellowColor];
     
     NSString *maximizeImageName = _isMaximized ? @"arrow.down.right.and.arrow.up.left.circle" : @"arrow.up.left.and.arrow.down.right.circle";
     UIImage *maximizeImage = [UIImage systemImageNamed:maximizeImageName];
-    UIImageConfiguration *maximizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
+    UIImageConfiguration *maximizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
     maximizeImage = [maximizeImage imageWithConfiguration:maximizeConfig];
     self.maximizeButton = [[UIBarButtonItem alloc] initWithImage:maximizeImage style:UIBarButtonItemStylePlain target:self action:@selector(maximizeWindow)];
     self.maximizeButton.tintColor = [UIColor systemGreenColor];
     
     UIImage *closeImage = [UIImage systemImageNamed:@"xmark.circle"];
-    UIImageConfiguration *closeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
+    UIImageConfiguration *closeConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
     closeImage = [closeImage imageWithConfiguration:closeConfig];
     UIBarButtonItem *closeButton = [[UIBarButtonItem alloc] initWithImage:closeImage style:UIBarButtonItemStylePlain target:self action:@selector(closeWindow)];
     closeButton.tintColor = [UIColor systemRedColor];
@@ -115,12 +112,65 @@
         self.navigationItem.rightBarButtonItems = barButtonItems;
     }
 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [self adjustNavigationBarButtonSpacingWithNegativeSpacing:-8.0 rightMargin:-4.0];
-    });
-
     return self;
 }
+
+#pragma mark Placing windows
+
+/// The part of the screen a window may use.
+- (CGRect)strataRoom {
+    UIView *host = MultitaskDockManager.shared.windowHostingView;
+    return UIEdgeInsetsInsetRect(host.bounds, host.window.safeAreaInsets);
+}
+/// The other windows that are showing, the front one first.
+- (NSArray<DecoratedAppSceneViewController *> *)strataOtherWindows {
+    NSMutableArray *found = [NSMutableArray new];
+    for (UIView *view in MultitaskDockManager.shared.windowHostingView.subviews.reverseObjectEnumerator) {
+        DecoratedAppSceneViewController *other = (id)view._viewDelegate;
+        if (other == self || view.hidden || ![other isKindOfClass:DecoratedAppSceneViewController.class]) continue;
+        [found addObject:other];
+    }
+    return found;
+}
+- (NSArray<UIMenuElement *> *)placeItems {
+    CGRect room = [self strataRoom];
+    BOOL wide = room.size.width > room.size.height;
+    __weak typeof(self) weakSelf = self;
+    NSMutableArray *items = [NSMutableArray arrayWithArray:@[
+        [UIAction actionWithTitle:wide ? @"Left half" : @"Top half" image:[UIImage systemImageNamed:wide ? @"rectangle.lefthalf.filled" : @"rectangle.tophalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:0]; }],
+        [UIAction actionWithTitle:wide ? @"Right half" : @"Bottom half" image:[UIImage systemImageNamed:wide ? @"rectangle.righthalf.filled" : @"rectangle.bottomhalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:1]; }],
+    ]];
+    if ([self strataOtherWindows].count) {
+        [items addObject:[UIAction actionWithTitle:@"Share the screen" image:[UIImage systemImageNamed:wide ? @"rectangle.split.2x1" : @"rectangle.split.1x2"] identifier:nil handler:^(UIAction *action) {
+            DecoratedAppSceneViewController *other = [weakSelf strataOtherWindows].firstObject;
+            [weakSelf placeInHalf:0]; [other placeInHalf:1];
+        }]];
+    }
+    return items;
+}
+- (void)placeInHalf:(int)half {
+    CGRect room = [self strataRoom], frame = room;
+    if (room.size.width > room.size.height) { frame.size.width = floor((room.size.width - 6) / 2); if (half) frame.origin.x = CGRectGetMaxX(room) - frame.size.width; }
+    else { frame.size.height = floor((room.size.height - 6) / 2); if (half) frame.origin.y = CGRectGetMaxY(room) - frame.size.height; }
+    self.originalFrame = CGRectMake(frame.origin.x / room.size.width, frame.origin.y / room.size.height, frame.size.width, frame.size.height);
+    if (self.isMaximized) { [self maximizeWindow]; return; }
+    [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.9 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        self.view.frame = frame;
+        [self.view layoutIfNeeded];
+    } completion:^(BOOL finished) { [self updateOriginalFrame]; }];
+}
+/// A window can't lose its bar behind the edge of the screen, where nothing could move it back.
+- (CGRect)keptOnScreen:(CGRect)frame {
+    CGRect room = [self strataRoom];
+    CGFloat shown = MIN(frame.size.width, 120);
+    BOOL bottomBar = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"];
+    CGFloat least = bottomBar ? CGRectGetMinY(room) + 44 - frame.size.height : CGRectGetMinY(room);
+    CGFloat most = bottomBar ? CGRectGetMaxY(room) - frame.size.height : CGRectGetMaxY(room) - 44;
+    frame.origin.x = MAX(CGRectGetMinX(room) + shown - frame.size.width, MIN(CGRectGetMaxX(room) - shown, frame.origin.x));
+    frame.origin.y = MAX(least, MIN(MAX(least, most), frame.origin.y));
+    return frame;
+}
+- (void)bringToFront { [self.view.superview bringSubviewToFront:self.view]; }
 
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
@@ -187,10 +237,20 @@
 
 - (void)setupDecoratedView {
     CGFloat navBarHeight = 44;
-    BOOL isLandscape = UIInterfaceOrientationIsLandscape(UIApp.statusBarOrientation);
-    CGRect frame = CGRectMake(0, 0, isLandscape ? 480 : 320, (isLandscape ? 320 : 480) + navBarHeight);
-    CGPoint rootViewCenter = self.view.superview.center;
-    frame.origin = CGPointMake(rootViewCenter.x - frame.size.width / 2, rootViewCenter.y - frame.size.height / 2);
+    // As large as the screen allows, and a little lower and to the side of the windows already open.
+    CGRect room = [self strataRoom];
+    CGFloat step = 26 * ([self strataOtherWindows].count % 4);
+    CGSize size;
+    if (room.size.width > room.size.height) {
+        size.height = MIN(room.size.height - 12, 320 + navBarHeight);
+        size.width = MIN(room.size.width - 40, (size.height - navBarHeight) * 1.6);
+    } else {
+        size.width = MIN(room.size.width - 32, 380);
+        size.height = MIN(room.size.height - 40, size.width * 1.4 + navBarHeight);
+    }
+    size = CGSizeMake(MAX(240, floor(size.width)), MAX(200, floor(size.height)));
+    CGRect frame = CGRectMake(floor(CGRectGetMidX(room) - size.width / 2) + step, floor(CGRectGetMidY(room) - size.height / 2) + step, size.width, size.height);
+    frame = [self keptOnScreen:frame];
     
     if(_isMaximized) {
         CGRect maxFrame = UIEdgeInsetsInsetRect(self.view.window.frame, self.view.window.safeAreaInsets);
@@ -210,7 +270,8 @@
     
     self.view.axis = UILayoutConstraintAxisVertical;
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    self.view.layer.cornerRadius = 10;
+    self.view.layer.cornerRadius = 14;
+    self.view.layer.cornerCurve = kCACornerCurveContinuous;
     self.view.layer.masksToBounds = YES;
 
     self.navigationBar = navigationBar;
@@ -238,6 +299,10 @@
     moveGesture.minimumNumberOfTouches = 1;
     moveGesture.maximumNumberOfTouches = 1;
     [self.navigationBar addGestureRecognizer:moveGesture];
+    UITapGestureRecognizer *frontGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(bringToFront)];
+    frontGesture.cancelsTouchesInView = NO;
+    frontGesture.delaysTouchesEnded = NO;
+    [self.navigationBar addGestureRecognizer:frontGesture];
 
     // Resize handle (idea stolen from Notes debugging window)
     UIPanGestureRecognizer *resizeGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(resizeWindow:)];
@@ -369,14 +434,15 @@
         return;
     }
     if (self.view.hidden) return;
-    [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+    [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
         self.view.alpha = 0;
-        self.view.transform = CGAffineTransformMakeScale(0.1, 0.1);
+        self.view.transform = CGAffineTransformMakeScale(0.86, 0.86);
     } completion:^(BOOL finished) {
         if (!finished) return;
         self.view.hidden = YES;
         self.view.transform = CGAffineTransformIdentity;
         [self.view.superview sendSubviewToBack:self.view];
+        [MultitaskDockManager.shared windowsChanged];
     }];
 }
 
@@ -385,6 +451,7 @@
         self.view.alpha = 0;
     } completion:^(BOOL finished) {
         self.view.hidden = YES;
+        [MultitaskDockManager.shared windowsChanged];
     }];
 }
 
@@ -392,7 +459,7 @@
     [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
         self.view.hidden = NO;
         self.view.alpha = 1;
-    } completion:nil];
+    } completion:^(BOOL finished) { [MultitaskDockManager.shared windowsChanged]; }];
 }
 
 - (void)maximizeWindow {
@@ -416,7 +483,7 @@
         } completion:^(BOOL finished) {
             self.isMaximized = NO;
             UIImage *maximizeImage = [UIImage systemImageNamed:@"arrow.up.left.and.arrow.down.right.circle"];
-            UIImageConfiguration *maximizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
+            UIImageConfiguration *maximizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
             self.maximizeButton.image = [maximizeImage imageWithConfiguration:maximizeConfig];
         }];
     } else {
@@ -436,7 +503,7 @@
             [self.view layoutIfNeeded];
         } completion:^(BOOL finished) {
             UIImage *restoreImage = [UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left.circle"];
-            UIImageConfiguration *restoreConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
+            UIImageConfiguration *restoreConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
             self.maximizeButton.image = [restoreImage imageWithConfiguration:restoreConfig];
         }];
     }
@@ -459,9 +526,9 @@
         MultitaskDockManager *dock = [MultitaskDockManager shared];
         [dock removeRunningApp:self.dataUUID];
         
-        self.view.layer.masksToBounds = NO;
-        [UIView transitionWithView:self.view duration:0.4 options:UIViewAnimationOptionTransitionCurlUp animations:^{
-            self.view.hidden = YES;
+        [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+            self.view.alpha = 0;
+            self.view.transform = CGAffineTransformMakeScale(0.9, 0.9);
         } completion:^(BOOL b){
             [self.view removeFromSuperview];
         }];
@@ -534,39 +601,6 @@
     }];
 }
 
-- (void)adjustNavigationBarButtonSpacingWithNegativeSpacing:(CGFloat)spacing rightMargin:(CGFloat)margin {
-    if (!self.navigationBar) return;
-    [self findAndAdjustButtonBarStackView:self.navigationBar withSpacing:spacing rightMargin:margin];
-}
-
-- (void)findAndAdjustButtonBarStackView:(UIView *)view withSpacing:(CGFloat)spacing rightMargin:(CGFloat)margin {
-    for (UIView *subview in view.subviews) {
-        if ([subview isKindOfClass:NSClassFromString(@"_UIButtonBarStackView")]) {
-            if ([subview respondsToSelector:@selector(setSpacing:)]) {
-                [(_UIButtonBarStackView *)subview setSpacing:spacing];
-            }
-            
-            if (subview.superview) {
-                for (NSLayoutConstraint *constraint in subview.superview.constraints) {
-                    if ((constraint.firstItem == subview && constraint.firstAttribute == NSLayoutAttributeTrailing) ||
-                        (constraint.secondItem == subview && constraint.secondAttribute == NSLayoutAttributeTrailing)) {
-                        constraint.constant = (constraint.firstItem == subview) ? -margin : margin;
-                        break;
-                    }
-                }
-                
-                [subview setNeedsLayout];
-                [subview.superview setNeedsLayout];
-            }
-            
-            return;
-        }
-        
-        [self findAndAdjustButtonBarStackView:subview withSpacing:spacing rightMargin:margin];
-    }
-}
-
-
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     [self.view layoutIfNeeded];
     [UIView animateWithDuration:0.3 animations:^{
@@ -582,7 +616,6 @@
         }
         
         [self updateVerticalConstraints];
-        [self adjustNavigationBarButtonSpacingWithNegativeSpacing:-8.0 rightMargin:-4.0];
         
         if(_isMaximized) {
             [self.appSceneVC updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
@@ -594,24 +627,33 @@
 }
 
 - (void)moveWindow:(UIPanGestureRecognizer*)sender {
+    if (sender.state == UIGestureRecognizerStateBegan) [self bringToFront];
     if(_isMaximized) return;
     
-    CGPoint point = [sender translationInView:self.view];
-    [sender setTranslation:CGPointZero inView:self.view];
+    CGPoint point = [sender translationInView:self.view.superview];
+    [sender setTranslation:CGPointZero inView:self.view.superview];
 
     self.view.center = CGPointMake(self.view.center.x + point.x, self.view.center.y + point.y);
+    if (sender.state == UIGestureRecognizerStateEnded || sender.state == UIGestureRecognizerStateCancelled) {
+        CGRect kept = [self keptOnScreen:self.view.frame];
+        if (!CGRectEqualToRect(kept, self.view.frame)) {
+            [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ self.view.frame = kept; } completion:^(BOOL done) { [self updateOriginalFrame]; }];
+        }
+    }
     [self updateOriginalFrame];
 }
 
 - (void)resizeWindow:(UIPanGestureRecognizer*)sender {
+    if (sender.state == UIGestureRecognizerStateBegan) [self bringToFront];
     if(_isMaximized) return;
     
-    CGPoint point = [sender translationInView:self.view];
-    [sender setTranslation:CGPointZero inView:self.view];
+    CGPoint point = [sender translationInView:self.view.superview];
+    [sender setTranslation:CGPointZero inView:self.view.superview];
 
-    CGRect frame = self.view.frame;
-    frame.size.width = MAX(50, frame.size.width + point.x);
-    frame.size.height = MAX(50, frame.size.height + point.y);
+    // Never smaller than its bar with a name and three buttons, nor larger than the screen.
+    CGRect frame = self.view.frame, room = [self strataRoom];
+    frame.size.width = MIN(room.size.width, MAX(220, frame.size.width + point.x));
+    frame.size.height = MIN(room.size.height, MAX(180, frame.size.height + point.y));
     self.view.frame = frame;
     [self updateOriginalFrame];
 }
@@ -626,7 +668,7 @@
     [self.view layoutIfNeeded];
     [UIView animateWithDuration:0.3 animations:^{
         BOOL bottomWindowBar = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"];
-        BOOL hideWindowBar = self.immersiveRequested || (MultitaskDockManager.shared.isCollapsed && self.isMaximized);
+        BOOL hideWindowBar = self.immersiveRequested; // a full-size window keeps its bar, or nothing could close it
         CGFloat navBarHeight = hideWindowBar ? 0 : 44;
         self.navigationBar.alpha = hideWindowBar ? 0 : 1;
         self.navigationBar.hidden = hideWindowBar;

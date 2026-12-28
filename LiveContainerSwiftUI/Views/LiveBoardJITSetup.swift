@@ -6,6 +6,8 @@ struct LiveBoardJITSetup: View {
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var provider = JITEnablerType.BuiltIn.rawValue
     @AppStorage("StrataJITDeviceAddress", store: LCUtils.appGroupUserDefault) private var deviceAddress = "10.7.0.1"
     @AppStorage("StrataJITRemotePairPort", store: LCUtils.appGroupUserDefault) private var remotePairPort = "49152"
+    @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) private var serverAddress = ""
+    @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) private var deviceUDID = ""
     @ObservedObject private var session = LiveBoardJITSession.shared
     @State private var importing = false
     @State private var hasPairing = FileManager.default.fileExists(atPath: LiveBoardBuiltInJIT.pairingURL.path)
@@ -57,12 +59,16 @@ struct LiveBoardJITSetup: View {
                 } else {
                     Section("External provider") {
                         Text("Set it up in your provider, then turn on Launch with JIT in App Settings.")
-                        NavigationLink("Provider settings") { LCSettingsView() }
+                        if provider == JITEnablerType.SideJITServer.rawValue || provider == JITEnablerType.JITStreamerEBLegacy.rawValue {
+                            TextField(provider == JITEnablerType.SideJITServer.rawValue ? "Address, http://x.x.x.x:8080" : "Address, http://[fd00::]:9172", text: $serverAddress)
+                                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
+                        if provider == JITEnablerType.SideJITServer.rawValue {
+                            TextField("This iPhone’s UDID", text: $deviceUDID).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
                     }
                 }
                 if provider != JITEnablerType.BuiltIn.rawValue && !session.message.isEmpty { Section { Text(session.message) } }
-                Section { NavigationLink("Memory and signing permissions") { StrataMemorySettings() } }
-                Section { NavigationLink("JIT-less setup and diagnostics") { LCJITLessDiagnoseView() } }
             }.navigationTitle("JIT setup")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                 .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in

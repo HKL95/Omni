@@ -316,8 +316,8 @@ class AppInfoProvider {
             DispatchQueue.main.async { manager.consumeGuestControlsRequest() }
         }, "com.strata.controls.request" as CFString, nil, .deliverImmediately)
         // iOS may give the controller to Omni instead of the app shown in front, so both listen for the way back.
-        LCUtils.strataWatchReturnButtonsWhile({ [weak self] in self?.presentedImmersiveApp() != nil }, pressed: { [weak self] in
-            if let front = self?.presentedImmersiveApp()?.1 { self?.stepBack(front) }
+        LCUtils.strataWatchReturnButtonsWhile({ [weak self] in self?.frontApp() != nil }, pressed: { [weak self] in
+            if let front = self?.frontApp()?.1 { self?.stepBack(front) }
         })
         DispatchQueue.main.async { StrataPlaytime.shared.front = { MultitaskDockManager.shared.frontKey() } }
         NotificationCenter.default.addObserver(
@@ -471,6 +471,7 @@ class AppInfoProvider {
         
         DispatchQueue.main.async {
             self.apps.removeAll { $0.appUUID == appUUID }
+            self.windowsChanged()
             StrataSaves.shared.gameClosed()
             
             if self.apps.isEmpty {
@@ -666,16 +667,13 @@ class AppInfoProvider {
             view.layer.removeAllAnimations()
             view.isHidden = true
             view.transform = .identity
-            let origFrame = view.frame
             let pipManager = PiPManager.shared!
             if let decoratedVC = view._viewDelegate(), pipManager.isPiP(withDecoratedVC: decoratedVC) {
                 pipManager.stopPiP()
             } else {
-                view.transform = CGAffineTransform(scaleX: 0.1, y: 0.1)
+                // Only scaled: changing its size would make the app inside lay itself out twice.
+                view.transform = CGAffineTransform(scaleX: 0.86, y: 0.86)
                 view.isHidden = false
-                let smaller = min(view.frame.size.width, view.frame.size.height)
-                view.frame.size = CGSize(width: smaller, height: smaller)
-                if let center { view.center = center }
             }
             
             self.bringViewToFront(view, in: window)
@@ -688,9 +686,9 @@ class AppInfoProvider {
                 animations: {
                     view.alpha = 1.0
                     view.transform = .identity
-                    view.frame = origFrame
                 }
             )
+            windowsChanged()
         } else {
             bringViewToFront(view, in: window)
             
@@ -746,6 +744,7 @@ class AppInfoProvider {
         
         DispatchQueue.main.async {
             self.apps.append(appModel)
+            self.windowsChanged()
             
             if self.apps.count == 1 {
                 self.showDock()
@@ -1284,8 +1283,30 @@ struct LoadingIconView: View {
 extension MultitaskDockManager {
     /// The game in front, named as in liveBoardAppKey.
     func frontKey() -> String? {
-        guard let info = presentedImmersiveApp()?.0.appInfo else { return nil }
+        guard let info = frontApp()?.0.appInfo else { return nil }
         return (info.isShared ? "shared:" : "local:") + (info.relativeBundlePath ?? info.bundleIdentifier() ?? "")
+    }
+    /// The full-screen app, or the window in front.
+    fileprivate func frontApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
+        if let app = presentedImmersiveApp() { return app }
+        for view in windowHostingView.subviews.reversed() where !view.isHidden {
+            guard let vc = view._viewDelegate() as? DecoratedAppSceneViewController, vc.appSceneVC?.isAppRunning == true, !vc.immersiveRequested else { continue }
+            if let app = apps.first(where: { $0.view === view }) { return (app, vc) }
+        }
+        return nil
+    }
+    /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
+    @objc public func windowsChanged() {
+        DispatchQueue.main.async {
+            let open = self.apps.contains { app in
+                guard let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController else { return false }
+                return !vc.immersiveRequested && !vc.view.isHidden
+            }
+            guard open != LiveBoardControllerInput.windowOpen else { return }
+            LiveBoardControllerInput.windowOpen = open
+            StrataGameSounds.shared.hush("windows", open)
+            NotificationCenter.default.post(name: open ? LiveBoardControllerInput.pauseNotification : LiveBoardControllerInput.resumeNotification, object: nil)
+        }
     }
     fileprivate func presentedImmersiveApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
         for app in apps { if let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController, vc.immersivePresented { return (app, vc) } }

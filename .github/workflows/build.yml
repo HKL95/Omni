@@ -131,8 +131,8 @@ jobs:
           beta: ${{ steps.version.outputs.beta }}
         run: |
           find apps -type f
-          # The part of the changelog about this version
-          awk -v v="## $version " 'index($0, "## ") == 1 { on = index($0 " ", v) == 1; next } on' CHANGELOG.md > notes.md
+          # The newest part of the changelog about this version
+          awk -v v="## $version " 'index($0, "## ") == 1 { if (on) exit; on = index($0 " ", v) == 1; next } on' CHANGELOG.md > notes.md
           test -s notes.md
           full=$(find apps -type f -name 'Omni+SideStore.ipa')
           plain=$(find apps -type f -name Omni.ipa)

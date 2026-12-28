@@ -1,5 +1,19 @@
 # What's new in Omni
 
+## 1.1 (r08) Beta
+
+A test version. 1.1 (r07) stays the normal release.
+
+- **My Interface:** build your own from Showcase, Handheld, Library or Calm. Add, drag, resize and layer 12 kinds of parts, separately for portrait and landscape, with undo. Keep up to 12 designs.
+- Switchboard, Shelf and Arcade show the selected game's name, category, playtime, when you last played, version, and what it uses, with Play beside it. Cinematic and Big Picture show more too.
+- Choose Interface has **Shown**, to choose which interfaces are offered.
+- Settings is the one place for every setting, without duplicates. Customize in the Layout menu opens the same pages.
+- Categories and hidden games have one page, the same in every interface.
+- Buttons: Play Together, Backup & Saves and Playtime can be added. An interface shows 5 at most, Cinematic and Big Picture 4.
+- Windows: they open at a size that fits, stay on the screen, and always keep their bar. Tap a window's name for half the screen or to share it between two games.
+- Windows: a controller plays the game and no longer moves Omni behind it, and game music is quiet meanwhile.
+- Windows: a simpler settings page, Settings › Windows.
+
 ## 1.1 (r07)
 
 - Fixed: the update window closed again right after it opened from Settings › About.

@@ -125,6 +125,7 @@ import StosSign_Anisette
 struct StrataMemorySettings: View {
     @StateObject private var capability = StrataMemoryCapabilities()
     @AppStorage("StrataAnisetteServer", store: LCUtils.appGroupUserDefault) private var server = ""
+    @AppStorage(StrataMemoryOverlay.key, store: LCUtils.appGroupUserDefault) private var overlay = false
     @State private var snapshot: [String: Any] = [:]
     private var signingTeam: String { snapshot["teamID"] as? String ?? "" }
     private var hostIdentity: String {
@@ -135,6 +136,7 @@ struct StrataMemorySettings: View {
     }
     var body: some View {
         Form {
+            Section { Toggle("Memory overlay", isOn: Binding(get: { overlay }, set: { overlay = $0; StrataMemoryOverlay.shared.apply() })) }
             Section("Installed memory permissions") {
                 Label(snapshot["hostMemory"] as? Bool == true ? "Omni: extra memory allowed" : "Omni: standard memory permission", systemImage: "memorychip")
                 Label(snapshot["guestMemory"] as? Bool == true ? "Guest process: extra memory requested in signature" : "Guest process: standard memory signature", systemImage: "app.connected.to.app.below.fill")

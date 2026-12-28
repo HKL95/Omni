@@ -53,7 +53,6 @@ struct LiveBoardConsoleScreen: View {
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @State private var activeCategory: String?
     @State private var managingCategories = false
-    @State private var newCategory = ""
     @StateObject private var audio = LiveBoardNavigationAudio()
     private var libraries: [String: LiveBoardModeLibrary] { LiveBoardLibraryCache.decode(modeLibraries) }
     private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(libraries, mode: mode) }
@@ -161,7 +160,7 @@ struct LiveBoardConsoleScreen: View {
         .sheet(item: $gameSheet, onDismiss: bindController) { StrataGameSheetView(sheet: $0, artwork: artwork) }
         .sheet(isPresented: $jitSetup, onDismiss: bindController) { LiveBoardJITSetup().strataControllerPanel() }
         .sheet(isPresented: $addingGame, onDismiss: bindController) { StrataAddGameView().strataControllerPanel() }
-        .sheet(isPresented: $managingCategories, onDismiss: bindController) { categoryManager.strataControllerPanel() }
+        .sheet(isPresented: $managingCategories, onDismiss: bindController) { StrataCategoriesSheet(apps: apps) }
         .sheet(isPresented: $searching, onDismiss: bindController) { searchSheet.strataControllerPanel() }
     }
     private var reactions: some View {
@@ -179,6 +178,7 @@ struct LiveBoardConsoleScreen: View {
         .onChange(of: selected.map(liveBoardAppKey)) { key in if let key { StrataLastSelection.key = key } }
         .onChange(of: activeCategory) { _ in cue() }
         .onChange(of: favoritesOnly) { _ in cue() }
+        .onChange(of: library.categories) { names in if let activeCategory, !names.contains(activeCategory) { self.activeCategory = nil } }
         .onDisappear { consoleVisible = false; controller.stop(); audio.stop() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { bindController() } else { controller.stop() }
@@ -244,7 +244,7 @@ struct LiveBoardConsoleScreen: View {
     }
     private var buttons: [StrataDockButton] { StrataDockButton.shown(savedButtons, mode: mode) }
     private func headerIcon(_ button: StrataDockButton, _ index: Int) -> some View {
-        Image(systemName: button.symbol).frame(width: 36, height: 36).contentShape(Rectangle())
+        Image(systemName: button.symbol).frame(width: !wide && buttons.count > 3 ? 31 : 36, height: 36).contentShape(Rectangle())
             .overlay(Circle().stroke(navigation.focus == .header && navigation.headerIndex == index + 2 ? .white : .clear, lineWidth: 2))
     }
     private func layoutMenu(_ index: Int) -> some View {
@@ -267,6 +267,7 @@ struct LiveBoardConsoleScreen: View {
         case .add: addingGame = true
         case .design: if let app = selected { gameSheet = StrataGameSheet(app: app) } else { bindController() }
         case .app: if let app = selected { manage(app) } else { bindController() }
+        case .together, .saves, .playtime: NotificationCenter.default.post(name: .strataOpenSettings, object: button.page)
         }
     }
     private func migrateLibrariesIfNeeded() {
@@ -295,30 +296,6 @@ struct LiveBoardConsoleScreen: View {
             StrataStatusPill()
         }.buttonStyle(.plain).frame(height: 28)
             .animation(motion(.easeOut(duration: 0.18)), value: section)
-    }
-    private var categoryManager: some View {
-        NavigationView {
-            Form {
-                Section("Categories") {
-                    HStack { TextField("New category", text: $newCategory).accessibilityIdentifier("console.category.name"); Button("Add") { updateLibrary { _ = $0.addCategory(newCategory) }; newCategory = "" }.accessibilityIdentifier("console.category.add").disabled(newCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
-                    ForEach(library.categories, id: \.self) { name in
-                        HStack { Text(name); Spacer(); Button(role: .destructive) { updateLibrary { $0.removeCategory(name) }; if activeCategory == name { activeCategory = nil } } label: { Image(systemName: "trash") } }
-                    }
-                }
-                Section("Shown games") {
-                    ForEach(apps, id: \.self) { app in
-                        VStack(alignment: .leading) {
-                            Toggle(appCustomization.name(app), isOn: Binding(get: { !library.hidden.contains(liveBoardAppKey(app)) }, set: { show in updateLibrary { if show { $0.hidden.remove(liveBoardAppKey(app)) } else { $0.hidden.insert(liveBoardAppKey(app)) } } }))
-                            Picker("Category", selection: Binding(get: { library.assignments[liveBoardAppKey(app)] ?? "" }, set: { name in updateLibrary { $0.assignments[liveBoardAppKey(app)] = name.isEmpty ? nil : name } })) {
-                                Text("Uncategorized").tag("")
-                                ForEach(library.categories, id: \.self) { Text($0).tag($0) }
-                            }
-                        }
-                    }
-                }
-            }.navigationTitle("Categories & visibility")
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { managingCategories = false } } }
-        }.navigationViewStyle(.stack)
     }
     private func changeSection(_ delta: Int) {
         let sections = ["Library", "Favorites"] + library.visibleCategories(apps)
@@ -481,12 +458,7 @@ struct LiveBoardConsoleScreen: View {
     }
     private func titleBlock(_ app: LCAppModel, landscape: Bool) -> some View {
             VStack(alignment: .leading, spacing: landscape ? 4 : 14) {
-                HStack(spacing: 8) {
-                    Text(category(app).uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.5)
-                        .padding(.horizontal, 8).padding(.vertical, 4).background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-                    if favoriteKeys.contains(liveBoardAppKey(app)) { Image(systemName: "star.fill").font(.caption).foregroundStyle(.yellow) }
-                    StrataPlaytimeLabel(key: liveBoardAppKey(app))
-                }
+                StrataGameFacts(app: app, category: category(app), favorite: favoriteKeys.contains(liveBoardAppKey(app)), short: !landscape)
                 Text(appCustomization.name(app)).font(.system(size: landscape ? 28 : 38, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                     .shadow(color: .black.opacity(0.35), radius: 8)
                     .accessibilityIdentifier("console.selected.title")
@@ -632,7 +604,7 @@ struct LiveBoardConsoleScreen: View {
     private func resetLayout(landscape: Bool) { updateLayout(landscape) { $0 = LiveBoardConsoleLayout() }; saveDraft() }
 
     private var customizeSheet: some View {
-        StrataCustomizeView(app: selected, artwork: artwork, arrange: startArranging, turns: true, advanced: {
+        StrataCustomizeView(app: selected, artwork: artwork, arrange: startArranging, advanced: {
             Section(wide ? "Sizes in landscape" : "Sizes in portrait") {
                 sizeSlider("Games", \.iconScale, 0.65...2.5)
                 sizeSlider("Title", \.titleScale, 0.6...2.5)
