@@ -155,4 +155,29 @@ check(chorus >= 38 && chorus <= 41, "the chorus: \(chorus)")
 check(StrataMusicHighlight.start(levels((2, 0), (28, 0.4)), length: 30) == 2 && StrataMusicHighlight.start(levels((30, 0.4)), length: 30) == 0, "a short clip only loses its silence")
 check(StrataMusicHighlight.start([], length: 30) == 0 && StrataMusicHighlight.start([0, 0], length: 30) == 0 && StrataMusicHighlight.start([.nan, 1], length: 30) >= 0, "nothing to hear")
 for length in [15.0, 60, 120] { check(StrataMusicHighlight.start(levels((90, 0.1), (60, 0.5), (3, 0.9)), length: length) + min(length, 120) <= 153.5, "it fits") }
+// Going on with a song: where it was, also after it repeated, and from its start close to the end
+func place(_ from: Double, _ elapsed: Double) -> Double { StrataMusicHighlight.place(from: from, start: 40, length: 30, elapsed: elapsed) }
+check(place(40, 10) == 50 && place(40, 40) == 50 && place(55, 5) == 60 && place(55, 20) == 45 && place(40, 26) == 40 && place(40, -5) == 40, "place")
+check(StrataMusicHighlight.place(from: 0, start: 0, length: 0, elapsed: 9) == 0, "no length")
+// The other sources, with answers as they really look
+let deezer = try! JSONDecoder().decode(StrataMusicMatch.DeezerAnswer.self, from: Data(#"""
+{"data":[{"id":1495381112,"readable":true,"title":"Main Theme","link":"https:\/\/www.deezer.com\/track\/1495381112","duration":199,"preview":"https:\/\/cdnt-preview.dzcdn.net\/a.mp3?hdnea=exp=1~acl=x","artist":{"id":1,"name":"Christopher Larkin"},"album":{"id":2,"title":"Hollow Knight (Original Soundtrack)"}},
+{"id":2,"title":"Silent","link":"https://www.deezer.com/track/2","preview":"","artist":{"name":"X"},"album":{"title":"Y"}},
+{"id":3,"title":"Main Theme","preview":"https://evil.example/a.mp3","artist":{"name":"X"},"album":{"title":"Hollow Knight OST"}}],"total":3}
+"""#.utf8)).data
+let tune = StrataOnlineTrack(StrataOnlineTrack.text(StrataMusicMatch.best(deezer, term: "Hollow Knight", series: false)[0]))!
+check(StrataMusicMatch.playable(deezer).count == 1 && tune.source == .deezer && tune.deezerSong == "1495381112" && tune.page?.host == "www.deezer.com", "deezer")
+check(tune.credit == "Hollow Knight (Original Soundtrack) · Christopher Larkin · Deezer preview", "credited: \(tune.credit)")
+check(StrataMusicMatch.deezerTrack("1/../x") == nil && StrataMusicMatch.deezerTrack("15")!.absoluteString == "https://api.deezer.com/track/15", "only numbers")
+let docs = try! JSONDecoder().decode(StrataMusicMatch.ArchiveAnswer.self, from: Data(#"{"response":{"docs":[{"identifier":"chip-01","title":"Chip Album","creator":["Ann","Bo"],"licenseurl":"http://creativecommons.org/licenses/by-nc/4.0/"},{"identifier":"bare"}]}}"#.utf8)).response.docs
+let listed = try! JSONDecoder().decode(StrataMusicMatch.ArchiveFiles.self, from: Data(#"{"files":[{"name":"01 a b.mp3","title":"Theme","format":"VBR MP3","size":"3000000"},{"name":"01 a b_64kb.mp3","title":"Theme","size":"900000"},{"name":"two_x.mp3","size":"900000"},{"name":"big.mp3","size":"90000000"},{"name":"c.ogg","size":"900000"},{"name":"d.mp3"}]}"#.utf8)).files
+let archived = StrataMusicMatch.hits(docs[0], listed).map { StrataOnlineTrack(StrataOnlineTrack.text($0))! }
+check(archived.map { $0.title } == ["Theme · Chip Album", "two x · Chip Album"] && archived[0].source == .archive, "archive: \(archived.map { $0.title })")
+check(archived[0].credit == "Chip Album · Ann, Bo · CC BY-NC 4.0 · Internet Archive" && archived[0].address!.absoluteString == "https://archive.org/download/chip-01/01%20a%20b.mp3", "archive credit")
+check(StrataMusicMatch.archiveAddress("Zelda: OR (x)")!.absoluteString.contains("zelda%20or%20x") && StrataMusicMatch.archiveAddress("™") == nil, "words can't change the question")
+// Lines of earlier versions
+let early = StrataOnlineTrack("o/Main theme · Hades\nhttps://a.apple.com/1.m4a\n42")!, plainFree = StrataOnlineTrack("o/Tetris Theme · Bo · CC BY 4.0\nhttps://x.org/a.mp3")!
+check(early.source == .apple && early.id == "42" && early.page == nil && early.credit == "Hades · Apple preview" && plainFree.credit == "Bo · CC BY 4.0 · Openverse" && StrataOnlineTrack("b/x.mp3") == nil, "earlier lines")
+check(StrataOnlineTrack.same("o/A\nhttps://a.apple.com/1.m4a\n42", "o/A\nhttps://b.apple.com/9.m4a\n42\nhttps://music.apple.com/x\nBo") && !StrataOnlineTrack.same("o/A\nhttps://x.org/a.mp3", "o/B\nhttps://x.org/b.mp3"), "the same track")
+check(!StrataMusicMatch.same("o/A\nhttps://x.org/a.mp3\n\nhttps://x.org", "o/B\nhttps://x.org/b.mp3\n\nhttps://x.org"), "no number is no match")
 print("PASS: music.")

@@ -4,8 +4,12 @@
 
 - Backup: the main folder holds only **Games** and **Omni UI**. Each game's folder has its saves, pictures, music, controller, and its own Music.json and Pictures.json. Older backups are moved over by themselves.
 - Sound: "All sounds" is the main switch, and "Sync with silent mode" follows your iPhone. Game music and navigation sounds have their own volume.
-- Game music starts at the best part of each track instead of a quiet intro, and fades in and out.
-- The game music volume works for all game music. Apple Music is only used for playlists on iOS Home, because apps can't change its volume.
+- Game music starts at the best part of each track instead of a quiet intro, and fades in and out. From one track to the next, also when shuffled, the two blend into each other.
+- Game music: search Apple, Deezer, Internet Archive and Openverse at once, tap a track to hear it, and **+** adds it to that game's own list. Each track shows its artist and source, and its icon opens its page.
+- Game music goes on with the same song, from the same place, when you come back from Settings.
+- Fixed: in the "…" menu of Cinematic and the other interfaces, a tap beside an action's name could launch the game.
+- The game music volume works for all game music.
+- Removed: the Apple Music subscription, with its playlists and mix. Free 30-second previews need no account.
 - A game's size includes its data, not only the app.
 - One landscape background fits your iPhone and a TV by itself.
 - Settings › About links to Omni on GitHub, and can offer beta updates.
@@ -40,7 +44,6 @@
 - Storage shows what is inside each game: romfs.img, shaders, pipelines, save, caches and its largest files. Shader caches can be cleared and romfs.img deleted.
 - Game music also finds music inside romfs.img (BFSTM and BWAV), and otherwise plays a preview of the soundtrack from Apple's music search.
 - Swiping between Home Screen pages is silent, folders stay still while editing, and the 2 × 2 Omni widget fits its card.
-- Apple Music: with your subscription, each game plays its whole signature song, and iOS Home can play a mix of your games' songs or a playlist. Off until you turn it on.
 - A game's music stops as soon as you move to another game.
 - Signing in for the memory page no longer uses a device text that Apple refuses.
 - Omni tells you once when it was installed without extra memory, and opens the page that fixes it.

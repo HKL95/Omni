@@ -137,6 +137,7 @@ struct StrataGalleryScreen: View {
                             .padding(.horizontal, selectedStyle ? 14 : 0).padding(.vertical, selectedStyle ? 6 : 4)
                             .background { if selectedStyle && active { Capsule().fill(.white) } }
                             .foregroundStyle(selectedStyle && active ? Color.black : .white.opacity(active ? 1 : 0.6))
+                            .contentShape(Rectangle())
                             .overlay(alignment: .bottom) { if !selectedStyle && active { Capsule().fill(.white).frame(height: 2).offset(y: 4) } }
                     }.buttonStyle(.plain)
                 }
@@ -150,7 +151,7 @@ struct StrataGalleryScreen: View {
                     StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
                                      categories: { controller.stop(); editingLibrary = true }, customize: { controller.stop(); customizing = true }) { Image(systemName: button.symbol) }
                 } else {
-                    Button { press(button) } label: { Image(systemName: button.symbol) }.accessibilityLabel(button.title)
+                    Button { press(button) } label: { Image(systemName: button.symbol).frame(minWidth: 28, minHeight: 36).contentShape(Rectangle()) }.accessibilityLabel(button.title)
                 }
             }
         }.buttonStyle(.plain).font(.headline)
@@ -353,21 +354,21 @@ struct StrataGalleryScreen: View {
                 }
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(spacing: 4) {
+                        VStack(spacing: 0) {
                             ForEach(Array(list.enumerated()), id: \.offset) { index, action in
                                 Button(action: action.action) {
                                     HStack(spacing: 10) { Image(systemName: action.symbol).frame(width: 24); Text(action.title); Spacer(minLength: 0) }
-                                        .padding(10).frame(minHeight: 40)
-                                        .background(detailsIndex == index ? .white.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                                        .padding(10).frame(minHeight: 46)
+                                        .background(detailsIndex == index ? .white.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
                                 }.buttonStyle(.plain).id(index)
                             }
                         }
                     }.onChange(of: detailsIndex) { proxy.scrollTo($0) }
                 }
-                Button("Close") { details = false }.frame(maxWidth: .infinity, minHeight: 36)
+                Button { details = false } label: { Text("Close").frame(maxWidth: .infinity, minHeight: 40).contentShape(Rectangle()) }
             }
             .padding(16).frame(width: 330).frame(maxHeight: min(380, max(160, height - 24)))
-            .liveBoardGlass(radius: 24, interactive: false).padding(.trailing, 16)
+            .liveBoardGlass(radius: 24, interactive: false).contentShape(Rectangle()).onTapGesture {}.padding(.trailing, 16)
         }.accessibilityAddTraits(.isModal)
     }
     private var librarySheet: some View {

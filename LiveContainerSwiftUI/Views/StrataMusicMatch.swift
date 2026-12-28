@@ -2,10 +2,11 @@ import Foundation
 
 /// Finds a game's soundtrack among the results of Apple's music search, by name alone.
 enum StrataMusicMatch {
-    struct Song: Codable, Equatable { var trackName: String?; var collectionName: String?; var artistName: String?; var primaryGenreName: String?; var previewUrl: String?; var trackId: Int?; var isStreamable: Bool? }
+    struct Song: Codable, Equatable { var trackName: String?; var collectionName: String?; var artistName: String?; var primaryGenreName: String?; var previewUrl: String?; var trackId: Int?; var isStreamable: Bool?; var trackViewUrl: String? }
     struct Answer: Codable { var results: [Song] }
     /// `song` is its number in Apple Music, when it can be played there.
-    struct Hit: Equatable { var url: URL; var title: String; var song: String? }
+    /// `maker` and `page` give credit; `via` is who listed it, when that isn't the source itself.
+    struct Hit: Equatable { var url: URL; var title: String; var song: String?; var page: String? = nil; var maker: String? = nil; var via: String? = nil }
     private static let filler: Set<String> = ["the", "a", "an", "of", "and", "for", "in", "to", "edition", "deluxe", "definitive", "complete", "ultimate", "remastered", "remaster", "remake", "hd", "goty", "port", "ios", "mobile", "switch", "nx", "pc", "demo", "beta", "s"]
     private static let numerals = ["ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10", "xi": "11", "xii": "12", "xiii": "13", "xv": "15", "xvi": "16"]
     private static let album = ["soundtrack", "ost", "score", "sound"]
@@ -95,7 +96,7 @@ enum StrataMusicMatch {
     private static func hit(_ song: Song) -> Hit? {
         guard let text = song.previewUrl, let url = URL(string: text), url.scheme == "https", (url.host ?? "").hasSuffix(".apple.com") else { return nil }
         let title = [song.trackName ?? "", song.collectionName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-        return Hit(url: url, title: title, song: song.isStreamable == false ? nil : song.trackId.map { String($0) })
+        return Hit(url: url, title: title, song: song.isStreamable == false ? nil : song.trackId.map { String($0) }, page: song.trackViewUrl, maker: song.artistName)
     }
     // MARK: Removed tracks
     /// The same song again, even when its address changed or another shop lists it: by number, else by name.
@@ -103,7 +104,7 @@ enum StrataMusicMatch {
         if one == other { return true }
         guard one.hasPrefix("o/"), other.hasPrefix("o/") else { return false }
         let first = one.components(separatedBy: "\n"), second = other.components(separatedBy: "\n")
-        if first.count > 2, second.count > 2, first[2] == second[2] { return true }
+        if first.count > 2, second.count > 2, !first[2].isEmpty, first[2] == second[2] { return true }
         return first[0].lowercased() == second[0].lowercased()
     }
     static func kept(_ tracks: [String], without removed: [String]) -> [String] {
@@ -139,9 +140,12 @@ enum StrataMusicMatch {
         return points
     }
     static func best(_ songs: [Song], term: String, series: Bool, loose: Bool = false, limit: Int = 8) -> [Hit] {
+        ranked(songs.compactMap { song in hit(song).map { (song, $0) } }, term: term, series: series, loose: loose, limit: limit)
+    }
+    static func ranked(_ songs: [(Song, Hit)], term: String, series: Bool, loose: Bool, limit: Int) -> [Hit] {
         var rows: [(hit: Hit, points: Double, place: Int)] = [], seen = Set<String>()
-        for (place, song) in songs.enumerated() {
-            guard let points = score(song, term: term, series: series, loose: loose), points > 20, let hit = hit(song), seen.insert(hit.title.lowercased()).inserted else { continue }
+        for (place, (song, hit)) in songs.enumerated() {
+            guard let points = score(song, term: term, series: series, loose: loose), points > 20, seen.insert(hit.title.lowercased()).inserted else { continue }
             rows.append((hit, points, place))
         }
         return rows.sorted { $0.points != $1.points ? $0.points > $1.points : $0.place < $1.place }.prefix(limit).map { $0.hit }
@@ -149,28 +153,35 @@ enum StrataMusicMatch {
 
     // MARK: Freely licensed music
     /// Openverse lists music under Creative Commons licences, which may be downloaded and kept with its maker's name.
-    struct Free: Codable, Equatable { var title: String?; var creator: String?; var url: String?; var filetype: String?; var filesize: Int?; var duration: Int?; var license: String?; var license_version: String?; var mature: Bool? }
+    struct Free: Codable, Equatable { var id: String?; var foreign_landing_url: String?; var source: String?; var title: String?; var creator: String?; var url: String?; var filetype: String?; var filesize: Int?; var duration: Int?; var license: String?; var license_version: String?; var mature: Bool? }
     struct FreeAnswer: Codable { var results: [Free] }
     static func freeAddress(_ term: String) -> URL? {
         var parts = URLComponents(string: "https://api.openverse.org/v1/audio/")
         parts?.queryItems = [URLQueryItem(name: "q", value: term), URLQueryItem(name: "category", value: "music"), URLQueryItem(name: "page_size", value: "20")]
         return parts?.url
     }
+    private static func hit(_ song: Free) -> Hit? {
+        guard song.mature != true, let title = song.title, !title.isEmpty, let text = song.url, let url = URL(string: text), url.scheme == "https" else { return nil }
+        guard (song.duration ?? 60_000) >= 12_000, (song.filesize ?? 0) <= 20 << 20 else { return nil }
+        // iOS plays no Ogg.
+        guard ["mp3", "mp32", "m4a", "wav", "flac", "aac"].contains((song.filetype ?? url.pathExtension).lowercased()) else { return nil }
+        let licence = [(song.license ?? "").uppercased(), song.license_version ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        let name = [title, song.creator ?? "", licence.isEmpty ? "" : ["CC0", "PDM"].contains(song.license?.uppercased() ?? "") ? licence : "CC " + licence].filter { !$0.isEmpty }.joined(separator: " · ")
+        let from = (song.source ?? "").replacingOccurrences(of: "_", with: " ").capitalized
+        return Hit(url: url, title: name, song: song.id.map { "openverse:" + $0 }, page: song.foreign_landing_url, maker: song.creator, via: from.isEmpty ? nil : "Openverse, " + from)
+    }
+    static func playable(free songs: [Free]) -> [Hit] { once(songs.compactMap(hit)) }
     static func best(free songs: [Free], term: String, limit: Int = 5) -> [Hit] {
         let wanted = Set(key(term))
         guard !wanted.isEmpty else { return [] }
         var rows: [(hit: Hit, points: Double, place: Int)] = []
         for (place, song) in songs.enumerated() {
             let title = song.title ?? "", track = key(title), about = words(title)
-            guard song.mature != true, wanted.isSubset(of: track), let text = song.url, let url = URL(string: text), url.scheme == "https" else { continue }
+            guard wanted.isSubset(of: track), let hit = hit(song) else { continue }
             // A single common word needs more to go by.
             let game = ["theme", "soundtrack", "ost", "game", "remix", "cover", "medley"].contains { about.contains($0) }
-            guard game || wanted.count > 1, (song.duration ?? 60_000) >= 12_000, (song.filesize ?? 0) <= 20 << 20 else { continue }
-            // iOS plays no Ogg.
-            guard ["mp3", "mp32", "m4a", "wav", "flac", "aac"].contains((song.filetype ?? url.pathExtension).lowercased()) else { continue }
-            let licence = [(song.license ?? "").uppercased(), song.license_version ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
-            let name = [title, song.creator ?? "", licence.isEmpty ? "" : ["CC0", "PDM"].contains(song.license?.uppercased() ?? "") ? licence : "CC " + licence].filter { !$0.isEmpty }.joined(separator: " · ")
-            rows.append((hit: Hit(url: url, title: name, song: nil), points: (game ? 20 : 0) - Double(min(12, track.count - wanted.count)) * 2, place: place))
+            guard game || wanted.count > 1 else { continue }
+            rows.append((hit: hit, points: (game ? 20 : 0) - Double(min(12, track.count - wanted.count)) * 2, place: place))
         }
         return rows.sorted { $0.points != $1.points ? $0.points > $1.points : $0.place < $1.place }.prefix(limit).map { $0.hit }
     }

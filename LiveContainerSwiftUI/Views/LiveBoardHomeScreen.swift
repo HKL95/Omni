@@ -79,8 +79,7 @@ struct LiveBoardHomeScreen: View {
     @State private var dockTargeted = false
     /// Where the left page's widgets are now, to tell a press beside them from one on them.
     @State private var sideFrames = StrataFrameStore()
-    @AppStorage(StrataAppleMusic.homeKey, store: LCUtils.appGroupUserDefault) private var homeSource = StrataAppleMusic.quiet
-    @ObservedObject private var appleMusic = StrataAppleMusic.shared
+    @AppStorage(StrataMusic.homeSourceKey, store: LCUtils.appGroupUserDefault) private var homeSource = StrataMusic.quiet
     @AppStorage(StrataMusic.homeKey, store: LCUtils.appGroupUserDefault) private var homeMusic = true
     @State private var searching = false
     @State private var query = ""
@@ -419,9 +418,8 @@ struct LiveBoardHomeScreen: View {
     // MARK: Music
     /// No game is selected here, so Home is quiet unless the user chose something for it.
     private var musicKey: String? {
-        guard homeMusic else { return nil }
-        if homeSource == StrataAppleMusic.lastGame { return widgetContext.recent.first.map(liveBoardAppKey) }
-        return homeSource != StrataAppleMusic.quiet && appleMusic.status == .on ? StrataGameSounds.home : nil
+        guard homeMusic, homeSource == StrataMusic.lastGame else { return nil }
+        return widgetContext.recent.first.map(liveBoardAppKey)
     }
     private var musicActive: Bool { scenePhase == .active && !editing && !customizing }
     private func cellDrop(page index: Int, slot: Int, key: String?, width: CGFloat) -> StrataHomeDrop {

@@ -226,14 +226,14 @@ struct LiveBoardConsoleScreen: View {
                         .font(.system(size: landscape ? 20 : 17, weight: (activeCategory == nil && favoritesOnly == (index == 1)) ? .semibold : .regular))
                         .foregroundStyle(.white.opacity((activeCategory == nil && favoritesOnly == (index == 1)) ? 1 : 0.5))
                         .fixedSize(horizontal: true, vertical: false)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 8).contentShape(Rectangle())
                         .overlay(alignment: .bottom) {
                             if navigation.focus == .header && navigation.headerIndex == index { Capsule().fill(.white).frame(height: 2).matchedGeometryEffect(id: "underline", in: headerSpace) }
                         }
                 }.accessibilityIdentifier(index == 0 ? "console.library" : "console.favorites")
             }
             Spacer(minLength: 0)
-            Button { openSearch() } label: { Image(systemName: "magnifyingglass").frame(width: 36, height: 36) }.accessibilityLabel("Search").accessibilityIdentifier("console.search")
+            Button { openSearch() } label: { Image(systemName: "magnifyingglass").frame(width: 36, height: 36).contentShape(Rectangle()) }.accessibilityLabel("Search").accessibilityIdentifier("console.search")
             ForEach(Array(buttons.enumerated()), id: \.element) { index, button in
                 if button == .layout { layoutMenu(index) }
                 else { Button { press(button) } label: { headerIcon(button, index) }.accessibilityLabel(button.title).accessibilityIdentifier("console." + button.rawValue) }
@@ -244,7 +244,7 @@ struct LiveBoardConsoleScreen: View {
     }
     private var buttons: [StrataDockButton] { StrataDockButton.shown(savedButtons, mode: mode) }
     private func headerIcon(_ button: StrataDockButton, _ index: Int) -> some View {
-        Image(systemName: button.symbol).frame(width: 36, height: 36)
+        Image(systemName: button.symbol).frame(width: 36, height: 36).contentShape(Rectangle())
             .overlay(Circle().stroke(navigation.focus == .header && navigation.headerIndex == index + 2 ? .white : .clear, lineWidth: 2))
     }
     private func layoutMenu(_ index: Int) -> some View {
@@ -286,7 +286,7 @@ struct LiveBoardConsoleScreen: View {
                 HStack(spacing: 18) {
                     ForEach(library.visibleCategories(apps), id: \.self) { name in
                         Button { activeCategory = activeCategory == name ? nil : name; favoritesOnly = false; navigation.selectedIndex = 0 } label: {
-                            Text(name).font(.system(size: 13, weight: activeCategory == name ? .bold : .regular)).foregroundStyle(.white.opacity(activeCategory == name ? 1 : 0.55)).padding(.vertical, 6)
+                            Text(name).font(.system(size: 13, weight: activeCategory == name ? .bold : .regular)).foregroundStyle(.white.opacity(activeCategory == name ? 1 : 0.55)).padding(.vertical, 6).contentShape(Rectangle())
                         }.accessibilityIdentifier("console.category." + name)
                     }
                 }
@@ -512,13 +512,13 @@ struct LiveBoardConsoleScreen: View {
                         HStack(spacing: 9) {
                             if launching { ProgressView().tint(.white) } else { Image(systemName: "play.fill").font(.system(size: 14)) }
                             Text(category(app) == "Games" ? "Play Game" : "Launch App").font(.system(size: 17, weight: .semibold))
-                        }.frame(minWidth: 140, minHeight: 46)
+                        }.frame(minWidth: 140, minHeight: 46).contentShape(Capsule())
                     }
                     .liveBoardGlass(radius: 23)
                     .overlay(Capsule().stroke(navigation.focus == .launch ? .white : .clear, lineWidth: 2))
                     .disabled(launching || app.isAppRunning || app.isSigningInProgress)
                     .accessibilityIdentifier("console.launch")
-                    Button { showDetails() } label: { Image(systemName: "ellipsis").font(.system(size: 22, weight: .semibold)).frame(width: 46, height: 46) }
+                    Button { showDetails() } label: { Image(systemName: "ellipsis").font(.system(size: 22, weight: .semibold)).frame(width: 46, height: 46).contentShape(Rectangle()) }
                         .liveBoardGlass(radius: 23)
                         .overlay(Circle().stroke(navigation.focus == .details ? .white : .clear, lineWidth: 2))
                         .accessibilityLabel("App options").accessibilityIdentifier("console.options")
@@ -676,22 +676,23 @@ struct LiveBoardConsoleScreen: View {
                 Text(appCustomization.name(app)).font(.headline).lineLimit(1)
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(spacing: 4) {
+                        // No gaps: a tap between two rows went to the highlighted one, "Launch".
+                        VStack(spacing: 0) {
                             ForEach(Array(detailItems(app).enumerated()), id: \.offset) { index, item in
                                 Button { detailAction(index, app: app) } label: {
                                     HStack(spacing: 10) {
                                         Image(systemName: item.symbol).frame(width: 24)
                                         Text(item.title).font(.system(size: 15))
                                         Spacer(minLength: 0)
-                                    }.padding(10).frame(minHeight: 40).background(detailsIndex == index ? .white.opacity(0.17) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                                    }.padding(10).frame(minHeight: 46).background(detailsIndex == index ? .white.opacity(0.17) : .clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
                                 }.buttonStyle(.plain).id(index).accessibilityIdentifier("console.option.\(index)")
                             }
                         }
                     }.accessibilityIdentifier("console.options.scroll").onChange(of: detailsIndex) { index in proxy.scrollTo(index) }
                 }
-                Button("Close") { details = false }.frame(maxWidth: .infinity, minHeight: 36).accessibilityIdentifier("console.options.close")
-            }.padding(16).frame(width: 340).frame(maxHeight: min(330, max(160, height - 24)))
-                .liveBoardGlass(radius: 24, interactive: false).padding(.horizontal, 12)
+                Button { details = false } label: { Text("Close").frame(maxWidth: .infinity, minHeight: 40).contentShape(Rectangle()) }.accessibilityIdentifier("console.options.close")
+            }.padding(16).frame(width: 340).frame(maxHeight: min(380, max(160, height - 24)))
+                .liveBoardGlass(radius: 24, interactive: false).contentShape(Rectangle()).onTapGesture {}.padding(.horizontal, 12)
         }.accessibilityAddTraits(.isModal)
     }
     private func detailItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {

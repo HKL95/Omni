@@ -60,8 +60,8 @@ final class StrataAudio: @unchecked Sendable {
     func syncChanged() { queue.async { self.activate() } }
     func forget(_ id: String) { queue.async { self.cues[id] = nil } }
 
-    /// Repeats `seconds` from `start` until something else plays, fading in and out each time.
-    func playPreview(_ url: URL, volume: Float = 0.6, start: Double = 0, seconds: Double) {
+    /// Repeats `seconds` from `start` until something else plays, fading in and out each time. `from` is where to go on the first time.
+    func playPreview(_ url: URL, volume: Float = 0.6, start: Double = 0, seconds: Double, from: Double? = nil, blend: Bool = false) {
         guard !Self.muted else { return }
         queue.async { [self] in
             previewToken += 1
@@ -69,17 +69,17 @@ final class StrataAudio: @unchecked Sendable {
             level = volume; dipped = false
             activate()
             // The track before gives way softly.
-            fading?.stop(); fading = nil; fade(0.8)
+            fading?.stop(); fading = nil; fade(blend ? Self.blend : 0.8)
             guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
             preview = player
             player.volume = 0
             // Too short to fade: it repeats by itself.
             let fades = seconds >= 6
             player.numberOfLoops = fades ? 0 : -1
-            player.currentTime = start
+            player.currentTime = from ?? start
             guard player.play() else { ready = false; return }
-            player.setVolume(volume, fadeDuration: Self.fadeIn)
-            if fades { again(player, start, seconds, token) }
+            player.setVolume(volume, fadeDuration: blend ? Self.blend : Self.fadeIn)
+            if fades { again(player, start, seconds, token, first: from.map { start + seconds - $0 }) }
         }
     }
     /// Heard at once in the music that plays now.
@@ -87,9 +87,11 @@ final class StrataAudio: @unchecked Sendable {
         queue.async { [self] in level = volume; if !dipped { preview?.setVolume(volume, fadeDuration: 0.05) } }
     }
     private static let fadeIn = 1.4, fadeOut = 1.8
+    /// How long one song gives way to the next. Longer than `fadeOut`, so it begins before the end of the part.
+    static let blend = 3.0
     /// Fades out near the end of the part, then starts it over.
-    private func again(_ player: AVAudioPlayer, _ start: Double, _ part: Double, _ token: Int) {
-        queue.asyncAfter(deadline: .now() + part - Self.fadeOut - 0.1) { [self] in
+    private func again(_ player: AVAudioPlayer, _ start: Double, _ part: Double, _ token: Int, first: Double? = nil) {
+        queue.asyncAfter(deadline: .now() + (first ?? part) - Self.fadeOut - 0.1) { [self] in
             guard previewToken == token, preview === player else { return }
             dipped = true; player.setVolume(0, fadeDuration: Self.fadeOut)
             queue.asyncAfter(deadline: .now() + Self.fadeOut + 0.1) { [self] in
@@ -102,7 +104,7 @@ final class StrataAudio: @unchecked Sendable {
         }
     }
     /// Also cuts short a track that was already fading, so one game's music never runs into the next.
-    func stopPreview() { queue.async { self.previewToken += 1; self.fading?.stop(); self.fading = nil; self.fade(0.5) } }
+    func stopPreview(fade time: Double = 0.5) { queue.async { self.previewToken += 1; self.fading?.stop(); self.fading = nil; self.fade(time) } }
     private func fade(_ time: Double) {
         guard let player = preview else { return }
         preview = nil; fading = player

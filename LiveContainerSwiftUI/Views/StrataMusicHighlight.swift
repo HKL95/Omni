@@ -35,6 +35,13 @@ enum StrataMusicHighlight {
         return Double(best > lead ? max(lead, best - 2) : lead) * step
     }
 
+    /// Where a part that repeats has got to. Close to its end, it is better begun again.
+    static func place(from: Double, start: Double, length: Double, elapsed: Double) -> Double {
+        let end = start + length, first = max(0, end - from), passed = max(0, elapsed)
+        let place = passed < first ? from + passed : length > 0 ? start + (passed - first).truncatingRemainder(dividingBy: length) : start
+        return end - place < 6 ? start : place
+    }
+
     #if canImport(AVFoundation)
     /// Reads at most six minutes. Never on the main thread.
     static func levels(_ url: URL) -> [Float] {
