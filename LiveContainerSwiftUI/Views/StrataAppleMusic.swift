@@ -78,16 +78,20 @@ import SwiftUI
     }
 
     // MARK: Playing
-    /// `seconds` nil repeats the song. False when it can't be played, so something else can.
+    /// Repeats the first `seconds`, or the whole song. False when it can't be played, so something else can.
     func play(song: String, seconds: Double?) async -> Bool {
         guard ready else { return false }
         player.setQueue(with: [song])
-        guard await begin(repeating: seconds == nil ? .one : .none, shuffle: .off) else { return false }
-        if let seconds {
-            let mine = token
-            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if let self, self.token == mine { self.stop() } }
-        }
+        guard await begin(repeating: .one, shuffle: .off) else { return false }
+        if let seconds { again(seconds, token) }
         return true
+    }
+    private func again(_ seconds: Double, _ mine: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.token == mine, let made = self.made else { return }
+            if made.playbackState == .playing { made.currentPlaybackTime = 0 }
+            self.again(seconds, mine)
+        }
     }
     func play(songs: [String]) async -> Bool {
         guard ready, !songs.isEmpty else { return false }

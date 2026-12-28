@@ -47,7 +47,7 @@ final class StrataAudio: @unchecked Sendable {
     }
     func forget(_ id: String) { queue.async { self.cues[id] = nil } }
 
-    /// `seconds` nil plays the whole track and repeats it.
+    /// Repeats until something else plays: the first `seconds`, or the whole track.
     func playPreview(_ url: URL, volume: Float = 0.6, seconds: Double? = 30) {
         queue.async { [self] in
             previewToken += 1
@@ -57,11 +57,26 @@ final class StrataAudio: @unchecked Sendable {
             guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
             preview = player
             player.volume = 0
-            player.numberOfLoops = seconds == nil ? -1 : 0
+            // The whole of a short clip repeats by itself.
+            let part = seconds.flatMap { player.duration > $0 + 3 ? $0 : nil }
+            player.numberOfLoops = part == nil ? -1 : 0
             guard player.play() else { ready = false; return }
             player.setVolume(volume, fadeDuration: 0.9)
-            guard let seconds else { return }
-            queue.asyncAfter(deadline: .now() + seconds) { if self.previewToken == token { self.fade(1.5) } }
+            if let part { again(player, part, volume, token) }
+        }
+    }
+    /// Fades out near the end of the part, then starts it over.
+    private func again(_ player: AVAudioPlayer, _ part: Double, _ volume: Float, _ token: Int) {
+        queue.asyncAfter(deadline: .now() + part - 1.2) { [self] in
+            guard previewToken == token, preview === player else { return }
+            player.setVolume(0, fadeDuration: 1.2)
+            queue.asyncAfter(deadline: .now() + 1.25) { [self] in
+                guard previewToken == token, preview === player else { return }
+                player.currentTime = 0
+                if !player.isPlaying { player.play() }
+                player.setVolume(volume, fadeDuration: 0.6)
+                again(player, part, volume, token)
+            }
         }
     }
     /// Also cuts short a track that was already fading, so one game's music never runs into the next.
@@ -83,12 +98,13 @@ private struct StrataGamePreview: ViewModifier {
     let active: Bool
     func body(content: Content) -> some View {
         content
-            .onAppear { update(active) }
+            .onAppear { update(Spot(key: key, active: active)) }
             .onDisappear { StrataGameSounds.shared.stop() }
-            .onChange(of: key) { _ in update(active) }
-            .onChange(of: active) { update($0) }
+            // The closure keeps the view it was made with, so `key` in here would still be the previous game's.
+            .onChange(of: Spot(key: key, active: active)) { update($0) }
             .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.pauseNotification)) { _ in StrataGameSounds.shared.stop() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in StrataGameSounds.shared.stop() }
     }
-    private func update(_ active: Bool) { if active { StrataGameSounds.shared.highlight(key) } else { StrataGameSounds.shared.stop() } }
+    private struct Spot: Equatable { let key: String?; let active: Bool }
+    private func update(_ spot: Spot) { if spot.active { StrataGameSounds.shared.highlight(spot.key) } else { StrataGameSounds.shared.stop() } }
 }

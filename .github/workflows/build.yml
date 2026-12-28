@@ -85,7 +85,7 @@ jobs:
           name: Omni+SideStore.ipa
           path: Omni+SideStore.ipa
 
-  # Publishes the version in RELEASE.json once, when it has no release yet.
+  # Publishes the version in RELEASE.json when it has no release yet, or replaces the release when the revision is new.
   release:
     name: Publish release
     needs: build
@@ -103,8 +103,11 @@ jobs:
         id: version
         run: |
           version=$(jq -r .version RELEASE.json)
+          title="Omni $version ($(jq -r .revision RELEASE.json))"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" >/dev/null 2>&1
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+          published=$(gh release view "v$version" --json name --jq .name 2>/dev/null || true)
+          if [ "$published" = "$title" ]
           then echo "new=false" >> "$GITHUB_OUTPUT"
           else echo "new=true" >> "$GITHUB_OUTPUT"
           fi
@@ -118,10 +121,21 @@ jobs:
         if: steps.version.outputs.new == 'true'
         env:
           version: ${{ steps.version.outputs.version }}
+          title: ${{ steps.version.outputs.title }}
         run: |
           find apps -type f
           # The part of the changelog about this version
           awk -v v="## $version " 'index($0, "## ") == 1 { on = index($0 " ", v) == 1; next } on' CHANGELOG.md > notes.md
           test -s notes.md
-          gh release create "v$version" "$(find apps -type f -name 'Omni+SideStore.ipa')" "$(find apps -type f -name Omni.ipa)" \
-            --target "$GITHUB_SHA" --title "Omni $version" --notes-file notes.md --latest
+          full=$(find apps -type f -name 'Omni+SideStore.ipa')
+          plain=$(find apps -type f -name Omni.ipa)
+          test -s "$full" && test -s "$plain"
+          if gh release view "v$version" >/dev/null 2>&1
+          then
+            gh release upload "v$version" "$full" "$plain" --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/v$version" -f sha="$GITHUB_SHA" -F force=true >/dev/null || echo "::warning::The tag still points at the earlier revision."
+            # The title last: it marks the replacement as complete.
+            gh release edit "v$version" --title "$title" --notes-file notes.md --latest
+          else
+            gh release create "v$version" "$full" "$plain" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md --latest
+          fi

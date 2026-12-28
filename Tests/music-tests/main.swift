@@ -121,4 +121,12 @@ var numbered = song("Main Theme", "Hades (Original Soundtrack)"); numbered.track
 check(StrataMusicMatch.best([numbered], term: "Hades", series: false).first?.song == "42", "song number")
 numbered.isStreamable = false; check(StrataMusicMatch.best([numbered], term: "Hades", series: false).first.map { $0.song == nil } == true, "only streamable songs")
 check(StrataMusicMatch.queries("™").isEmpty && StrataMusicMatch.address("Hades & more", country: "US")!.absoluteString.contains("Hades%20%26%20more%20soundtrack"), "query")
+check(StrataMusicMatch.best([song("Hollow Knight Main Theme (Piano Cover)", "Piano Dreams", "Classical")], term: "Hollow Knight", series: false).isEmpty, "a cover isn't the soundtrack")
+check(!StrataMusicMatch.best([song("Hollow Knight Theme (Piano Cover)", "Piano Dreams", "Classical")], term: "Hollow Knight", series: false, loose: true).isEmpty, "but better than nothing")
+check(StrataMusicMatch.best([song("Hades", "Metal Hits", "Metal")], term: "Hades", series: false, loose: true).isEmpty, "never just any song")
+// Freely licensed
+let json = #"{"results":[{"title":"Hades","url":"https://x.org/1.mp3","filetype":"mp3"},{"title":"Tetris Theme","creator":"Ann","url":"https://x.org/2.ogg","filetype":"ogg"},{"title":"Tetris Theme (Remix)","creator":"Bo","url":"https://x.org/3.mp3","filetype":"mp32","duration":90000,"license":"by","license_version":"4.0","mature":false},{"title":"Tetris theme","url":"http://x.org/4.mp3"}]}"#
+let free = try! JSONDecoder().decode(StrataMusicMatch.FreeAnswer.self, from: Data(json.utf8)).results
+check(StrataMusicMatch.best(free: free, term: "Tetris").map { $0.title } == ["Tetris Theme (Remix) · Bo · CC BY 4.0"], "playable, named and credited")
+check(StrataMusicMatch.best(free: free, term: "Hades").isEmpty, "one common word is not enough")
 print("PASS: music.")

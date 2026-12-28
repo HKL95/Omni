@@ -136,6 +136,7 @@ struct StrataGameDesign: View {
     @ObservedObject private var sounds = StrataGameSounds.shared
     @ObservedObject private var customization = LiveBoardAppCustomization.shared
     @State private var confirmingReset = false
+    @State private var pad = "Off"
     private var key: String { liveBoardAppKey(app) }
     private var links: Int { StrataGameLink.all(key).count }
 
@@ -162,6 +163,7 @@ struct StrataGameDesign: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                         StrataDesignLink(title: "Background effect", detail: effectDetail, symbol: "drop.fill", tint: .cyan) { StrataLookEditor(app: app, artwork: artwork) }
                         StrataDesignLink(title: "Music", detail: sounds.detail(key), symbol: "music.note", tint: .pink) { StrataGameMusicView(app: app) }
+                        if StrataPads.supports(app) { StrataDesignLink(title: "Controller", detail: pad, symbol: "gamecontroller.fill", tint: .green) { StrataPadView(app: app) } }
                         StrataDesignLink(title: "Name", detail: customization.name(app), symbol: "character.cursor.ibeam", tint: .orange) { StrataNameView(app: app) }
                         StrataDesignLink(title: "Discord & forums", detail: links == 0 ? "None" : links == 1 ? "1 link" : "\(links) links", symbol: "bubble.left.and.bubble.right.fill", tint: .indigo) { StrataCommunityView(app: app) }
                     }
@@ -171,6 +173,7 @@ struct StrataGameDesign: View {
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .navigationTitle("Game Design")
+        .onAppear { pad = StrataPads.detail(key) }
     }
     private var effectDetail: String {
         guard let own = looks.own(key) else { return "Same as other games" }

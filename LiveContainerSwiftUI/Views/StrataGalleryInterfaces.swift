@@ -93,7 +93,7 @@ struct StrataGalleryScreen: View {
         .sheet(isPresented: $customizing, onDismiss: bind) { StrataCustomizeView(app: selected, artwork: artwork, advanced: { EmptyView() }) }
         .sheet(isPresented: $menuPanel, onDismiss: bind) { StrataMenuPanel(items: menuItems) }
         .sheet(item: $gameSheet, onDismiss: bind) { StrataGameSheetView(sheet: $0, artwork: artwork) }
-        .onChange(of: selectedKey) { _ in StrataLastSelection.key = selectedKey; if sounds && audible { audio.play() }; prefetch() }
+        .onChange(of: selectedKey) { StrataLastSelection.key = $0; if sounds && audible { audio.play() }; prefetch() }
         .onChange(of: category) { _ in if sounds && audible { audio.play() } }
         .onChange(of: detailsIndex) { _ in if sounds && details { audio.play() } }
         .onChange(of: details) { open in if sounds { audio.play(open ? .select : .back) } }

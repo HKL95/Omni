@@ -39,7 +39,7 @@ struct LiveBoardRootView: View {
     var body: some View {
         LCAppListView(openInterface: { interfacePresented = true })
         .onAppear { if mode == "dashboard" || mode == "spotlight" { mode = "cinematic" }; StrataMemoryOverlay.shared.apply(); StrataPlaytime.shared.reload() }
-        .task { while sharedModel.registryLoading { try? await Task.sleep(nanoseconds: 300_000_000) }; StrataSaves.shared.start() }
+        .task { while sharedModel.registryLoading { try? await Task.sleep(nanoseconds: 300_000_000) }; StrataSaves.shared.start(); StrataBackup.shared.start() }
         .task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !settingsPresented, !interfacePresented, !destinationPresented, UIApplication.shared.applicationState == .active, StrataMemoryNotice.due() else { return }

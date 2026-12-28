@@ -1,7 +1,12 @@
 # What's new in Omni
 
-## 1.1 (r01)
+## 1.1 (r02)
 
+- Fixed: moving to a game played the music of the game before it.
+- Game music repeats until you move on. "Repeat the first" sets how much of the track, 30 seconds unless you change it.
+- More free music when a game has none of its own: Apple's stores in the US, Japan and the UK, covers of the theme, then Creative Commons music from Openverse. What was found is remembered and reused.
+- On-screen controller for each game, in Game Design › Controller. Omni sets it up from the buttons the game uses; move, resize or hide them in the game with •••. It steps aside for a real controller. Off until you turn it on.
+- Backup & Saves: settings, wallpapers, game pictures, music, controller layouts and playtime are backed up next to the saves, each in its own folder, and can be restored on a new iPhone.
 - Playtime: hours played per game, counted automatically, with a weekly chart, a widget and a "Most played" order.
 - Game Saves: back up, sync and restore saves through iCloud Drive, automatically after playing. It reads and continues the backups of the Scriptable save manager.
 - Game Saves can keep only the latest backup. Older ones are deleted after the latest was read back, checked and uploaded.

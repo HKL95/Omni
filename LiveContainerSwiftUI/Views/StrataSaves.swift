@@ -54,7 +54,19 @@ import UIKit
         guard busy == nil else { return }
         let access = url.startAccessingSecurityScopedResource(); defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let data = LCUtils.bookmark(for: url) else { note = "Omni can’t keep access to this folder. Choose another one."; return }
-        do { _ = try use(url); defaults.set(data, forKey: Self.folderKey); refresh() } catch { note = error.localizedDescription }
+        let before = root?.standardizedFileURL.path ?? (try? open()).flatMap { _ in root?.standardizedFileURL.path }
+        do {
+            _ = try use(url); defaults.set(data, forKey: Self.folderKey); refresh()
+            if before != url.standardizedFileURL.path { StrataBackup.shared.forget() }
+            StrataBackup.shared.run()
+        } catch { note = error.localizedDescription }
+    }
+    /// Holds Saves and, next to it, everything of Omni itself.
+    func mainFolder() throws -> URL {
+        _ = try open()
+        guard let root else { throw StrataSaveError("Choose a folder first.") }
+        guard root.lastPathComponent != "Saves" else { throw StrataSaveError("Choose the folder that holds Saves, not Saves itself.") }
+        return root
     }
     var ready: Bool { defaults.data(forKey: Self.folderKey) != nil }
 
@@ -284,10 +296,10 @@ struct StrataSavesView: View {
     var body: some View {
         List {
             if saves.ready { content } else {
-                Section { Button("Choose folder") { choosing = true } } footer: { Text("Pick LiveContainer Sync in iCloud Drive to use your script’s backups, or any other folder.") }
+                Section { Button("Choose main folder") { choosing = true } } footer: { Text("In iCloud Drive. Saves, music, pictures and settings each get a folder inside it. LiveContainer Sync works too.") }
             }
         }
-        .navigationTitle("Game Saves").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Backup & Saves").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .navigationBarTrailing) { if saves.busy != nil { ProgressView() } } }
         .onAppear { saves.show() }
         .refreshable { saves.refresh() }
@@ -317,11 +329,14 @@ struct StrataSavesView: View {
         let go = saves.waitingUp + saves.waitingDown
         let same = rows.filter { $0.state == .same }, none = rows.filter { $0.state == .none }
         Section {
-            Toggle("Back up after playing", isOn: $automatic)
-            Toggle("Keep only the latest backup", isOn: Binding(get: { latestOnly }, set: { on in if on { limiting = true } else { latestOnly = false } }))
             Button { choosing = true } label: {
-                HStack { Text("Folder").foregroundStyle(.primary); Spacer(); Text(saves.folder ?? "Choose").foregroundStyle(.secondary) }.contentShape(Rectangle())
+                HStack { Text("Main folder").foregroundStyle(.primary); Spacer(); Text(saves.folder ?? "Choose").foregroundStyle(.secondary) }.contentShape(Rectangle())
             }.buttonStyle(.strataPlain).disabled(saves.busy != nil)
+        }
+        StrataBackupSection()
+        Section {
+            Toggle("Back up saves after playing", isOn: $automatic)
+            Toggle("Keep only the latest save", isOn: Binding(get: { latestOnly }, set: { on in if on { limiting = true } else { latestOnly = false } }))
         } footer: { Text("Automatic after a game’s first backup.") }
         if !go.isEmpty { Section { Button("Sync now") { confirming = true }.disabled(saves.busy != nil) } }
         section("Choose a save", ask); section("To sync", go); section("Up to date", same); section("No save yet", none)

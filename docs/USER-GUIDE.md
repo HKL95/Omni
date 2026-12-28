@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r01). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r02). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -36,7 +36,7 @@ Hold an empty spot to arrange. Tap apps to select several, then **Move here**, p
 Hold a game, or tap **...**:
 
 - **Launch**, or **Resume** if the game is still open.
-- **Game Design:** its icon, backgrounds, covers, look, music and links.
+- **Game Design:** its icon, backgrounds, covers, look, music, on-screen controller and links.
 - **Favorite** and **Category:** the same in every interface.
 - **Open Game Folder:** its files in the Files app.
 - **App Settings:** JIT, language, data folders and more.
@@ -52,11 +52,11 @@ Every picture is set once and used in all interfaces. Choose one from Photos or 
 
 Select a game and its music fades in after a moment. On iOS Home the last played game's music plays, and holding an icon plays that game's.
 
-Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple's music search, which receives only the game's name. Turn that off with Customize › Sound › Game music › **Search online**. Music always belongs to the selected game: it stops as soon as you move on.
+Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple's music search, which receives only the game's name, or freely licensed music from Openverse. No account or subscription is needed. What Omni found is remembered and reused. Turn that off with Customize › Sound › Game music › **Search online**. Music repeats while the game is selected and stops as soon as you move on.
 
 With an Apple Music subscription, turn on **Apple Music** on the same page. Omni then plays the whole signature song of each game, preferring music without singing. iOS Home can also play a mix of your games' songs or one of your playlists. Omni uses the subscription of this iPhone, so there is nothing to sign in to. Spotify and YouTube Music can't be connected, but music you start there is never interrupted.
 
-In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Volume, length and delay are in Customize › Sound › **Game music**. Music from another app is never interrupted.
+In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Volume, delay and how much of a track repeats are in Customize › Sound › **Game music**. Music from another app is never interrupted.
 
 ## Customize
 
@@ -101,9 +101,29 @@ Settings › **Return to Omni** has every choice.
 
 If **Keep games open** is off and a game is running, return to Omni before using a link.
 
-## Game Saves
+## On-screen controller
 
-Settings › **Game Saves** keeps saves in a folder you choose, usually in iCloud Drive. Pick **LiveContainer Sync** to continue with the backups of the Scriptable save manager.
+Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In the game, tap **•••** to move, resize or hide buttons; portrait and landscape are remembered separately. It steps aside while a real controller is connected.
+
+It works in games that support controllers. Touch buttons a game draws itself can't be moved, but many games hide them once a controller is there.
+
+## Backup & Saves
+
+Settings › **Backup & Saves** › **Choose main folder**: pick or make one folder in iCloud Drive. Omni makes a folder in it for each kind:
+
+| Folder | Holds |
+| --- | --- |
+| Saves | Game saves, with history |
+| Wallpapers, Game Pictures, Game Icons, Original Pictures, Widget Photos | Your pictures and videos |
+| Game Music | Your music and sounds, and which song Omni found for each game |
+| Controllers | On-screen controller layouts |
+| Settings, Playtime | Everything else |
+
+Omni itself is backed up each time you leave it. **On a new iPhone**, install Omni and your games, choose the same folder and tap **Restore it here**, then restore the saves. Games (IPA files), JIT pairing and signing are not in the backup. Two iPhones never overwrite each other's backup without asking.
+
+### Game saves
+
+Pick **LiveContainer Sync** as the main folder to continue with the backups of the Scriptable save manager.
 
 - Back up each game once. After that, Omni backs it up when you leave the game and the save changed.
 - **Sync now** backs up what is newer here and gets what is newer in iCloud. If a save changed in both places, Omni asks you to choose.
@@ -112,7 +132,7 @@ Settings › **Game Saves** keeps saves in a folder you choose, usually in iClou
 - Only `Documents/Save` and `Data/Documents/Save` are covered, or the paths in a game's own script backup. Games that save elsewhere show **No save**.
 - Omni keeps the newest 10 automatic and 10 safety copies per game. Backups you made yourself stay until you delete them.
 
-**Keep only the latest backup** deletes older ones after the latest was read back, checked and uploaded. The save replaced by a restore stays for a day.
+**Keep only the latest save** deletes older ones after the latest was read back, checked and uploaded. The save replaced by a restore stays for a day.
 
 ## Storage
 
