@@ -16,6 +16,7 @@ struct StrataPadLayout: Equatable {
             default: return rawValue.uppercased()
             }
         }
+        var isButton: Bool { self != .leftStick && self != .rightStick && self != .dpad }
         /// In points, before scaling. The same numbers are in StrataTouchPad.m.
         var size: (width: Double, height: Double) {
             switch self {
@@ -113,6 +114,16 @@ struct StrataPadLayout: Equatable {
     /// What a button does instead of its own.
     var sends: [Part: Part] = [:]
     var modes: [Part: Mode] = [:]
+    /// A second button it presses at the same time.
+    var also: [Part: Part] = [:]
+    /// A stick starts where the thumb lands beside it.
+    var floating = false
+    /// How far a stick moves before the game notices.
+    var dead = 0.08
+    /// Off: the D-pad goes only up, down, left and right.
+    var diagonals = true
+    /// Almost gone while nobody touches it.
+    var fades = false
     /// The user's own pictures, by file name.
     var pictures: [Part: String] = [:]
     /// The person moved or hid something, so detection leaves it alone from now on.
@@ -274,6 +285,35 @@ struct StrataPadLayout: Equatable {
         guard let twin = Self.twin(part), let place = places(wide)[part] else { return }
         change(wide, twin) { $0.x = 1 - place.x; $0.y = place.y; $0.scale = place.scale }
     }
+    /// Buttons that lie on each other; round ones may come close at their corners.
+    func overlaps(wide: Bool, room: Room) -> Set<Part> {
+        let all = places(wide).filter { !$0.value.hidden }.map { (part: $0.key, x: $0.value.x * room.width, y: $0.value.y * room.height, w: $0.key.size.width * $0.value.scale, h: $0.key.size.height * $0.value.scale) }
+        var result: Set<Part> = []
+        for (index, one) in all.enumerated() {
+            for two in all.dropFirst(index + 1) {
+                let dx = abs(one.x - two.x), dy = abs(one.y - two.y), wide = (one.w + two.w) / 2 - 8, high = (one.h + two.h) / 2 - 8
+                let bothRound = one.w == one.h && two.w == two.h
+                let hit: Bool = bothRound ? (dx * dx + dy * dy).squareRoot() < wide : (dx < wide && dy < high)
+                if hit { result.formUnion([one.part, two.part]) }
+            }
+        }
+        return result
+    }
+    /// What was changed about a button's work, in a few words.
+    func job(_ part: Part) -> String? {
+        var words: [String] = []
+        if let other = sends[part] { words.append("Works as " + Self.name(other, style)) }
+        if let other = also[part] { words.append("with " + Self.name(other, style)) }
+        if let mode = modes[part], mode != .normal { words.append(mode == .turbo ? "Turbo" : "Stays down") }
+        return words.isEmpty ? nil : words.joined(separator: " · ")
+    }
+    /// Another layout for this game. Its pictures stay, since they are this game's own files.
+    mutating func take(_ other: StrataPadLayout) {
+        let kept = (on, pictures)
+        self = other
+        (on, pictures) = kept
+        custom = true
+    }
     /// Both sides of the screen exchanged, for the other hand.
     mutating func flip(wide: Bool) { for part in Part.allCases { change(wide, part) { $0.x = 1 - $0.x } } }
     static func isNX2Apple(_ names: Set<String>) -> Bool { names.contains("padsChanged:") && names.contains("updateControlsVisibility") }
@@ -297,10 +337,11 @@ struct StrataPadLayout: Equatable {
     }
     /// `defaults` is what "Reset" inside the game goes back to.
     func data(defaults: StrataPadLayout) throws -> Data {
-        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue]
+        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades]
         if let preset { values["preset"] = preset.rawValue }
         values["labels"] = Dictionary(uniqueKeysWithValues: labels.map { ($0.key.rawValue, $0.value) })
         values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
+        values["also"] = Dictionary(uniqueKeysWithValues: also.map { ($0.key.rawValue, $0.value.rawValue) })
         values["modes"] = Dictionary(uniqueKeysWithValues: modes.map { ($0.key.rawValue, $0.value.rawValue) })
         values["pictures"] = Dictionary(uniqueKeysWithValues: pictures.map { ($0.key.rawValue, $0.value) })
         let places: [String: Any] = [ "landscape": Self.pack(landscape), "portrait": Self.pack(portrait),
@@ -320,6 +361,9 @@ struct StrataPadLayout: Equatable {
         preset = (values["preset"] as? String).flatMap { Style(rawValue: $0) }
         for (name, value) in values["labels"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), !value.isEmpty { labels[part] = String(value.prefix(40)) } }
         for (name, value) in values["sends"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value) { sends[part] = other } }
+        for (name, value) in values["also"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value), other.isButton { also[part] = other } }
+        floating = values["floating"] as? Bool ?? false; diagonals = values["diagonals"] as? Bool ?? true; fades = values["fades"] as? Bool ?? false
+        dead = min(0.4, max(0, values["dead"] as? Double ?? 0.08))
         for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
         for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }
         landscape = Self.unpack(values["landscape"]); portrait = Self.unpack(values["portrait"])

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StrataAboutView: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var homeName = ""
+    @State private var updating = false
     private let repository = URL(string: "https://github.com/HKL95/Omni")!
     var body: some View {
         List {
@@ -15,7 +16,7 @@ struct StrataAboutView: View {
                     Text("Your apps. Your interface.").font(.subheadline).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 14)
             }
-            StrataUpdateSection()
+            StrataUpdateSection(showing: $updating)
             Section("Omni") {
                 Link(destination: repository) {
                     HStack { Label("HKL95/Omni", systemImage: "chevron.left.forwardslash.chevron.right"); Spacer(minLength: 8); Text("GitHub").foregroundStyle(.secondary); Image(systemName: "arrow.up.right").font(.footnote).foregroundStyle(.secondary) }
@@ -31,6 +32,8 @@ struct StrataAboutView: View {
                 Link("Licenses & third-party notices", destination: repository.appendingPathComponent("blob/HEAD/THIRD_PARTY_NOTICES.md"))
             }
         }.navigationTitle("About").navigationBarTitleDisplayMode(.inline)
+        // Opens over Settings, so nothing has to close first.
+        .sheet(isPresented: $updating) { StrataUpdateView(close: { updating = false }).preferredColorScheme(.dark).strataControllerPanel(dismiss: { updating = false }) }
     }
 }
 

@@ -5,7 +5,7 @@ for (next, now, newer) in [("Omni 1.1 (r04)", "1.1 (r03)", true), ("Omni 1.1 (r1
                            ("Omni 1.1 (r03)", "1.1 (r03)", false), ("Omni 1.0", "1.1 (r01)", false), ("Omni", "1.1 (r01)", false), ("Omni 1.x", "1.1 (r01)", false)] {
     check(StrataRelease.isNewer(next, than: now) == newer, next + " after " + now)
 }
-func newest(_ data: Data, _ bundled: Bool, beta: Bool = false) -> StrataRelease? { StrataRelease.newest(data, bundled: bundled, beta: beta) }
+func newest(_ data: Data, beta: Bool = false) -> StrataRelease? { StrataRelease.newest(data, beta: beta) }
 func json(_ host: String = "github.com", draft: Bool = false) -> Data {
     let base = "https://\(host)/HKL95/Omni/releases"
     return Data("""
@@ -14,15 +14,25 @@ func json(_ host: String = "github.com", draft: Bool = false) -> Data {
       {"name": "Omni.ipa", "size": 38, "browser_download_url": "\(base)/download/v1.1/Omni.ipa"}]}
     """.utf8)
 }
-let full = newest(json(), true), plain = newest(json(), false)
-check(full?.bytes == 57 && plain?.bytes == 38 && full?.title == "Omni 1.1 (r04)", "the matching file")
-check(newest(json("example.com"), true) == nil && newest(json(draft: true), true) == nil && newest(Data("{}".utf8), true) == nil, "nothing from elsewhere")
-let link = full!.link("sidestore")!, items = URLComponents(url: link, resolvingAgainstBaseURL: false)!.queryItems!
-check(link.host == "install" && items.count == 1 && items[0].value == full!.file.absoluteString, "SideStore reads the same address")
-if CommandLine.arguments.count > 1 { print(StrataRelease.newest(try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])), bundled: true, beta: true) as Any) }
+let full = newest(json())
+check(full?.files[.full]?.bytes == 57 && full?.files[.plain]?.bytes == 38 && full?.title == "Omni 1.1 (r04)", "the matching file")
+check(newest(json("example.com")) == nil && newest(json(draft: true)) == nil && newest(Data("{}".utf8)) == nil, "nothing from elsewhere")
+let link = full!.link(.full, "sidestore")!, items = URLComponents(url: link, resolvingAgainstBaseURL: false)!.queryItems!
+check(link.host == "install" && items.count == 1 && items[0].value == full!.files[.full]!.address.absoluteString, "SideStore reads the same address")
+if CommandLine.arguments.count > 1 { print(StrataRelease.newest(try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])), beta: true) as Any) }
 // Betas are only offered to those who asked, and the highest version wins whatever the order
 func item(_ name: String, _ beta: Bool) -> String { #"{"name":"\#(name)","html_url":"https://github.com/HKL95/Omni/releases/tag/x","draft":false,"prerelease":\#(beta),"assets":[{"name":"Omni.ipa","size":1,"browser_download_url":"https://github.com/HKL95/Omni/releases/download/x/Omni.ipa"}]}"# }
 let list = Data(("[" + [item("Omni 1.1 (r06)", false), item("Omni 1.2 (r02) Beta", true), item("Omni 1.0", false), item("Something 9", true).replacingOccurrences(of: "HKL95", with: "other")].joined(separator: ",") + "]").utf8)
-check(newest(list, false, beta: true)?.title == "Omni 1.2 (r02) Beta" && newest(list, false)?.title == "Omni 1.1 (r06)", "betas by choice")
+check(newest(list, beta: true)?.title == "Omni 1.2 (r02) Beta" && newest(list)?.title == "Omni 1.1 (r06)", "betas by choice")
 check(StrataRelease.isNewer("Omni 1.2 (r03)", than: "1.2 (r02)") && StrataRelease.feed(beta: false).path.hasSuffix("/latest"), "from a beta to its release")
+check(newest(list)?.link(.full, "sidestore") == nil && newest(list)?.link(.plain, "altstore") != nil, "a release with one file")
+// Who installs it: told where it is certain, asked where it isn't
+func way(_ bundled: Bool, _ store: StrataInstaller.Store, _ reachable: Bool = true, _ chosen: String? = nil) -> StrataInstaller? { .known(bundled: bundled, store: store, reachable: reachable, chosen: chosen) }
+check(way(true, .unknown) == .builtIn && way(false, .sideStore) == .sideStore && way(false, .altStore) == .altStore, "told")
+check(way(false, .sideStore, false) == nil && way(false, .unknown) == nil, "asked")
+check(way(false, .unknown, true, "file") == .file && way(false, .sideStore, true, "builtIn") == .sideStore && way(true, .sideStore, true, "sideStore") == .builtIn, "an earlier answer, while it still applies")
+// How the extensions were signed
+func signed(_ id: String) -> Data { Data([0x30, 0x82]) + Data("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>UUID</key><string>\(id)</string></dict></plist>".utf8) + Data([0]) }
+check(StrataExtensions.read(main: signed("A"), part: signed("A"), installed: true) == .mainProfile && StrataExtensions.read(main: signed("A"), part: signed("B"), installed: true) == .ownIDs, "main profile or own IDs")
+check(StrataExtensions.read(main: signed("A"), part: nil, installed: true) == .unknown && StrataExtensions.read(main: nil, part: nil, installed: false) == .missing && StrataExtensions.missing.answer == "Use Main Profile", "neither")
 print("PASS: release.")

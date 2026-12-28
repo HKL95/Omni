@@ -4,10 +4,16 @@ import Foundation
 struct StrataRelease: Equatable {
     /// GitHub never calls a beta its latest release, so with betas the whole list is read.
     static func feed(beta: Bool) -> URL { URL(string: "https://api.github.com/repos/HKL95/Omni/releases" + (beta ? "?per_page=30" : "/latest"))! }
+    /// The two apps of every version.
+    enum Edition: String, CaseIterable {
+        case full, plain
+        var title: String { self == .full ? "Omni + SideStore" : "Omni" }
+        var fileName: String { self == .full ? "Omni+SideStore.ipa" : "Omni.ipa" }
+    }
+    struct File: Equatable { var address: URL; var bytes: Int64 }
     var title: String
     var page: URL
-    var file: URL
-    var bytes: Int64
+    var files: [Edition: File]
 
     /// "Omni 1.1 (r03)" is 1.1, third revision.
     static func number(_ title: String) -> [Int]? {
@@ -26,27 +32,78 @@ struct StrataRelease: Equatable {
     private struct Asset: Decodable { let name: String; let size: Int64; let browser_download_url: URL }
     private struct Found: Decodable { let name: String?; let html_url: URL; let draft: Bool; let prerelease: Bool; let assets: [Asset] }
     /// The highest version in an answer of either kind.
-    static func newest(_ data: Data, bundled: Bool, beta: Bool) -> StrataRelease? {
+    static func newest(_ data: Data, beta: Bool) -> StrataRelease? {
         let decoder = JSONDecoder()
         let all = (try? decoder.decode([Found].self, from: data)) ?? (try? decoder.decode(Found.self, from: data)).map { [$0] } ?? []
         var best: StrataRelease?
         for found in all where beta || !found.prerelease {
-            guard let next = StrataRelease(found, bundled: bundled), number(next.title) != nil else { continue }
+            guard let next = StrataRelease(found), number(next.title) != nil else { continue }
             if best.map({ isNewer(next.title, than: $0.title) }) ?? true { best = next }
         }
         return best
     }
-    /// `bundled` picks the app that has SideStore inside. Only files of Omni's own releases are accepted.
-    private init?(_ found: Found, bundled: Bool) {
-        guard !found.draft, let name = found.name,
-              let asset = found.assets.first(where: { $0.name == (bundled ? "Omni+SideStore.ipa" : "Omni.ipa") }) else { return nil }
+    /// Only files of Omni's own releases are accepted.
+    private init?(_ found: Found) {
         let own = { (url: URL) in url.scheme == "https" && url.host == "github.com" && url.path.hasPrefix("/HKL95/Omni/releases/") }
-        guard own(asset.browser_download_url), own(found.html_url) else { return nil }
-        title = name; page = found.html_url; file = asset.browser_download_url; bytes = asset.size
+        guard !found.draft, let name = found.name, own(found.html_url) else { return nil }
+        var files: [Edition: File] = [:]
+        for edition in Edition.allCases {
+            if let asset = found.assets.first(where: { $0.name == edition.fileName }), own(asset.browser_download_url) { files[edition] = File(address: asset.browser_download_url, bytes: asset.size) }
+        }
+        guard !files.isEmpty else { return nil }
+        title = name; page = found.html_url; self.files = files
     }
     /// SideStore and AltStore open this and ask before they install.
-    func link(_ scheme: String) -> URL? {
-        guard let address = file.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+    func link(_ edition: Edition, _ scheme: String) -> URL? {
+        guard let address = files[edition]?.address.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
         return URL(string: scheme + "://install?url=" + address)
+    }
+}
+
+/// Who installs the update.
+enum StrataInstaller: String, CaseIterable {
+    case builtIn, sideStore, altStore, file
+    var title: String {
+        switch self {
+        case .builtIn: return "Built-in SideStore"
+        case .sideStore: return "SideStore app"
+        case .altStore: return "AltStore"
+        case .file: return "Download the file"
+        }
+    }
+    enum Store { case sideStore, altStore, unknown }
+    /// With SideStore inside, Omni itself answers SideStore's links, so a separate SideStore can't be reached by one.
+    static func choices(bundled: Bool) -> [StrataInstaller] { bundled ? [.builtIn, .file] : [.sideStore, .altStore, .file] }
+    /// Nil when it can't be told, so the person is asked. `reachable` is whether a SideStore app is on this iPhone.
+    static func known(bundled: Bool, store: Store, reachable: Bool, chosen: String?) -> StrataInstaller? {
+        if let own = chosen.flatMap({ StrataInstaller(rawValue: $0) }), choices(bundled: bundled).contains(own) { return own }
+        if bundled { return .builtIn }
+        if store == .altStore { return .altStore }
+        return store == .sideStore && reachable ? .sideStore : nil
+    }
+}
+
+/// How this copy's app extensions were signed. SideStore asks about them at every install, and the same answer keeps things as they are.
+enum StrataExtensions: Equatable {
+    case mainProfile, ownIDs, missing, unknown
+    /// `main` and `part` are the signing files of Omni and of its LiveProcess extension.
+    static func read(main: Data?, part: Data?, installed: Bool) -> StrataExtensions {
+        guard installed else { return .missing }
+        guard let one = main.flatMap(name), let two = part.flatMap(name) else { return .unknown }
+        return one == two ? .mainProfile : .ownIDs
+    }
+    private static func name(_ data: Data) -> String? {
+        guard data.count < 4_000_000, let start = data.range(of: Data("<?xml".utf8)), let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex) else { return nil }
+        let values = try? PropertyListSerialization.propertyList(from: data.subdata(in: start.lowerBound..<end.upperBound), options: [], format: nil) as? [String: Any]
+        return values?["UUID"] as? String
+    }
+    /// The words to look for in SideStore's question.
+    var answer: String { self == .ownIDs ? "Register App ID for Each Extension" : "Use Main Profile" }
+    var note: String {
+        switch self {
+        case .mainProfile, .ownIDs: return "Same as your installed Omni"
+        case .missing: return "Your Omni has no extensions. Keeping games open needs them"
+        case .unknown: return "Couldn’t read your installed Omni. This is LiveContainer’s advice"
+        }
     }
 }

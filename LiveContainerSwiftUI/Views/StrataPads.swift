@@ -37,6 +37,24 @@ import UIKit
         let layout = load(key)
         return (layout == nil ? [] : [StrataPadLayout.fileName(key)]) + (layout?.pictures.values.map { "Pictures/" + $0 } ?? []).filter { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
     }
+    // MARK: Layouts kept for other games
+    static let savedKey = "StrataPadSaved", favoriteKey = "StrataPadDefault"
+    static var saved: [String: StrataPadLayout] {
+        (LCUtils.appGroupUserDefault.dictionary(forKey: savedKey) ?? [:]).compactMapValues { ($0 as? Data).flatMap { StrataPadLayout($0) } }
+    }
+    static func keep(_ layout: StrataPadLayout?, as name: String) {
+        var all = LCUtils.appGroupUserDefault.dictionary(forKey: savedKey) ?? [:]
+        // A game's own pictures stay with it.
+        var plain = layout; plain?.pictures = [:]
+        all[name] = plain.flatMap { try? $0.data(defaults: $0) }
+        LCUtils.appGroupUserDefault.set(all, forKey: savedKey)
+        if layout == nil, favorite == name { favorite = nil }
+    }
+    /// Every game whose controller wasn't set up yet starts with this one.
+    static var favorite: String? {
+        get { LCUtils.appGroupUserDefault.string(forKey: favoriteKey) }
+        set { LCUtils.appGroupUserDefault.set(newValue, forKey: favoriteKey) }
+    }
     // MARK: The user's own button pictures
     static func pictures(_ layout: StrataPadLayout) -> [StrataPadLayout.Part: UIImage] {
         guard let folder else { return [:] }
@@ -74,8 +92,11 @@ struct StrataPadView: View {
     @State private var ready = false
     @State private var unsupported = false
     @State private var isSwitch = false
-    /// Before a standard layout was chosen.
+    /// Before another layout was chosen.
     @State private var before: StrataPadLayout?
+    @State private var writing: Task<Void, Never>?
+    @State private var saved = StrataPads.saved
+    @Environment(\.scenePhase) private var phase
     private var key: String { liveBoardAppKey(app) }
     private var note: String {
         if !ready { return "Checking this game…" }
@@ -87,29 +108,22 @@ struct StrataPadView: View {
             if layout.on {
                 Section {
                     Button { editing = true } label: {
-                        ZStack(alignment: .bottomTrailing) {
-                            StrataPadPicture(layout: layout, pictures: pictures).background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            Label("Edit", systemImage: "hand.draw.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7).background(.ultraThinMaterial, in: Capsule()).padding(8)
+                        VStack(spacing: 10) {
+                            StrataPadPair(layout: layout, pictures: pictures)
+                            Label("Arrange & try", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.strataPlain).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)).accessibilityLabel("Edit layout")
+                    }.buttonStyle(.strataPlain).listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 12, trailing: 10))
                 }
-                Section("Standard layouts") {
+                Section("Layout") {
                     HStack(spacing: 10) { ForEach([StrataPadLayout.Style.playstation, .xbox, .nintendo], id: \.self) { style in standard(style) } }
                         .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
-                    if let old = before { Button("Undo") { layout = old; before = nil; save() } }
+                    StrataPageLink { StrataPadSavedPage(key: key, layout: layout, saved: $saved, use: use) } label: { titled("My layouts", saved.isEmpty ? "Save or copy" : "\(saved.count)") }
+                    if let old = before { Button("Undo") { layout = old; pictures = StrataPads.pictures(old); before = nil; save() } }
                 }
                 Section {
-                    StrataPicker("Buttons", selection: change(\.style), options: StrataPadLayout.Style.allCases) { $0.title }
-                    if layout.style != .nintendo { Toggle("Coloured", isOn: change(\.colors)) }
-                    if layout.style != .plain { StrataNotedToggle(title: "Game shows these too", note: "If it follows the controller’s type. Reopen the game", isOn: change(\.tell)) }
-                    StrataPicker("D-pad", selection: change(\.cross), options: StrataPadLayout.Cross.allCases) { $0.title }
-                    StrataPageLink { partList } label: { HStack { Text("Icons & jobs"); Spacer(minLength: 8); Text("Each button").foregroundStyle(.secondary) } }
-                }
-                Section {
-                    HStack(spacing: 12) { Text("Opacity"); Slider(value: change(\.opacity), in: 0.15...1) }
-                    HStack(spacing: 12) { Text("Stick speed"); Slider(value: change(\.sense), in: 0.5...2) }
-                    if layout.modes.values.contains(.turbo) { StrataPicker("Turbo", selection: change(\.turbo), options: [5, 10, 15, 20, 30]) { "\(Int($0)) a second" } }
-                    Toggle("Vibrate", isOn: change(\.haptics))
+                    StrataPageLink { looks } label: { titled("Look", layout.style.title) }
+                    StrataPageLink { feel } label: { titled("Feel", "Sticks, D-pad, turbo") }
+                    StrataPageLink { partList } label: { titled("Each button", "Icon, job, on or off") }
                 }
                 Section {
                     Button(resetting ? "Tap again to reset everything" : "Reset", role: .destructive) {
@@ -123,7 +137,50 @@ struct StrataPadView: View {
         }
         .navigationTitle("Controller").navigationBarTitleDisplayMode(.inline)
         .task { await look() }
+        .onDisappear { if writing != nil { save() } }
+        // The controller can also be changed inside the game.
+        .onChange(of: phase) { now in
+            if now != .active { if writing != nil { save() } }
+            else if ready, let latest = StrataPads.load(key), latest != layout { layout = latest; pictures = StrataPads.pictures(latest) }
+        }
         .fullScreenCover(isPresented: $editing) { StrataPadEditor(app: app, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures, save: save) }
+    }
+    private func titled(_ title: String, _ detail: String) -> some View {
+        HStack { Text(title); Spacer(minLength: 8); Text(detail).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
+    }
+    private func use(_ other: StrataPadLayout) {
+        if before == nil { before = layout }
+        layout.take(other); save()
+    }
+    private var looks: some View {
+        Form {
+            Section { StrataPadPair(layout: layout, pictures: pictures).listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)) }
+            Section {
+                StrataPicker("Buttons", selection: change(\.style), options: StrataPadLayout.Style.allCases) { $0.title }
+                if layout.style != .nintendo { Toggle("Coloured", isOn: change(\.colors)) }
+                if layout.style != .plain { StrataNotedToggle(title: "Game shows these too", note: "If it follows the controller’s type. Reopen the game", isOn: change(\.tell)) }
+                StrataPicker("D-pad", selection: change(\.cross), options: StrataPadLayout.Cross.allCases) { $0.title }
+            }
+            Section {
+                HStack(spacing: 12) { Text("Opacity"); Slider(value: slide(\.opacity), in: 0.15...1) }
+                Toggle("Fade while not used", isOn: change(\.fades))
+            }
+        }.navigationTitle("Look").navigationBarTitleDisplayMode(.inline)
+    }
+    private var feel: some View {
+        Form {
+            Section("Sticks") {
+                StrataNotedToggle(title: "Start under your thumb", note: "Touch near a stick and it comes to you", isOn: change(\.floating))
+                HStack(spacing: 12) { Text("Speed"); Slider(value: slide(\.sense), in: 0.5...2) }
+                HStack(spacing: 12) { Text("Dead zone"); Slider(value: slide(\.dead), in: 0...0.4) }
+            }
+            Section("D-pad") { StrataNotedToggle(title: "Diagonals", note: layout.diagonals ? "Eight ways" : "Up, down, left and right only", isOn: change(\.diagonals)) }
+            Section("Buttons") {
+                Toggle("Vibrate", isOn: change(\.haptics))
+                StrataPicker("Turbo", selection: change(\.turbo), options: [5, 10, 15, 20, 30]) { "\(Int($0)) a second" }
+            }
+            Section { Button("Standard feel") { layout.floating = false; layout.sense = 1; layout.dead = 0.08; layout.diagonals = true; layout.haptics = true; layout.turbo = 10; save() } }
+        }.navigationTitle("Feel").navigationBarTitleDisplayMode(.inline)
     }
     /// Fitted to this iPhone's shape and camera.
     private func standard(_ style: StrataPadLayout.Style) -> some View {
@@ -146,13 +203,16 @@ struct StrataPadView: View {
                     StrataPageLink { StrataPadPartPage(part: part, layout: $layout, pictures: $pictures, key: key, save: save) } label: {
                         HStack(spacing: 12) {
                             StrataPadPartView(part: part, layout: layout, scale: 32 / max(part.size.width, part.size.height), picture: pictures[part]).frame(width: 36)
-                            Text(StrataPadLayout.name(part, layout.style))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(StrataPadLayout.name(part, layout.style))
+                                if let job = layout.job(part) { Text(job).font(.caption).foregroundStyle(.secondary) }
+                            }
                         }
                     }
                     Toggle("Show", isOn: Binding(get: { layout.shows(part) }, set: { layout.show(part, $0); save() })).labelsHidden()
                 }
             }
-        }.navigationTitle("Icons & jobs").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("Each button").navigationBarTitleDisplayMode(.inline)
     }
     /// NX2Apple's games are Switch games, with A at the right.
     private var natural: StrataPadLayout.Style { isSwitch ? .nintendo : .plain }
@@ -160,7 +220,18 @@ struct StrataPadView: View {
     private func change<Value>(_ path: WritableKeyPath<StrataPadLayout, Value>) -> Binding<Value> {
         Binding(get: { layout[keyPath: path] }, set: { layout[keyPath: path] = $0; save() })
     }
-    private func save() { if ready { StrataPads.save(layout, parts: shown, for: key) } }
+    /// A slider moves many times a second; its last place is written.
+    private func slide(_ path: WritableKeyPath<StrataPadLayout, Double>) -> Binding<Double> {
+        Binding(get: { layout[keyPath: path] }, set: { value in
+            layout[keyPath: path] = value
+            writing?.cancel()
+            writing = Task { try? await Task.sleep(nanoseconds: 300_000_000); if !Task.isCancelled { save() } }
+        })
+    }
+    private func save() {
+        writing?.cancel(); writing = nil
+        if ready { StrataPads.save(layout, parts: shown, for: key) }
+    }
     private func look() async {
         guard !ready else { return }
         let saved = StrataPads.load(key)
@@ -176,9 +247,76 @@ struct StrataPadView: View {
         unsupported = parts == nil
         // Moved buttons stay as they are; only an untouched layout follows the game.
         if saved == nil || !layout.custom { layout.arrange(shown) }
-        if saved == nil { layout.style = natural }
+        if saved == nil {
+            layout.style = natural
+            if let mine = StrataPads.favorite.flatMap({ StrataPads.saved[$0] }) { layout.take(mine) }
+        }
         pictures = StrataPads.pictures(layout)
         ready = true
         if saved != nil { save() }
+    }
+}
+
+/// Layouts to use again: saved ones, and those of other games.
+struct StrataPadSavedPage: View {
+    let key: String
+    let layout: StrataPadLayout
+    @Binding var saved: [String: StrataPadLayout]
+    let use: (StrataPadLayout) -> Void
+    @State private var name = ""
+    @State private var favorite = StrataPads.favorite
+    @State private var used = ""
+    @State private var removing = ""
+    private struct Other: Identifiable { let id: String; let name: String; let layout: StrataPadLayout }
+    @State private var others: [Other] = []
+    private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var body: some View {
+        Form {
+            Section("Save this game’s layout") {
+                TextField("Name, such as Racing", text: $name).submitLabel(.done)
+                Button(saved[title] == nil ? "Save" : "Replace “\(title)”") { StrataPads.keep(layout, as: title); name = ""; saved = StrataPads.saved }.disabled(title.isEmpty)
+            }
+            if !saved.isEmpty {
+                Section {
+                    ForEach(saved.keys.sorted(), id: \.self) { item in if let one = saved[item] { own(item, one) } }
+                } header: { Text("Saved") } footer: { Text("★ New games start with this one.") }
+            }
+            if !others.isEmpty {
+                Section("From another game") {
+                    ForEach(others) { item in row(item.name, item.layout) }
+                }
+            }
+        }
+        .navigationTitle("My layouts").navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            others = DataManager.shared.model.apps.compactMap { (app: LCAppModel) -> Other? in
+                let other = liveBoardAppKey(app)
+                guard other != key, let found = StrataPads.load(other), found.on else { return nil }
+                return Other(id: other, name: app.appInfo.displayName(), layout: found)
+            }
+        }
+    }
+    private func own(_ item: String, _ one: StrataPadLayout) -> some View {
+        HStack(spacing: 14) {
+            row(item, one)
+            icon(favorite == item ? "star.fill" : "star", "Start new games with this", tint: .yellow) { favorite = favorite == item ? nil : item; StrataPads.favorite = favorite }
+            icon(removing == item ? "trash.fill" : "trash", removing == item ? "Tap again to delete" : "Delete", tint: .red) {
+                guard removing == item else { removing = item; return }
+                StrataPads.keep(nil, as: item); saved = StrataPads.saved; favorite = StrataPads.favorite; removing = ""
+            }
+        }
+    }
+    private func row(_ name: String, _ one: StrataPadLayout) -> some View {
+        Button { use(one); used = name } label: {
+            HStack(spacing: 12) {
+                StrataPadPicture(layout: one, pictures: [:]).frame(width: 84).background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text(name).lineLimit(2)
+                Spacer(minLength: 4)
+                if used == name { Image(systemName: "checkmark").foregroundStyle(.blue) }
+            }.contentShape(Rectangle())
+        }.buttonStyle(.strataPlain)
+    }
+    private func icon(_ symbol: String, _ label: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).foregroundStyle(tint).frame(width: 32, height: 36).contentShape(Rectangle()) }.buttonStyle(.strataPlain).accessibilityLabel(label)
     }
 }

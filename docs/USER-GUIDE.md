@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r06). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r07). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -100,7 +100,15 @@ Settings › **Return to Omni** has every choice.
 
 ## Updates
 
-Once a day Omni looks at its [releases](https://github.com/HKL95/Omni/releases) and asks when there is a new one. **Update** opens SideStore with the right file; SideStore asks once more, then installs it over the old one. Connect LocalDevVPN first. Settings › About has **Check now**, a switch to turn this off, and **Beta updates**, which offers test versions too.
+Once a day Omni looks at its [releases](https://github.com/HKL95/Omni/releases) and shows when there is a new one. Settings › About has **Check now**, a switch to turn this off, and **Beta updates**, which offers test versions too.
+
+The Update page fills in what Omni can tell, and you can change it:
+
+- **Version:** the one you have, **Omni + SideStore** or **Omni**.
+- **Install with:** the built-in SideStore, or the SideStore or AltStore app. If Omni can't tell, it asks. It remembers your answer. **Download the file** is for any other way.
+- **When asked about app extensions:** what to choose when SideStore asks, so that it matches the Omni you have. SideStore always asks this itself, and Omni can't answer for you.
+
+Connect LocalDevVPN first, then tap **Install**. SideStore asks once more and installs over the old one.
 
 ## Launch links
 
@@ -110,13 +118,16 @@ If **Keep games open** is off and a game is running, return to Omni before using
 
 ## On-screen controller
 
-Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. Tap the preview to arrange them at full size; turn the iPhone for the other orientation, which is remembered separately. In the game, **•••** does the same.
+Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In the game, **•••** arranges them too.
 
-- **Standard layouts** places everything like a PlayStation, Xbox or Switch controller, sized for your screen and clear of the camera.
-- **D-pad** is one cross, round or four buttons. The arrow you press lights up.
-- **Link** moves and resizes A, B, X and Y as one. **Align** puts them in an even diamond.
-- **Buttons** changes them to Xbox, PlayStation or Nintendo. With **Game shows these too**, games that follow the controller's type show the same signs.
-- **Icons & jobs** gives each button an icon, letters or your own picture, another job, turbo, or staying down until the next tap.
+- **Arrange & try** opens it at full size. Drag a button, or tap it for its size, its exact place, **Mirror**, and **Icon & job**. **Try** lets you press the buttons and shows what each does. Buttons that overlap are marked orange. Drag the panel by its handle if it is in the way. Turn the iPhone for the other orientation, which is remembered separately.
+- **Groups** moves and resizes A, B, X and Y as one, and the shoulder buttons of each side. **Align** puts the four in an even diamond.
+- **Layout:** PlayStation, Xbox or Switch, sized for your screen and clear of the camera. **My layouts** saves yours, or copies one from another game. The one with a ★ is used when you first set up another game.
+- **Look:** Xbox, PlayStation or Nintendo buttons, the D-pad's shape, opacity, and **Fade while not used**. With **Game shows these too**, games that follow the controller's type show the same signs.
+- **Feel:** a stick that starts under your thumb, its speed and dead zone, the D-pad with or without diagonals, vibration and turbo speed.
+- **Each button:** show or hide it, give it an icon, letters or your own picture, another job, a second button it presses at the same time, turbo, or staying down until the next tap.
+
+A game that is still open takes over the changes when you return to it. Turning the controller on, or **Game shows these too**, needs the game to be reopened.
 
 It steps aside while a real controller is connected.
 

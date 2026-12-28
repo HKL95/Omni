@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r06)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r07)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -47,7 +47,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 ### Playing
 
 - **Controller support** in the interfaces, menus and settings.
-- **On-screen controller** per game, with PlayStation, Xbox and Switch layouts, a full-size editor, turbo, and your own button pictures.
+- **On-screen controller** per game, with PlayStation, Xbox and Switch layouts, a full-size editor to arrange and try it, saved layouts, turbo, button combinations, sticks that start under your thumb, and your own button pictures.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
@@ -84,9 +84,9 @@ You need an iPhone or iPad on iOS 15 or later and a way to sign the app, such as
 
 1. Open the [latest release](../../releases/latest).
 2. Under **Assets**, download **Omni+SideStore.ipa**.
-3. Install the IPA with SideStore. When updating by hand, install over the current app and **keep the app extensions**.
+3. Install the IPA with SideStore. When updating by hand, install over the current app and **keep the app extensions**. SideStore asks about them; “Use Main Profile” is LiveContainer’s advice.
 
-Later versions can be installed from Settings › About › **Check now**.
+Later versions can be installed from Settings › About › **Check now**. Omni picks the matching file and shows what to answer when SideStore asks.
 
 > [!IMPORTANT]
 > Never delete the old app to update. Deleting it deletes your games and their saves.

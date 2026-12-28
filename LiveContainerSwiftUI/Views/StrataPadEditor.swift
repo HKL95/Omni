@@ -7,6 +7,8 @@ struct StrataPadPartView: View {
     let scale: Double
     var picture: UIImage?
     var chosen = false
+    /// Pressed, while trying it out.
+    var lit = false
     private var isStick: Bool { part == .leftStick || part == .rightStick }
     private var size: CGSize { CGSize(width: part.size.width * scale, height: part.size.height * scale) }
     private var tint: Color {
@@ -17,9 +19,9 @@ struct StrataPadPartView: View {
     var body: some View {
         let bare = picture != nil && !isStick
         ZStack {
-            if part == .dpad, picture == nil { StrataPadCross(cross: layout.cross, side: size.width, chosen: chosen) }
+            if part == .dpad, picture == nil { StrataPadCross(cross: layout.cross, side: size.width, chosen: chosen || lit) }
             else {
-                Capsule().fill(Color.black.opacity(bare ? 0 : 0.45))
+                Capsule().fill(lit ? Color.white.opacity(0.45) : Color.black.opacity(bare ? 0 : 0.45))
                 face
                 Capsule().strokeBorder(chosen ? Color.yellow : tint.opacity(0.75), lineWidth: chosen ? 3 : bare ? 0 : 1.5)
             }
@@ -80,18 +82,39 @@ struct StrataCrossShape: Shape {
 struct StrataPadPicture: View {
     let layout: StrataPadLayout
     let pictures: [StrataPadLayout.Part: UIImage]
-    private static var room: CGSize { let size = UIScreen.main.bounds.size; return CGSize(width: max(size.width, size.height), height: min(size.width, size.height)) }
+    var wide = true
+    static var ratio: CGFloat { let size = UIScreen.main.bounds.size; return max(size.width, size.height) / max(1, min(size.width, size.height)) }
+    private var room: CGSize {
+        let size = UIScreen.main.bounds.size, long = max(size.width, size.height), short = min(size.width, size.height)
+        return wide ? CGSize(width: long, height: short) : CGSize(width: short, height: long)
+    }
     var body: some View {
         GeometryReader { geo in
-            let room = Self.room, factor = geo.size.width / room.width
+            let room = room, factor = geo.size.width / room.width
             ZStack {
                 ForEach(StrataPadLayout.Part.allCases, id: \.self) { part in
-                    if let place = layout.landscape[part], !place.hidden {
+                    if let place = layout.places(wide)[part], !place.hidden {
                         StrataPadPartView(part: part, layout: layout, scale: place.scale, picture: pictures[part]).position(x: place.x * room.width, y: place.y * room.height)
                     }
                 }
             }.frame(width: room.width, height: room.height).scaleEffect(factor, anchor: .topLeading)
-        }.aspectRatio(Self.room.width / Self.room.height, contentMode: .fit).allowsHitTesting(false).accessibilityHidden(true)
+        }.aspectRatio(room.width / room.height, contentMode: .fit).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// Both ways to hold the iPhone, side by side.
+struct StrataPadPair: View {
+    let layout: StrataPadLayout
+    let pictures: [StrataPadLayout.Part: UIImage]
+    var body: some View {
+        let ratio = StrataPadPicture.ratio, shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        GeometryReader { geo in
+            let height = max(1, (geo.size.width - 10) / (ratio + 1 / ratio))
+            HStack(spacing: 10) {
+                StrataPadPicture(layout: layout, pictures: pictures).frame(width: height * ratio, height: height).background(Color(white: 0.1), in: shape)
+                StrataPadPicture(layout: layout, pictures: pictures, wide: false).frame(width: height / ratio, height: height).background(Color(white: 0.1), in: shape)
+            }
+        }.aspectRatio(ratio + 1 / ratio, contentMode: .fit)
     }
 }
 
@@ -106,6 +129,13 @@ struct StrataPadEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: StrataPadLayout.Part?
     @State private var past: [StrataPadLayout] = []
+    @State private var future: [StrataPadLayout] = []
+    /// Trying it out: buttons are pressed instead of moved.
+    @State private var trying = false
+    @State private var pressed: Set<StrataPadLayout.Part> = []
+    /// Where the panel was dragged to.
+    @State private var shift = CGSize.zero
+    @State private var grip: CGSize?
     @State private var start: StrataPadLayout.Place?
     @State private var guide: (x: Double?, y: Double?) = (nil, nil)
     @State private var details = false
@@ -130,14 +160,16 @@ struct StrataPadEditor: View {
     }
     private func canvas(_ size: CGSize, safe: EdgeInsets) -> some View {
         let wide = size.width > size.height
+        let crowded = trying ? [] : layout.overlaps(wide: wide, room: (width: Double(size.width), height: Double(size.height)))
+        let home = CGPoint(x: size.width / 2, y: wide ? size.height * 0.5 : size.height * 0.24)
         return ZStack {
             backdrop(size, wide: wide).onTapGesture { chosen = nil }
             lines(size)
             ForEach(StrataPadLayout.Part.allCases, id: \.self) { part in
-                if let place = layout.places(wide)[part] { control(part, place, size: size, safe: safe, wide: wide) }
+                if let place = layout.places(wide)[part] { control(part, place, crowded: crowded.contains(part), size: size, safe: safe, wide: wide) }
             }
-            panel(size, wide: wide).position(x: size.width / 2, y: wide ? size.height * 0.5 : size.height * 0.24)
-        }.frame(width: size.width, height: size.height)
+            panel(size, wide: wide, crowded: !crowded.isEmpty).position(x: home.x + shift.width, y: home.y + shift.height)
+        }.frame(width: size.width, height: size.height).onChange(of: wide) { _ in shift = .zero; pressed = [] }
     }
     @ViewBuilder private func backdrop(_ size: CGSize, wide: Bool) -> some View {
         let key = liveBoardAppKey(app)
@@ -159,14 +191,28 @@ struct StrataPadEditor: View {
         let bottom = size.height - max(4, safe.bottom * 0.5) - halfY
         return CGPoint(x: min(max(place.x * size.width, left), right), y: min(max(place.y * size.height, 4 + halfY), bottom))
     }
-    private func control(_ part: StrataPadLayout.Part, _ place: StrataPadLayout.Place, size: CGSize, safe: EdgeInsets, wide: Bool) -> some View {
-        let picked = chosen.map { $0 == part || layout.mates($0).contains(part) } ?? false
-        return StrataPadPartView(part: part, layout: layout, scale: place.scale, picture: pictures[part], chosen: picked)
-            .opacity(place.hidden ? 0.22 : max(0.6, layout.opacity))
-            .position(spot(part, place, size, safe))
-            .gesture(drag(part, size: size, wide: wide))
-            .onTapGesture { chosen = part }
-            .accessibilityLabel(StrataPadLayout.name(part, layout.style)).accessibilityAddTraits(.isButton)
+    @ViewBuilder private func control(_ part: StrataPadLayout.Part, _ place: StrataPadLayout.Place, crowded: Bool, size: CGSize, safe: EdgeInsets, wide: Bool) -> some View {
+        let spot = spot(part, place, size, safe), name = StrataPadLayout.name(part, layout.style)
+        if trying {
+            if !place.hidden {
+                StrataPadPartView(part: part, layout: layout, scale: place.scale, picture: pictures[part], lit: pressed.contains(part))
+                    .opacity(layout.opacity).position(spot).gesture(press(part)).accessibilityLabel(name)
+            }
+        } else {
+            let picked = chosen.map { $0 == part || layout.mates($0).contains(part) } ?? false
+            StrataPadPartView(part: part, layout: layout, scale: place.scale, picture: pictures[part], chosen: picked)
+                .overlay(alignment: .topTrailing) { if crowded { Image(systemName: "exclamationmark.circle.fill").font(.footnote).foregroundStyle(.orange).allowsHitTesting(false) } }
+                .opacity(place.hidden ? 0.22 : max(0.6, layout.opacity))
+                .position(spot)
+                .gesture(drag(part, size: size, wide: wide))
+                .onTapGesture { chosen = part }
+                .accessibilityLabel(name).accessibilityAddTraits(.isButton)
+        }
+    }
+    private func press(_ part: StrataPadLayout.Part) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { _ in if !pressed.contains(part) { pressed.insert(part); if layout.haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() } } }
+            .onEnded { _ in pressed.remove(part) }
     }
     private func drag(_ part: StrataPadLayout.Part, size: CGSize, wide: Bool) -> some Gesture {
         DragGesture(minimumDistance: 2, coordinateSpace: .global)
@@ -182,47 +228,97 @@ struct StrataPadEditor: View {
             }
             .onEnded { _ in start = nil; guide = (nil, nil); save() }
     }
-    private func remember() { past.append(layout); if past.count > 40 { past.removeFirst() } }
+    private func remember() { past.append(layout); future = []; if past.count > 40 { past.removeFirst() } }
     private func change(_ work: () -> Void) { remember(); work(); save() }
+    private func step(back: Bool) {
+        guard let next = back ? past.popLast() : future.popLast() else { return }
+        if back { future.append(layout) } else { past.append(layout) }
+        // Pictures are files, which aren't brought back.
+        let kept = layout.pictures
+        layout = next; layout.pictures = kept; save()
+    }
 
-    // MARK: The panel in the middle
-    private func panel(_ size: CGSize, wide: Bool) -> some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 4) {
-                tool("arrow.uturn.backward", "Undo") { if let last = past.popLast() { layout = last; save() } }.disabled(past.isEmpty).opacity(past.isEmpty ? 0.35 : 1)
-                tool("link", "Move groups together", on: layout.linked) { layout.linked.toggle(); save() }
-                tool("circle.grid.cross", "Align the four buttons") { change { layout.align(wide: wide, room: (width: Double(size.width), height: Double(size.height))) } }
-                tool("arrow.left.arrow.right", "Swap left and right") { change { layout.flip(wide: wide) } }
-                tool("arrow.counterclockwise", "Reset this side") { change { layout.reset(wide: wide, shown, StrataPads.screen) }; chosen = nil }
-                tool("checkmark", "Done", tint: .yellow) { save(); dismiss() }
+    // MARK: The panel, which can be dragged out of the way
+    private func panel(_ size: CGSize, wide: Bool, crowded: Bool) -> some View {
+        VStack(spacing: 8) {
+            Capsule().fill(Color.white.opacity(0.4)).frame(width: 44, height: 5).frame(maxWidth: .infinity).frame(height: 18).contentShape(Rectangle())
+                .gesture(carry(size, wide: wide)).accessibilityLabel("Move this panel")
+            if trying { trial } else {
+                HStack(spacing: 0) {
+                    tool("arrow.uturn.backward", "Undo", off: past.isEmpty) { step(back: true) }
+                    tool("arrow.uturn.forward", "Redo", off: future.isEmpty) { step(back: false) }
+                    tool("play.fill", "Try") { chosen = nil; trying = true }
+                    tool("checkmark", "Done", tint: .yellow) { save(); dismiss() }
+                }
+                if let chosen, let place = layout.places(wide)[chosen] { choice(chosen, place, size: size, wide: wide) }
+                else {
+                    HStack(spacing: 0) {
+                        tool("link", "Groups", on: layout.linked) { change { layout.linked.toggle() } }
+                        tool("circle.grid.cross", "Align") { change { layout.align(wide: wide, room: (width: Double(size.width), height: Double(size.height))) } }
+                        tool("arrow.left.arrow.right", "Swap") { change { layout.flip(wide: wide) } }
+                        tool("arrow.counterclockwise", "Reset") { change { layout.reset(wide: wide, shown, StrataPads.screen) } }
+                    }
+                    Text(crowded ? "Buttons marked orange overlap" : wide ? "Drag a button, or tap it" : "Drag or tap · turn for landscape").font(.caption).foregroundStyle(crowded ? Color.orange : Color.secondary)
+                }
             }
-            if let chosen, let place = layout.places(wide)[chosen] { choice(chosen, place, wide: wide) }
-            else { Text(wide ? "Drag to move · tap for more" : "Drag to move · turn for landscape").font(.caption).foregroundStyle(.secondary) }
         }
-        .padding(10).frame(width: min(290, size.width - 24))
+        .padding(.horizontal, 10).padding(.bottom, 10).frame(width: min(290, size.width - 24))
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
-    private func choice(_ part: StrataPadLayout.Part, _ place: StrataPadLayout.Place, wide: Bool) -> some View {
+    private func carry(_ size: CGSize, wide: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .onChanged { value in
+                if grip == nil { grip = shift }
+                guard let grip else { return }
+                let home = wide ? size.height * 0.5 : size.height * 0.24, side = max(0, size.width / 2 - 150)
+                shift = CGSize(width: min(max(grip.width + value.translation.width, -side), side), height: min(max(grip.height + value.translation.height, 90 - home), size.height - 90 - home))
+            }
+            .onEnded { _ in grip = nil }
+    }
+    private var trial: some View {
+        let parts = StrataPadLayout.Part.allCases.filter { pressed.contains($0) }
+        let words = parts.map { part in StrataPadLayout.name(part, layout.style) + (layout.job(part).map { " (" + $0 + ")" } ?? "") }
+        return VStack(spacing: 8) {
+            Text(words.isEmpty ? "Press the buttons" : words.joined(separator: " + ")).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).frame(minHeight: 36)
+            tool("hand.draw.fill", "Arrange", tint: .yellow) { trying = false; pressed = [] }
+        }
+    }
+    private func choice(_ part: StrataPadLayout.Part, _ place: StrataPadLayout.Place, size: CGSize, wide: Bool) -> some View {
         VStack(spacing: 6) {
-            HStack(spacing: 4) {
-                Text(StrataPadLayout.name(part, layout.style)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 4)
-                if StrataPadLayout.twin(part) != nil { tool("rectangle.split.2x1", "Same on the other side") { change { layout.mirror(part, wide: wide) } } }
-                tool(place.hidden ? "eye.slash" : "eye", "Show or hide") { change { layout.change(wide, part) { $0.hidden.toggle() } } }
-                tool("slider.horizontal.3", "More") { details = true }
+            Text(StrataPadLayout.name(part, layout.style)).font(.subheadline.weight(.semibold)).lineLimit(1)
+            HStack(spacing: 0) {
+                tool(place.hidden ? "eye.slash" : "eye", place.hidden ? "Hidden" : "Shown") { change { layout.change(wide, part) { $0.hidden.toggle() } } }
+                if StrataPadLayout.twin(part) != nil { tool("rectangle.split.2x1", "Mirror") { change { layout.mirror(part, wide: wide) } } }
+                tool("slider.horizontal.3", "Icon & job") { details = true }
             }
             HStack(spacing: 8) {
                 Image(systemName: "minus.magnifyingglass").foregroundStyle(.secondary)
                 Slider(value: Binding(get: { place.scale }, set: { layout.resize(part, to: $0, wide: wide) }), in: 0.5...2) { began in if began { remember() } else { save() } }
                 Image(systemName: "plus.magnifyingglass").foregroundStyle(.secondary)
             }.font(.footnote)
+            HStack(spacing: 0) {
+                nudge("arrow.left", "Left", part, -1, 0, size, wide); nudge("arrow.up", "Up", part, 0, -1, size, wide)
+                nudge("arrow.down", "Down", part, 0, 1, size, wide); nudge("arrow.right", "Right", part, 1, 0, size, wide)
+            }
         }
     }
-    private func tool(_ symbol: String, _ label: String, on: Bool = false, tint: Color = .white, action: @escaping () -> Void) -> some View {
+    /// One point at a time, without lines that pull.
+    private func nudge(_ symbol: String, _ label: String, _ part: StrataPadLayout.Part, _ x: Double, _ y: Double, _ size: CGSize, _ wide: Bool) -> some View {
+        Button {
+            guard let place = layout.places(wide)[part] else { return }
+            change { layout.move(part, x: place.x + x / Double(size.width), y: place.y + y / Double(size.height), wide: wide, room: (width: Double(size.width), height: Double(size.height))) }
+        } label: { Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 30).contentShape(Rectangle()) }
+            .buttonStyle(.strataPlain).accessibilityLabel(label)
+    }
+    private func tool(_ symbol: String, _ label: String, on: Bool = false, off: Bool = false, tint: Color = .white, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(tint).frame(width: 40, height: 36)
-                .background(Color.white.opacity(on ? 0.25 : 0), in: Capsule()).contentShape(Rectangle())
-        }.buttonStyle(.strataPlain).accessibilityLabel(label)
+            VStack(spacing: 3) {
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).frame(height: 20)
+                Text(label).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(tint).frame(maxWidth: .infinity).frame(height: 42)
+            .background(Color.white.opacity(on ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous)).contentShape(Rectangle())
+        }.buttonStyle(.strataPlain).disabled(off).opacity(off ? 0.35 : 1).accessibilityLabel(label)
     }
 }
 
@@ -237,8 +333,10 @@ struct StrataPadPartPage: View {
     @State private var letters = ""
     @State private var importing = false
     @State private var failure: String?
-    private var isButton: Bool { ![.leftStick, .rightStick, .dpad].contains(part) }
-    private var buttons: [StrataPadLayout.Part] { StrataPadLayout.Part.allCases.filter { ![.leftStick, .rightStick, .dpad].contains($0) } }
+    private var isButton: Bool { part.isButton }
+    private var second: Binding<StrataPadLayout.Part?> { Binding(get: { layout.also[part] }, set: { layout.also[part] = $0; layout.custom = true; save() }) }
+    private var seconds: [StrataPadLayout.Part?] { [nil] + buttons.filter { $0 != part }.map { Optional($0) } }
+    private var buttons: [StrataPadLayout.Part] { StrataPadLayout.Part.allCases.filter { $0.isButton } }
     var body: some View {
         Form {
             Section {
@@ -255,6 +353,7 @@ struct StrataPadPartPage: View {
             if isButton {
                 Section {
                     StrataPicker("Works as", selection: Binding(get: { layout.sends[part] ?? part }, set: { layout.sends[part] = $0 == part ? nil : $0; layout.custom = true; save() }), options: buttons) { StrataPadLayout.name($0, layout.style) }
+                    StrataPicker("Also presses", selection: second, options: seconds) { other in other.map { StrataPadLayout.name($0, layout.style) } ?? "Nothing" }
                     StrataPicker("When pressed", selection: Binding(get: { layout.modes[part] ?? .normal }, set: { layout.modes[part] = $0 == .normal ? nil : $0; layout.custom = true; save() }), options: StrataPadLayout.Mode.allCases) { $0.title }
                 }
             }

@@ -1,7 +1,14 @@
 # What's new in Omni
 
-## 1.1 (r06)
+## 1.1 (r07)
 
+- Fixed: the update window closed again right after it opened from Settings › About.
+- Updates: a new page picks the version you have, Omni or Omni + SideStore, and who installs it. It asks when it can't tell, and shows what to choose when SideStore asks about app extensions.
+- On-screen controller: simpler pages, with both orientations in the preview.
+- On-screen controller: try the buttons without opening the game, undo and redo, move a button point by point, see which ones overlap, and drag the panel out of the way.
+- On-screen controller: save your own layouts, copy one from another game, and choose one that new games start with.
+- On-screen controller: sticks can start under your thumb, with a dead zone. The D-pad can leave out diagonals, one button can press two, and the controller can fade while not used.
+- On-screen controller: a game that is still open takes over your changes.
 - Backup: the main folder holds only **Games** and **Omni UI**. Each game's folder has its saves, pictures, music, controller, and its own Music.json and Pictures.json. Older backups are moved over by themselves.
 - Sound: "All sounds" is the main switch, and "Sync with silent mode" follows your iPhone. Game music and navigation sounds have their own volume.
 - Game music starts at the best part of each track instead of a quiet intro, and fades in and out. From one track to the next, also when shuffled, the two blend into each other.

@@ -55,7 +55,7 @@ check(back == mine && back!.custom && back!.shows(.b) && !back!.shows(.x), "roun
 check(Layout(Data("junk".utf8)) == nil, "a damaged file is not used")
 check(Layout.fileName("shared:com.a.b_1.app/é") == "shared_com.a.b_1.app__.plist", "file name")
 // Older files, and everything new
-var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]; full.cross = .separate; full.labels = [.a: "#bolt.fill", .b: "JUMP"]; full.preset = .xbox
+var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]; full.cross = .separate; full.labels = [.a: "#bolt.fill", .b: "JUMP"]; full.preset = .xbox; full.also = [.r1: .a]; full.floating = true; full.dead = 0.2; full.diagonals = false; full.fades = true
 check(Layout(try! full.data(defaults: .automatic(all))) == full, "round trip of everything")
 // Arranging
 let room: Layout.Room = (width: 844, height: 390)
@@ -76,6 +76,13 @@ let line = pad.snap(.r3, x: 0.503, y: 0.305, wide: true, room: room); check(line
 check(pad.snap(.r3, x: 0.47, y: 0.7, wide: true, room: room, near: 1).x == nil, "no line near")
 check(Layout.face(.a, .nintendo) == "B" && Layout.name(.a, .playstation) == "Cross" && Layout.name(.l1, .xbox) == "LB", "names")
 check(full.face(.b) == "JUMP" && full.face(.x) == "#square", "own signs")
+// Taken from another game, and buttons on each other
+var game = Layout.automatic([.a]); game.on = true; game.pictures = [.b: "mine.png"]; game.take(full)
+check(game.on && game.pictures == [.b: "mine.png"] && game.also == full.also && game.landscape == full.landscape && game.custom, "another layout, own pictures")
+var crowd = Layout.automatic(all.subtracting([.l3, .r3])); check(crowd.overlaps(wide: true, room: room).isEmpty, "nothing overlaps \(crowd.overlaps(wide: true, room: room))")
+crowd.linked = false; crowd.move(.menu, x: crowd.landscape[.a]!.x, y: crowd.landscape[.a]!.y, wide: true, room: room)
+check(crowd.overlaps(wide: true, room: room) == [.menu, .a], "two on each other")
+crowd.change(true, .menu) { $0.hidden = true }; check(crowd.overlaps(wide: true, room: room).isEmpty, "a hidden one is in nobody's way")
 // A small program with one section of names
 func le(_ value: Int) -> [UInt8] { var bytes: [UInt8] = []; for step in 0..<4 { bytes.append(UInt8((value >> (step * 8)) & 255)) }; return bytes }
 func text(_ value: String) -> [UInt8] { var bytes = Array(value.utf8); while bytes.count < 16 { bytes.append(0) }; return bytes }
