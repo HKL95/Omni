@@ -9,7 +9,8 @@ import SwiftUI
     static let key = "StrataAppleMusic", homeKey = "StrataMusicHomeSource"
     private static let countryKey = "StrataAppleMusicCountry"
     /// What plays on iOS Home while no game's own music does.
-    static let lastGame = "game", mix = "mix"
+    static let quiet = "quiet", lastGame = "game", mix = "mix"
+    static var homeSource: String { LCUtils.appGroupUserDefault.string(forKey: homeKey) ?? quiet }
     enum Status: Equatable { case off, checking, on, denied, unsubscribed, failed }
     struct Playlist: Identifiable, Hashable { let id: UInt64; let name: String; var source: String { "list:\(id):" + name } }
     @Published private(set) var status = Status.off
@@ -74,8 +75,11 @@ import SwiftUI
     static func title(_ source: String) -> String {
         if source == mix { return "Game mix" }
         if source.hasPrefix("list:") { return String(source.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).last ?? "Playlist") }
-        return "Last played game"
+        return source == lastGame ? "Last played game" : "Nothing"
     }
+    /// How long the song playing now is.
+    var songLength: Double? { made?.nowPlayingItem.map { $0.playbackDuration }.flatMap { $0 > 5 ? $0 : nil } }
+    var songTitle: String? { made?.nowPlayingItem?.title }
 
     // MARK: Playing
     /// Repeats the first `seconds`, or the whole song. False when it can't be played, so something else can.
@@ -167,13 +171,15 @@ struct StrataAppleMusicRow: View {
 
 /// What iOS Home plays, where no game is selected.
 struct StrataHomeMusicPicker: View {
-    @AppStorage(StrataAppleMusic.homeKey, store: LCUtils.appGroupUserDefault) private var source = StrataAppleMusic.lastGame
+    @AppStorage(StrataAppleMusic.homeKey, store: LCUtils.appGroupUserDefault) private var source = StrataAppleMusic.quiet
+    @ObservedObject private var music = StrataAppleMusic.shared
     @State private var lists: [StrataAppleMusic.Playlist] = []
     var body: some View {
         Form {
             Section {
+                row(StrataAppleMusic.quiet, "Only a held icon’s music")
                 row(StrataAppleMusic.lastGame, "Its own music")
-                row(StrataAppleMusic.mix, "Songs of the games you play most recently")
+                if music.status == .on { row(StrataAppleMusic.mix, "Songs of the games you play most recently") }
             }
             if !lists.isEmpty { Section("Your playlists") { ForEach(lists) { list in row(list.source, nil) } } }
         }.navigationTitle("On iOS Home").navigationBarTitleDisplayMode(.inline)

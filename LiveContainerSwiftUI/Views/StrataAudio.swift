@@ -96,15 +96,19 @@ extension View {
 private struct StrataGamePreview: ViewModifier {
     let key: String?
     let active: Bool
+    @State private var id = UUID()
     func body(content: Content) -> some View {
         content
             .onAppear { update(Spot(key: key, active: active)) }
-            .onDisappear { StrataGameSounds.shared.stop() }
+            // The next interface can appear before this one is gone, so only its own music is stopped.
+            .onDisappear { StrataGameSounds.shared.leave(id) }
             // The closure keeps the view it was made with, so `key` in here would still be the previous game's.
             .onChange(of: Spot(key: key, active: active)) { update($0) }
             .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.pauseNotification)) { _ in StrataGameSounds.shared.stop() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in StrataGameSounds.shared.stop() }
+            .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.resumeNotification)) { _ in StrataGameSounds.shared.resume() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in StrataGameSounds.shared.resume() }
     }
     private struct Spot: Equatable { let key: String?; let active: Bool }
-    private func update(_ spot: Spot) { if spot.active { StrataGameSounds.shared.highlight(spot.key) } else { StrataGameSounds.shared.stop() } }
+    private func update(_ spot: Spot) { if spot.active { StrataGameSounds.shared.highlight(spot.key, by: id) } else { StrataGameSounds.shared.leave(id) } }
 }

@@ -122,6 +122,13 @@ enum StrataArtSlot: String, CaseIterable, Identifiable {
         guard stored else { return }
         records[slot.rawValue + ":" + game] = Record(file: name, zoom: Double(crop.zoom), x: Double(crop.center.x), y: Double(crop.center.y))
     }
+    /// File name of each original, with the game it belongs to.
+    static var owners: [String: String] {
+        var result: [String: String] = [:]
+        for (id, record) in records { if let mark = id.firstIndex(of: ":") { result[record.file] = String(id[id.index(after: mark)...]) } }
+        return result
+    }
+    static func forget(_ game: String) { for slot in StrataArtSlot.allCases { remove(slot, game) } }
     static func remove(_ slot: StrataArtSlot, _ game: String) {
         guard let old = records.removeValue(forKey: slot.rawValue + ":" + game) else { return }
         try? FileManager.default.removeItem(at: folder.appendingPathComponent(old.file))
@@ -163,7 +170,7 @@ struct StrataGameDesign: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                         StrataDesignLink(title: "Background effect", detail: effectDetail, symbol: "drop.fill", tint: .cyan) { StrataLookEditor(app: app, artwork: artwork) }
                         StrataDesignLink(title: "Music", detail: sounds.detail(key), symbol: "music.note", tint: .pink) { StrataGameMusicView(app: app) }
-                        if StrataPads.supports(app) { StrataDesignLink(title: "Controller", detail: pad, symbol: "gamecontroller.fill", tint: .green) { StrataPadView(app: app) } }
+                        if StrataPads.supports(app) { StrataDesignLink(title: "Controller", detail: pad, symbol: "gamecontroller.fill", tint: .green) { StrataPadView(app: app, artwork: artwork) } }
                         StrataDesignLink(title: "Name", detail: customization.name(app), symbol: "character.cursor.ibeam", tint: .orange) { StrataNameView(app: app) }
                         StrataDesignLink(title: "Discord & forums", detail: links == 0 ? "None" : links == 1 ? "1 link" : "\(links) links", symbol: "bubble.left.and.bubble.right.fill", tint: .indigo) { StrataCommunityView(app: app) }
                     }

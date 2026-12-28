@@ -1,10 +1,14 @@
 import Foundation
 
-/// Mirrors Omni's own files into the main folder, each kind in a folder of its own. Not thread-safe: used from one queue.
+/// Mirrors Omni's own files into the main folder: what belongs to a game in Games/<name>, the rest by kind. Not thread-safe: used from one queue.
 /// Only files Omni wrote there itself are ever replaced or deleted.
 final class StrataBackupStore {
     struct Entry: Codable, Equatable { var size: Int64; var modified: Int64 }
-    struct Manifest: Codable, Equatable { var id: String; var device: String; var date: Date; var files: [String: Entry] }
+    struct Manifest: Codable, Equatable { var id: String; var device: String; var date: Date; var files: [String: Entry]
+        /// Where a file is in the folder, when that isn't its own name: "Game Pictures/x.jpg" is in "Games/Zelda/Pictures".
+        var places: [String: String]?
+        func place(_ path: String) -> String { places?[path] ?? path }
+    }
     enum State: Equatable { case none, mine(Manifest), other(Manifest) }
     static let file = "Omni Backup.json", settings = "Settings/Settings.plist"
     let root: URL
@@ -12,7 +16,45 @@ final class StrataBackupStore {
     let parts: [String: URL]
     private var fm: FileManager { .default }
 
-    init(root: URL, parts: [String: URL]) { self.root = root; self.parts = parts }
+    /// The game's name for a file of a game.
+    let owner: (String) -> String?
+
+    init(root: URL, parts: [String: URL], owner: @escaping (String) -> String? = { _ in nil }) { self.root = root; self.parts = parts; self.owner = owner }
+
+    // MARK: Folders for each game
+    /// A short name that stays the same for the same file.
+    func place(_ path: String) -> String? {
+        guard let name = owner(path), let slash = path.firstIndex(of: "/") else { return nil }
+        let part = String(path[..<slash]), rest = String(path[path.index(after: slash)...])
+        var folder: String, title: String
+        switch part {
+        case "Game Pictures": folder = "Pictures"; title = rest.contains("Portrait Backgrounds/") ? "Portrait" : rest.contains("Backgrounds/") ? "Landscape" : "Icon"
+        case "Original Pictures": folder = "Pictures"; title = "Original"
+        case "Game Icons": folder = "Icon"; title = "Icon"
+        case "Game Music": folder = "Music"; title = "Music"
+        case "Controllers": folder = "Controller"; title = rest.contains("/") ? "Button" : "Layout"
+        default: return nil
+        }
+        var code: UInt32 = 2166136261
+        for byte in path.utf8 { code = (code ^ UInt32(byte)) &* 16777619 }
+        let mark = String(code, radix: 36), end = (rest as NSString).pathExtension
+        return ["Games", StrataSaveGame.safe(name), folder, title + " " + mark + (end.isEmpty ? "" : "." + end)].joined(separator: "/")
+    }
+    /// A place read from a list is only followed into the folder itself.
+    private func remote(_ manifest: Manifest, _ path: String) -> URL? {
+        let place = manifest.place(path), pieces = place.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard place == path || pieces.first == "Games", pieces.count > 1, pieces.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("\\") }) else { return nil }
+        return root.appendingPathComponent(place)
+    }
+    /// Folders this left empty go too.
+    private func tidy(above url: URL) {
+        var folder = url.deletingLastPathComponent().standardizedFileURL
+        let top = root.standardizedFileURL.path
+        while folder.path.hasPrefix(top + "/"), let items = try? fm.contentsOfDirectory(atPath: folder.path), items.isEmpty {
+            guard (try? write(folder, deleting: true) { try fm.removeItem(at: $0) }) != nil else { return }
+            folder = folder.deletingLastPathComponent().standardizedFileURL
+        }
+    }
 
     // MARK: iCloud
     private func read(_ url: URL) throws -> Data {
@@ -87,23 +129,29 @@ final class StrataBackupStore {
     /// Copies what changed since `last`, then writes the list. `full` also looks for files that went missing in the folder.
     func backUp(over last: Manifest?, device: String, full: Bool) throws -> Manifest {
         let now = current(), before = last?.files ?? [:]
-        if let last, !full, now == before { return last }
+        var places: [String: String] = [:]
+        for path in now.keys { places[path] = place(path) }
+        if let last, !full, now == before, places == last.places ?? [:] { return last }
         for (path, entry) in now.sorted(by: { $0.key < $1.key }) {
-            let target = root.appendingPathComponent(path)
-            if before[path] == entry, !full || exists(target) { continue }
+            let target = root.appendingPathComponent(places[path] ?? path)
+            if before[path] == entry, last?.place(path) == places[path] ?? path, !full || exists(target) { continue }
             guard let source = local(path) else { continue }
             let data = try Data(contentsOf: source, options: .mappedIfSafe)
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try write(target) { try data.write(to: $0, options: .atomic) }
         }
-        let next = Manifest(id: UUID().uuidString, device: device, date: Date(), files: now)
+        let next = Manifest(id: UUID().uuidString, device: device, date: Date(), files: now, places: places.isEmpty ? nil : places)
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601; encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let list = try encoder.encode(next)
         try write(root.appendingPathComponent(Self.file)) { try list.write(to: $0, options: .atomic) }
         // Only what an earlier list of ours names, and only once the new list no longer does.
-        for path in before.keys where now[path] == nil && local(path) != nil {
-            let old = root.appendingPathComponent(path)
+        guard let last else { return next }
+        // iCloud Drive sees no difference between small and capital letters.
+        let kept = Set(now.keys.map { next.place($0).lowercased() })
+        for path in before.keys where local(path) != nil && !kept.contains(last.place(path).lowercased()) {
+            guard let old = remote(last, path) else { continue }
             if exists(old) { try? write(old, deleting: true) { try fm.removeItem(at: $0) } }
+            tidy(above: old)
         }
         return next
     }
@@ -116,7 +164,8 @@ final class StrataBackupStore {
         var missing: [String] = []
         for path in manifest.files.keys.sorted() where local(path) != nil {
             do {
-                let data = try read(root.appendingPathComponent(path)), target = stage.appendingPathComponent(path)
+                guard let place = remote(manifest, path) else { throw StrataSaveError("This backup names a file outside its folder.") }
+                let data = try read(place), target = stage.appendingPathComponent(path)
                 try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: target)
             } catch { missing.append(path) }
@@ -138,8 +187,8 @@ final class StrataBackupStore {
 /// The settings that make sense on another iPhone. Pairing, signing and refresh belong to one device and stay there.
 enum StrataBackupSettings {
     static let keys = ["darkModeIcon", "LiveBoardMode", "LiveBoardModeLibraries", "LiveBoardFavorites", "LiveBoardCategories", "LiveBoardHomeCategories", "LiveBoardHomeLayout", "LiveBoardConsoleSounds", "LiveBoardConsoleArtwork", "LiveBoardLargeIcons", "LiveBoardReduceMotion", "LiveBoardWallpaperStyle", "LiveBoardWallpaperFit", "LiveBoardWallpaperDim",
-        "StrataAppNames", "StrataAppIcons", "StrataArtworkTransition", "StrataConsoleLayouts", "StrataCropForTV", "StrataExternalDisplay", "StrataFrameGenApps", "StrataMetalHUDApps", "StrataGameLinks", "StrataGamePreviews", "StrataGamePreviewSounds", "StrataHiddenInterfaces", "StrataHomeName", "StrataIconStyle", "StrataPortraitMode", "StrataLandscapeMode", "StrataSplitInterfaces", "StrataLauncherOrder", "StrataLauncherSort", "StrataLooks", "StrataMemoryOverlay",
-        "StrataMusicAutomatic", "StrataMusicChoices", "StrataMusicDelay", "StrataMusicHome", "StrataMusicHomeSource", "StrataMusicLength", "StrataMusicOnline", "StrataMusicVolume", "StrataOneGameIcon", "StrataOriginalPictures", "StrataPhoneApps", "StrataPlayerName", "StrataPlaytime", "StrataQuickSettings", "StrataRecentApps", "StrataReturnTouch", "StrataReturnHomeButton", "StrataReturnConfirm", "StrataReturnCombo", "StrataRotation", "StrataSeamlessSwitching",
+        "StrataAppNames", "StrataAppIcons", "StrataButtons", "StrataArtworkTransition", "StrataConsoleLayouts", "StrataCropForTV", "StrataExternalDisplay", "StrataFrameGenApps", "StrataMetalHUDApps", "StrataGameLinks", "StrataGameNames", "StrataGamePreviews", "StrataGamePreviewSounds", "StrataHiddenInterfaces", "StrataHomeName", "StrataIconStyle", "StrataPortraitMode", "StrataLandscapeMode", "StrataSplitInterfaces", "StrataLauncherOrder", "StrataLauncherSort", "StrataLooks", "StrataMemoryOverlay",
+        "StrataMusicAutomatic", "StrataMusicChoices", "StrataMusicDelay", "StrataMusicEnding", "StrataMusicOnlineFirst", "StrataMusicShuffle", "StrataMusicHome", "StrataMusicHomeSource", "StrataMusicLength", "StrataMusicOnline", "StrataMusicVolume", "StrataOneGameIcon", "StrataOriginalPictures", "StrataPhoneApps", "StrataPlayerName", "StrataPlaytime", "StrataQuickSettings", "StrataRecentApps", "StrataReturnTouch", "StrataReturnHomeButton", "StrataReturnConfirm", "StrataReturnCombo", "StrataRotation", "StrataSeamlessSwitching",
         "StrataSelectedWallpaper", "StrataSoundStyle", "StrataSoundsRespectSilent", "StrataToolsLayout", "StrataToolStyles", "StrataToolWidths", "StrataUniversalCategories", "StrataWallpaperMovement", "StrataSavesAuto", "StrataSavesLatestOnly"]
     /// Written only when something changed, so an unchanged file isn't uploaded again.
     static func save(_ defaults: UserDefaults, to file: URL) throws {

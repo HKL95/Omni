@@ -85,6 +85,10 @@ struct LiveBoardRootView: View {
                 .environmentObject(sharedModel)
                 .strataControllerPanel(dismiss: { settingsPresented = false })
         }
+        // No game is on show behind these, so its music waits.
+        .onChange(of: interfacePresented) { StrataGameSounds.shared.hush("interface", $0) }
+        .onChange(of: settingsPresented) { StrataGameSounds.shared.hush("settings", $0) }
+        .onChange(of: destinationPresented) { StrataGameSounds.shared.hush("tabs", $0) }
         .onChange(of: sharedModel.selectedTab) { tab in
             if tab != .apps { NotificationCenter.default.post(name: LiveBoardControllerInput.pauseNotification, object: nil) }
             if tab == .apps {

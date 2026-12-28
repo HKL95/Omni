@@ -30,6 +30,27 @@ let back = Layout(try! mine.data(defaults: .automatic(all)))
 check(back == mine && back!.custom && back!.shows(.b) && !back!.shows(.x), "round trip")
 check(Layout(Data("junk".utf8)) == nil, "a damaged file is not used")
 check(Layout.fileName("shared:com.a.b_1.app/é") == "shared_com.a.b_1.app__.plist", "file name")
+// Older files, and everything new
+var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]
+check(Layout(try! full.data(defaults: .automatic(all))) == full, "round trip of everything")
+// Arranging
+let room: Layout.Room = (width: 844, height: 390)
+func gap(_ layout: Layout, _ one: Layout.Part, _ two: Layout.Part) -> (Double, Double) { ((layout.landscape[one]!.x - layout.landscape[two]!.x) * room.width, (layout.landscape[one]!.y - layout.landscape[two]!.y) * room.height) }
+var pad = Layout.automatic(all); pad.move(.a, x: 0.5, y: 0.6, wide: true, room: room)
+check(abs(pad.landscape[.a]!.x - 0.5) < 1e-9 && abs(gap(pad, .a, .y).0 - gap(.automatic(all), .a, .y).0) < 1e-6 && abs(gap(pad, .a, .y).1 - gap(.automatic(all), .a, .y).1) < 1e-6, "the four move as one")
+pad.move(.a, x: 5, y: 5, wide: true, room: room)
+check(pad.landscape[.b]!.x * room.width <= room.width - 27 + 0.001 && abs(gap(pad, .a, .y).1 - gap(.automatic(all), .a, .y).1) < 1e-6, "stopped at the edge in shape")
+pad.linked = false; let before = pad.landscape[.b]!; pad.move(.a, x: 0.4, y: 0.4, wide: true, room: room); check(pad.landscape[.b]! == before, "alone")
+pad.align(wide: true, room: room)
+let up = gap(pad, .a, .y), across = gap(pad, .b, .x)
+check(abs(up.0) < 1e-6 && abs(across.1) < 1e-6 && abs(up.1 - across.0) < 1e-6 && up.1 > 54, "an even diamond \(up) \(across)")
+pad.linked = true; pad.resize(.a, to: 1.5, wide: true)
+check(Layout.faces.allSatisfy { abs(pad.landscape[$0]!.scale - 1.5) < 1e-9 } && abs(gap(pad, .a, .y).1 - up.1 * 1.5) < 1e-6, "grown in shape")
+pad.landscape[.l1] = .init(x: 0.2, y: 0.3, scale: 1.2); pad.mirror(.l1, wide: true)
+check(abs(pad.landscape[.r1]!.x - 0.8) < 1e-9 && pad.landscape[.r1]!.scale == 1.2 && Layout.twin(.r1) == .l1 && Layout.twin(.a) == nil, "mirror")
+let line = pad.snap(.r3, x: 0.503, y: 0.305, wide: true, room: room); check(line.x == 0.5 && abs(line.y! - 0.3) < 1e-9, "snap")
+check(pad.snap(.r3, x: 0.47, y: 0.7, wide: true, room: room, near: 1).x == nil, "no line near")
+check(Layout.face(.a, .nintendo) == "B" && Layout.name(.a, .playstation) == "Cross" && Layout.name(.l1, .xbox) == "LB", "names")
 // A small program with one section of names
 func le(_ value: Int) -> [UInt8] { var bytes: [UInt8] = []; for step in 0..<4 { bytes.append(UInt8((value >> (step * 8)) & 255)) }; return bytes }
 func text(_ value: String) -> [UInt8] { var bytes = Array(value.utf8); while bytes.count < 16 { bytes.append(0) }; return bytes }

@@ -11,6 +11,7 @@ struct StrataSwitchboard: View {
     @ObservedObject private var icons = StrataIcons.shared
     @ObservedObject private var customization = LiveBoardAppCustomization.shared
     @AppStorage("LiveBoardModeLibraries", store: LCUtils.appGroupUserDefault) private var savedLibrary = "{}"
+    @AppStorage(StrataDockButton.key, store: LCUtils.appGroupUserDefault) private var savedButtons = ""
     @State private var selectedKey = ""
     @State private var lastGradient: [Color] = [Color(white: 0.17), Color(white: 0.11)]
     @State private var category: String?
@@ -206,21 +207,31 @@ struct StrataSwitchboard: View {
     }
     private var shortcutButtons: some View {
         HStack(spacing: 22) {
-            roundButton("square.grid.2x2.fill", label: "Manage apps", tint: .red) { controller.stop(); openManagement() }
-            roundButton("paintpalette.fill", label: "Game Design", tint: .blue) { if let app = selected { controller.stop(); gameSheet = StrataGameSheet(app: app) } }
-            roundButton("gearshape.fill", label: "App settings", tint: .gray) { if let app = selected { controller.stop(); manage(app) } }
-            StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
-                             categories: { editingLibrary = true }, customize: { controller.stop(); customizing = true }) {
-                Image(systemName: "rectangle.3.group").font(.system(size: 20, weight: .semibold)).foregroundStyle(.purple)
-                    .frame(width: 50, height: 50).background(Circle().fill(Color(white: 0.27)))
+            ForEach(StrataDockButton.shown(savedButtons, mode: "switchboard")) { button in
+                if button == .layout {
+                    StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
+                                     categories: { editingLibrary = true }, customize: { controller.stop(); customizing = true }) { roundIcon(button) }
+                } else {
+                    Button { press(button) } label: { roundIcon(button) }.accessibilityLabel(button.title)
+                }
             }
         }.buttonStyle(.plain)
     }
-    private func roundButton(_ symbol: String, label: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(tint)
-                .frame(width: 50, height: 50).background(Circle().fill(Color(white: 0.27)))
-        }.accessibilityLabel(label)
+    private func roundIcon(_ button: StrataDockButton) -> some View {
+        Image(systemName: button.filled).font(.system(size: 20, weight: .semibold)).foregroundStyle(button.tint)
+            .frame(width: 50, height: 50).background(Circle().fill(Color(white: 0.27)))
+    }
+    private func press(_ button: StrataDockButton) {
+        controller.stop()
+        switch button {
+        case .liveboard: openManagement()
+        case .layout: menuPanel = true
+        case .settings: NotificationCenter.default.post(name: .strataOpenSettings, object: nil)
+        case .interface: openInterface()
+        case .add: addingGame = true
+        case .design: if let app = selected { gameSheet = StrataGameSheet(app: app) } else { bind() }
+        case .app: if let app = selected { manage(app) } else { bind() }
+        }
     }
 
     private func activate(_ app: LCAppModel) {

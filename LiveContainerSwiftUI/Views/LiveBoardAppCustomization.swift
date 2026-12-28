@@ -59,9 +59,10 @@ import SwiftUI
         cache.setObject(result, forKey: file as NSString)
         revision += 1
     }
-    func resetIcon(_ app: LCAppModel) {
+    func resetIcon(_ app: LCAppModel) { resetIcon(liveBoardAppKey(app)) }
+    func resetIcon(_ key: String) {
         var map = icons
-        if let file = map.removeValue(forKey: liveBoardAppKey(app)) { try? FileManager.default.removeItem(at: directory.appendingPathComponent(file)) }
+        if let file = map.removeValue(forKey: key) { try? FileManager.default.removeItem(at: directory.appendingPathComponent(file)) }
         defaults.set(map, forKey: "StrataAppIcons"); revision += 1
     }
 }

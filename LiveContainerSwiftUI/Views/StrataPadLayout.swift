@@ -49,7 +49,52 @@ struct StrataPadLayout: Equatable {
     }
     /// The middle of the part, as a share of the screen.
     struct Place: Equatable { var x: Double; var y: Double; var scale = 1.0; var hidden = false }
+    /// Whose buttons it looks like. The game can be told the same, so that it shows them too.
+    enum Style: String, CaseIterable {
+        case plain, xbox, playstation, nintendo
+        var title: String {
+            switch self {
+            case .plain: return "Standard"
+            case .xbox: return "Xbox"
+            case .playstation: return "PlayStation"
+            case .nintendo: return "Nintendo"
+            }
+        }
+    }
+    enum Mode: String, CaseIterable {
+        case normal, hold, turbo
+        var title: String { self == .normal ? "Normal" : self == .hold ? "Stays down until the next tap" : "Turbo" }
+    }
+    /// What a button says: an SF Symbol after "#", or text. The same table is in StrataTouchPad.m.
+    static func face(_ part: Part, _ style: Style) -> String {
+        let all: [Part: String] = [.dpad: "#dpad", .menu: "#line.3.horizontal", .options: "#ellipsis"]
+        let own: [Part: String]
+        switch style {
+        case .plain: own = [:]
+        case .xbox: own = [.l1: "LB", .r1: "RB", .l2: "LT", .r2: "RT", .options: "#square.on.square"]
+        case .playstation: own = [.a: "#xmark", .b: "#circle", .x: "#square", .y: "#triangle", .options: "#square.and.arrow.up"]
+        case .nintendo: own = [.a: "B", .b: "A", .x: "Y", .y: "X", .l1: "L", .r1: "R", .l2: "ZL", .r2: "ZR", .menu: "#plus", .options: "#minus"]
+        }
+        return own[part] ?? all[part] ?? part.rawValue.uppercased()
+    }
+    static func name(_ part: Part, _ style: Style) -> String {
+        if style == .playstation, let own = [Part.a: "Cross", .b: "Circle", .x: "Square", .y: "Triangle"][part] { return own }
+        let face = face(part, style)
+        return face.hasPrefix("#") || part == .leftStick || part == .rightStick ? part.title : face
+    }
     var on = false
+    var style = Style.plain
+    var tell = true
+    var colors = false
+    /// A, B, X and Y move as one, and so do the shoulder buttons of each side.
+    var linked = true
+    var sense = 1.0
+    var turbo = 10.0
+    /// What a button does instead of its own.
+    var sends: [Part: Part] = [:]
+    var modes: [Part: Mode] = [:]
+    /// The user's own pictures, by file name.
+    var pictures: [Part: String] = [:]
     /// The person moved or hid something, so detection leaves it alone from now on.
     var custom = false
     var opacity = 0.55
@@ -71,6 +116,11 @@ struct StrataPadLayout: Equatable {
         portrait = tall.reduce(into: [:]) { $0[$1.key] = Place(x: $1.value.0, y: $1.value.1, hidden: !parts.contains($1.key)) }
         custom = false
     }
+    /// One orientation only.
+    mutating func reset(wide: Bool, _ parts: Set<Part>) {
+        let fresh = Self.automatic(parts)
+        if wide { landscape = fresh.landscape } else { portrait = fresh.portrait }
+    }
     func shows(_ part: Part) -> Bool { landscape[part]?.hidden == false || portrait[part]?.hidden == false }
     mutating func show(_ part: Part, _ on: Bool) { landscape[part]?.hidden = !on; portrait[part]?.hidden = !on; custom = true }
 
@@ -84,6 +134,77 @@ struct StrataPadLayout: Equatable {
         parts.subtract([.l3, .r3])
         return parts
     }
+
+    // MARK: Arranging
+    static let faces: [Part] = [.a, .b, .x, .y]
+    private static let groups: [[Part]] = [faces, [.l1, .l2], [.r1, .r2]]
+    private static let twins: [(Part, Part)] = [(.l1, .r1), (.l2, .r2), (.l3, .r3), (.options, .menu), (.leftStick, .rightStick)]
+    typealias Room = (width: Double, height: Double)
+    func mates(_ part: Part) -> [Part] { linked ? Self.groups.first { $0.contains(part) } ?? [part] : [part] }
+    static func twin(_ part: Part) -> Part? { twins.first { $0.0 == part }?.1 ?? twins.first { $0.1 == part }?.0 }
+    func places(_ wide: Bool) -> [Part: Place] { wide ? landscape : portrait }
+    mutating func change(_ wide: Bool, _ part: Part, _ work: (inout Place) -> Void) {
+        guard var place = places(wide)[part] else { return }
+        work(&place)
+        place.x = min(1, max(0, place.x)); place.y = min(1, max(0, place.y)); place.scale = min(2, max(0.5, place.scale))
+        if wide { landscape[part] = place } else { portrait[part] = place }
+        custom = true
+    }
+    /// The nearest line another button or the middle of the screen makes; x also looks for the mirror image.
+    func snap(_ part: Part, x: Double, y: Double, wide: Bool, room: Room, near: Double = 7) -> (x: Double?, y: Double?) {
+        let mates = mates(part)
+        var xs = [0.5], ys = [0.5]
+        for (other, place) in places(wide) where !mates.contains(other) && !place.hidden { xs += [place.x, 1 - place.x]; ys.append(place.y) }
+        func nearest(_ all: [Double], _ value: Double, _ length: Double) -> Double? {
+            guard let best = all.min(by: { abs($0 - value) < abs($1 - value) }), abs(best - value) * length < near else { return nil }
+            return best
+        }
+        return (x: nearest(xs, x, room.width), y: nearest(ys, y, room.height))
+    }
+    /// Moves a part, with its group, which stops at the edge as a whole.
+    mutating func move(_ part: Part, x: Double, y: Double, wide: Bool, room: Room) {
+        guard let from = places(wide)[part], room.width > 0, room.height > 0 else { return }
+        var dx = x - from.x, dy = y - from.y
+        let mates = mates(part)
+        for mate in mates {
+            guard let place = places(wide)[mate], !place.hidden || mate == part else { continue }
+            let halfX = mate.size.width * place.scale / 2 / room.width, halfY = mate.size.height * place.scale / 2 / room.height
+            dx = min(max(dx, halfX - place.x), 1 - halfX - place.x); dy = min(max(dy, halfY - place.y), 1 - halfY - place.y)
+        }
+        for mate in mates { change(wide, mate) { $0.x += dx; $0.y += dy } }
+    }
+    /// A group grows from its middle, so its shape stays.
+    mutating func resize(_ part: Part, to scale: Double, wide: Bool) {
+        let all = places(wide), mates = mates(part).filter { all[$0] != nil }
+        guard let old = all[part]?.scale, !mates.isEmpty else { return }
+        let factor = min(2, max(0.5, scale)) / old, count = Double(mates.count)
+        let x = mates.reduce(0) { $0 + all[$1]!.x } / count, y = mates.reduce(0) { $0 + all[$1]!.y } / count
+        for mate in mates {
+            change(wide, mate) { place in
+                let before = place.scale
+                place.scale = min(2, max(0.5, before * factor))
+                place.x = x + (place.x - x) * place.scale / before; place.y = y + (place.y - y) * place.scale / before
+            }
+        }
+    }
+    /// A, B, X and Y in an even diamond of one size, around where they are now.
+    mutating func align(wide: Bool, room: Room) {
+        let all = Self.faces.compactMap { places(wide)[$0] }
+        guard all.count == 4, room.width > 0, room.height > 0 else { return }
+        let scale = all.reduce(0) { $0 + $1.scale } / 4, reach = 54 * scale * 0.84, edge = reach + 27 * scale
+        let x = min(max(all.reduce(0) { $0 + $1.x } / 4 * room.width, edge), room.width - edge), y = min(max(all.reduce(0) { $0 + $1.y } / 4 * room.height, edge), room.height - edge)
+        for (part, wayX, wayY) in [(Part.a, 0.0, 1.0), (.b, 1, 0), (.x, -1, 0), (.y, 0, -1)] {
+            change(wide, part) { $0.x = (x + reach * wayX) / room.width; $0.y = (y + reach * wayY) / room.height; $0.scale = scale }
+        }
+    }
+    /// Puts the same button of the other side opposite this one, at the same size.
+    mutating func mirror(_ part: Part, wide: Bool) {
+        guard let twin = Self.twin(part), let place = places(wide)[part] else { return }
+        change(wide, twin) { $0.x = 1 - place.x; $0.y = place.y; $0.scale = place.scale }
+    }
+    /// Both sides of the screen exchanged, for the other hand.
+    mutating func flip(wide: Bool) { for part in Part.allCases { change(wide, part) { $0.x = 1 - $0.x } } }
+    static func isNX2Apple(_ names: Set<String>) -> Bool { names.contains("padsChanged:") && names.contains("updateControlsVisibility") }
 
     // MARK: The file
     /// The same rule is in StrataTouchPad.m.
@@ -104,8 +225,13 @@ struct StrataPadLayout: Equatable {
     }
     /// `defaults` is what "Reset" inside the game goes back to.
     func data(defaults: StrataPadLayout) throws -> Data {
-        let values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "landscape": Self.pack(landscape), "portrait": Self.pack(portrait),
+        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo]
+        values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
+        values["modes"] = Dictionary(uniqueKeysWithValues: modes.map { ($0.key.rawValue, $0.value.rawValue) })
+        values["pictures"] = Dictionary(uniqueKeysWithValues: pictures.map { ($0.key.rawValue, $0.value) })
+        let places: [String: Any] = [ "landscape": Self.pack(landscape), "portrait": Self.pack(portrait),
                                      "defaults": ["landscape": Self.pack(defaults.landscape), "portrait": Self.pack(defaults.portrait)] as [String: Any]]
+        values.merge(places) { $1 }
         return try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
     }
     init() {}
@@ -113,6 +239,12 @@ struct StrataPadLayout: Equatable {
         guard let values = (try? PropertyListSerialization.propertyList(from: data, options: [], format: nil)) as? [String: Any] else { return nil }
         on = values["on"] as? Bool ?? false; custom = values["custom"] as? Bool ?? false
         opacity = min(1, max(0.15, values["opacity"] as? Double ?? 0.55)); haptics = values["haptics"] as? Bool ?? true
+        style = (values["style"] as? String).flatMap { Style(rawValue: $0) } ?? .plain
+        tell = values["tell"] as? Bool ?? true; colors = values["colors"] as? Bool ?? false; linked = values["linked"] as? Bool ?? true
+        sense = min(2, max(0.5, values["sense"] as? Double ?? 1)); turbo = min(30, max(2, values["turbo"] as? Double ?? 10))
+        for (name, value) in values["sends"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value) { sends[part] = other } }
+        for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
+        for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }
         landscape = Self.unpack(values["landscape"]); portrait = Self.unpack(values["portrait"])
         guard !landscape.isEmpty, !portrait.isEmpty else { return nil }
     }

@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r02)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r03)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -13,7 +13,7 @@ Omni was previously called **Strata**. It is a modified version of [huzaifahshah
 - **Game music:** a game's own theme plays when you select it, a free preview, or the whole song with your Apple Music subscription. Choose another track, use your own file, or turn it off.
 - **Game Saves** backed up to iCloud Drive after playing, with history and conflict checks.
 - **Full backup** of settings, pictures, music and controller layouts to the same iCloud folder, to move to a new iPhone.
-- **On-screen controller** per game, arranged automatically and editable in the game.
+- **On-screen controller** per game, arranged automatically, with Xbox, PlayStation or Nintendo buttons, or your own pictures.
 - **Playtime** for every game, and **Play Together** to open a game on two nearby iPhones.
 - **Controller support** in the interfaces, menus and settings.
 - **External display:** Omni fills a TV or monitor at its own shape. Your games are left as they are.

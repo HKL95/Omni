@@ -20,6 +20,8 @@ import UIKit
     @Published private(set) var busy: String?
     @Published private(set) var folder: String?
     @Published var note: String?
+    /// Saves in the folder that belong to no game here.
+    @Published private(set) var others: [StrataSaveStore.Shelf] = []
     private let queue = DispatchQueue(label: "omni.saves", qos: .userInitiated)
     private var store: StrataSaveStore?
     private var root: URL?
@@ -124,7 +126,14 @@ import UIKit
         guard busy == nil else { wanted = true; return }
         wanted = false
         let rows = current(), games = rows.map { $0.game }, latestOnly = latestOnly
-        perform("Checking…", { store -> [String: Result<StrataSaveStore.Report, Error>] in
+        // Also those that aren't listed: hidden games, and data on another drive.
+        var bundles = Set(games.map(\.bundle))
+        for app in DataManager.shared.model.apps + DataManager.shared.model.hiddenApps {
+            bundles.insert(app.bundleIdentifier)
+            for container in app.uiContainers { if let own = container.appIdentifier { bundles.insert(own) } }
+        }
+        let here = bundles
+        perform("Checking…", { store -> ([String: Result<StrataSaveStore.Report, Error>], [StrataSaveStore.Shelf]) in
             let shelves = try store.shelves()
             var all: [String: Result<StrataSaveStore.Report, Error>] = [:]
             for game in games {
@@ -134,11 +143,16 @@ import UIKit
                     return try store.report(game, shelves: try store.shelves(), games: games)
                 }
             }
-            return all
+            let known = Set(all.values.compactMap { try? $0.get() }.flatMap { $0.backups.map(\.id) })
+            // While one game can't be read, its saves could look like nobody's.
+            let sure = !all.values.contains { (try? $0.get()) == nil }
+            let others = shelves.filter { shelf in sure && !shelf.backups.isEmpty && !shelf.backups.contains { known.contains($0.id) || here.contains($0.manifest.bundle) } }
+            return (all, others)
         }) { result in
             switch result {
             case .failure(let error): self.note = error.localizedDescription
-            case .success(let reports):
+            case .success(let (reports, others)):
+                self.others = others
                 var next = rows
                 for index in next.indices {
                     switch reports[next[index].id] {
@@ -206,6 +220,11 @@ import UIKit
     func delete(_ backup: StrataSaveStore.Backup) {
         guard busy == nil else { return }
         perform("Deleting…", { try $0.delete(backup) }) { self.finish($0) }
+    }
+    /// Every save of games that aren't here.
+    func delete(_ shelves: [StrataSaveStore.Shelf]) {
+        guard busy == nil, !shelves.isEmpty else { return }
+        perform("Deleting…", { store in for shelf in shelves { try store.delete(shelf) } }) { self.finish($0) }
     }
     private func finish(_ result: Result<Void, Error>) {
         if case .failure(let error) = result { note = error.localizedDescription }

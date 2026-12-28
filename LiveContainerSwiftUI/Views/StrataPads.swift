@@ -14,17 +14,55 @@ import SwiftUI
     }
     static func detail(_ key: String) -> String {
         guard let layout = load(key), layout.on else { return "Off" }
-        return layout.custom ? "Your layout" : "Automatic"
+        return layout.style != .plain ? layout.style.title : layout.custom ? "Your layout" : "Automatic"
+    }
+    static func forget(_ key: String) {
+        guard let folder else { return }
+        for file in files(key) { try? FileManager.default.removeItem(at: folder.appendingPathComponent(file)) }
+    }
+    /// Its layout and its button pictures.
+    static func files(_ key: String) -> [String] {
+        guard let folder else { return [] }
+        let layout = load(key)
+        return (layout == nil ? [] : [StrataPadLayout.fileName(key)]) + (layout?.pictures.values.map { "Pictures/" + $0 } ?? []).filter { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
+    }
+    // MARK: The user's own button pictures
+    static func pictures(_ layout: StrataPadLayout) -> [StrataPadLayout.Part: UIImage] {
+        guard let folder else { return [:] }
+        return layout.pictures.compactMapValues { UIImage(contentsOfFile: folder.appendingPathComponent("Pictures/" + $0).path) }
+    }
+    /// Kept small, with its see-through parts. A new name each time, so an open game never reads half a file.
+    @discardableResult static func setPicture(_ image: UIImage?, _ part: StrataPadLayout.Part, _ layout: inout StrataPadLayout, _ key: String) -> UIImage? {
+        guard let folder = folder?.appendingPathComponent("Pictures", isDirectory: true) else { return nil }
+        var made: UIImage?
+        if let image {
+            let factor = min(1, 372 / max(1, max(image.size.width, image.size.height) * image.scale))
+            let size = CGSize(width: max(1, image.size.width * image.scale * factor), height: max(1, image.size.height * image.scale * factor))
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = false
+            let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+            let name = String(StrataPadLayout.fileName(key).dropLast(6)) + "-" + part.rawValue + "-" + String(UUID().uuidString.prefix(6)) + ".png"
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard let data = small.pngData(), (try? data.write(to: folder.appendingPathComponent(name), options: .atomic)) != nil else { return nil }
+            if let old = layout.pictures[part] { try? FileManager.default.removeItem(at: folder.appendingPathComponent(old)) }
+            layout.pictures[part] = name; made = small
+        } else if let old = layout.pictures.removeValue(forKey: part) { try? FileManager.default.removeItem(at: folder.appendingPathComponent(old)) }
+        layout.custom = true
+        return made
     }
 }
 
 /// One game's on-screen controller, in Game Design.
 struct StrataPadView: View {
     let app: LCAppModel
+    let artwork: LiveBoardArtworkStore
+    @State private var pictures: [StrataPadLayout.Part: UIImage] = [:]
+    @State private var editing = false
+    @State private var resetting = false
     @State private var layout = StrataPadLayout.automatic(Set(StrataPadLayout.Part.allCases))
     @State private var parts: Set<StrataPadLayout.Part>?
     @State private var ready = false
     @State private var unsupported = false
+    @State private var isSwitch = false
     private var key: String { liveBoardAppKey(app) }
     private var note: String {
         if !ready { return "Checking this game…" }
@@ -35,21 +73,56 @@ struct StrataPadView: View {
             Section { StrataNotedToggle(title: "On-screen controller", note: note, isOn: change(\.on)).disabled(!ready) }
             if layout.on {
                 Section {
-                    HStack(spacing: 12) { Text("Opacity"); Slider(value: change(\.opacity), in: 0.15...1) }
-                    Toggle("Vibrate", isOn: change(\.haptics))
-                    Text("In the game, tap ••• to move, resize or hide buttons").font(.caption).foregroundStyle(.secondary)
+                    Button { editing = true } label: {
+                        ZStack(alignment: .bottomTrailing) {
+                            StrataPadPicture(layout: layout, pictures: pictures).background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            Label("Edit", systemImage: "hand.draw.fill").font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7).background(.ultraThinMaterial, in: Capsule()).padding(8)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.strataPlain).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)).accessibilityLabel("Edit layout")
                 }
-                Section("Buttons") {
-                    ForEach(StrataPadLayout.Part.allCases, id: \.self) { part in
-                        Toggle(part.title, isOn: Binding(get: { layout.shows(part) }, set: { layout.show(part, $0); save() }))
+                Section {
+                    StrataPicker("Buttons", selection: change(\.style), options: StrataPadLayout.Style.allCases) { $0.title }
+                    if layout.style != .nintendo { Toggle("Coloured", isOn: change(\.colors)) }
+                    if layout.style != .plain { StrataNotedToggle(title: "Game shows these too", note: "If it follows the controller’s type. Reopen the game", isOn: change(\.tell)) }
+                    StrataPageLink { partList } label: { Text("Each button") }
+                }
+                Section {
+                    HStack(spacing: 12) { Text("Opacity"); Slider(value: change(\.opacity), in: 0.15...1) }
+                    HStack(spacing: 12) { Text("Stick speed"); Slider(value: change(\.sense), in: 0.5...2) }
+                    if layout.modes.values.contains(.turbo) { StrataPicker("Turbo", selection: change(\.turbo), options: [5, 10, 15, 20, 30]) { "\(Int($0)) a second" } }
+                    Toggle("Vibrate", isOn: change(\.haptics))
+                }
+                Section {
+                    Button(resetting ? "Tap again to reset everything" : "Reset", role: .destructive) {
+                        guard resetting else { resetting = true; return }
+                        for part in Array(layout.pictures.keys) { StrataPads.setPicture(nil, part, &layout, key) }
+                        var fresh = StrataPadLayout.automatic(shown); fresh.on = true; fresh.style = natural
+                        layout = fresh; pictures = [:]; resetting = false; save()
                     }
                 }
-                Section { Button("Reset layout", role: .destructive) { layout.arrange(shown); save() } }
             }
         }
         .navigationTitle("Controller").navigationBarTitleDisplayMode(.inline)
         .task { await look() }
+        .fullScreenCover(isPresented: $editing) { StrataPadEditor(app: app, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures, save: save) }
     }
+    private var partList: some View {
+        Form {
+            ForEach(StrataPadLayout.Part.allCases, id: \.self) { part in
+                HStack(spacing: 12) {
+                    StrataPageLink { StrataPadPartPage(part: part, layout: $layout, pictures: $pictures, key: key, save: save) } label: {
+                        HStack(spacing: 12) {
+                            StrataPadPartView(part: part, layout: layout, scale: 32 / max(part.size.width, part.size.height), picture: pictures[part]).frame(width: 36)
+                            Text(StrataPadLayout.name(part, layout.style))
+                        }
+                    }
+                    Toggle("Show", isOn: Binding(get: { layout.shows(part) }, set: { layout.show(part, $0); save() })).labelsHidden()
+                }
+            }
+        }.navigationTitle("Each button").navigationBarTitleDisplayMode(.inline)
+    }
+    /// NX2Apple's games are Switch games, with A at the right.
+    private var natural: StrataPadLayout.Style { isSwitch ? .nintendo : .plain }
     private var shown: Set<StrataPadLayout.Part> { parts ?? Set(StrataPadLayout.Part.allCases).subtracting([.l3, .r3]) }
     private func change<Value>(_ path: WritableKeyPath<StrataPadLayout, Value>) -> Binding<Value> {
         Binding(get: { layout[keyPath: path] }, set: { layout[keyPath: path] = $0; save() })
@@ -61,11 +134,16 @@ struct StrataPadView: View {
         if let saved { layout = saved }
         if let path = app.appInfo.bundlePath() {
             let bundle = URL(fileURLWithPath: path, isDirectory: true)
-            parts = await Task.detached(priority: .userInitiated) { StrataPadLayout.detect(StrataMethodNames.inside(bundle)) }.value
+            let found = await Task.detached(priority: .userInitiated) { () -> (Set<StrataPadLayout.Part>?, Bool) in
+                let names = StrataMethodNames.inside(bundle)
+                return (StrataPadLayout.detect(names), StrataPadLayout.isNX2Apple(names))
+            }.value
+            parts = found.0; isSwitch = found.1
         }
         unsupported = parts == nil
         // Moved buttons stay as they are; only an untouched layout follows the game.
-        if saved == nil || !layout.custom { layout.arrange(shown) }
+        if saved == nil || !layout.custom { layout.arrange(shown); if layout.style == .plain { layout.style = natural } }
+        pictures = StrataPads.pictures(layout)
         ready = true
         if saved != nil { save() }
     }

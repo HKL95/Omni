@@ -61,6 +61,7 @@ struct LiveBoardConsoleScreen: View {
         var all = libraries; var state = library; action(&state); LiveBoardSharedCategories.store(state, mode: mode, into: &all)
         if let data = try? JSONEncoder().encode(all), let text = String(data: data, encoding: .utf8) { modeLibraries = text }
     }
+    @AppStorage(StrataDockButton.key, store: LCUtils.appGroupUserDefault) private var savedButtons = ""
     @State private var navigation = LiveBoardConsoleNavigation()
     @State private var motionKey: String?
     @State private var favoritesOnly = false
@@ -233,28 +234,40 @@ struct LiveBoardConsoleScreen: View {
             }
             Spacer(minLength: 0)
             Button { openSearch() } label: { Image(systemName: "magnifyingglass").frame(width: 36, height: 36) }.accessibilityLabel("Search").accessibilityIdentifier("console.search")
-            Button { controller.stop(); openManagement() } label: {
-                Image(systemName: "square.grid.2x2").frame(width: 36, height: 36)
-                    .overlay(Circle().stroke(navigation.focus == .header && navigation.headerIndex == 2 ? .white : .clear, lineWidth: 2))
-            }.accessibilityLabel("Manage apps").accessibilityIdentifier("console.manage")
-            Menu {
-                if display.canSend { Button("Show on external display", systemImage: "tv") { display.showOnExternal() }.accessibilityIdentifier("console.externalDisplay") }
-                Button("Add game", systemImage: "plus.circle") { controller.stop(); addingGame = true }.accessibilityIdentifier("console.addGame")
-                Button("Customize", systemImage: "paintbrush") { controller.stop(); layoutSettings = true }.accessibilityIdentifier("console.layout")
-                Button("Categories & visibility", systemImage: "tag") { controller.stop(); managingCategories = true }.accessibilityIdentifier("console.categories.manage")
-                Button("Choose Interface", systemImage: "square.grid.3x3.fill") { controller.stop(); openInterface() }.accessibilityIdentifier("console.interface")
-                Button("JIT setup", systemImage: "bolt.fill") { controller.stop(); jitSetup = true }
-            } label: {
-                Image(systemName: "rectangle.3.group").frame(width: 36, height: 36)
-                    .overlay(Circle().stroke(navigation.focus == .header && navigation.headerIndex == 3 ? .white : .clear, lineWidth: 2))
-            }.strataFixedMenuOrder().accessibilityLabel("Layout").accessibilityIdentifier("console.layoutMenu")
-            Button { controller.stop(); NotificationCenter.default.post(name: .strataOpenSettings, object: nil) } label: {
-                Image(systemName: "gearshape").frame(width: 36, height: 36)
-                    .overlay(Circle().stroke(navigation.focus == .header && navigation.headerIndex == 4 ? .white : .clear, lineWidth: 2))
-            }.accessibilityLabel("Settings").accessibilityIdentifier("console.settings")
+            ForEach(Array(buttons.enumerated()), id: \.element) { index, button in
+                if button == .layout { layoutMenu(index) }
+                else { Button { press(button) } label: { headerIcon(button, index) }.accessibilityLabel(button.title).accessibilityIdentifier("console." + button.rawValue) }
+            }
         }.buttonStyle(.plain).frame(maxWidth: .infinity).frame(height: 40)
             .animation(motion(.easeOut(duration: 0.18)), value: navigation)
             .animation(motion(.easeOut(duration: 0.18)), value: section)
+    }
+    private var buttons: [StrataDockButton] { StrataDockButton.shown(savedButtons, mode: mode) }
+    private func headerIcon(_ button: StrataDockButton, _ index: Int) -> some View {
+        Image(systemName: button.symbol).frame(width: 36, height: 36)
+            .overlay(Circle().stroke(navigation.focus == .header && navigation.headerIndex == index + 2 ? .white : .clear, lineWidth: 2))
+    }
+    private func layoutMenu(_ index: Int) -> some View {
+        Menu {
+            if display.canSend { Button("Show on external display", systemImage: "tv") { display.showOnExternal() }.accessibilityIdentifier("console.externalDisplay") }
+            Button("Add game", systemImage: "plus.circle") { controller.stop(); addingGame = true }.accessibilityIdentifier("console.addGame")
+            Button("Customize", systemImage: "paintbrush") { controller.stop(); layoutSettings = true }.accessibilityIdentifier("console.layout")
+            Button("Categories & visibility", systemImage: "tag") { controller.stop(); managingCategories = true }.accessibilityIdentifier("console.categories.manage")
+            Button("Choose Interface", systemImage: "square.grid.3x3.fill") { controller.stop(); openInterface() }.accessibilityIdentifier("console.interface")
+            Button("JIT setup", systemImage: "bolt.fill") { controller.stop(); jitSetup = true }
+        } label: { headerIcon(.layout, index) }.strataFixedMenuOrder().accessibilityLabel("Layout").accessibilityIdentifier("console.layoutMenu")
+    }
+    private func press(_ button: StrataDockButton) {
+        controller.stop()
+        switch button {
+        case .liveboard: openManagement()
+        case .layout: openMenu()
+        case .settings: NotificationCenter.default.post(name: .strataOpenSettings, object: nil)
+        case .interface: openInterface()
+        case .add: addingGame = true
+        case .design: if let app = selected { gameSheet = StrataGameSheet(app: app) } else { bindController() }
+        case .app: if let app = selected { manage(app) } else { bindController() }
+        }
     }
     private func migrateLibrariesIfNeeded() {
         var all = libraries
@@ -648,8 +661,7 @@ struct LiveBoardConsoleScreen: View {
     private func openMenu() { controller.stop(); menuPanel = true }
     private var footer: some View {
         HStack(spacing: 16) {
-            Text(bigPicture ? "OMNI / BIG PICTURE" : "OMNI / CINEMATIC")
-                .font(.system(size: 9, weight: .semibold)).tracking(1.5).foregroundStyle(.white.opacity(0.4))
+            if let app = selected { StrataGameTags(app: app) }
             Spacer(minLength: 0)
             if controller.connected {
                 Label("Launch", systemImage: controller.confirmSymbol)
@@ -776,9 +788,7 @@ struct LiveBoardConsoleScreen: View {
                 switch navigation.headerIndex {
                 case 0: favoritesOnly = false
                 case 1: favoritesOnly = true
-                case 2: controller.stop(); openManagement()
-                case 3: openMenu()
-                default: controller.stop(); NotificationCenter.default.post(name: .strataOpenSettings, object: nil)
+                case let index: if buttons.indices.contains(index - 2) { press(buttons[index - 2]) }
                 }
             } else if navigation.focus == .details { showDetails() }
             else if let app = selected { activate(app) }
@@ -787,7 +797,7 @@ struct LiveBoardConsoleScreen: View {
         case .favorite: if let app = selected { favorite(app) }
         case .previousSection: changeSection(-1)
         case .nextSection: changeSection(1)
-        default: navigation.move(command, count: visibleApps.count)
+        default: navigation.move(command, count: visibleApps.count, header: buttons.count + 2)
         }
     }
 }

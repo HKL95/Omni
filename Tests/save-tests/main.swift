@@ -175,6 +175,11 @@ clock += 90_000; check(try keepers.keepLatest(six.game, six.report()) == 1 && si
 check(try keepers.keepLatest(six.game, six.report()) == 0, "nothing more")
 let count = try two.report().backups.count
 check(try two.report().state == .both && two.store.keepLatest(two.game, two.report()) == 0 && two.report().backups.count == count, "undecided saves keep everything")
+// Saves of a game that is gone
+let gone = try two.store.shelves()[0]
+check(!gone.backups.isEmpty, "something to remove")
+try two.store.delete(gone)
+check(!fm.fileExists(atPath: gone.url.path) && fm.fileExists(atPath: two.store.root.path), "the game's folder goes, the others stay")
 // Links are refused.
 try fm.createSymbolicLink(at: six.path("Documents/Save/link"), withDestinationURL: work); fails("link") { try six.backUp() }
 print("PASS: saves.")

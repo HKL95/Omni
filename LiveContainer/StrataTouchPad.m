@@ -30,19 +30,39 @@
 
 static id<StrataTouchController> StrataPadController;
 static BOOL StrataPadConnected, StrataPadMaking;
-/// Whether setting a value already calls the game's handlers. Asked once, of a controller nobody else sees.
-static BOOL StrataPadCallsHandlers;
-static IMP StrataRealControllers, StrataRealCurrent;
+/// Whether setting a value already calls the game's handlers: a button's own, and the whole gamepad's. Asked once, of a
+/// controller nobody else sees. Many games, NX2Apple's among them, listen only to the gamepad's.
+static BOOL StrataPadCallsKeys, StrataPadCallsGamepad;
+static IMP StrataRealControllers, StrataRealCurrent, StrataRealCategory, StrataRealVendor, StrataRealVirtual;
+/// What the game is told this controller is; nil leaves it as iOS made it.
+static NSString *StrataPadCategory, *StrataPadVendor;
 
+/// Something a hand holds: not a controller drawn on the screen by the game (GCVirtualController) or by another mod.
+static BOOL StrataIsPhysical(id controller) {
+    if ([controller respondsToSelector:NSSelectorFromString(@"isSnapshot")] && ((BOOL (*)(id, SEL))[controller methodForSelector:NSSelectorFromString(@"isSnapshot")])(controller, NSSelectorFromString(@"isSnapshot"))) return NO;
+    NSString *maker = [controller respondsToSelector:NSSelectorFromString(@"vendorName")] ? [controller valueForKey:@"vendorName"] : nil;
+    return ![maker isKindOfClass:NSString.class] || ![maker isEqualToString:@"Apple Touch Controller"];
+}
+static NSArray *StrataOnlyPhysical(NSArray *all) {
+    return [all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id one, NSDictionary *bindings) { return StrataIsPhysical(one); }]];
+}
 static NSArray *StrataPhysicalControllers(void) {
     Class pads = NSClassFromString(@"GCController");
-    return StrataRealControllers ? ((NSArray *(*)(id, SEL))StrataRealControllers)(pads, @selector(controllers)) : @[];
+    return StrataRealControllers ? StrataOnlyPhysical(((NSArray *(*)(id, SEL))StrataRealControllers)(pads, @selector(controllers))) : @[];
 }
+static NSString *StrataCategory(id self, SEL _cmd) {
+    return self == StrataPadController && StrataPadCategory ? StrataPadCategory : ((NSString *(*)(id, SEL))StrataRealCategory)(self, _cmd);
+}
+static NSString *StrataVendor(id self, SEL _cmd) {
+    return self == StrataPadController && StrataPadVendor ? StrataPadVendor : ((NSString *(*)(id, SEL))StrataRealVendor)(self, _cmd);
+}
+static void StrataNamePad(id pad);
 static id<StrataTouchController> StrataMakePad(void) {
     @synchronized (NSNotificationCenter.defaultCenter) {
         if (!StrataPadController && !StrataPadMaking) {
             StrataPadMaking = YES;
             StrataPadController = [(Class<StrataTouchController>)NSClassFromString(@"GCController") controllerWithExtendedGamepad];
+            StrataNamePad(StrataPadController);
             StrataPadMaking = NO;
         }
         return StrataPadController;
@@ -50,14 +70,40 @@ static id<StrataTouchController> StrataMakePad(void) {
 }
 static NSArray *StrataControllers(id self, SEL _cmd) {
     NSArray *real = ((NSArray *(*)(id, SEL))StrataRealControllers)(self, _cmd);
-    if (real.count || !StrataPadConnected || StrataPadMaking) return real;
+    if (!StrataPadConnected || StrataPadMaking || StrataOnlyPhysical(real).count) return real;
     id pad = StrataMakePad();
     return pad ? @[pad] : real;
 }
 static id StrataCurrentController(id self, SEL _cmd) {
     id real = ((id (*)(id, SEL))StrataRealCurrent)(self, _cmd);
-    if (real || !StrataPadConnected || StrataPadMaking) return real;
-    return StrataMakePad();
+    if (!StrataPadConnected || StrataPadMaking || (real && StrataIsPhysical(real))) return real;
+    return StrataMakePad() ?: real;
+}
+/// A game that draws iOS's own touch controller reads it here.
+static id StrataVirtualController(id self, SEL _cmd) {
+    id real = ((id (*)(id, SEL))StrataRealVirtual)(self, _cmd);
+    return StrataPadConnected && !StrataPadMaking && real ? StrataMakePad() ?: real : real;
+}
+/// Another mod may have put its own controller in front since; the one chosen in Omni goes first.
+static void StrataHook(void) {
+    Class pads = NSClassFromString(@"GCController");
+    Method controllers = class_getClassMethod(pads, @selector(controllers));
+    if (controllers && method_getImplementation(controllers) != (IMP)StrataControllers) { IMP old = method_setImplementation(controllers, (IMP)StrataControllers); if (!StrataRealControllers) StrataRealControllers = old; }
+    Method current = class_getClassMethod(pads, NSSelectorFromString(@"current"));
+    if (current && method_getImplementation(current) != (IMP)StrataCurrentController) { IMP old = method_setImplementation(current, (IMP)StrataCurrentController); if (!StrataRealCurrent) StrataRealCurrent = old; }
+    Method virtual = class_getInstanceMethod(NSClassFromString(@"GCVirtualController"), NSSelectorFromString(@"controller"));
+    if (virtual && !StrataRealVirtual) StrataRealVirtual = method_setImplementation(virtual, (IMP)StrataVirtualController);
+}
+static void StrataName(NSString *style) {
+    StrataPadCategory = [style isEqualToString:@"playstation"] ? @"DualSense" : [style isEqualToString:@"nintendo"] ? @"Switch Pro Controller" : [style isEqualToString:@"xbox"] ? @"Xbox One" : nil;
+    StrataPadVendor = [style isEqualToString:@"playstation"] ? @"DualSense Wireless Controller" : [style isEqualToString:@"nintendo"] ? @"Pro Controller" : [style isEqualToString:@"xbox"] ? @"Xbox Wireless Controller" : nil;
+}
+static void StrataNamePad(id pad) {
+    if (!StrataPadCategory || !pad) return;
+    Method category = class_getInstanceMethod(object_getClass(pad), NSSelectorFromString(@"productCategory"));
+    if (category && !StrataRealCategory) { StrataRealCategory = method_getImplementation(category); method_setImplementation(category, (IMP)StrataCategory); }
+    Method vendor = class_getInstanceMethod(object_getClass(pad), NSSelectorFromString(@"vendorName"));
+    if (vendor && !StrataRealVendor) { StrataRealVendor = method_getImplementation(vendor); method_setImplementation(vendor, (IMP)StrataVendor); }
 }
 
 typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, StrataPartDpad };
@@ -67,30 +113,52 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
 @property(nonatomic) NSString *name;
 @property(nonatomic) StrataPartKind kind;
 @property(nonatomic) UIView *knob;
+@property(nonatomic) UIImage *picture;
+@property(nonatomic) UIColor *tint;
 @property(nonatomic) BOOL lit, chosen;
 @end
+/// What a button says in each style: a symbol after "#", or text. The same table is in StrataPadLayout.face.
+static NSString *StrataFace(NSString *name, NSString *style) {
+    NSDictionary *all = @{@"dpad": @"#dpad", @"menu": @"#line.3.horizontal", @"options": @"#ellipsis"};
+    NSDictionary *own = [style isEqualToString:@"playstation"] ? @{@"a": @"#xmark", @"b": @"#circle", @"x": @"#square", @"y": @"#triangle", @"options": @"#square.and.arrow.up"}
+        : [style isEqualToString:@"nintendo"] ? @{@"a": @"B", @"b": @"A", @"x": @"Y", @"y": @"X", @"l1": @"L", @"r1": @"R", @"l2": @"ZL", @"r2": @"ZR", @"menu": @"#plus", @"options": @"#minus"}
+        : [style isEqualToString:@"xbox"] ? @{@"l1": @"LB", @"r1": @"RB", @"l2": @"LT", @"r2": @"RT", @"options": @"#square.on.square"} : @{};
+    return own[name] ?: all[name] ?: name.uppercaseString;
+}
+static UIColor *StrataTint(NSString *name, NSString *style) {
+    if (name.length != 1) return UIColor.whiteColor;
+    NSDictionary *own = [style isEqualToString:@"playstation"] ? @{@"a": UIColor.systemBlueColor, @"b": UIColor.systemRedColor, @"x": UIColor.systemPinkColor, @"y": UIColor.systemGreenColor}
+        : [style isEqualToString:@"nintendo"] ? @{} : @{@"a": UIColor.systemGreenColor, @"b": UIColor.systemRedColor, @"x": UIColor.systemBlueColor, @"y": UIColor.systemYellowColor};
+    return own[name] ?: UIColor.whiteColor;
+}
 @implementation StrataPadPart
-- (instancetype)initWithName:(NSString *)name {
+- (instancetype)initWithName:(NSString *)name style:(NSString *)style colors:(BOOL)colors picture:(UIImage *)picture {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     self.name = name;
     self.kind = [name hasSuffix:@"Stick"] ? StrataPartStick : [name isEqualToString:@"dpad"] ? StrataPartDpad : StrataPartButton;
     self.userInteractionEnabled = NO;
-    self.layer.borderWidth = 1.5;
-    self.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.75].CGColor;
+    self.picture = picture;
+    self.tint = colors ? StrataTint(name, style) : UIColor.whiteColor;
     UIView *content;
-    if (self.kind == StrataPartStick) {
+    if (picture) {
+        // On a stick, the picture is its top.
+        UIImageView *image = [[UIImageView alloc] initWithImage:picture];
+        image.contentMode = UIViewContentModeScaleAspectFill; image.clipsToBounds = YES;
+        content = image;
+    } else if (self.kind == StrataPartStick) {
         content = [UIView new];
         content.backgroundColor = [UIColor colorWithWhite:1 alpha:0.7];
     } else {
-        NSDictionary *symbols = @{@"dpad": @"dpad", @"menu": @"line.3.horizontal", @"options": @"ellipsis"};
-        UIImage *symbol = symbols[name] ? [UIImage systemImageNamed:symbols[name]] ?: [UIImage systemImageNamed:@"circle.grid.cross"] : nil;
+        NSString *face = StrataFace(name, style);
+        UIImageConfiguration *bold = [UIImageSymbolConfiguration configurationWithWeight:UIImageSymbolWeightBold];
+        UIImage *symbol = [face hasPrefix:@"#"] ? [UIImage systemImageNamed:[face substringFromIndex:1] withConfiguration:bold] ?: [UIImage systemImageNamed:@"circle.grid.cross"] : nil;
         if (symbol) {
             UIImageView *image = [[UIImageView alloc] initWithImage:symbol];
-            image.contentMode = UIViewContentModeScaleAspectFit; image.tintColor = UIColor.whiteColor;
+            image.contentMode = UIViewContentModeScaleAspectFit; image.tintColor = self.tint;
             content = image;
         } else {
             UILabel *label = [UILabel new];
-            label.text = name.uppercaseString; label.textColor = UIColor.whiteColor; label.textAlignment = NSTextAlignmentCenter;
+            label.text = face; label.textColor = self.tint; label.textAlignment = NSTextAlignmentCenter;
             label.font = [UIFont systemFontOfSize:name.length == 1 ? 22 : 15 weight:UIFontWeightBold];
             label.adjustsFontSizeToFitWidth = YES;
             content = label;
@@ -102,9 +170,11 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
     return self;
 }
 - (void)paint {
-    self.backgroundColor = self.lit ? [UIColor colorWithWhite:1 alpha:0.45] : [UIColor colorWithWhite:0 alpha:0.45];
-    self.layer.borderColor = (self.chosen ? UIColor.systemYellowColor : [UIColor colorWithWhite:1 alpha:0.75]).CGColor;
-    self.layer.borderWidth = self.chosen ? 3 : 1.5;
+    BOOL bare = self.picture && self.kind != StrataPartStick;
+    self.backgroundColor = bare ? nil : self.lit ? [UIColor colorWithWhite:1 alpha:0.45] : [UIColor colorWithWhite:0 alpha:0.45];
+    self.knob.alpha = bare && self.lit ? 0.6 : 1;
+    self.layer.borderColor = (self.chosen ? UIColor.systemYellowColor : [self.tint colorWithAlphaComponent:0.75]).CGColor;
+    self.layer.borderWidth = self.chosen ? 3 : bare ? 0 : 1.5;
 }
 - (void)setLit:(BOOL)lit { if (_lit != lit) { _lit = lit; [self paint]; } }
 - (void)setChosen:(BOOL)chosen { if (_chosen != chosen) { _chosen = chosen; [self paint]; } }
@@ -113,7 +183,11 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
     CGSize size = self.bounds.size;
     self.layer.cornerRadius = MIN(size.width, size.height) / 2;
     if (self.kind == StrataPartStick) { self.knob.layer.cornerRadius = size.width * 0.22; [self push:CGPointZero]; }
-    else self.knob.frame = CGRectInset(self.bounds, self.kind == StrataPartDpad ? 14 : 8, self.kind == StrataPartDpad ? 14 : 8);
+    else if (self.picture) { self.knob.frame = self.bounds; self.knob.layer.cornerRadius = self.layer.cornerRadius; }
+    else {
+        CGFloat edge = self.kind == StrataPartDpad ? 14 : self.name.length == 1 && [self.knob isKindOfClass:UIImageView.class] ? size.width * 0.27 : 8;
+        self.knob.frame = CGRectInset(self.bounds, edge, edge);
+    }
 }
 /// Moves the stick's top; -1 to 1 both ways, up is negative.
 - (void)push:(CGPoint)way {
@@ -137,6 +211,12 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
 @property(nonatomic) NSString *picked;
 @property(nonatomic) CGPoint grip;
 @property(nonatomic) BOOL editing, away;
+/// Buttons that stay down until the next press, and those that repeat while held.
+@property(nonatomic) NSMutableSet<NSString *> *stuck, *firing;
+@property(nonatomic) NSTimer *turbo;
+@property(nonatomic) BOOL beat;
+@property(nonatomic) NSMutableArray<NSDictionary *> *past;
+@property(nonatomic) UIView *lineX, *lineY;
 @end
 
 @implementation StrataTouchPadView
@@ -151,9 +231,13 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
     self.tap = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     NSMutableDictionary *parts = [NSMutableDictionary dictionary];
     for (NSString *name in @[@"leftStick", @"rightStick", @"dpad", @"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"]) {
-        parts[name] = [[StrataPadPart alloc] initWithName:name];
+        NSDictionary *pictures = [self.settings[@"pictures"] isKindOfClass:NSDictionary.class] ? self.settings[@"pictures"] : nil;
+        NSString *picture = [pictures[name] isKindOfClass:NSString.class] ? [pictures[name] lastPathComponent] : nil;
+        UIImage *image = picture ? [UIImage imageWithContentsOfFile:[[file URLByDeletingLastPathComponent] URLByAppendingPathComponent:[@"Pictures/" stringByAppendingString:picture]].path] : nil;
+        parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[self.settings[@"colors"] boolValue] picture:image];
         [self addSubview:parts[name]];
     }
+    self.stuck = [NSMutableSet set]; self.firing = [NSMutableSet set]; self.past = [NSMutableArray array];
     self.parts = parts;
     self.handle = [self button:@"ellipsis" title:@"Edit the on-screen controller" action:@selector(handleTapped)];
     self.handle.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35]; self.handle.layer.cornerRadius = 13; self.handle.alpha = 0.5;
@@ -166,6 +250,13 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
     button.tintColor = UIColor.whiteColor; button.accessibilityLabel = title;
     [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     return button;
+}
+
+- (NSString *)style { id style = self.settings[@"style"]; return [style isKindOfClass:NSString.class] ? style : @"plain"; }
+- (NSString *)text:(NSString *)map for:(NSString *)name {
+    NSDictionary *values = self.settings[map];
+    id value = [values isKindOfClass:NSDictionary.class] ? values[name] : nil;
+    return [value isKindOfClass:NSString.class] ? value : nil;
 }
 
 // MARK: Places
@@ -217,25 +308,69 @@ static CGSize StrataPartSize(NSString *name) {
     static NSDictionary *names; static dispatch_once_t once;
     dispatch_once(&once, ^{ names = @{@"a": @"buttonA", @"b": @"buttonB", @"x": @"buttonX", @"y": @"buttonY", @"l1": @"leftShoulder", @"r1": @"rightShoulder", @"l2": @"leftTrigger", @"r2": @"rightTrigger",
                                       @"l3": @"leftThumbstickButton", @"r3": @"rightThumbstickButton", @"menu": @"buttonMenu", @"options": @"buttonOptions"}; });
+    name = [self text:@"sends" for:name] ?: name;
+    // On a Nintendo controller the right button is A and the top one is X, and iOS names them by their letters.
+    if ([StrataPadCategory isEqualToString:@"Switch Pro Controller"]) name = @{@"a": @"b", @"b": @"a", @"x": @"y", @"y": @"x"}[name] ?: name;
     id pad = (id)StrataPadController.extendedGamepad;
     return names[name] && [pad respondsToSelector:NSSelectorFromString(names[name])] ? [pad valueForKey:names[name]] : nil;
 }
+/// A finger went down or up on a button.
 - (void)press:(NSString *)name down:(BOOL)down {
+    NSString *mode = [self text:@"modes" for:name];
+    if ([mode isEqualToString:@"hold"]) {
+        if (!down) return;
+        BOOL now = ![self.stuck containsObject:name];
+        if (now) [self.stuck addObject:name]; else [self.stuck removeObject:name];
+        [self feel]; [self set:name down:now];
+        return;
+    }
+    if ([self.sent[name] boolValue] == down && ![mode isEqualToString:@"turbo"]) return;
+    if (down) [self feel];
+    if ([mode isEqualToString:@"turbo"]) {
+        if (down) [self.firing addObject:name]; else [self.firing removeObject:name];
+        if (self.firing.count && !self.turbo) {
+            double rate = MIN(30, MAX(2, StrataNumber(self.settings, @"turbo", 10)));
+            __weak typeof(self) weakSelf = self;
+            self.turbo = [NSTimer scheduledTimerWithTimeInterval:0.5 / rate repeats:YES block:^(NSTimer *timer) {
+                typeof(self) pad = weakSelf;
+                if (!pad) { [timer invalidate]; return; }
+                pad.beat = !pad.beat;
+                for (NSString *key in pad.firing.allObjects) [pad set:key down:pad.beat];
+            }];
+        } else if (!self.firing.count) { [self.turbo invalidate]; self.turbo = nil; }
+        self.beat = down;
+    }
+    [self set:name down:down];
+}
+- (void)feel { if ([self.settings[@"haptics"] boolValue]) [self.tap impactOccurred]; }
+- (void)set:(NSString *)name down:(BOOL)down {
     if ([self.sent[name] boolValue] == down) return;
     self.sent[name] = @(down);
     self.parts[name].lit = down;
-    if (down && [self.settings[@"haptics"] boolValue]) [self.tap impactOccurred];
     id<StrataTouchKey> key = [self key:name];
     if (!key) return;
-    [key setValue:down ? 1 : 0];
-    if (StrataPadCallsHandlers) return;
+    // Two buttons may send the same one.
+    for (NSString *other in self.sent) if (!down && ![other isEqualToString:name] && [self.sent[other] boolValue] && self.parts[other].kind == StrataPartButton && [self key:other] == key) return;
     float value = down ? 1 : 0;
-    if (key.valueChangedHandler) key.valueChangedHandler(key, value, down);
-    if (key.pressedChangedHandler) key.pressedChangedHandler(key, value, down);
+    [key setValue:value];
+    if (!StrataPadCallsKeys) {
+        if (key.valueChangedHandler) key.valueChangedHandler(key, value, down);
+        if (key.pressedChangedHandler) key.pressedChangedHandler(key, value, down);
+    }
     id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
-    if (pad.valueChangedHandler) pad.valueChangedHandler(pad, key);
-    if (down && [name isEqualToString:@"menu"] && [(id)StrataPadController respondsToSelector:@selector(controllerPausedHandler)] && StrataPadController.controllerPausedHandler)
+    [self changed:key];
+    if (down && key == pad.buttonMenu && [(id)StrataPadController respondsToSelector:@selector(controllerPausedHandler)] && StrataPadController.controllerPausedHandler)
         StrataPadController.controllerPausedHandler(StrataPadController);
+}
+/// Tells those who listen to the whole gamepad, in its older and its newer form.
+- (void)changed:(id)element {
+    id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
+    if (StrataPadCallsGamepad || !pad) return;
+    if (pad.valueChangedHandler) pad.valueChangedHandler(pad, element);
+    SEL newer = NSSelectorFromString(@"valueDidChangeHandler");
+    if (![(id)pad respondsToSelector:newer]) return;
+    void (^handler)(id, id) = ((id (*)(id, SEL))[(id)pad methodForSelector:newer])(pad, newer);
+    if (handler) handler(pad, element);
 }
 /// `way` is -1 to 1 both ways, up is negative.
 - (void)aim:(NSString *)name way:(CGPoint)way {
@@ -248,7 +383,7 @@ static CGSize StrataPartSize(NSString *name) {
     NSArray<id<StrataTouchKey>> *keys = @[direction.up, direction.down, direction.left, direction.right];
     BOOL before[4]; for (int i = 0; i < 4; i++) before[i] = keys[i].isPressed;
     [direction setValueForXAxis:way.x yAxis:-way.y];
-    if (StrataPadCallsHandlers) return;
+    if (StrataPadCallsKeys) { [self changed:direction]; return; }
     if (direction.valueChangedHandler) direction.valueChangedHandler(direction, way.x, -way.y);
     float values[4] = {MAX(0, -way.y), MAX(0, way.y), MAX(0, -way.x), MAX(0, way.x)};
     for (int i = 0; i < 4; i++) {
@@ -256,12 +391,13 @@ static CGSize StrataPartSize(NSString *name) {
         if (keys[i].valueChangedHandler) keys[i].valueChangedHandler(keys[i], values[i], now);
         if (now != before[i] && keys[i].pressedChangedHandler) keys[i].pressedChangedHandler(keys[i], values[i], now);
     }
-    if (pad.valueChangedHandler) pad.valueChangedHandler(pad, direction);
+    [self changed:direction];
 }
 - (void)releaseAll {
     [self.holding removeAllObjects];
+    [self.stuck removeAllObjects]; [self.firing removeAllObjects]; [self.turbo invalidate]; self.turbo = nil;
     self.sent[@"dpad"] = nil;
-    for (StrataPadPart *part in self.parts.allValues) { if (part.kind != StrataPartButton) { if (part.lit) [self aim:part.name way:CGPointZero]; } else [self press:part.name down:NO]; }
+    for (StrataPadPart *part in self.parts.allValues) { if (part.kind != StrataPartButton) { if (part.lit) [self aim:part.name way:CGPointZero]; } else [self set:part.name down:NO]; }
 }
 
 // MARK: Touches
@@ -294,6 +430,8 @@ static CGSize StrataPartSize(NSString *name) {
         self.sent[@"dpad"] = way;
         if ((x != 0 || y != 0) && [self.settings[@"haptics"] boolValue]) [self.tap impactOccurred];
     } else {
+        double sense = MIN(2, MAX(0.5, StrataNumber(self.settings, @"sense", 1)));
+        x *= sense; y *= sense; length *= sense;
         if (length > 1) { x /= length; y /= length; }
         if (length < 0.08) { x = 0; y = 0; }
     }
@@ -305,6 +443,7 @@ static CGSize StrataPartSize(NSString *name) {
         NSString *name = [self partAt:point buttonsOnly:NO];
         if (self.editing) {
             self.picked = name;
+            if (name) [self remember];
             if (name) { CGPoint center = self.parts[name].center; self.grip = CGPointMake(center.x - point.x, center.y - point.y); [self.holding setObject:name forKey:touch]; }
             [self setNeedsLayout]; continue;
         }
@@ -320,10 +459,8 @@ static CGSize StrataPartSize(NSString *name) {
         if (!name) continue;
         CGPoint point = [touch locationInView:self];
         if (self.editing) {
-            NSMutableDictionary *place = [self place:name];
-            place[@"x"] = @(MIN(1, MAX(0, (point.x + self.grip.x) / MAX(1, self.bounds.size.width))));
-            place[@"y"] = @(MIN(1, MAX(0, (point.y + self.grip.y) / MAX(1, self.bounds.size.height))));
-            [self setNeedsLayout]; continue;
+            [self drag:name to:CGPointMake(point.x + self.grip.x, point.y + self.grip.y)];
+            continue;
         }
         StrataPadPart *part = self.parts[name];
         if (part.kind != StrataPartButton) { [self steer:touch part:part]; continue; }
@@ -345,12 +482,86 @@ static CGSize StrataPartSize(NSString *name) {
     for (UITouch *touch in touches) {
         NSString *name = [self.holding objectForKey:touch];
         [self.holding removeObjectForKey:touch];
+        if (self.editing) { self.lineX.hidden = self.lineY.hidden = YES; }
         if (name && !self.editing) [self let:name go:touch];
     }
 }
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self touchesEnded:touches withEvent:event]; }
 
 // MARK: Editing
+/// The buttons that move together with this one. The same groups are in StrataPadLayout.
+- (NSArray<NSString *> *)mates:(NSString *)name {
+    if (self.settings[@"linked"] && ![self.settings[@"linked"] boolValue]) return @[name];
+    for (NSArray *group in @[@[@"a", @"b", @"x", @"y"], @[@"l1", @"l2"], @[@"r1", @"r2"]]) if ([group containsObject:name]) return group;
+    return @[name];
+}
+- (void)drag:(NSString *)name to:(CGPoint)point {
+    CGSize room = self.bounds.size;
+    NSArray *mates = [self mates:name];
+    CGFloat snapX = -1, snapY = -1, nearX = 7, nearY = 7;
+    for (NSString *other in [self.parts.allKeys arrayByAddingObject:@""]) {
+        if ([mates containsObject:other] || (other.length && self.parts[other].alpha < 0.3)) continue;
+        CGPoint there = other.length ? self.parts[other].center : CGPointMake(room.width / 2, room.height / 2);
+        for (NSNumber *x in @[@(there.x), @(room.width - there.x)]) if (fabs(x.doubleValue - point.x) < nearX) { nearX = fabs(x.doubleValue - point.x); snapX = x.doubleValue; }
+        if (fabs(there.y - point.y) < nearY) { nearY = fabs(there.y - point.y); snapY = there.y; }
+    }
+    if (snapX >= 0) point.x = snapX;
+    if (snapY >= 0) point.y = snapY;
+    CGPoint from = self.parts[name].center;
+    CGFloat dx = point.x - from.x, dy = point.y - from.y;
+    // The whole group stops at the edge, so its shape stays.
+    for (NSString *mate in mates) {
+        if (self.parts[mate].hidden) continue;
+        CGRect frame = self.parts[mate].frame;
+        dx = MIN(MAX(dx, -frame.origin.x), room.width - CGRectGetMaxX(frame)); dy = MIN(MAX(dy, -frame.origin.y), room.height - CGRectGetMaxY(frame));
+    }
+    for (NSString *mate in mates) {
+        CGPoint center = self.parts[mate].center;
+        NSMutableDictionary *place = [self place:mate];
+        place[@"x"] = @(MIN(1, MAX(0, (center.x + dx) / MAX(1, room.width)))); place[@"y"] = @(MIN(1, MAX(0, (center.y + dy) / MAX(1, room.height))));
+    }
+    if (!self.lineX) {
+        self.lineX = [UIView new]; self.lineY = [UIView new];
+        for (UIView *line in @[self.lineX, self.lineY]) { line.backgroundColor = UIColor.systemYellowColor; line.userInteractionEnabled = NO; [self addSubview:line]; }
+    }
+    self.lineX.hidden = snapX < 0; self.lineY.hidden = snapY < 0;
+    self.lineX.frame = CGRectMake(point.x - 0.5, 0, 1, room.height); self.lineY.frame = CGRectMake(0, point.y - 0.5, room.width, 1);
+    [self setNeedsLayout];
+}
+static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFPropertyListCreateDeepCopy(NULL, (__bridge CFPropertyListRef)value, kCFPropertyListMutableContainers)) : nil; }
+- (void)remember {
+    NSDictionary *side = StrataDeepCopy(self.settings[self.side]);
+    if (side) [self.past addObject:@{@"side": self.side, @"places": side}];
+    if (self.past.count > 30) [self.past removeObjectAtIndex:0];
+}
+- (void)undo {
+    NSDictionary *last = self.past.lastObject;
+    if (!last) return;
+    [self.past removeLastObject];
+    self.settings[last[@"side"]] = StrataDeepCopy(last[@"places"]);
+    [self setNeedsLayout];
+}
+/// A, B, X and Y in an even diamond, around where they are now.
+- (void)align {
+    CGSize room = self.bounds.size;
+    [self remember];
+    double x = 0, y = 0, scale = 0;
+    for (NSString *name in @[@"a", @"b", @"x", @"y"]) { NSDictionary *place = [self place:name]; x += StrataNumber(place, @"x", 0.5) / 4; y += StrataNumber(place, @"y", 0.5) / 4; scale += StrataNumber(place, @"scale", 1) / 4; }
+    double reach = 54 * scale * 0.84;
+    x = MIN(MAX(x * room.width, reach + 27 * scale), room.width - reach - 27 * scale); y = MIN(MAX(y * room.height, reach + 27 * scale), room.height - reach - 27 * scale);
+    NSDictionary *ways = @{@"a": @[@0, @1], @"b": @[@1, @0], @"x": @[@-1, @0], @"y": @[@0, @-1]};
+    for (NSString *name in ways) {
+        NSMutableDictionary *place = [self place:name];
+        place[@"x"] = @((x + reach * [ways[name][0] doubleValue]) / room.width); place[@"y"] = @((y + reach * [ways[name][1] doubleValue]) / room.height); place[@"scale"] = @(scale);
+    }
+    [self setNeedsLayout];
+}
+- (void)link {
+    BOOL linked = !self.settings[@"linked"] || [self.settings[@"linked"] boolValue];
+    self.settings[@"linked"] = @(!linked);
+    for (UIButton *button in self.tools.arrangedSubviews) if (button.tag == 7) [button setImage:[UIImage systemImageNamed:linked ? @"personalhotspot.slash" : @"link"] ?: [UIImage systemImageNamed:@"link"] forState:UIControlStateNormal];
+    for (UIButton *button in self.tools.arrangedSubviews) if (button.tag == 7) button.alpha = linked ? 0.45 : 1;
+}
 - (void)handleTapped {
     if (self.away) { self.away = NO; [self setNeedsLayout]; return; }
     [self releaseAll];
@@ -360,20 +571,32 @@ static CGSize StrataPartSize(NSString *name) {
     self.bar.layer.cornerRadius = 24; self.bar.clipsToBounds = YES;
     UIButton *done = [self button:@"checkmark" title:@"Done" action:@selector(done)];
     done.tintColor = UIColor.systemYellowColor;
+    [self.past removeAllObjects];
+    UIButton *link = [self button:@"link" title:@"Move groups together" action:@selector(link)];
+    link.tag = 7; link.alpha = self.settings[@"linked"] && ![self.settings[@"linked"] boolValue] ? 0.45 : 1;
     self.tools = [[UIStackView alloc] initWithArrangedSubviews:@[
+        [self button:@"arrow.uturn.backward" title:@"Undo" action:@selector(undo)], link, [self button:@"circle.grid.cross" title:@"Align A, B, X and Y" action:@selector(align)],
         [self button:@"minus.magnifyingglass" title:@"Smaller" action:@selector(smaller)], [self button:@"plus.magnifyingglass" title:@"Larger" action:@selector(larger)],
         [self button:@"eye" title:@"Show or hide this button" action:@selector(toggle)], [self button:@"circle.lefthalf.filled" title:@"Opacity" action:@selector(fade)],
         [self button:@"arrow.counterclockwise" title:@"Reset" action:@selector(reset)], [self button:@"chevron.down" title:@"Put the controller away for now" action:@selector(putAway)], done]];
-    for (UIView *view in self.tools.arrangedSubviews) [view.widthAnchor constraintEqualToConstant:44].active = YES;
+    CGFloat width = MIN(44, (self.bounds.size.width - 40) / self.tools.arrangedSubviews.count);
+    for (UIView *view in self.tools.arrangedSubviews) [view.widthAnchor constraintEqualToConstant:width].active = YES;
     [self.bar.contentView addSubview:self.tools];
     [self addSubview:self.bar];
     [self setNeedsLayout];
 }
-/// The chosen part, or all of them.
+/// The chosen part with its group, or all of them. A group grows from its middle.
 - (void)resize:(double)factor {
-    for (NSString *name in self.picked ? @[self.picked] : self.parts.allKeys) {
+    [self remember];
+    NSArray *names = self.picked ? [self mates:self.picked] : self.parts.allKeys;
+    double x = 0, y = 0;
+    for (NSString *name in names) { NSDictionary *place = [self place:name]; x += StrataNumber(place, @"x", 0.5) / names.count; y += StrataNumber(place, @"y", 0.5) / names.count; }
+    for (NSString *name in names) {
         NSMutableDictionary *place = [self place:name];
-        place[@"scale"] = @(MIN(2, MAX(0.5, StrataNumber(place, @"scale", 1) * factor)));
+        double old = StrataNumber(place, @"scale", 1), next = MIN(2, MAX(0.5, old * factor));
+        place[@"scale"] = @(next);
+        if (!self.picked) continue;
+        place[@"x"] = @(MIN(1, MAX(0, x + (StrataNumber(place, @"x", 0.5) - x) * next / old))); place[@"y"] = @(MIN(1, MAX(0, y + (StrataNumber(place, @"y", 0.5) - y) * next / old)));
     }
     [self setNeedsLayout];
 }
@@ -381,6 +604,7 @@ static CGSize StrataPartSize(NSString *name) {
 - (void)larger { [self resize:1.1]; }
 - (void)toggle {
     if (!self.picked) return;
+    [self remember];
     NSMutableDictionary *place = [self place:self.picked];
     place[@"hidden"] = @(![place[@"hidden"] boolValue]);
     [self setNeedsLayout];
@@ -397,6 +621,7 @@ static CGSize StrataPartSize(NSString *name) {
     NSDictionary *defaults = self.settings[@"defaults"];
     id side = [defaults isKindOfClass:NSDictionary.class] ? defaults[self.side] : nil;
     if (![side isKindOfClass:NSDictionary.class]) return;
+    [self remember];
     self.settings[self.side] = CFBridgingRelease(CFPropertyListCreateDeepCopy(NULL, (__bridge CFDictionaryRef)side, kCFPropertyListMutableContainers));
     self.picked = nil;
     [self setNeedsLayout];
@@ -434,6 +659,7 @@ static CGSize StrataPartSize(NSString *name) {
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     UIWindow *window = self.window;
     if (!window) return;
+    StrataHook();
     if (self.view.superview != window) { [self.view releaseAll]; self.view.frame = window.bounds; [window addSubview:self.view]; }
     // Games often add their own views later.
     else if (window.subviews.lastObject != self.view) [window bringSubviewToFront:self.view];
@@ -453,7 +679,8 @@ static CGSize StrataPartSize(NSString *name) {
 - (void)askHandlers {
     id<StrataTouchController> other = [(Class<StrataTouchController>)NSClassFromString(@"GCController") controllerWithExtendedGamepad];
     id<StrataTouchKey> key = other.extendedGamepad.buttonA;
-    key.valueChangedHandler = ^(id button, float value, BOOL pressed) { StrataPadCallsHandlers = YES; };
+    key.valueChangedHandler = ^(id button, float value, BOOL pressed) { StrataPadCallsKeys = YES; };
+    other.extendedGamepad.valueChangedHandler = ^(id pad, id element) { StrataPadCallsGamepad = YES; };
     [key setValue:1];
     // Answers come through a queue, so it is kept a moment.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [other self]; });
@@ -492,9 +719,8 @@ void StrataStartTouchPad(NSString *group, NSString *key) {
     if (!controllers || ![pads respondsToSelector:@selector(controllerWithExtendedGamepad)]) return;
     // Before the game starts, since many ask only once.
     StrataPadConnected = YES;
-    StrataRealControllers = method_setImplementation(controllers, (IMP)StrataControllers);
-    Method current = class_getClassMethod(pads, NSSelectorFromString(@"current"));
-    if (current) StrataRealCurrent = method_setImplementation(current, (IMP)StrataCurrentController);
+    StrataHook();
+    if ([settings[@"style"] isKindOfClass:NSString.class] && (!settings[@"tell"] || [settings[@"tell"] boolValue])) StrataName(settings[@"style"]);
     static StrataTouchPadHost *host;
     dispatch_async(dispatch_get_main_queue(), ^{
         host = [StrataTouchPadHost new];

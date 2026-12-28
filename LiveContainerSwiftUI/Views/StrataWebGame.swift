@@ -17,6 +17,7 @@ import WebKit
         isOpen = true
         StrataPlaytime.shared.web = key
         LiveBoardControllerInput.suspended = true
+        StrataGameSounds.shared.hush("web", true)
         // Release the gamepad so the game receives it.
         NotificationCenter.default.post(name: LiveBoardControllerInput.pauseNotification, object: nil)
         let previous = LiveBoardOrientation.mask
@@ -25,6 +26,7 @@ import WebKit
             isOpen = false
             StrataPlaytime.shared.web = nil
             LiveBoardControllerInput.suspended = false
+            StrataGameSounds.shared.hush("web", false)
             LiveBoardOrientation.apply(previous, window: window)
             NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil)
         }

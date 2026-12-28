@@ -34,6 +34,23 @@ try! fm.removeItem(at: cloud.appendingPathComponent("Game Pictures/Covers/b.jpg"
 check(try! second.fetch(two, to: stage) == ["Game Pictures/Covers/b.jpg"], "missing files are named")
 _ = try! first.backUp(over: two, device: "Old", full: true)
 check(text(cloud.appendingPathComponent("Game Pictures/Covers/b.jpg")) == "changed", "a full backup repairs the folder")
+// A folder for each game
+let sorted = StrataBackupStore(root: cloud, parts: first.parts, owner: { $0.hasPrefix("Game Pictures/") ? "Zelda: DX" : nil })
+let three = try! first.manifest()!, four = try! sorted.backUp(over: three, device: "Old", full: false)
+let place = four.place("Game Pictures/Covers/b.jpg")
+check(place.hasPrefix("Games/Zelda_ DX/Pictures/Icon ") && place.hasSuffix(".jpg") && text(cloud.appendingPathComponent(place)) == "changed", "sorted by game: " + place)
+check(!fm.fileExists(atPath: cloud.appendingPathComponent("Game Pictures").path), "the old folder is gone")
+check(text(cloud.appendingPathComponent("Wallpapers/mine.txt")) == "not Omni's", "still left alone")
+check(try! sorted.backUp(over: four, device: "Old", full: false) == four, "stays put")
+check(try! second.fetch(four, to: stage).isEmpty && text(stage.appendingPathComponent("Game Pictures/Covers/b.jpg")) == "changed", "comes back to its own place")
+let renamed = StrataBackupStore(root: cloud, parts: first.parts, owner: { $0.hasPrefix("Game Pictures/") ? "zelda_ dx" : nil })
+let five = try! renamed.backUp(over: four, device: "Old", full: false)
+check(text(cloud.appendingPathComponent(five.place("Game Pictures/Covers/b.jpg"))) == "changed", "only capitals changed")
+var bad = four; bad.places = ["Game Pictures/Covers/b.jpg": "../old/Settings/Settings.plist"]
+check(try! second.fetch(bad, to: stage).contains("Game Pictures/Covers/b.jpg"), "a place outside is not followed")
+try! fm.removeItem(at: old.appendingPathComponent("Artwork/Covers/b.jpg"))
+_ = try! sorted.backUp(over: try! sorted.backUp(over: five, device: "Old", full: true), device: "Old", full: false)
+check(!fm.fileExists(atPath: cloud.appendingPathComponent("Games/zelda_ dx").path), "a removed game leaves nothing")
 for bad in ["../x", "Wallpapers/../../x", "Unknown/x", "Wallpapers", "Wallpapers//x", "/etc/x"] { check(second.local(bad) == nil, "refused: " + bad) }
 // Settings
 let suite = UserDefaults(suiteName: "omni.test.a")!, other = UserDefaults(suiteName: "omni.test.b")!, plist = base.appendingPathComponent("p/Settings.plist")

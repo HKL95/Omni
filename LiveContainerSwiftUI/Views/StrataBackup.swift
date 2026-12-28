@@ -25,6 +25,7 @@ import UIKit
         let root = try StrataSaves.shared.mainFolder()
         guard let library = Self.library else { throw StrataSaveError("Omni’s shared folder is unavailable.") }
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0], support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let owners = StrataGameFiles.owners(), names = StrataGameFiles.names(Set(owners.values))
         return StrataBackupStore(root: root, parts: [
             "Settings": library.appendingPathComponent("StrataBackup/Settings"),
             "Wallpapers": documents.appendingPathComponent("Artwork/Wallpapers"),
@@ -35,7 +36,7 @@ import UIKit
             "Widget Photos": support.appendingPathComponent("Strata/Widgets"),
             "Controllers": library.appendingPathComponent("StrataPads"),
             "Playtime": library.appendingPathComponent("StrataPlaytime"),
-        ])
+        ], owner: { path in owners[path].flatMap { names[$0] } })
     }
     private static var settings: URL? { library?.appendingPathComponent("StrataBackup/" + StrataBackupStore.settings) }
 
@@ -88,6 +89,8 @@ import UIKit
         date = made.date; defaults.set(made.id, forKey: Self.seenKey)
         if let data = try? JSONEncoder().encode(made) { defaults.set(data, forKey: Self.listKey) }
     }
+    /// The files of the last backup, with their sizes.
+    var files: [String: StrataBackupStore.Entry] { defaults.data(forKey: Self.listKey).flatMap { try? JSONDecoder().decode(StrataBackupStore.Manifest.self, from: $0) }?.files ?? [:] }
     /// Another folder is another backup.
     func forget() { defaults.removeObject(forKey: Self.seenKey); defaults.removeObject(forKey: Self.listKey); other = nil; date = nil; problem = nil }
 
@@ -166,6 +169,7 @@ struct StrataBackupSection: View {
                     Button("Back up now") { backup.run(full: true) }
                     if backup.date != nil { Button("Restore") { asking = .restore } }
                 }
+                NavigationLink("Games in the backup") { StrataBackupGames() }
             }
         }
         .disabled(backup.busy != nil)

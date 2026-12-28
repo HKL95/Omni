@@ -1,7 +1,17 @@
 # What's new in Omni
 
-## 1.1 (r02)
+## 1.1 (r03)
 
+- Fixed: the last game's music kept playing after changing to iOS Home, and behind Settings, the interface chooser and web games. iOS Home is quiet unless you choose music for it.
+- Game music is found by the game's core name when the full name finds nothing, ignoring signs like "-", "~" and ":".
+- Game music can shuffle, play the next track or stop at the end, and prefer online music.
+- On-screen controller: a full-size editor in Game Design › Controller. A, B, X and Y move and grow as one, line up with one tap, and snap to the other buttons. Undo, mirror and left/right swap.
+- Controller buttons in Xbox, PlayStation or Nintendo style, which the game can be told to show too, or with your own pictures. Each button can do another's job, repeat (turbo) or stay down.
+- Fixed two likely reasons why the on-screen controller did nothing in games that bring their own, such as NX2Apple's.
+- The round buttons of Switchboard, Cinematic, Big Picture, Shelf and Arcade are LiveBoard, Layout and Settings. Choose and sort them in Customize › Buttons, for all interfaces or one.
+- Customize is one short list: each subject has its own page.
+- Cinematic and Big Picture show the game's size, last save backup, controller, JIT and the song that plays.
+- Backup: each game has its own folder with pictures, music, icon and controller. "Games in the backup" shows what each takes, and removes the games you no longer have.
 - Fixed: moving to a game played the music of the game before it.
 - Game music repeats until you move on. "Repeat the first" sets how much of the track, 30 seconds unless you change it.
 - More free music when a game has none of its own: Apple's stores in the US, Japan and the UK, covers of the theme, then Creative Commons music from Openverse. What was found is remembered and reused.
@@ -17,7 +27,6 @@
 - Swiping between Home Screen pages is silent, folders stay still while editing, and the 2 × 2 Omni widget fits its card.
 - Apple Music: with your subscription, each game plays its whole signature song, and iOS Home can play a mix of your games' songs or a playlist. Off until you turn it on.
 - A game's music stops as soon as you move to another game.
-- Customize shows only the settings that change something in the interface you are in.
 - Signing in for the memory page no longer uses a device text that Apple refuses.
 - Omni tells you once when it was installed without extra memory, and opens the page that fixes it.
 - `omni://launch?bundleId=…` links open a game directly.

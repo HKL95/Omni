@@ -470,6 +470,12 @@ final class StrataSaveStore {
     private func inside(_ folder: URL) -> Bool {
         folder.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path
     }
+    /// All its backups, and the folder when nothing else is in it.
+    func delete(_ shelf: Shelf) throws {
+        for backup in shelf.backups { try delete(backup) }
+        guard shelf.url.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path, try names(shelf.url).isEmpty else { return }
+        try coordinated(writing: shelf.url, deleting: true) { try fm.removeItem(at: $0) }
+    }
     func delete(_ backup: Backup) throws {
         guard inside(backup.url) else { throw StrataSaveError("This isn’t a backup.") }
         try coordinated(writing: backup.url, deleting: true) { try fm.removeItem(at: $0) }

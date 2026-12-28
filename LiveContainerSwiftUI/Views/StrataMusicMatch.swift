@@ -25,15 +25,56 @@ enum StrataMusicMatch {
         text = text.replacingOccurrences(of: "\\bv?\\d+\\.\\d+(\\.\\d+)*\\b", with: " ", options: .regularExpression)
         return text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
-    /// The name to look for, and its series when there is a subtitle.
+    /// The name alone: no "-", "~", ":" and the like.
+    static func plain(_ name: String) -> String {
+        let kept = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'’&+"))
+        return name.components(separatedBy: kept.inverted).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+    private static let extras: Set<String> = ["edition", "version", "cut", "collection", "bundle", "game", "year", "goty", "definitive", "complete", "deluxe", "ultimate", "special", "enhanced", "anniversary", "collectors", "gold", "premium", "standard", "digital", "legendary", "remastered", "remaster", "remake", "hd", "directors", "director's", "mobile", "ios", "port", "switch", "nx", "demo", "beta", "for", "of", "the", "a"]
+    /// "NieR Automata The End of YoRHa Edition" is about "NieR Automata".
+    static func core(_ name: String) -> String {
+        var parts = plain(name).components(separatedBy: " ")
+        let low = { (text: String) -> String in text.lowercased().replacingOccurrences(of: "’", with: "'") }
+        func strip() { while parts.count > 1, let last = parts.last, extras.contains(low(last)) || last.range(of: "^[0-9]+(st|nd|rd|th)$", options: [.regularExpression, .caseInsensitive]) != nil { parts.removeLast() } }
+        let marked = parts.last.map { ["edition", "version", "cut", "collection", "bundle"].contains(low($0)) } ?? false
+        let before = parts.count
+        strip()
+        // An edition with a name of its own: "… The End of YoRHa Edition".
+        if marked, before - parts.count == 1, parts.count > 2 {
+            if let start = parts.indices.last(where: { $0 > 0 && low(parts[$0]) == "the" }) { parts = Array(parts[..<start]) } else { parts.removeLast() }
+            strip()
+        }
+        return parts.joined(separator: " ")
+    }
+    /// "The Witcher 3 Wild Hunt" is also "The Witcher 3".
+    private static func numbered(_ name: String) -> String? {
+        let parts = name.components(separatedBy: " ")
+        guard let place = parts.indices.first(where: { $0 > 0 && (Int(parts[$0]) != nil || numerals[parts[$0].lowercased()] != nil) }), place + 1 < parts.count else { return nil }
+        return parts[...place].joined(separator: " ")
+    }
+    /// The order to play tracks in: a random one, the one after `last`, or simply the best first.
+    static func order(_ tracks: [String], after last: String?, shuffled: Bool) -> [String] {
+        var seen = Set<String>()
+        let all = tracks.filter { seen.insert($0).inserted }
+        if shuffled { return all.filter { $0 != last }.shuffled() }
+        guard let last, let place = all.firstIndex(of: last) else { return all }
+        return Array(all[(place + 1)...] + all[..<place])
+    }
+    /// The name to look for, then the name without its edition or subtitle, and at last its series.
     static func queries(_ name: String) -> [(term: String, series: Bool)] {
         let full = tidy(name)
         guard !key(full).isEmpty else { return [] }
-        var result = [(term: full, series: false)]
-        if let cut = full.range(of: "\\s*[:–—]\\s*|\\s+-\\s+", options: .regularExpression) {
-            let series = String(full[..<cut.lowerBound])
-            if !key(series).isEmpty { result.append((term: series, series: true)) }
+        var result: [(term: String, series: Bool)] = [], seen = Set<[String]>()
+        func add(_ term: String, series: Bool) {
+            let plain = plain(term), words = key(plain)
+            guard !words.isEmpty, seen.insert(words).inserted else { return }
+            result.append((term: plain, series: series))
         }
+        add(full, series: false)
+        let core = core(full)
+        add(core, series: false)
+        if let short = numbered(core) { add(short, series: false) }
+        if let cut = full.range(of: "\\s*[:：–—~～|]\\s*|\\s+-+\\s+", options: .regularExpression) { add(String(full[..<cut.lowerBound]), series: true) }
         return result
     }
     static func address(_ term: String, country: String, loose: Bool = false) -> URL? {
@@ -51,8 +92,11 @@ enum StrataMusicMatch {
         let official = album.contains { words(song.collectionName ?? "").contains($0) } || genre.contains("soundtrack") || genre.contains("video game")
         let theme = track.contains("theme") || track.contains("title") || track.contains("opening")
         guard official || (inTrack && theme) else { return nil }
-        // The series alone says little, so only its theme will do.
-        if series && !theme { return nil }
+        // The series alone says little, so only its theme will do, or the soundtrack with just that name.
+        if series && !theme {
+            let rest = from.filter { !wanted.contains($0) && !["original", "game", "video", "music", "official", "volume", "vol", "disc"].contains($0) && !album.contains($0) }
+            guard inAlbum, rest.isEmpty else { return nil }
+        }
         // "Hades 2" is not "Hades".
         let holder = inAlbum ? from : track, numbers = Set(holder.filter { Int($0) != nil && $0.count < 3 }).subtracting(wanted)
         if !numbers.isEmpty && !series { return nil }

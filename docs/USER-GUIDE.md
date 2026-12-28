@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r02). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r03). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -50,22 +50,23 @@ Every picture is set once and used in all interfaces. Choose one from Photos or 
 
 ## Game music
 
-Select a game and its music fades in after a moment. On iOS Home the last played game's music plays, and holding an icon plays that game's.
+Select a game and its music fades in after a moment. iOS Home is quiet until you choose music for it, and holding an icon plays that game's.
 
 Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple's music search, which receives only the game's name, or freely licensed music from Openverse. No account or subscription is needed. What Omni found is remembered and reused. Turn that off with Customize › Sound › Game music › **Search online**. Music repeats while the game is selected and stops as soon as you move on.
 
 With an Apple Music subscription, turn on **Apple Music** on the same page. Omni then plays the whole signature song of each game, preferring music without singing. iOS Home can also play a mix of your games' songs or one of your playlists. Omni uses the subscription of this iPhone, so there is nothing to sign in to. Spotify and YouTube Music can't be connected, but music you start there is never interrupted.
 
-In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Volume, delay and how much of a track repeats are in Customize › Sound › **Game music**. Music from another app is never interrupted.
+In Game Design › **Music** you can pick another track, choose a file, paste a link or turn it off. Shuffle, volume, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**. Music from another app is never interrupted.
 
 ## Customize
 
 Open **Customize** from the Layout menu or Settings:
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
-- **Look:** the background effect, colours and movement for all games or just one. **Smart background** chooses for you.
-- **Home name:** your own text in the background. Choose its letters, size, how it blends in (Natural, Frosted, Solid or Glow), colour, angle and how often it appears.
+- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. Choose its letters, size, how it blends in (Natural, Frosted, Solid or Glow), colour, angle and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
+- **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one.
+- **Interface:** the shown interfaces, the order of games and rotation.
 - **Sound:** always play or follow silent mode, navigation sounds and game music. This never changes your games' sound.
 
 ## Return to Omni from a game
@@ -103,7 +104,13 @@ If **Keep games open** is off and a game is running, return to Omni before using
 
 ## On-screen controller
 
-Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In the game, tap **•••** to move, resize or hide buttons; portrait and landscape are remembered separately. It steps aside while a real controller is connected.
+Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. Tap the preview to arrange them at full size; turn the iPhone for the other orientation, which is remembered separately. In the game, **•••** does the same.
+
+- **Link** moves and resizes A, B, X and Y as one. **Align** puts them in an even diamond.
+- **Buttons** changes them to Xbox, PlayStation or Nintendo. With **Game shows these too**, games that follow the controller's type show the same signs.
+- **Each button** has your own picture, another job, turbo, or staying down until the next tap.
+
+ It steps aside while a real controller is connected.
 
 It works in games that support controllers. Touch buttons a game draws itself can't be moved, but many games hide them once a controller is there.
 
@@ -114,10 +121,11 @@ Settings › **Backup & Saves** › **Choose main folder**: pick or make one fol
 | Folder | Holds |
 | --- | --- |
 | Saves | Game saves, with history |
-| Wallpapers, Game Pictures, Game Icons, Original Pictures, Widget Photos | Your pictures and videos |
-| Game Music | Your music and sounds, and which song Omni found for each game |
-| Controllers | On-screen controller layouts |
-| Settings, Playtime | Everything else |
+| Games | A folder for each game: Pictures, Icon, Music and Controller |
+| Wallpapers, Widget Photos | Pictures of Omni itself |
+| Settings, Playtime, Game Music | Everything else, and which song Omni found for each game |
+
+**Games in the backup** shows what each game takes. Tick games that aren't installed any more to remove them, with or without their saves.
 
 Omni itself is backed up each time you leave it. **On a new iPhone**, install Omni and your games, choose the same folder and tap **Restore it here**, then restore the saves. Games (IPA files), JIT pairing and signing are not in the backup. Two iPhones never overwrite each other's backup without asking.
 

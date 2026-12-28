@@ -28,6 +28,7 @@ struct StrataGalleryScreen: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @AppStorage(StrataDockButton.key, store: LCUtils.appGroupUserDefault) private var savedButtons = ""
     @State private var selectedKey = ""
     @State private var category: String?
     @State private var gridColumns = 1
@@ -144,10 +145,27 @@ struct StrataGalleryScreen: View {
     }
     private var toolbarButtons: some View {
         HStack(spacing: 16) {
-            Button { controller.stop(); openManagement() } label: { Image(systemName: "square.grid.2x2") }.accessibilityLabel("Manage apps")
-            StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
-                             categories: { controller.stop(); editingLibrary = true }, customize: { controller.stop(); customizing = true }) { Image(systemName: "rectangle.3.group") }
+            ForEach(StrataDockButton.shown(savedButtons, mode: style.rawValue)) { button in
+                if button == .layout {
+                    StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
+                                     categories: { controller.stop(); editingLibrary = true }, customize: { controller.stop(); customizing = true }) { Image(systemName: button.symbol) }
+                } else {
+                    Button { press(button) } label: { Image(systemName: button.symbol) }.accessibilityLabel(button.title)
+                }
+            }
         }.buttonStyle(.plain).font(.headline)
+    }
+    private func press(_ button: StrataDockButton) {
+        controller.stop()
+        switch button {
+        case .liveboard: openManagement()
+        case .layout: menuPanel = true
+        case .settings: NotificationCenter.default.post(name: .strataOpenSettings, object: nil)
+        case .interface: openInterface()
+        case .add: addingGame = true
+        case .design: if let app = selected { gameSheet = StrataGameSheet(app: app) } else { bind() }
+        case .app: if let app = selected { manage(app) } else { bind() }
+        }
     }
     private var hints: some View {
         HStack(spacing: 18) {

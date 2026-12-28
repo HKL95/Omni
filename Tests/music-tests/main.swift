@@ -124,6 +124,16 @@ check(StrataMusicMatch.queries("™").isEmpty && StrataMusicMatch.address("Hades
 check(StrataMusicMatch.best([song("Hollow Knight Main Theme (Piano Cover)", "Piano Dreams", "Classical")], term: "Hollow Knight", series: false).isEmpty, "a cover isn't the soundtrack")
 check(!StrataMusicMatch.best([song("Hollow Knight Theme (Piano Cover)", "Piano Dreams", "Classical")], term: "Hollow Knight", series: false, loose: true).isEmpty, "but better than nothing")
 check(StrataMusicMatch.best([song("Hades", "Metal Hits", "Metal")], term: "Hades", series: false, loose: true).isEmpty, "never just any song")
+// The name without its edition, subtitle or special characters
+func terms(_ name: String) -> [String] { StrataMusicMatch.queries(name).map { $0.term + ($0.series ? "*" : "") } }
+check(terms("Nier Automata: the end of yorha edition") == ["Nier Automata the end of yorha edition", "Nier Automata"], "\(terms("Nier Automata: the end of yorha edition"))")
+check(terms("NieR:Automata The End of YoRHa Edition") == ["NieR Automata The End of YoRHa Edition", "NieR Automata", "NieR*"], "\(terms("NieR:Automata The End of YoRHa Edition"))")
+check(terms("Skyrim ~ 10th Anniversary Edition").contains("Skyrim"), "\(terms("Skyrim ~ 10th Anniversary Edition"))")
+check(terms("The Witcher 3: Wild Hunt – Game of the Year Edition") == ["The Witcher 3 Wild Hunt Game of the Year Edition", "The Witcher 3 Wild Hunt", "The Witcher 3"], "\(terms("The Witcher 3: Wild Hunt – Game of the Year Edition"))")
+check(terms("Hades") == ["Hades"] && terms("Mario Kart 8 Deluxe") == ["Mario Kart 8 Deluxe"], "\(terms("Mario Kart 8 Deluxe"))")
+check(pick("NieR:Automata The End of YoRHa Edition", [song("Significance", "NieR:Automata (Original Soundtrack)")]) == "Significance · NieR:Automata (Original Soundtrack)", "core name")
+check(pick("Hyrule~Tales", [song("Intro Song", "Hyrule Original Soundtrack"), song("Song", "Hyrule Warriors Soundtrack")]) == "Intro Song · Hyrule Original Soundtrack", "the series' own soundtrack, not another part")
+check(StrataMusicMatch.order(["a", "b", "a", "c"], after: "b", shuffled: false) == ["c", "a"] && StrataMusicMatch.order(["a", "b"], after: "b", shuffled: true) == ["a"] && StrataMusicMatch.order(["a"], after: "a", shuffled: false).isEmpty, "order")
 // Freely licensed
 let json = #"{"results":[{"title":"Hades","url":"https://x.org/1.mp3","filetype":"mp3"},{"title":"Tetris Theme","creator":"Ann","url":"https://x.org/2.ogg","filetype":"ogg"},{"title":"Tetris Theme (Remix)","creator":"Bo","url":"https://x.org/3.mp3","filetype":"mp32","duration":90000,"license":"by","license_version":"4.0","mature":false},{"title":"Tetris theme","url":"http://x.org/4.mp3"}]}"#
 let free = try! JSONDecoder().decode(StrataMusicMatch.FreeAnswer.self, from: Data(json.utf8)).results
