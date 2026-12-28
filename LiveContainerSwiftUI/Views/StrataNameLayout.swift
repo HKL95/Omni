@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Composes the home name like a title: every line as wide as the others, as large as the free part of the screen allows.

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// The on-screen controller of one game: what is on it and where. LiveContainer/StrataTouchPad.m reads and writes the same file.

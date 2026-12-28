@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 let wide = CGRect(x: 59, y: 0, width: 734, height: 372), tall = CGRect(x: 0, y: 59, width: 393, height: 759)
 for room in [wide, tall] {

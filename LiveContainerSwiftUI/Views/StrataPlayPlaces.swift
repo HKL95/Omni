@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Sizes and places of what sits over a game: the corner picture, the handle and the guide.
