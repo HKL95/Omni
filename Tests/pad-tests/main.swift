@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 func check(_ ok: Bool, _ what: String) { if !ok { print("FAILED: " + what); exit(1) } }
 typealias Layout = StrataPadLayout

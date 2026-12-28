@@ -5,11 +5,11 @@ enum StrataInkShader {
     static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    #define TEX , texture2d<float> pic, texture2d<float> fld, texture2d<float> fig, sampler s
-    #define ARG , pic, fld, fig, s
-    #define PICTURE(uv, b) pic.sample(s, uv, level(b)).xyz
-    #define FIGURE(uv, b) fig.sample(s, uv, level(b)).w
-    #define FIELD(uv) fld.sample(s, uv).xy
+    #define TEX , texture2d<float> pic, texture2d<float> fld, texture2d<float> fig, sampler smp
+    #define ARG , pic, fld, fig, smp
+    #define PICTURE(uv, b) pic.sample(smp, uv, level(b)).xyz
+    #define FIGURE(uv, b) fig.sample(smp, uv, level(b)).w
+    #define FIELD(uv) fld.sample(smp, uv).xy
     // Shared by Metal on the iPhone and the preview: only what Metal and GLSL both know.
     struct Ink {
         float4 region;   // origin and size, in points
@@ -283,7 +283,7 @@ enum StrataInkShader {
     }
     fragment float4 ink_fragment(InkOut in [[stage_in]], constant float4 *u [[buffer(0)]],
                                  texture2d<float> pic [[texture(0)]], texture2d<float> fld [[texture(1)]], texture2d<float> fig [[texture(2)]]) {
-        constexpr sampler s(address::clamp_to_edge, filter::linear, mip_filter::linear);
+        constexpr sampler smp(address::clamp_to_edge, filter::linear, mip_filter::linear);
         Ink k;
         k.region = u[0]; k.screen = u[1]; k.look = u[2]; k.more = u[3]; k.light = u[4]; k.top = u[5]; k.mid = u[6]; k.low = u[7];
         return ink_main(k, u[8].xy + in.position.xy / u[8].z ARG);

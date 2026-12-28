@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 typealias Layout = StrataNameLayout
 precondition(Layout.splits("  ").isEmpty)
