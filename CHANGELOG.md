@@ -1,7 +1,8 @@
 # What's new in Omni
 
-## 1.1 (r03)
+## 1.1 (r04)
 
+- Omni looks for a new version once a day and asks before it updates, through SideStore. Settings › About has "Check now" and the switch.
 - Fixed: the last game's music kept playing after changing to iOS Home, and behind Settings, the interface chooser and web games. iOS Home is quiet unless you choose music for it.
 - Game music is found by the game's core name when the full name finds nothing, ignoring signs like "-", "~" and ":".
 - Game music can shuffle, play the next track or stop at the end, and prefer online music.

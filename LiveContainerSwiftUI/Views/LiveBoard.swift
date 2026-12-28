@@ -49,6 +49,14 @@ struct LiveBoardRootView: View {
             Button("Fix") { settingsStart = "memory"; NotificationCenter.default.post(name: .strataOpenSettings, object: nil) }
             Button("Not now", role: .cancel) {}
         } message: { Text("Large games may close by themselves. You can turn it on later in Settings › Memory & Signing.") }
+        .modifier(StrataUpdateAlert(blocked: settingsPresented || interfacePresented || destinationPresented || memoryNotice))
+        // Asked for in Settings: the question comes once Settings is closed.
+        .onReceive(StrataUpdate.shared.$asking) { asked in
+            guard asked, settingsPresented else { return }
+            settingsPresented = false
+            DispatchQueue.main.async { StrataUpdate.shared.asking = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { StrataUpdate.shared.asking = true }
+        }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $interfacePresented, onDismiss: { NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil) }) {
             StrataInterfaceChooser(apps: Array(sharedModel.apps.prefix(12)), close: { interfacePresented = false })

@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r03). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r04). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -95,6 +95,10 @@ Settings › **Return to Omni** has every choice.
 | Y | Favorite |
 | L1 / R1 | Previous or next category |
 | Menu | Layout menu |
+
+## Updates
+
+Once a day Omni looks at its [releases](https://github.com/HKL95/Omni/releases) and asks when there is a new one. **Update** opens SideStore with the right file; SideStore asks once more, then installs it over the old one. Connect LocalDevVPN first. Settings › About has **Check now** and a switch to turn this off.
 
 ## Launch links
 

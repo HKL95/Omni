@@ -15,6 +15,7 @@ struct StrataAboutView: View {
                     Text("Your apps. Your interface.").font(.subheadline).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 14)
             }
+            StrataUpdateSection()
             Section("Upstream Credit") {
                 Link("huzaifahshahid71-ops", destination: URL(string: "https://github.com/huzaifahshahid71-ops")!).accessibilityIdentifier("strata.about.profile")
                 Link("LiveContainer", destination: URL(string: "https://github.com/LiveContainer/LiveContainer")!)
