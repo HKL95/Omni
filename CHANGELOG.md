@@ -8,8 +8,7 @@
 - Game music: search Apple, Deezer, Internet Archive and Openverse at once, tap a track to hear it, and **+** adds it to that game's own list. Each track shows its artist and source, and its icon opens its page.
 - Game music goes on with the same song, from the same place, when you come back from Settings.
 - Fixed: in the "…" menu of Cinematic and the other interfaces, a tap beside an action's name could launch the game.
-- The game music volume works for all game music.
-- Removed: the Apple Music subscription, with its playlists and mix. Free 30-second previews need no account.
+- The game music volume works for all game music. An Apple Music subscription is only used for playlists on iOS Home, because apps can't change its volume.
 - A game's size includes its data, not only the app.
 - One landscape background fits your iPhone and a TV by itself.
 - Settings › About links to Omni on GitHub, and can offer beta updates.

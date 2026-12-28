@@ -166,7 +166,7 @@ let deezer = try! JSONDecoder().decode(StrataMusicMatch.DeezerAnswer.self, from:
 {"id":3,"title":"Main Theme","preview":"https://evil.example/a.mp3","artist":{"name":"X"},"album":{"title":"Hollow Knight OST"}}],"total":3}
 """#.utf8)).data
 let tune = StrataOnlineTrack(StrataOnlineTrack.text(StrataMusicMatch.best(deezer, term: "Hollow Knight", series: false)[0]))!
-check(StrataMusicMatch.playable(deezer).count == 1 && tune.source == .deezer && tune.deezerSong == "1495381112" && tune.page?.host == "www.deezer.com", "deezer")
+check(StrataMusicMatch.playable(deezer).count == 1 && tune.source == .deezer && tune.deezerSong == "1495381112" && tune.appleSong == nil && tune.page?.host == "www.deezer.com", "deezer")
 check(tune.credit == "Hollow Knight (Original Soundtrack) · Christopher Larkin · Deezer preview", "credited: \(tune.credit)")
 check(StrataMusicMatch.deezerTrack("1/../x") == nil && StrataMusicMatch.deezerTrack("15")!.absoluteString == "https://api.deezer.com/track/15", "only numbers")
 let docs = try! JSONDecoder().decode(StrataMusicMatch.ArchiveAnswer.self, from: Data(#"{"response":{"docs":[{"identifier":"chip-01","title":"Chip Album","creator":["Ann","Bo"],"licenseurl":"http://creativecommons.org/licenses/by-nc/4.0/"},{"identifier":"bare"}]}}"#.utf8)).response.docs
@@ -177,7 +177,7 @@ check(archived[0].credit == "Chip Album · Ann, Bo · CC BY-NC 4.0 · Internet A
 check(StrataMusicMatch.archiveAddress("Zelda: OR (x)")!.absoluteString.contains("zelda%20or%20x") && StrataMusicMatch.archiveAddress("™") == nil, "words can't change the question")
 // Lines of earlier versions
 let early = StrataOnlineTrack("o/Main theme · Hades\nhttps://a.apple.com/1.m4a\n42")!, plainFree = StrataOnlineTrack("o/Tetris Theme · Bo · CC BY 4.0\nhttps://x.org/a.mp3")!
-check(early.source == .apple && early.id == "42" && early.page == nil && early.credit == "Hades · Apple preview" && plainFree.credit == "Bo · CC BY 4.0 · Openverse" && StrataOnlineTrack("b/x.mp3") == nil, "earlier lines")
+check(early.source == .apple && early.appleSong == "42" && early.page == nil && early.credit == "Hades · Apple preview" && plainFree.credit == "Bo · CC BY 4.0 · Openverse" && StrataOnlineTrack("b/x.mp3") == nil, "earlier lines")
 check(StrataOnlineTrack.same("o/A\nhttps://a.apple.com/1.m4a\n42", "o/A\nhttps://b.apple.com/9.m4a\n42\nhttps://music.apple.com/x\nBo") && !StrataOnlineTrack.same("o/A\nhttps://x.org/a.mp3", "o/B\nhttps://x.org/b.mp3"), "the same track")
 check(!StrataMusicMatch.same("o/A\nhttps://x.org/a.mp3\n\nhttps://x.org", "o/B\nhttps://x.org/b.mp3\n\nhttps://x.org"), "no number is no match")
 print("PASS: music.")

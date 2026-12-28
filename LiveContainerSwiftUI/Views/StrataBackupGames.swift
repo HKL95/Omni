@@ -19,7 +19,7 @@ import SwiftUI
         for (file, key) in StrataOriginals.owners { result["Original Pictures/" + file] = key }
         for key in Set(installed.map(liveBoardAppKey)).union(remembered.keys).union(result.values) { for file in StrataPads.files(key) { result["Controllers/" + file] = key } }
         let hidden = hidden
-        return result.filter { !hidden.contains($0.value) }
+        return result.filter { !hidden.contains($0.value) && $0.value != StrataGameSounds.home }
     }
     /// The folder name of every game here, and of those that are gone but still have files.
     static func folders() -> [String: String] {

@@ -56,7 +56,7 @@ Select a game and its music fades in after a moment, starting at the best part o
 
 Omni looks for the theme in the game's own files, also inside romfs.img. A game without music Omni can read gets a preview of its soundtrack from Apple or Deezer, or freely licensed music from Openverse. They receive only the game's name. No account or subscription is needed. What Omni found is remembered and reused. Turn that off with Customize › Sound › Game music › **Search online**. Music repeats while the game is selected and stops as soon as you move on. Come back from Settings and the same song goes on where it was.
 
-On iOS Home, turn on **Last played game** in Customize › Sound › Game music to hear that game's music there.
+With an Apple Music subscription, iOS Home can play a mix of your games' songs or one of your playlists: Customize › Sound › Game music › **Plays**. These use your iPhone's own player and volume, and stay quiet while **Sync with silent mode** is on. Games' own music never needs a subscription.
 
 In Game Design › **Music**, type your own words under **Online** to search Apple, Deezer, Internet Archive and Openverse. Tap a track to hear it and **+** to add it to the game's list; then only that list plays, one after another or shuffled, each song blending into the next. Every track shows its artist and source, and its icon opens its page. Apple and Deezer give 30-second previews, the others whole tracks. The bin is for a track you never want to hear; **Restore** brings it back. You can also choose a file, paste a link or turn it off. Shuffle, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**; its volume is on the Sound page. Music from another app is never interrupted.
 

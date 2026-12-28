@@ -47,6 +47,8 @@ struct StrataOnlineTrack {
         let rest = title.components(separatedBy: " · ").dropFirst()
         return (rest + (maker.isEmpty || rest.contains(maker) ? [] : [maker]) + [via.isEmpty ? source.title : via]).filter { !$0.isEmpty }.joined(separator: " · ")
     }
+    /// Its number in Apple Music, for the mix on iOS Home.
+    var appleSong: String? { source == .apple && !id.isEmpty ? id : nil }
     /// Deezer's addresses only work for a while, so a new one is asked for by number.
     var deezerSong: String? { source == .deezer ? String(id.dropFirst(7)) : nil }
     /// The very same track of the same source.
