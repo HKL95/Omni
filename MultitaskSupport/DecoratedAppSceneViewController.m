@@ -259,8 +259,8 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 }
 - (void)leaveCorner {
     if (!self.inCorner) return;
-    [self bringToFront];
     [self endCornerAnimated:YES];
+    [self bringToFront];
     [self refreshHandle];
     [MultitaskDockManager.shared windowsChanged];
     // Omni may have turned the screen meanwhile.
@@ -286,6 +286,8 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 - (void)hostResized {
     if (self.immersivePresented || self.view.hidden) return;
     if (self.inCorner) { [self placeCorner]; return; }
+    // On its way in or out: its size is set when that ends.
+    if (!CGAffineTransformIsIdentity(self.view.transform)) return;
     CGRect frame = self.isMaximized ? self.view.superview.bounds : [self keptOnScreen:self.view.frame];
     if (!CGRectEqualToRect(frame, self.view.frame) && frame.size.width > 1) self.view.frame = frame;
 }
@@ -310,7 +312,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     frame.origin.y = MAX(least, MIN(MAX(least, most), frame.origin.y));
     return frame;
 }
-- (void)bringToFront { [self.view.superview bringSubviewToFront:self.view]; }
+- (void)bringToFront { [(VirtualWindowsHostView *)MultitaskDockManager.shared.windowHostingView raise:self.view]; }
 
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
@@ -782,8 +784,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     [super touchesBegan:touches withEvent:event];
-    // FIXME: how to bring view to front when touching the passthrough view?
-    [self.view.superview bringSubviewToFront:self.view];
+    [self bringToFront];
 }
 
 - (void)updateVerticalConstraints {

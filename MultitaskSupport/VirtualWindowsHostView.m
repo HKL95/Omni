@@ -16,6 +16,17 @@
     self.shouldForwardTapAction = YES;
     return self;
 }
+static BOOL StrataIsCorner(UIView *view) {
+    DecoratedAppSceneViewController *window = (id)view._viewDelegate;
+    return [window isKindOfClass:DecoratedAppSceneViewController.class] && window.inCorner;
+}
+- (void)raise:(UIView *)view {
+    if (view.superview != self || StrataIsCorner(view)) return;
+    UIView *front = nil;
+    for (UIView *other in self.subviews.reverseObjectEnumerator) if (other != view && !StrataIsCorner(other)) { front = other; break; }
+    NSArray<UIView *> *all = self.subviews;
+    if (front && [all indexOfObject:view] < [all indexOfObject:front]) [self insertSubview:view aboveSubview:front];
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
     for (UIView *view in self.subviews) {
@@ -44,7 +55,7 @@
         UIView *window = hitView;
         while (window && window.superview != self) window = window.superview;
         if (window && window != self.subviews.lastObject && event.type == UIEventTypeTouches) {
-            dispatch_async(dispatch_get_main_queue(), ^{ if (window.superview == self && !window.hidden) [self bringSubviewToFront:window]; });
+            dispatch_async(dispatch_get_main_queue(), ^{ if (!window.hidden) [self raise:window]; });
         }
         return hitView;
     }

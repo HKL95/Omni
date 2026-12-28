@@ -726,6 +726,11 @@ class AppInfoProvider {
                 animations: {
                     view.alpha = 1.0
                     view.transform = .identity
+                }, completion: { _ in
+                    // The screen may have turned while it was away.
+                    guard let vc = decoratedVC, !vc.view.isHidden, !vc.inCorner else { return }
+                    vc.hostResized()
+                    vc.appSceneVC?.updateFrame(settingsBlock: nil)
                 }
             )
             windowsChanged()
@@ -1344,6 +1349,11 @@ extension MultitaskDockManager {
             // A game in the corner is still heard, but Omni has the screen and the controller.
             let used = shown.filter { !$0.inCorner }, open = !used.isEmpty
             StrataGameSounds.shared.hush("windows", !shown.isEmpty)
+            // A new or returning game must not cover one that waits in a corner.
+            for vc in shown where vc.inCorner {
+                let all = self.windowHostingView.subviews, own = all.firstIndex(of: vc.view) ?? 0
+                if used.contains(where: { (all.firstIndex(of: $0.view) ?? 0) > own }) { self.windowHostingView.bringSubviewToFront(vc.view) }
+            }
             self.fill(with: used.first { $0.isMaximized })
             guard open != LiveBoardControllerInput.windowOpen else { return }
             LiveBoardControllerInput.windowOpen = open
