@@ -8,6 +8,7 @@
 - LiveExec32: https://github.com/LiveContainer/LiveExec32 — Apache-2.0; c94c040018bab39aaceee71786c5b452f3e9f5b6. Bundled IPA provenance and license are under Resources/BundledRuntime. Corresponding source archive accompanies the release.
 - fishhook, litehook and OpenSSL: retained Git submodules; their own licenses apply.
 - Console navigation audio is synthesized locally; no PlayStation or Steam sound recordings are included.
+- Fonts for the home name (Anton, Limelight, Monoton, Cinzel Decorative, Abril Fatface, Alex Brush, Pacifico, Sedgwick Ave Display, UnifrakturCook, Audiowide, Bebas Neue): https://github.com/google/fonts — SIL Open Font License 1.1, unmodified. Copyright lines and licence are in LiveContainerSwiftUI/Fonts/Fonts-OFL.txt and inside the app.
 - Omni icon: artwork provided by the project owner. Apple Music artwork remains copyright Apple Inc.
 
 No claim of endorsement or ownership of upstream trademarks is made. See each component's source for its complete dependency notices.

@@ -33,6 +33,6 @@ let side = 24, whole = CGSize(width: 852, height: 393)
 let figure = (0..<side * side).map { $0 % side >= 14 ? 1.0 : 0 }
 let cover: (CGRect) -> Double = { Layout.covered(figure, side: side, size: whole, rect: $0) }
 precondition(cover(CGRect(x: 0, y: 0, width: 200, height: 100)) == 0 && cover(CGRect(x: 700, y: 0, width: 100, height: 100)) == 1)
-precondition(cover(Layout.place(blocks("My Game Room"), in: wide, blocked: [], size: 1, cover: cover)!.rect) < 0.42)
+precondition(cover(Layout.place(blocks("My Game Room"), in: wide, blocked: [], size: 1, cover: cover)!.rect) < 0.27)
 precondition(Layout.place(blocks("Omni"), in: wide, blocked: [], size: 1) { _ in 1 } == nil)
 print("The name finds its place.")
