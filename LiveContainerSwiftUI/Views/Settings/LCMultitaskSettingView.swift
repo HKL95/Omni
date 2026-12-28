@@ -7,17 +7,18 @@
 
 import SwiftUI
 
-/// Games in windows over Omni, instead of full screen.
+/// Games in windows over Omni, with a guide, notes and a corner view, instead of plain full screen.
 struct LCMultitaskSettingView: View {
     @AppStorage("LCMultitaskMode", store: LCUtils.appGroupUserDefault) var multitaskMode: MultitaskMode = .virtualWindow
     @AppStorage("LCLaunchInMultitaskMode") var launchInMultitaskMode = false
-    @AppStorage("LCLaunchMultitaskMaximized") var launchMultitaskMaximized = false
+    @AppStorage(StrataWindowPlace.fullKey) var startsFull = true
+    @AppStorage(StrataWindowPlace.rememberKey, store: LCUtils.appGroupUserDefault) var remembers = true
     @AppStorage("LCMultitaskBottomWindowBar", store: LCUtils.appGroupUserDefault) var bottomWindowBar = false
     @AppStorage("LCAutoEndPiP", store: LCUtils.appGroupUserDefault) var autoEndPiP = false
-    @AppStorage("LCSkipTerminatedScreen", store: LCUtils.appGroupUserDefault) var skipTerminatedScreen = false
     @AppStorage("LCRestartTerminatedApp", store: LCUtils.appGroupUserDefault) var restartTerminatedApp = false
-    @AppStorage("LCMaxOneAppOnStage", store: LCUtils.appGroupUserDefault) var onlyOneAppOnStage = false
     @AppStorage("LCRedirectURLToHost", store: LCUtils.appGroupUserDefault) var redirectURLToHost = false
+
+    private var inside: Bool { multitaskMode == .virtualWindow || !UIApplication.shared.supportsMultipleScenes }
 
     var body: some View {
         Form {
@@ -29,18 +30,20 @@ struct LCMultitaskSettingView: View {
                         Text("Made by iPadOS").tag(MultitaskMode.nativeWindow)
                     }
                 }
-            } footer: { Text("Tap a window’s name to place it. Put away with –, it comes back when you open the game again.") }
-            if multitaskMode == .virtualWindow {
-                Section("New windows") {
-                    Toggle("Start full size", isOn: $launchMultitaskMaximized)
-                    if launchMultitaskMaximized { Toggle("Show one at a time", isOn: $onlyOneAppOnStage) }
+            } footer: {
+                if inside { Text("Full screen: tap the grip at the edge. Smaller: tap the game’s name.") }
+            }
+            if inside {
+                Section("Size") {
+                    Picker("Opens", selection: $startsFull) {
+                        Text("Full screen").tag(true)
+                        Text("Smaller window").tag(false)
+                    }
+                    Toggle("Remember each game’s size", isOn: $remembers)
                     Toggle("Bar at the bottom", isOn: $bottomWindowBar)
                 }
-                Section("When a game ends by itself") {
-                    Toggle("Close its window", isOn: $skipTerminatedScreen)
-                    if skipTerminatedScreen { Toggle("Open it again", isOn: $restartTerminatedApp) }
-                }
-                Section {
+                Section("Behavior") {
+                    Toggle("Reopen a game that ends by itself", isOn: $restartTerminatedApp)
                     Toggle("End picture in picture on return", isOn: $autoEndPiP)
                     Toggle("Open links in Omni", isOn: $redirectURLToHost)
                 }

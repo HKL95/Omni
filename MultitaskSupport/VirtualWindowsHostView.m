@@ -6,6 +6,11 @@
 //
 #import "DecoratedAppSceneViewController.h"
 #import "VirtualWindowsHostView.h"
+#import "LiveContainerSwiftUI-Swift.h"
+
+@interface VirtualWindowsHostView()
+@property(nonatomic) CGSize lastSize;
+@end
 
 @implementation VirtualWindowsHostView
 - (instancetype)init {
@@ -16,12 +21,28 @@
     self.shouldForwardTapAction = YES;
     return self;
 }
+/// SwiftUI may replace the view this one sits in. Open windows would then be gone from the screen.
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if(self.window || !self.subviews.count) return;
+    dispatch_async(dispatch_get_main_queue(), ^{ if(!self.window) [MultitaskDockManager.shared attachWindows]; });
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if(CGSizeEqualToSize(self.lastSize, self.bounds.size)) return;
+    self.lastSize = self.bounds.size;
+    for(UIView *view in self.subviews) {
+        DecoratedAppSceneViewController *window = (id)view._viewDelegate;
+        if([window isKindOfClass:DecoratedAppSceneViewController.class]) [window strataScreenChanged];
+    }
+}
 - (BOOL)handleStatusBarTapAction:(UIAction *)action {
     if(!self.shouldForwardTapAction) return NO;
     // grab the frontmost app window, if it's visible pass this event to it
     UIView *frontmostView = self.subviews.lastObject;
+    DecoratedAppSceneViewController *decoratedVC = (id)frontmostView._viewDelegate;
+    if(![decoratedVC isKindOfClass:DecoratedAppSceneViewController.class]) return NO;
     if(!frontmostView.hidden) {
-        DecoratedAppSceneViewController *decoratedVC = (id)frontmostView._viewDelegate;
         [decoratedVC.appSceneVC handleStatusBarTapAction:action];
     }
     return !frontmostView.hidden;

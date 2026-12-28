@@ -42,6 +42,8 @@ check controller       swiftc -parse-as-library $V/LiveBoardControllerInput.swif
 check refresh-policy   swiftc $V/StrataRefreshPolicy.swift Tests/refresh-policy-tests/main.swift
 check automation       swiftc SideStoreSupport/StrataAutomationPolicy.swift Tests/automation-policy-tests/main.swift
 check memory-policy    swiftc $V/StrataMemoryRequestPolicy.swift Tests/memory-policy-tests/main.swift
+check windows          swiftc $V/StrataWindowPlace.swift Tests/window-tests/main.swift
+check ago              swiftc $V/StrataAgo.swift Tests/ago-tests/main.swift
 check runtime          swiftc $V/StrataRuntimeSelection.swift Tests/runtime-tests/main.swift
 check runtime-path     clang -fobjc-arc -framework Foundation -I LiveContainer Tests/runtime-tests/path-main.m
 check pairing          swiftc $V/StrataPairingRecord.swift Tests/jit-tests/main.swift

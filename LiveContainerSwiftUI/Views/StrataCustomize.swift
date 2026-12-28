@@ -18,6 +18,19 @@ struct StrataHomeName: Codable, Equatable {
             }
         }
     }
+    /// What the name is made of. All but the classic one are part of the picture.
+    enum Style: String, Codable, CaseIterable { case depth, glass, light, engraved, classic
+        var title: String { rawValue.capitalized }
+        var note: String {
+            switch self {
+            case .depth: return "Stands behind the picture’s subject"
+            case .glass: return "Clear glass over the picture"
+            case .light: return "Lit in the picture’s colours"
+            case .engraved: return "Cut into the picture"
+            case .classic: return "Small names that come and go"
+            }
+        }
+    }
     /// How the letters sit in the picture behind them.
     enum Blend: String, Codable, CaseIterable { case natural, frosted, solid, glow
         var title: String { rawValue.capitalized }
@@ -59,6 +72,7 @@ struct StrataHomeName: Codable, Equatable {
         }
     }
     var text = ""
+    var style: Style = .depth
     var frequency: Frequency = .sometimes
     var font: Font = .modern
     var finish: Finish = .match
@@ -118,7 +132,7 @@ extension StrataHomeName {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
         func read<Value: Decodable>(_ key: CodingKeys, _ usual: Value) -> Value { (try? values.decode(Value.self, forKey: key)) ?? usual }
-        text = read(.text, text); frequency = read(.frequency, frequency); font = read(.font, font)
+        text = read(.text, text); style = read(.style, style); frequency = read(.frequency, frequency); font = read(.font, font)
         finish = read(.finish, finish); motion = read(.motion, motion); blend = read(.blend, blend); tilt = read(.tilt, tilt)
         size = min(2, max(0.5, read(.size, size))); strength = min(1.6, max(0.3, read(.strength, strength)))
         spacing = min(0.5, max(0, read(.spacing, spacing))); capitals = read(.capitals, capitals)
@@ -152,8 +166,27 @@ struct StrataHomeNameEditor: View {
                 TextField("Your name, e.g. Alex’s Arcade", text: typed).submitLabel(.done)
                 StrataNameFrequencyPicker()
             }
-            if !name.text.isEmpty { letters; look }
+            if !name.text.isEmpty { styles; letters; look }
         }.navigationTitle("Home name").navigationBarTitleDisplayMode(.inline)
+    }
+    private var styles: some View {
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) { ForEach(StrataHomeName.Style.allCases, id: \.self) { style in styleTile(style) } }.padding(.vertical, 4)
+            }
+        } header: { Text("Style") } footer: { Text(name.style.note) }
+    }
+    private func styleTile(_ style: StrataHomeName.Style) -> some View {
+        let chosen = name.style == style
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return Button { binding(\.style).wrappedValue = style } label: {
+            VStack(spacing: 5) {
+                StrataNameStyleSample(name: name, style: style, picture: picture, colors: previewLook.palette.colors)
+                    .frame(width: 132, height: 80).clipShape(shape)
+                    .overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
+                Text(style.title).font(.caption2.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? .primary : .secondary)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.strataPlain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
     private var letters: some View {
         Section("Letters") {
@@ -167,11 +200,14 @@ struct StrataHomeNameEditor: View {
     }
     private var look: some View {
         Section("Look") {
-            Picker("Blend", selection: binding(\.blend)) { ForEach(StrataHomeName.Blend.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
-            if name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
+            let classic = name.style == .classic
+            if classic { Picker("Blend", selection: binding(\.blend)) { ForEach(StrataHomeName.Blend.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented) }
+            if classic ? name.blend != .frosted : name.style == .depth || name.style == .light { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
             slider("Strength", \.strength, 0.3...1.6)
-            StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
-            StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized }
+            if classic {
+                StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
+                StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized }
+            }
         }
     }
     private func slider(_ title: String, _ path: WritableKeyPath<StrataHomeName, Double>, _ range: ClosedRange<Double>) -> some View {
@@ -190,14 +226,54 @@ struct StrataHomeNameEditor: View {
         }.buttonStyle(.strataPlain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
     /// Over the picture of the game last selected, so it looks as it will in the launcher.
+    private var picture: StrataNamePicture? {
+        let style = StrataLooks.shared.common.style
+        guard style == .artwork || style == .smart, let key = StrataLastSelection.key, let image = artwork.backdrop(for: key) else { return nil }
+        return StrataNamePicture(id: key + ":\(ObjectIdentifier(image).hashValue)", image: image)
+    }
     @ViewBuilder private var preview: some View {
-        let picture = StrataLooks.shared.common.style == .artwork || StrataLooks.shared.common.style == .smart ? StrataLastSelection.key.flatMap { artwork.backdrop(for: $0) } : nil
         ZStack {
-            if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() }
+            if let picture { Color.clear.overlay { Image(uiImage: picture.image).resizable().scaledToFill() }.clipped() }
             else { StrataBackdropView(look: previewLook, colors: previewLook.palette.colors) }
             if name.text.isEmpty { Text("Your name appears here").foregroundStyle(.white.opacity(0.7)) }
-            else { StrataAmbientName(name: name, tint: StrataLooks.tint(previewLook.palette.colors), avoidsControls: false) }
+            else { StrataNameLayer(name: name, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture, avoidsControls: false) }
         }
+    }
+}
+
+/// One style on the same picture, still and small.
+private struct StrataNameStyleSample: View {
+    let name: StrataHomeName
+    let style: StrataHomeName.Style
+    let picture: StrataNamePicture?
+    let colors: [SIMD3<Float>]
+    @State private var soft: UIImage?
+    @State private var subject: StrataSubject?
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                if let picture { Image(uiImage: picture.image).resizable().scaledToFill().frame(width: geometry.size.width, height: geometry.size.height).clipped() }
+                else { LinearGradient(colors: StrataLooks.tint(colors) ?? [.indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing) }
+                if style == .classic {
+                    ZStack {
+                        Text(name.shownText).font(name.uiFont(17)).rotationEffect(.degrees(-7)).offset(x: -14, y: -16)
+                        Text(name.shownText).font(name.uiFont(10)).opacity(0.7).rotationEffect(.degrees(5)).offset(x: 20, y: 20)
+                    }.foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                } else if let spot = spot(geometry.size) {
+                    StrataSceneLetters(name: sample, spot: spot, canvas: geometry.size, tint: StrataLooks.tint(colors), picture: picture, soft: soft, subject: subject)
+                }
+            }
+        }
+        .task(id: picture?.id) {
+            soft = nil; subject = nil
+            guard let picture else { return }
+            if style == .depth { subject = await StrataNameArt.subject(picture) }
+            if style == .glass || style == .depth && subject == nil { soft = await StrataNameArt.soft(picture) }
+        }
+    }
+    private var sample: StrataHomeName { var next = name; next.style = style; next.strength = 1; return next }
+    private func spot(_ size: CGSize) -> StrataNameSpot? {
+        StrataNameSpot.find(sample, area: CGRect(origin: .zero, size: size).insetBy(dx: 6, dy: 4), blocked: [], coverage: subject.map { subject in { subject.coverage($0, canvas: size) } })
     }
 }
 

@@ -17,7 +17,7 @@ struct StrataLittleWidget: View {
     /// Changes when a controller comes or goes.
     @State private var pads = 0
     /// What every shape shows: a sign, a value and what it means.
-    private struct Fact { var symbol = "", head = "", value = "", title = "", part: Double?, color = Color.white }
+    private struct Fact { var symbol = "", head = "", value = "", title = "", more = "", part: Double?, color = Color.white }
     private var kind: Kind { widget.kind }
     private var gauge: Bool { [.battery, .storage, .memory, .refresh].contains(kind) }
 
@@ -67,8 +67,8 @@ struct StrataLittleWidget: View {
             return Fact(symbol: symbol, value: reading.value, title: kind.title, part: reading.part, color: reading.color(kind))
         case .playtime:
             let week = playtime.log.week().reduce(0) { $0 + $1.seconds }
-            return Fact(symbol: kind.symbol, value: StrataPlaytimeLog.text(week), title: "This week", color: .cyan)
-        case .saves: return savesFact
+            return Fact(symbol: kind.symbol, value: StrataPlaytimeLog.text(week), title: "This week", more: StrataPlaytimeLog.text(playtime.log.week().last?.seconds ?? 0) + " today", color: .cyan)
+        case .saves: return savesFact(date)
         case .tool:
             let tool = context.tools.first { $0.id == widget.option }
             return Fact(symbol: tool?.symbol ?? kind.symbol, title: tool?.title ?? "Choose a tool")
@@ -91,7 +91,7 @@ struct StrataLittleWidget: View {
             return Fact(head: date.formatted(day), value: date.formatted(time), title: Self.city(widget.option))
         case .streak:
             let days = playtime.log.streak(today: date)
-            return Fact(symbol: kind.symbol, value: "\(days)", title: days == 1 ? "day in a row" : "days in a row", color: days > 0 ? .orange : .white)
+            return Fact(symbol: kind.symbol, value: "\(days)", title: days == 1 ? "day in a row" : "days in a row", more: playtime.log.last.values.max().map { "Last played " + StrataAgo.text(Date(timeIntervalSince1970: $0), now: date) } ?? "", color: days > 0 ? .orange : .white)
         case .pad: return padFact
         default: return Fact(symbol: kind.symbol, title: kind.title)
         }
@@ -100,7 +100,7 @@ struct StrataLittleWidget: View {
         if refresh.busy { return Fact(symbol: "hourglass", value: "…", title: "Refreshing", color: .cyan) }
         guard let expiry = refresh.installedExpiry else { return Fact(symbol: kind.symbol, title: "Refresh Now", color: .cyan) }
         let left = max(0, expiry.timeIntervalSince(date)), days = Int(left / 86_400)
-        return Fact(symbol: kind.symbol, value: days > 0 ? "\(days) d" : "\(Int(left / 3_600)) h", title: refresh.result == .failed ? "Couldn’t refresh" : "Refresh Now", color: left < 2 * 86_400 || refresh.result == .failed ? .orange : .cyan)
+        return Fact(symbol: kind.symbol, value: days > 0 ? "\(days) d" : "\(Int(left / 3_600)) h", title: refresh.result == .failed ? "Couldn’t refresh" : "Refresh Now", more: refresh.lastSuccess.map { "Refreshed " + StrataAgo.text($0, now: date) } ?? "", color: left < 2 * 86_400 || refresh.result == .failed ? .orange : .cyan)
     }
     private var padFact: Fact {
         _ = pads
@@ -110,12 +110,14 @@ struct StrataLittleWidget: View {
         let level = Double(battery.batteryLevel), charging = battery.batteryState == .charging
         return Fact(symbol: "gamecontroller.fill", value: "\(Int((level * 100).rounded()))%", title: charging ? name + ", charging" : name, part: level, color: level < 0.2 && !charging ? .orange : .green)
     }
-    private var savesFact: Fact {
+    private func savesFact(_ date: Date) -> Fact {
         guard saves.ready else { return Fact(symbol: kind.symbol, value: "Set up", title: kind.title) }
         let open = saves.rows.filter { $0.state != .same && $0.state != .none }.count
         if saves.rows.isEmpty { return Fact(symbol: kind.symbol, value: "…", title: kind.title) }
-        if open == 0 { return Fact(symbol: "checkmark.icloud.fill", value: "Synced", title: kind.title, color: .green) }
-        return Fact(symbol: "exclamationmark.icloud.fill", value: "\(open) open", title: kind.title, color: .orange)
+        let last = StrataQuickFacts.lastBackup, ago = last.map { "Backed up " + StrataAgo.text($0, now: date) } ?? "No backup yet"
+        // One cell has room for one value: how long ago.
+        if open == 0 { return Fact(symbol: "checkmark.icloud.fill", value: widget.size == .mini ? last.map { StrataAgo.short($0, now: date) } ?? "Never" : "Synced", title: widget.size == .wide ? ago : kind.title, more: ago, color: .green) }
+        return Fact(symbol: "exclamationmark.icloud.fill", value: "\(open) open", title: widget.size == .wide ? ago : kind.title, more: ago, color: .orange)
     }
 
     // MARK: Shapes
@@ -185,7 +187,8 @@ struct StrataLittleWidget: View {
             sign(fact, 34)
             Spacer(minLength: 0)
             if !fact.value.isEmpty { value(fact.value, 26) }
-            Text(fact.title).font(.system(size: fact.value.isEmpty ? 18 : 13, weight: .semibold)).foregroundStyle(.white.opacity(fact.value.isEmpty ? 1 : 0.7)).lineLimit(2)
+            Text(fact.title).font(.system(size: fact.value.isEmpty ? 18 : 13, weight: .semibold)).foregroundStyle(.white.opacity(fact.value.isEmpty ? 1 : 0.7)).lineLimit(fact.more.isEmpty ? 2 : 1)
+            if !fact.more.isEmpty { Text(fact.more).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).minimumScaleFactor(0.75) }
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
     @ViewBuilder private var game: some View {

@@ -46,7 +46,7 @@
     self.bundleId = bundleId;
     self.scaleRatio = 1.0;
     self.isAppTerminationCleanUpCalled = false;
-    self.isNativeWindow = [NSUserDefaults.lcSharedDefaults integerForKey:@"LCMultitaskMode" ] == 1;
+    self.isNativeWindow = [NSUserDefaults.lcSharedDefaults integerForKey:@"LCMultitaskMode" ] == 1 && ![(id)delegate isKindOfClass:NSClassFromString(@"DecoratedAppSceneViewController")];
     
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -143,7 +143,11 @@
         }
     }];
     [_extension beginExtensionRequestWithInputItems:@[item] completion:^(NSUUID *identifier) {
-        if(identifier) {
+        if(identifier && self.isAppTerminationCleanUpCalled) {
+            // It answered after Omni had given up, or after it was closed.
+            self.pid = [self.extension pidForRequestIdentifier:identifier];
+            [self.extension _kill:SIGKILL];
+        } else if(identifier) {
             [MultitaskManager registerMultitaskContainerWithContainer:self.dataUUID];
             self.identifier = identifier;
             self.pid = [self.extension pidForRequestIdentifier:self.identifier];
@@ -338,7 +342,8 @@
     self.contentView.layer.anchorPoint = CGPointMake(0, 0);
     self.contentView.layer.position = CGPointMake(0, 0);
     
-    [self.view.window.windowScene _registerSettingsDiffActionArray:@[self] forKey:self.sceneID];
+    self.hostScene = self.view.window.windowScene;
+    [self.hostScene _registerSettingsDiffActionArray:@[self] forKey:self.sceneID];
 }
 
 - (void)terminate {
@@ -448,6 +453,7 @@
     _isAppTerminationCleanUpCalled = true;
     dispatch_async(dispatch_get_main_queue(), ^{
         if(self.sceneID) {
+            [self.hostScene _unregisterSettingsDiffActionArrayForKey:self.sceneID];
             [[PrivClass(FBSceneManager) sharedInstance] destroyScene:self.sceneID withTransitionContext:nil];
         }
         if(self.usesHostingControllerAPI) {
@@ -486,16 +492,6 @@
         // Remove UIApplicationDidEnterBackgroundNotification so apps like YouTube can continue playing video
         [center removeObserver:self.extension name:UIApplicationDidEnterBackgroundNotification object:UIApp];
         [center removeObserver:self.extension name:UIApplicationWillResignActiveNotification object:UIApp];
-    }
-}
-
-- (void)viewDidMoveToWindow:(UIWindow *)newWindow shouldAppearOrDisappear:(BOOL)appear {
-    [super viewDidMoveToWindow:newWindow shouldAppearOrDisappear:appear];
-    if(!newWindow) {
-        if(self.sceneID) {
-            [self.view.window.windowScene _unregisterSettingsDiffActionArrayForKey:self.sceneID];
-        }
-        self.delegate = nil;
     }
 }
 

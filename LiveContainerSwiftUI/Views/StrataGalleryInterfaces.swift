@@ -194,11 +194,9 @@ struct StrataGalleryScreen: View {
     private var gradientColors: [Color]? { selected.flatMap { StrataGameColors.gradient(artwork, app: $0) } }
     private func gameGradient() -> some View {
         let colors = gradientColors ?? lastGradient
-        let look = looks.backdrop(selected, video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false, store: artwork)
         return ZStack {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy)
-            StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: phase == .active && visible && !busy && !details)
+            StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy, name: StrataHomeName.decode(savedHomeName), showsName: !details)
             LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()

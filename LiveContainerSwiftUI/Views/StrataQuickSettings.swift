@@ -9,6 +9,8 @@ struct StrataQuickItem: Identifiable {
     let symbol: String
     let tint: Color
     var detail = ""
+    /// A short value for the smallest tile, and a second line for the big ones.
+    var brief = "", more = ""
     let kind: Kind
     var acts = false
     var isWidget: Bool { if case .widget = kind { return true }; return false }
@@ -38,6 +40,7 @@ extension StrataQuickTile.Size {
 
 struct StrataQuickSettings: View {
     let pages: [StrataQuickItem]
+    let apps: Int
     let openInterface: () -> Void
     /// Opens a settings page by its id, for the live tiles.
     let open: (String) -> Void
@@ -46,6 +49,9 @@ struct StrataQuickSettings: View {
     @ObservedObject private var switchboard = StrataSwitches.shared
     @ObservedObject private var refresh = StrataAutoRefresh.shared
     @ObservedObject private var vpn = StrataVPNStatus.shared
+    @ObservedObject private var saves = StrataSaves.shared
+    @ObservedObject private var backup = StrataBackup.shared
+    @StateObject private var facts = StrataQuickFacts()
     @State private var dragged: String?
     @State private var chosen: StrataQuickTile?
     @State private var adding = false
@@ -58,18 +64,20 @@ struct StrataQuickSettings: View {
     }
     private var switches: [StrataQuickItem] {
         switchboard.all.map { item in
-            let on = switchboard.on.contains(item.id)
+            let on = switchboard.on.contains(item.id), note = on ? facts.note(item.id) : ""
             let value = Binding<Bool>(get: { on }, set: { switchboard.turn(item.id, $0) })
-            return StrataQuickItem(id: "toggle." + item.id, title: item.title, symbol: item.symbol, tint: item.tint, detail: on ? "On" : "Off", kind: .toggle(value))
+            return StrataQuickItem(id: "toggle." + item.id, title: item.title, symbol: item.symbol, tint: item.tint, detail: on ? (note.isEmpty ? "On" : "On · " + note) : "Off", kind: .toggle(value))
         }
     }
     private var actions: [StrataQuickItem] {
-        func item(_ id: String, _ title: String, _ symbol: String, _ tint: Color, _ detail: String, _ action: @escaping () -> Void) -> StrataQuickItem {
-            StrataQuickItem(id: "do." + id, title: title, symbol: symbol, tint: tint, detail: detail, kind: .page(action), acts: true)
+        func item(_ id: String, _ title: String, _ symbol: String, _ tint: Color, _ detail: String, brief: String = "", more: String = "", _ action: @escaping () -> Void) -> StrataQuickItem {
+            StrataQuickItem(id: "do." + id, title: title, symbol: symbol, tint: tint, detail: detail, brief: brief, more: more, kind: .page(action), acts: true)
         }
-        return [item("refresh", "Refresh Now", "arrow.triangle.2.circlepath", .cyan, refresh.busy ? "Refreshing…" : refresh.status) { if refresh.busy { open("refresh") } else { refresh.refreshNow() } },
-                item("vpn", "Connect VPN", "shield.fill", .green, vpn.text) { if vpn.state == .off, StrataVPN.automatic || StrataVPN.app == .localDevVPN { vpn.connect() } else { open("refresh") } },
-                item("interface", "Choose Interface", "square.grid.3x3.fill", .indigo, "", openInterface)]
+        let due = facts.all["refresh"] ?? StrataQuickFact()
+        let failed = refresh.result == .failed
+        return [item("refresh", "Refresh Now", "arrow.triangle.2.circlepath", .cyan, refresh.busy ? "Refreshing…" : failed ? "Couldn’t refresh" : due.detail, brief: refresh.busy ? "…" : due.brief, more: failed ? due.detail : due.more) { if refresh.busy { open("refresh") } else { refresh.refreshNow() } },
+                item("vpn", "Connect VPN", "shield.fill", .green, vpn.text, brief: vpn.state == .on ? "On" : vpn.state == .off ? "Off" : "…", more: vpn.name) { if vpn.state == .off, StrataVPN.automatic || StrataVPN.app == .localDevVPN { vpn.connect() } else { open("refresh") } },
+                item("interface", "Choose Interface", "square.grid.3x3.fill", .indigo, facts.all["interface"]?.detail ?? "", openInterface)]
     }
     private var live: [StrataQuickItem] {
         func item(_ kind: LiveBoardHomeLayout.Widget.Kind, _ tint: Color, _ action: @escaping () -> Void) -> StrataQuickItem {
@@ -79,7 +87,15 @@ struct StrataQuickSettings: View {
                 item(.vpn, .green) { open("refresh") }, item(.playtime, .cyan) { open("playtime") }, item(.streak, .orange) { open("playtime") }, item(.saves, .blue) { open("saves") },
                 item(.music, .pink) { open("sound") }, item(.battery, .green) {}, item(.pad, .indigo) { open("return") }, item(.interface, .indigo, openInterface), item(.clock, .orange) {}, item(.calendar, .red) {}]
     }
-    private var items: [StrataQuickItem] { pages + actions + switches + live }
+    private var filled: [StrataQuickItem] {
+        pages.map { page in
+            guard let fact = facts.all[page.id] else { return page }
+            var next = page
+            next.brief = fact.brief; next.detail = fact.detail; next.more = fact.more
+            return next
+        }
+    }
+    private var items: [StrataQuickItem] { filled + actions + switches + live }
 
     private func remove(_ id: String) { change { state in state.tiles.removeAll { $0.id == id } } }
     private func replace(_ value: StrataQuickTile) {
@@ -93,7 +109,12 @@ struct StrataQuickSettings: View {
         let all: [StrataQuickItem] = items
         let map: [String: StrataQuickItem] = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let tiles: [StrataQuickTile] = layout.tiles.filter { map[$0.item] != nil }
-        if editing { editor(all, map, tiles) } else { grid(tiles, map).task { await vpn.look() } }
+        Group { if editing { editor(all, map, tiles) } else { grid(tiles, map).task { await vpn.look() } } }
+            .task { await facts.follow(apps: apps) }
+            .onChange(of: switchboard.on) { _ in facts.read(apps: apps) }
+            .onChange(of: saves.busy) { _ in facts.read(apps: apps) }
+            .onChange(of: backup.busy) { _ in facts.read(apps: apps) }
+            .onChange(of: refresh.busy) { _ in facts.read(apps: apps) }
     }
     private func editor(_ all: [StrataQuickItem], _ map: [String: StrataQuickItem], _ tiles: [StrataQuickTile]) -> some View {
         ScrollView { editorContent(tiles, map).padding(16) }
@@ -239,18 +260,20 @@ private struct StrataQuickFace: View {
         }
     }
     private var smallFace: some View {
-        VStack(spacing: 5) {
-            icon(36)
-            Text(item.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+        let valued = !item.brief.isEmpty
+        return VStack(spacing: valued ? 2 : 5) {
+            icon(valued ? 27 : 36)
+            if valued { Text(item.brief).font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6) }
+            Text(item.title).font(.system(size: valued ? 9 : 10, weight: .medium)).opacity(valued ? 0.7 : 1).lineLimit(1).minimumScaleFactor(0.7)
         }.padding(4)
     }
     private var rowFace: some View {
-        let detailed = !item.detail.isEmpty && (tile.size == .wide || item.isOn != nil)
+        let detail = tile.size == .wide && !item.more.isEmpty ? (item.detail.isEmpty ? item.more : item.detail + " · " + item.more) : item.detail
         return HStack(spacing: 10) {
             icon(40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
-                if detailed { Text(item.detail).font(.caption).opacity(0.65).lineLimit(1) }
+                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(detail.isEmpty ? 2 : 1).minimumScaleFactor(0.75)
+                if !detail.isEmpty { Text(detail).font(.caption).opacity(0.65).lineLimit(1).minimumScaleFactor(0.8) }
             }
             Spacer(minLength: 0)
         }.padding(.horizontal, 12)
@@ -260,7 +283,8 @@ private struct StrataQuickFace: View {
             icon(46)
             Spacer(minLength: 0)
             Text(item.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
-            if !item.detail.isEmpty { Text(item.detail).font(.caption).opacity(0.65).lineLimit(2) }
+            if !item.detail.isEmpty { Text(item.detail).font(.subheadline.weight(.medium)).opacity(0.8).lineLimit(1).minimumScaleFactor(0.7) }
+            if !item.more.isEmpty { Text(item.more).font(.caption).opacity(0.6).lineLimit(1).minimumScaleFactor(0.8) }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -356,7 +380,10 @@ private struct StrataQuickCatalogue: View {
         return Button { if !shown { add(item) } } label: {
             HStack(spacing: 12) {
                 Image(systemName: item.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).frame(width: 32, height: 32).background(item.tint, in: Circle())
-                Text(item.title)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title)
+                    if !item.detail.isEmpty { Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                }
                 Spacer(minLength: 8)
                 Image(systemName: shown ? "checkmark.circle.fill" : "plus.circle.fill").font(.title3).foregroundStyle(shown ? Color.secondary : Color.green)
             }.contentShape(Rectangle())

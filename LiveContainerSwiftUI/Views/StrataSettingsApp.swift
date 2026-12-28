@@ -104,10 +104,10 @@ struct StrataSettingsApp: View {
 
     private func quick(editing: Bool) -> some View {
         var pages = entries.map { entry in
-            StrataQuickItem(id: entry.id, title: entry.title, symbol: entry.symbol, tint: entry.tint, detail: entry.section, kind: .page { if entry.id == "customize" { openCustomize() } else { open(entry.id) } })
+            StrataQuickItem(id: entry.id, title: entry.title, symbol: entry.symbol, tint: entry.tint, kind: .page { if entry.id == "customize" { openCustomize() } else { open(entry.id) } })
         }
-        pages.append(StrataQuickItem(id: "manage", title: "Manage Apps", symbol: "square.stack.3d.up", tint: .blue, detail: "Apps", kind: .page { openManagement() }))
-        return StrataQuickSettings(pages: pages, openInterface: {
+        pages.append(StrataQuickItem(id: "manage", title: "Manage Apps", symbol: "square.stack.3d.up", tint: .blue, kind: .page { openManagement() }))
+        return StrataQuickSettings(pages: pages, apps: sharedModel.apps.count, openInterface: {
             close()
             // The list can only open once this window is gone.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }

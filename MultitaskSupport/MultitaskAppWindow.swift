@@ -11,6 +11,7 @@ struct MultitaskAppInfo {
     var displayName: String
     var dataUUID: String
     var bundleId: String
+    let opened = Date()
     
     init(displayName: String, dataUUID: String, bundleId: String) {
         self.displayName = displayName
@@ -35,6 +36,9 @@ struct MultitaskAppInfo {
     @objc class func openExistingAppWindow(dataUUID: String) -> Bool {
         for a in appDict {
             if a.value.dataUUID == dataUUID {
+                // iPadOS can close a window without a word. Only a game that is there, or on its way, counts.
+                let running = guestControllers.objectEnumerator()?.contains { ($0 as? AppSceneViewController).map { $0.dataUUID == dataUUID && $0.isAppRunning } ?? false } ?? false
+                guard running || Date().timeIntervalSince(a.value.opened) < 20 else { appDict[a.key] = nil; return false }
                 openWindow(id: "appView", value: a.key)
                 return true
             }
@@ -241,8 +245,7 @@ class MultitaskRelaunchManager: NSObject {
     static func scheduleRelaunchIfNeeded(bundleId: String, dataUUID: String, isManualTermination: Bool) {
         let defaults = LCUtils.appGroupUserDefault
         let multitaskMode = MultitaskMode(rawValue: defaults.integer(forKey: "LCMultitaskMode")) ?? .virtualWindow
-        guard defaults.bool(forKey: "LCSkipTerminatedScreen"),
-              defaults.bool(forKey: "LCRestartTerminatedApp"),
+        guard defaults.bool(forKey: "LCRestartTerminatedApp"),
               multitaskMode == .virtualWindow,
               !isManualTermination else { return }
         
@@ -280,7 +283,7 @@ class MultitaskRelaunchManager: NSObject {
         }
         
         do {
-            try await appModel.runApp(multitask: true, containerFolderName: dataUUID)
+            try await appModel.runApp(containerFolderName: dataUUID)
         } catch {
             print("Failed to restart \(bundleId): \(error)")
         }

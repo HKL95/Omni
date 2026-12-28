@@ -5,7 +5,7 @@ import UIKit
 @MainActor final class StrataBackup: ObservableObject {
     static let shared = StrataBackup()
     static let onKey = "StrataBackupOn"
-    private static let seenKey = "StrataBackupSeen", listKey = "StrataBackupList"
+    private static let seenKey = "StrataBackupSeen", listKey = "StrataBackupList", checkedKey = "StrataBackupChecked"
     @Published private(set) var busy: String?
     @Published private(set) var date: Date?
     /// A backup from elsewhere that waits for a choice.
@@ -89,13 +89,17 @@ import UIKit
         }
     }
     private func remember(_ made: StrataBackupStore.Manifest) {
+        // The list keeps its date while nothing changes, so the last good run is kept apart.
+        defaults.set(Date(), forKey: Self.checkedKey)
         date = made.date; defaults.set(made.id, forKey: Self.seenKey)
         if let data = try? JSONEncoder().encode(made) { defaults.set(data, forKey: Self.listKey) }
     }
+    /// When everything was last known to be in the folder.
+    var last: Date? { defaults.object(forKey: Self.checkedKey) as? Date ?? date }
     /// The files of the last backup, with their sizes.
     var files: [String: StrataBackupStore.Entry] { defaults.data(forKey: Self.listKey).flatMap { try? JSONDecoder().decode(StrataBackupStore.Manifest.self, from: $0) }?.files ?? [:] }
     /// Another folder is another backup.
-    func forget() { defaults.removeObject(forKey: Self.seenKey); defaults.removeObject(forKey: Self.listKey); other = nil; date = nil; problem = nil }
+    func forget() { defaults.removeObject(forKey: Self.seenKey); defaults.removeObject(forKey: Self.listKey); defaults.removeObject(forKey: Self.checkedKey); other = nil; date = nil; problem = nil }
 
     /// Everything is fetched first. `anyway` goes on without files that didn't arrive.
     func restore(anyway: Bool = false) {

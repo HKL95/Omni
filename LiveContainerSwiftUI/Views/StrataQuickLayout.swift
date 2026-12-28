@@ -28,7 +28,7 @@ struct StrataQuickLayout: Codable, Equatable {
         .init(item: "gauge.memory", size: .square), .init(item: "gauge.refresh", size: .square),
         .init(item: "jit", size: .small), .init(item: "framegen", size: .small), .init(item: "storage", size: .small), .init(item: "toggle.overlay", size: .small),
         .init(item: "toggle.previews", size: .small), .init(item: "toggle.sounds", size: .small), .init(item: "toggle.autorefresh", size: .small), .init(item: "toggle.windows", size: .small),
-        .init(item: "return"), .init(item: "iphone")])
+        .init(item: "return"), .init(item: "saves")])
     static func decode(_ text: String) -> StrataQuickLayout {
         (try? JSONDecoder().decode(Self.self, from: Data(text.utf8))) ?? standard
     }

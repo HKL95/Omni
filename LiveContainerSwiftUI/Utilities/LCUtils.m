@@ -196,13 +196,7 @@
     return nil;
 }
 
-+ (void)launchMultitaskGuestApp:(NSString *)displayName completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler {
-    [self launchMultitaskGuestApp:displayName fullScreen:NO completionHandler:completionHandler];
-}
-+ (void)launchMultitaskGuestApp:(NSString *)displayName fullScreen:(BOOL)fullScreen completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler {
-    [self launchMultitaskGuestApp:displayName fullScreen:fullScreen waitForJIT:NO completionHandler:completionHandler];
-}
-+ (void)launchMultitaskGuestApp:(NSString *)displayName fullScreen:(BOOL)fullScreen waitForJIT:(BOOL)waitForJIT completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler {
++ (void)launchMultitaskGuestApp:(NSString *)displayName fullScreen:(BOOL)fullScreen window:(BOOL)window waitForJIT:(BOOL)waitForJIT completionHandler:(void (^)(NSNumber *pid, NSError *error))completionHandler {
     if(!self.liveProcessBundleIdentifier) {
         NSError *error = [NSError errorWithDomain:displayName code:2 userInfo:@{NSLocalizedDescriptionKey: @"LiveProcess extension not found. Please reinstall LiveContainer and select Keep Extensions"}];
         if (completionHandler) completionHandler(nil, error);
@@ -218,10 +212,8 @@
     
     dispatch_async(dispatch_get_main_queue(), ^{
         if (@available(iOS 16.1, *)) {
-            if(!waitForJIT && !fullScreen && UIApplication.sharedApplication.supportsMultipleScenes && [NSUserDefaults.lcSharedDefaults integerForKey:@"LCMultitaskMode"] == 1) {
+            if(!waitForJIT && window && UIApplication.sharedApplication.supportsMultipleScenes && [NSUserDefaults.lcSharedDefaults integerForKey:@"LCMultitaskMode"] == 1) {
                 [MultitaskWindowManager openAppWindowWithDisplayName:displayName dataUUID:dataUUID bundleId:bundleId pidCallback:completionHandler];
-                MultitaskDockManager *dock = [MultitaskDockManager shared];
-                [dock addRunningApp:displayName appUUID:dataUUID view:nil];
                 return;
             }
         }
@@ -237,45 +229,20 @@
                 if (!rootVC || window.isKeyWindow) rootVC = window.rootViewController;
             }
         }
-        DecoratedAppSceneViewController *launcherView = [[DecoratedAppSceneViewController alloc] initWindowName:displayName bundleId:bundleId dataUUID:dataUUID rootVC:rootVC fullScreen:fullScreen jitToken:waitForJIT ? NSUUID.UUID.UUIDString : nil];
+        DecoratedAppSceneViewController *launcherView = [[DecoratedAppSceneViewController alloc] initWindowName:displayName bundleId:bundleId dataUUID:dataUUID rootVC:rootVC fullScreen:fullScreen window:window jitToken:waitForJIT ? NSUUID.UUID.UUIDString : nil];
         if (fullScreen) {
             MultitaskDockManager.shared.isCollapsed = YES;
             [MultitaskDockManager.shared notifyDockCollapseChanged];
         }
         // Wire PID callback
         launcherView.pidAvailableHandler = completionHandler;
-        launcherView.view.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleBottomMargin;
+        if (!fullScreen) launcherView.view.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleBottomMargin;
     });
 }
 
-// Wait for the JIT progress sheet to dismiss before presenting the guest.
+// Waits for Omni's own pages to close, then shows the game full screen.
 + (void)strataPresentFullscreenGuestWithPID:(int)pid {
-    [self strataPresentFullscreenGuestWithPID:pid attempts:30];
-}
-+ (void)strataPresentFullscreenGuestWithPID:(int)pid attempts:(int)attempts {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-        UIWindow *window = nil;
-        for (UIWindowScene *scene in UIApplication.sharedApplication.connectedScenes) {
-            if (![scene isKindOfClass:UIWindowScene.class] || scene.activationState != UISceneActivationStateForegroundActive) continue;
-            for (UIWindow *candidate in scene.windows) if (candidate.isKeyWindow) window = candidate;
-        }
-        UIViewController *root = window.rootViewController;
-        if (root.presentedViewController || !root.view.window) {
-            if (attempts > 0) [self strataPresentFullscreenGuestWithPID:pid attempts:attempts-1];
-            return;
-        }
-        for (UIViewController *child in root.childViewControllers.copy) {
-            if ([child isKindOfClass:DecoratedAppSceneViewController.class]) {
-                DecoratedAppSceneViewController *guest = (id)child;
-                if (guest.appSceneVC.pid == pid) {
-                    if (!guest.appSceneVC.presenter) {
-                        if (attempts > 0) [self strataPresentFullscreenGuestWithPID:pid attempts:attempts-1];
-                    } else { [guest presentImmersiveFrom:root]; }
-                    return;
-                }
-            }
-        }
-    });
+    dispatch_async(dispatch_get_main_queue(), ^{ [[MultitaskDockManager.shared windowForPID:pid] strataShowFull]; });
 }
 
 // Surface a later script failure on its own guest; successful attachment is not JIT completion.

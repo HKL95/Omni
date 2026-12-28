@@ -219,8 +219,8 @@ struct StrataAmbientName: View {
         return CGSize(width: item.size * CGFloat(x), height: item.size * CGFloat(y))
     }
 }
-private final class StrataProbe { weak var view: UIView? }
-private struct StrataProbeView: UIViewRepresentable {
+final class StrataProbe { weak var view: UIView? }
+struct StrataProbeView: UIViewRepresentable {
     let probe: StrataProbe
     func makeUIView(context: Context) -> UIView { let view = UIView(); view.isUserInteractionEnabled = false; probe.view = view; return view }
     func updateUIView(_ view: UIView, context: Context) { probe.view = view }

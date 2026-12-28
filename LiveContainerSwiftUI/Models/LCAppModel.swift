@@ -267,7 +267,7 @@ class LCAppModel: ObservableObject, Hashable {
         if builtInJIT && classicMode != 0 {
             throw "Built-in JIT requires normal compatibility mode. Turn off Classic Mode for this app, then retry."
         }
-        let preferredMultitask = hostJIT ? false : (classicMode == 0 ? (multitask ?? (builtInJIT ? false : shouldLaunchInMultitaskMode)) : false)
+        let preferredMultitask = hostJIT ? false : (classicMode == 0 ? (multitask ?? shouldLaunchInMultitaskMode) : false)
         // Keep the JIT target alive in a full-screen guest when normal presentation is requested.
         let fullScreenJIT = builtInJIT && !hostJIT && !preferredMultitask
         // Seamless switching: run each app in its own process, full screen, so switching brings its
@@ -278,6 +278,8 @@ class LCAppModel: ObservableObject, Hashable {
             // The built-in SideStore lives inside Strata and can't run in a LiveProcess.
             && bundleIdOverride == nil && !(appInfo is BuiltInSideStoreAppInfo)
         let multitask = preferredMultitask || fullScreenJIT || seamless
+        // A game in windows starts the way it was left. Any other game is full screen.
+        let startsFull = !preferredMultitask || StrataWindowPlace.startsFull(appInfo.relativeBundlePath ?? "", defaults: LCUtils.appGroupUserDefault, own: .standard)
         
         if MultitaskManager.isMultitasking() || multitask,
            let currentDataFolder {
@@ -384,7 +386,7 @@ class LCAppModel: ObservableObject, Hashable {
         } else if jitNeeded {
             if multitask, #available(iOS 17.4, *) {
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                    LCUtils.launchMultitaskGuestApp(appInfo.displayName(), fullScreen: fullScreenJIT || seamless, waitForJIT: builtInJIT) { pidNumber, error in
+                    LCUtils.launchMultitaskGuestApp(appInfo.displayName(), fullScreen: startsFull, window: preferredMultitask, waitForJIT: builtInJIT) { pidNumber, error in
                         if let error {
                             continuation.resume(throwing: error)
                             return
@@ -399,6 +401,7 @@ class LCAppModel: ObservableObject, Hashable {
                             } else {
                                 await self.delegate?.jitLaunch(withPID: pidNumber.intValue, withScript: nil, appName: self.appInfo.displayName())
                             }
+                            if startsFull, !builtInJIT { LCUtils.strataPresentFullscreenGuest(withPID: pidNumber.int32Value) }
                             continuation.resume()
                         }
                     }
@@ -412,7 +415,8 @@ class LCAppModel: ObservableObject, Hashable {
                 }
             }
         } else if multitask, #available(iOS 16.0, *) {
-            try await LCUtils.launchMultitaskGuestApp(appInfo.displayName())
+            let pid: NSNumber? = try await LCUtils.launchMultitaskGuestApp(appInfo.displayName(), fullScreen: startsFull, window: preferredMultitask, waitForJIT: false)
+            if startsFull, let pid { LCUtils.strataPresentFullscreenGuest(withPID: pid.int32Value) }
         } else {
             if #available(iOS 26.0, *), FileManager.default.fileExists(atPath: "\(appInfo.bundlePath()!)/Frameworks/MetalANGLE.framework/MetalANGLE") {
                 let fileContents = "\(appInfo.bundlePath()!)/Frameworks/MetalANGLE.framework/MetalANGLE".data(using: .utf8)

@@ -670,12 +670,17 @@ struct StrataGameBackdrop: View {
                                 .transition(.asymmetric(insertion: .identity, removal: .opacity))
                         }
                         Color.black.opacity(stage.image == nil ? 0 : stage.effect ? shade * 0.6 : shade)
-                        if let name { StrataAmbientName(name: name, tint: stage.tint, playing: playing && showsName) }
+                        if let name, !name.text.isEmpty { StrataNameLayer(name: name, tint: stage.tint, picture: behindName(stage), playing: playing && showsName) }
                     }
                 }
             }
             .clipped().allowsHitTesting(false).accessibilityHidden(true)
             .task(id: wanted) { await arrive(wanted) }
+    }
+    /// Nothing while a video or an effect moves: a name cut to a still picture wouldn't fit it.
+    private func behindName(_ stage: Stage) -> StrataNamePicture? {
+        guard !stage.effect, movie == nil, let image = stage.image else { return nil }
+        return StrataNamePicture(id: stage.imageID, image: image, shade: shade)
     }
     private func effect(_ stage: Stage) -> some View {
         // A video is never mixed with an effect: that looked like ghosting.
