@@ -61,6 +61,8 @@ struct AppSceneViewSwiftUI: UIViewControllerRepresentable {
         
         func appSceneVCAppDidExit(_ vc: AppSceneViewController!) {
             MultitaskWindowManager.guestControllers.removeObject(forKey: NSNumber(value: vc.pid))
+            // Otherwise the next launch would only bring back this ended window.
+            if let folder = vc.dataUUID { MultitaskWindowManager.appDict[folder] = nil }
             onExit()
         }
         
@@ -243,8 +245,22 @@ class MultitaskRelaunchManager: NSObject {
         let multitaskMode = MultitaskMode(rawValue: defaults.integer(forKey: "LCMultitaskMode")) ?? .virtualWindow
         guard defaults.bool(forKey: "LCSkipTerminatedScreen"),
               defaults.bool(forKey: "LCRestartTerminatedApp"),
-              multitaskMode == .virtualWindow,
+              multitaskMode == .virtualWindow || !UIApplication.shared.supportsMultipleScenes,
               !isManualTermination else { return }
+        reopen(bundleId: bundleId, dataUUID: dataUUID)
+    }
+    /// A game closed by itself. It opens again if that is on; otherwise Omni says so, instead of leaving an empty window.
+    static func gameEnded(bundleId: String?, dataUUID: String?, name: String, seen: Bool) {
+        guard let bundleId, let dataUUID else { return }
+        if LCUtils.appGroupUserDefault.bool(forKey: "LCRestartTerminatedApp") { reopen(bundleId: bundleId, dataUUID: dataUUID); return }
+        // One that was put away can end quietly.
+        guard seen, #available(iOS 16.0, *) else { return }
+        let alert = UIAlertController(title: "\(name) closed", message: "It ended by itself. If this happens often, it may need JIT or more memory.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Open Again", style: .default) { _ in reopen(bundleId: bundleId, dataUUID: dataUUID) })
+        alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        MultitaskDockManager.shared.show(alert)
+    }
+    private static func reopen(bundleId: String, dataUUID: String) {
         
         let key = "\(bundleId)#\(dataUUID)"
         guard markPendingIfNeeded(key: key) else { return }
@@ -280,7 +296,7 @@ class MultitaskRelaunchManager: NSObject {
         }
         
         do {
-            try await appModel.runApp(multitask: true, containerFolderName: dataUUID)
+            try await appModel.runApp(containerFolderName: dataUUID)
         } catch {
             print("Failed to restart \(bundleId): \(error)")
         }

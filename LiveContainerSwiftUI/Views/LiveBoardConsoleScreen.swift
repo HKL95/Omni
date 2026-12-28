@@ -776,7 +776,7 @@ struct LiveBoardConsoleScreen: View {
 }
 
 /// Settings read many times per redraw, decoded only when they change.
-@MainActor private enum StrataConsoleCache {
+@MainActor enum StrataConsoleCache {
     private static var favoritesText: String?
     private static var favoritesValue: [String] = []
     private static var layoutText: String?

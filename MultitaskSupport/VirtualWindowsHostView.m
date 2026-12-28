@@ -16,6 +16,13 @@
     self.shouldForwardTapAction = YES;
     return self;
 }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    for (UIView *view in self.subviews) {
+        DecoratedAppSceneViewController *window = (id)view._viewDelegate;
+        if ([window isKindOfClass:DecoratedAppSceneViewController.class]) [window hostResized];
+    }
+}
 - (BOOL)handleStatusBarTapAction:(UIAction *)action {
     if(!self.shouldForwardTapAction) return NO;
     // grab the frontmost app window, if it's visible pass this event to it

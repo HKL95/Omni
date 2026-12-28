@@ -8,6 +8,7 @@ struct StrataLittleWidget: View {
     let context: StrataWidgetContext
     @ObservedObject private var playtime = StrataPlaytime.shared
     @ObservedObject private var saves = StrataSaves.shared
+    @ObservedObject private var backup = StrataBackup.shared
     @ObservedObject private var names = LiveBoardAppCustomization.shared
     @ObservedObject private var vpn = StrataVPNStatus.shared
     @ObservedObject private var refresh = StrataAutoRefresh.shared
@@ -99,8 +100,8 @@ struct StrataLittleWidget: View {
     private func renewFact(_ date: Date) -> Fact {
         if refresh.busy { return Fact(symbol: "hourglass", value: "…", title: "Refreshing", color: .cyan) }
         guard let expiry = refresh.installedExpiry else { return Fact(symbol: kind.symbol, title: "Refresh Now", color: .cyan) }
-        let left = max(0, expiry.timeIntervalSince(date)), days = Int(left / 86_400)
-        return Fact(symbol: kind.symbol, value: days > 0 ? "\(days) d" : "\(Int(left / 3_600)) h", title: refresh.result == .failed ? "Couldn’t refresh" : "Refresh Now", color: left < 2 * 86_400 || refresh.result == .failed ? .orange : .cyan)
+        let left = max(0, expiry.timeIntervalSince(date))
+        return Fact(symbol: kind.symbol, value: StrataAgo.left(expiry, now: date), title: refresh.result == .failed ? "Couldn’t refresh" : "Refresh Now", color: left < 2 * 86_400 || refresh.result == .failed ? .orange : .cyan)
     }
     private var padFact: Fact {
         _ = pads
@@ -111,11 +112,13 @@ struct StrataLittleWidget: View {
         return Fact(symbol: "gamecontroller.fill", value: "\(Int((level * 100).rounded()))%", title: charging ? name + ", charging" : name, part: level, color: level < 0.2 && !charging ? .orange : .green)
     }
     private var savesFact: Fact {
-        guard saves.ready else { return Fact(symbol: kind.symbol, value: "Set up", title: kind.title) }
-        let open = saves.rows.filter { $0.state != .same && $0.state != .none }.count
-        if saves.rows.isEmpty { return Fact(symbol: kind.symbol, value: "…", title: kind.title) }
-        if open == 0 { return Fact(symbol: "checkmark.icloud.fill", value: "Synced", title: kind.title, color: .green) }
-        return Fact(symbol: "exclamationmark.icloud.fill", value: "\(open) open", title: kind.title, color: .orange)
+        let fact = StrataQuickFacts.saves, small = widget.size == .mini || widget.size == .upright
+        let symbol = fact.warns ? "exclamationmark.icloud.fill" : backup.last == nil ? kind.symbol : "checkmark.icloud.fill"
+        let color: Color = fact.warns ? .orange : backup.last == nil ? .white : .green
+        // Small ones have room for a time only; the others say what it is about.
+        if small || !saves.ready || backup.busy != nil { return Fact(symbol: symbol, value: fact.value, title: small ? "Last backup" : fact.line, color: color) }
+        let value = backup.last.map { StrataAgo.short($0) == "Now" ? "Just now" : StrataAgo.ago($0) } ?? fact.value
+        return Fact(symbol: symbol, value: value, title: fact.warns ? fact.line : backup.last == nil ? fact.line : "Last backup", color: color)
     }
 
     // MARK: Shapes

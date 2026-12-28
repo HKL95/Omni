@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
-    static let marketing = "1.1"
-    static let revision = "r10"
-    static let channel = "Release"
+    static let marketing = "1.2"
+    static let revision = "r01"
+    static let channel = "Beta"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
 }
@@ -70,7 +70,7 @@ struct StrataSettingsApp: View {
             look(.icons, .orange, "icons style 3d depth corners dark"),
             look(.buttons, .purple, "buttons dock play together layout maximum"),
             look(.sound, .red, "sound game music navigation sounds volume silent mode previews apple music"),
-            look(.name, .indigo, "home name font animation"),
+            look(.name, .indigo, "home name style depth glass light carved font animation"),
             Entry(id: "categories", title: "Categories & visibility", symbol: "tag.fill", tint: .green, section: "Customize", keywords: "categories hide hidden shown games visibility library") { AnyView(StrataCategoriesView(apps: launcherApps)) },
             Entry(id: "customize", title: "On this interface", symbol: "paintbrush.fill", tint: .blue, section: "Customize", keywords: "customize arrange on screen layout sizes wallpaper edit home large icons") { AnyView(EmptyView()) },
             Entry(id: "jit", title: "JIT", symbol: "bolt.fill", tint: .yellow, section: "Performance", keywords: "jit enabler stikjit debugger script universal localdevvpn pairing sidejitserver jitstreamer address udid") { AnyView(LiveBoardJITSetup()) },
@@ -81,7 +81,7 @@ struct StrataSettingsApp: View {
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
             Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Playing", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
-            Entry(id: "windows", title: "Windows", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
+            Entry(id: "windows", title: "Windows & Guide", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
             Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView()) },
@@ -103,10 +103,11 @@ struct StrataSettingsApp: View {
     }
 
     private func quick(editing: Bool) -> some View {
+        let apps = allApps
         var pages = entries.map { entry in
-            StrataQuickItem(id: entry.id, title: entry.title, symbol: entry.symbol, tint: entry.tint, detail: entry.section, kind: .page { if entry.id == "customize" { openCustomize() } else { open(entry.id) } })
+            StrataQuickItem(id: entry.id, title: entry.title, symbol: entry.symbol, tint: entry.tint, fact: { StrataQuickFacts.fact(entry.id, apps: apps) }, kind: .page { if entry.id == "customize" { openCustomize() } else { open(entry.id) } })
         }
-        pages.append(StrataQuickItem(id: "manage", title: "Manage Apps", symbol: "square.stack.3d.up", tint: .blue, detail: "Apps", kind: .page { openManagement() }))
+        pages.append(StrataQuickItem(id: "manage", title: "Manage Apps", symbol: "square.stack.3d.up", tint: .blue, fact: { StrataQuickFacts.fact("manage", apps: apps) }, kind: .page { openManagement() }))
         return StrataQuickSettings(pages: pages, openInterface: {
             close()
             // The list can only open once this window is gone.

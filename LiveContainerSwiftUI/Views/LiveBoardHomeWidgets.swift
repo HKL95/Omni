@@ -164,7 +164,7 @@ extension LiveBoardHomeLayout.Widget.Kind {
         case .hub: return "Last game, recent, storage"
         case .playtime: return "Hours played"
         case .surprise: return "Opens any game"
-        case .saves: return "Backed up or not"
+        case .saves: return "Time since the last backup"
         case .toggle: return "One tap"
         case .controls: return "Your switches together"
         case .vpn: return "Tap to connect"
@@ -515,8 +515,7 @@ struct StrataReading {
             return StrataReading(part: min(1, used / (used + free)), value: value, detail: "free · \(Int(used)) MB used", warns: free < 400)
         default:
             guard let expiry = StrataRefreshExpiry.installedExpiry() else { return StrataReading(detail: "No expiry found") }
-            let left = max(0, expiry.timeIntervalSinceNow), days = Int(left / 86400)
-            let value = left <= 0 ? "Expired" : days > 0 ? "\(days) d" : "\(max(1, Int(left / 3600))) h"
+            let left = max(0, expiry.timeIntervalSinceNow), value = StrataAgo.left(expiry)
             return StrataReading(part: min(1, left / (7 * 86400)), value: value, detail: "until " + expiry.formatted(date: .abbreviated, time: .shortened), warns: left < 2 * 86400)
         }
     }
@@ -874,11 +873,8 @@ private struct StrataNameWidget: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
     var body: some View {
         let name = StrataHomeName.decode(saved), shown = StrataName.shown(saved)
-        Text(name.capitals ? shown.uppercased() : shown).font(name.uiFont(small ? 30 : 52))
-            .foregroundStyle(LinearGradient(colors: name.finish == .match ? [.white] : name.colors(nil), startPoint: .top, endPoint: .bottom))
-            .multilineTextAlignment(corner ? .leading : .center).lineLimit(2).minimumScaleFactor(0.3)
-            .shadow(color: .black.opacity(0.35), radius: 8)
-            .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner ? .bottomLeading : .center)
+        StrataNameFitted(name: name, text: name.capitals ? shown.uppercased() : shown, corner: corner)
+            .padding(small ? 14 : 18).accessibilityElement().accessibilityLabel(shown)
     }
 }
 

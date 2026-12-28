@@ -136,7 +136,7 @@ class AppInfoProvider {
     @objc public static var immersiveOrientationActive = false
     @Published @objc public var immersiveGuestActive = false {
         didSet {
-            Self.immersiveOrientationActive = immersiveGuestActive
+            Self.immersiveOrientationActive = immersiveGuestActive || StrataPlayScreen.shared.full
             hostingController?.view.isHidden = immersiveGuestActive || !controlsRequested
         }
     }
@@ -307,7 +307,7 @@ class AppInfoProvider {
     override init() {
         super.init()
         NotificationCenter.default.addObserver(forName: Notification.Name("StrataMinimizeAllWindows"), object: nil, queue: .main) { [weak self] _ in self?.minimizeAllWindows() }
-        keyWindow!.rootViewController!.view.subviews.first!.addSubview(self.windowHostingView)
+        attachHost()
         setupDockView()
         let observer = Unmanaged.passUnretained(self).toOpaque()
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, { _, pointer, _, _, _ in
@@ -482,6 +482,16 @@ class AppInfoProvider {
         }
     }
     
+    /// Only this window's entry: the game may already be open again in a new one.
+    @objc public func removeRunningApp(_ appUUID: String, view: UIView) {
+        DispatchQueue.main.async {
+            self.apps.removeAll { $0.appUUID == appUUID && ($0.view === view || $0.view == nil) }
+            self.windowsChanged()
+            StrataSaves.shared.gameClosed()
+            if self.apps.isEmpty { self.hideDock() } else if self.isVisible { self.updateDockFrame() }
+        }
+    }
+
     @objc public func showDock() {
         guard isDockEnabled(), controlsRequested, !immersiveGuestActive else { return }
         guard !isVisible, let hostingController = hostingController else { return }
@@ -627,21 +637,51 @@ class AppInfoProvider {
     
     // Find and bring corresponding multitask view to front
     func bringMultitaskViewToFront(uuid: String, from center: CGPoint? = nil) -> Bool {
-        guard let windowScene = keyWindow?.windowScene else {
+        guard let window = keyWindow, let view = apps.first(where: { $0.appUUID == uuid })?.view else { return false }
+        guard let vc = view._viewDelegate() as? DecoratedAppSceneViewController, !vc.isClosing, vc.isStarting || vc.appSceneVC?.isAppRunning == true else {
+            // The game ended without telling. Its empty window must not stand in for a new one.
+            view.removeFromSuperview()
+            apps.removeAll { $0.view === view }
             return false
         }
-
-        for window in windowScene.windows {
-            if let targetView = findMultitaskView(in: window, withUUID: uuid) {
-                passURLSchemeToView(targetView)
-                if let vc = targetView._viewDelegate() as? DecoratedAppSceneViewController, vc.immersiveRequested, !vc.immersivePresented, let root = window.rootViewController {
-                    hideControls(); vc.presentImmersive(from: root)
-                } else { animateViewAppearance(targetView, from: center, in: window) }
-                return true
-            }
+        passURLSchemeToView(view)
+        if vc.immersiveRequested {
+            if !vc.immersivePresented, let root = window.rootViewController { hideControls(); vc.presentImmersive(from: root) }
+        } else {
+            prepareStage()
+            if vc.inCorner { vc.leaveCorner() } else { animateViewAppearance(view, from: center, in: window) }
+            vc.refreshHandle()
         }
-        
-        return false
+        return true
+    }
+
+    /// The windows sit in the launcher's own view, which can be replaced or covered at any time.
+    private func attachHost() {
+        guard let root = keyWindow?.rootViewController?.view else { return }
+        let host = windowHostingView
+        if host.window == nil || host.window !== root.window || !host.isDescendant(of: root) {
+            let place = root.subviews.first ?? root
+            host.frame = place.bounds
+            place.addSubview(host)
+        }
+        host.superview?.bringSubviewToFront(host)
+    }
+    /// Before a window shows: nothing of Omni may be in front of it.
+    @objc public func prepareStage() {
+        attachHost()
+        guard let root = keyWindow?.rootViewController, let open = root.presentedViewController, !open.isBeingDismissed else { return }
+        if let game = open as? DecoratedAppSceneViewController { game.minimizeWindow(); return }
+        NotificationCenter.default.post(name: Notification.Name("StrataUpdateClear"), object: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak root] in
+            guard let root, let left = root.presentedViewController, !left.isBeingDismissed, !(left is UIAlertController), !(left is DecoratedAppSceneViewController) else { return }
+            root.dismiss(animated: true)
+        }
+    }
+    /// Over whatever is on screen.
+    @objc public func show(_ alert: UIAlertController) {
+        var top = keyWindow?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        top?.present(alert, animated: true)
     }
 
     private func passURLSchemeToView(_ view: UIView) {
@@ -712,11 +752,6 @@ class AppInfoProvider {
         }
     }
     
-    // Recursively find multitask view
-    private func findMultitaskView(in view: UIView, withUUID uuid: String) -> UIView? {
-        apps.first { $0.appUUID == uuid }?.view
-    }
-    
     // Get view's dataUUID property through reflection
     private func getDataUUID(from view: UIView) -> String? {
         let mirror = Mirror(reflecting: view)
@@ -735,8 +770,11 @@ class AppInfoProvider {
     @objc public func addRunningAppWithInfo(_ appInfo: LCAppInfo?, appUUID: String, view: UIView?) {
         guard isDockEnabled() else { return }
         
-        if apps.contains(where: { $0.appUUID == appUUID }) {
-            return
+        if let known = apps.first(where: { $0.appUUID == appUUID }) {
+            guard let view, known.view !== view else { return }
+            // Left over from a game that ended.
+            known.view?.removeFromSuperview()
+            apps.removeAll { $0.appUUID == appUUID }
         }
         
         let appName = appInfo?.displayName() ?? "Unknown App"
@@ -871,7 +909,8 @@ class AppInfoProvider {
     // MARK: - Multitask Mode Check
     private func isDockEnabled() -> Bool {
         let multitaskMode = MultitaskMode(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCMultitaskMode")) ?? .virtualWindow
-        return multitaskMode == .virtualWindow
+        // Only an iPad has the other kind; a setting that came with a backup must not switch this off.
+        return multitaskMode == .virtualWindow || !UIApplication.shared.supportsMultipleScenes
     }
 }
 
@@ -1290,7 +1329,7 @@ extension MultitaskDockManager {
     fileprivate func frontApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
         if let app = presentedImmersiveApp() { return app }
         for view in windowHostingView.subviews.reversed() where !view.isHidden {
-            guard let vc = view._viewDelegate() as? DecoratedAppSceneViewController, vc.appSceneVC?.isAppRunning == true, !vc.immersiveRequested else { continue }
+            guard let vc = view._viewDelegate() as? DecoratedAppSceneViewController, vc.appSceneVC?.isAppRunning == true, !vc.immersiveRequested, !vc.inCorner else { continue }
             if let app = apps.first(where: { $0.view === view }) { return (app, vc) }
         }
         return nil
@@ -1298,15 +1337,29 @@ extension MultitaskDockManager {
     /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
     @objc public func windowsChanged() {
         DispatchQueue.main.async {
-            let open = self.apps.contains { app in
-                guard let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController else { return false }
-                return !vc.immersiveRequested && !vc.view.isHidden
+            let shown = self.apps.compactMap { app -> DecoratedAppSceneViewController? in
+                guard let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController else { return nil }
+                return !vc.immersiveRequested && !vc.view.isHidden && !vc.isClosing ? vc : nil
             }
+            // A game in the corner is still heard, but Omni has the screen and the controller.
+            let used = shown.filter { !$0.inCorner }, open = !used.isEmpty
+            StrataGameSounds.shared.hush("windows", !shown.isEmpty)
+            self.fill(with: used.first { $0.isMaximized })
             guard open != LiveBoardControllerInput.windowOpen else { return }
             LiveBoardControllerInput.windowOpen = open
-            StrataGameSounds.shared.hush("windows", open)
             NotificationCenter.default.post(name: open ? LiveBoardControllerInput.pauseNotification : LiveBoardControllerInput.resumeNotification, object: nil)
         }
+    }
+    /// A game over the whole screen also decides the rotation, and iOS's own bars step aside.
+    @MainActor private func fill(with vc: DecoratedAppSceneViewController?) {
+        let screen = StrataPlayScreen.shared, mask = vc?.guestOrientationMask
+        guard screen.full != (vc != nil) || screen.mask != mask else { return }
+        screen.mask = mask
+        screen.full = vc != nil
+        Self.immersiveOrientationActive = immersiveGuestActive || screen.full
+        // Omni's own rotation comes back with the resume message.
+        LiveBoardOrientation.apply(mask ?? .allButUpsideDown, window: keyWindow)
+        if vc == nil { NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil) }
     }
     fileprivate func presentedImmersiveApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
         for app in apps { if let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController, vc.immersivePresented { return (app, vc) } }

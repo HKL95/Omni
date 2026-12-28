@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10), and the 1.2 (r01) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -82,7 +82,7 @@ In Game Design › **Music**, type your own words under **Online** to search App
 These pages are at the top of **Settings**; Customize in the Layout menu opens the same ones.
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
-- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. Choose its letters, size, how it blends in (Natural, Frosted, Solid or Glow), colour, angle and how often it appears.
+- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. In the 1.2 beta it is one large title: **Depth** (behind the figure in a still game picture, iOS 17 or later), **Glass**, **Light** or **Carved**. **Floating** is the earlier look, with its own blend, angle and animation. Choose letters, size, colour and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
 - **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. An interface shows 5 at most, Cinematic and Big Picture 4.
 - **Interface:** the order of games and rotation.
@@ -103,11 +103,27 @@ Settings › **Return to Omni** has every choice.
 - iOS may use the Home button for something else. Change that in iPhone Settings › General › Game Controller, or hold the button combination.
 - A new touch gesture applies the next time a game opens.
 
-## Windows
+## Windows and guide
 
-Games can open in windows over Omni, on iOS 16.1 or later. For one game, use its App Settings; for all, Settings › **Windows**.
+Needs iOS 16.1 or later. What follows is from the 1.2 beta.
 
-Tap a window's name to give it half the screen, share the screen with the other window, or use picture in picture. Drag the bar to move it and the corner to resize it. Put it away with **–**; opening the game again brings it back.
+Settings › **Windows & Guide** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers its window size.
+
+**The handle** is the small line at the edge of a game that fills the screen. Drag it to another edge, or tap it:
+
+| Button | What it does |
+| --- | --- |
+| Guide | A web page over the game. The magnifier finds a walkthrough, videos, a map or tips for this game |
+| Notes | Your own notes for this game |
+| Corner | The game keeps running in a corner while you use Omni. Tap it to return, or throw it off the side to put it away |
+| Window | A smaller window with a bar |
+| Split | Shares the screen with the other open game |
+| Omni | Puts the game away; it stays open |
+| Close | Closes the game |
+
+Corner, Window and Split are for games opened with **In a window**, or when games stay open behind Omni; a game with built-in JIT has the others. Drag the guide by its top, resize it by its corner, and use the half circle to see through it.
+
+In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and the corner to resize it.
 
 ## Controller
 
@@ -202,7 +218,7 @@ Open Settings › **Play Together** on two iPhones (it can also be a button), ch
 
 ## Quick Settings
 
-Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can be a switch, an action such as Refresh Now, live information, or open a page. Switches can be as small as 1×1 and light up when on.
+Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can be a switch, an action such as Refresh Now, live information, or open a page. Switches can be as small as 1×1 and light up when on. In the 1.2 beta, pages also show a fact, such as the time since the last backup; bigger tiles show more.
 
 ## External display
 

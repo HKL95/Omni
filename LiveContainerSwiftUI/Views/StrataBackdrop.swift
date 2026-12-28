@@ -670,7 +670,11 @@ struct StrataGameBackdrop: View {
                                 .transition(.asymmetric(insertion: .identity, removal: .opacity))
                         }
                         Color.black.opacity(stage.image == nil ? 0 : stage.effect ? shade * 0.6 : shade)
-                        if let name { StrataAmbientName(name: name, tint: stage.tint, playing: playing && showsName) }
+                        if let name {
+                            // A video moves under the name, so it can't lend it a figure or a reflection.
+                            let still = !stage.effect && stage.video == nil && stage.iconApp == nil
+                            StrataNameScene(name: name, tint: stage.tint, picture: still ? picture.image : nil, pictureID: still ? picture.id : "", shade: stage.image == nil ? 0 : shade, playing: playing && showsName)
+                        }
                     }
                 }
             }

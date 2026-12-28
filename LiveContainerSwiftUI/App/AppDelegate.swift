@@ -5,6 +5,7 @@ import AVFoundation
 
 @objc class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        if let mask = StrataPlayScreen.shared.mask { return mask }
         if #available(iOS 16.0, *), MultitaskDockManager.immersiveOrientationActive { return .all }
         return LiveBoardOrientation.mask
     }

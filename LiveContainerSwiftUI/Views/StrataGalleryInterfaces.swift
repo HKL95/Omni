@@ -41,7 +41,6 @@ struct StrataGalleryScreen: View {
     @State private var menuPanel = false
     @State private var gameSheet: StrataGameSheet?
     @ObservedObject private var display = StrataExternalDisplay.shared
-    @ObservedObject private var looks = StrataLooks.shared
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var savedHomeName = ""
     @StateObject private var editor = StrataOwnEditor()
     @AppStorage(StrataOwnInterfaces.key, store: LCUtils.appGroupUserDefault) private var savedOwn = ""
@@ -194,11 +193,9 @@ struct StrataGalleryScreen: View {
     private var gradientColors: [Color]? { selected.flatMap { StrataGameColors.gradient(artwork, app: $0) } }
     private func gameGradient() -> some View {
         let colors = gradientColors ?? lastGradient
-        let look = looks.backdrop(selected, video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false, store: artwork)
         return ZStack {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-            StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy)
-            StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: phase == .active && visible && !busy && !details)
+            StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy, name: StrataConsoleCache.homeName(savedHomeName), showsName: !details)
             LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()

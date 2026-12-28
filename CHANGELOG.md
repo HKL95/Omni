@@ -1,5 +1,17 @@
 # What's new in Omni
 
+## 1.2 (r01) Beta
+
+A test version. 1.1 (r10) stays the normal release.
+
+- **Windows, fixed:** a game could stay invisible after Launch, because of an ended window that was left behind, a page of Omni in front of it, or a game that was still closing. If a game can't open or closes by itself, Omni now says so.
+- **Full size is the whole screen:** no title or buttons above the game. A small handle takes their place. It fades, and can be dragged to any edge or turned off.
+- **Guide and Notes over the game:** a walkthrough, map or video beside what you play. Move it, resize it or make it see-through. Each game remembers its page and notes.
+- **Corner:** shrink a game to a corner, use Omni, and tap the game to return. Each game also remembers its window size.
+- **Settings › Windows & Guide:** two groups, Opening and While playing, with only the options that apply.
+- **Quick Settings:** tiles tell you something useful, such as the time since the last backup, days left, free space or playtime this week. Bigger tiles say more. The Game Saves widget shows the last backup too.
+- **Home name, new:** one large title that belongs to the picture. **Depth** stands behind the figure in the game's artwork (iOS 17 or later), and **Glass**, **Light** and **Carved** are made from the picture and its colours. The old look is called **Floating**.
+
 ## 1.1 (r10)
 
 The normal release. It also holds everything from the r08 and r09 betas.

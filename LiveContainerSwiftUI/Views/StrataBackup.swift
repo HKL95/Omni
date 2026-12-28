@@ -8,6 +8,9 @@ import UIKit
     private static let seenKey = "StrataBackupSeen", listKey = "StrataBackupList"
     @Published private(set) var busy: String?
     @Published private(set) var date: Date?
+    /// From the last run of Omni, until this one has looked.
+    private lazy var before: Date? = defaults.data(forKey: Self.listKey).flatMap { try? JSONDecoder().decode(StrataBackupStore.Manifest.self, from: $0) }?.date
+    var last: Date? { date ?? before }
     /// A backup from elsewhere that waits for a choice.
     @Published private(set) var other: StrataBackupStore.Manifest?
     @Published private(set) var problem: String?
@@ -95,7 +98,7 @@ import UIKit
     /// The files of the last backup, with their sizes.
     var files: [String: StrataBackupStore.Entry] { defaults.data(forKey: Self.listKey).flatMap { try? JSONDecoder().decode(StrataBackupStore.Manifest.self, from: $0) }?.files ?? [:] }
     /// Another folder is another backup.
-    func forget() { defaults.removeObject(forKey: Self.seenKey); defaults.removeObject(forKey: Self.listKey); other = nil; date = nil; problem = nil }
+    func forget() { defaults.removeObject(forKey: Self.seenKey); defaults.removeObject(forKey: Self.listKey); other = nil; date = nil; before = nil; problem = nil }
 
     /// Everything is fetched first. `anyway` goes on without files that didn't arrive.
     func restore(anyway: Bool = false) {

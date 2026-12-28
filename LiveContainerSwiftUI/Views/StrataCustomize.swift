@@ -59,6 +59,7 @@ struct StrataHomeName: Codable, Equatable {
         }
     }
     var text = ""
+    var style: Style = .depth
     var frequency: Frequency = .sometimes
     var font: Font = .modern
     var finish: Finish = .match
@@ -118,7 +119,7 @@ extension StrataHomeName {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
         func read<Value: Decodable>(_ key: CodingKeys, _ usual: Value) -> Value { (try? values.decode(Value.self, forKey: key)) ?? usual }
-        text = read(.text, text); frequency = read(.frequency, frequency); font = read(.font, font)
+        text = read(.text, text); style = read(.style, style); frequency = read(.frequency, frequency); font = read(.font, font)
         finish = read(.finish, finish); motion = read(.motion, motion); blend = read(.blend, blend); tilt = read(.tilt, tilt)
         size = min(2, max(0.5, read(.size, size))); strength = min(1.6, max(0.3, read(.strength, strength)))
         spacing = min(0.5, max(0, read(.spacing, spacing))); capitals = read(.capitals, capitals)
@@ -152,8 +153,30 @@ struct StrataHomeNameEditor: View {
                 TextField("Your name, e.g. Alex’s Arcade", text: typed).submitLabel(.done)
                 StrataNameFrequencyPicker()
             }
-            if !name.text.isEmpty { letters; look }
+            if !name.text.isEmpty { styles; letters; look }
         }.navigationTitle("Home name").navigationBarTitleDisplayMode(.inline)
+    }
+    private var styles: some View {
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) { ForEach(StrataHomeName.Style.allCases, id: \.self) { style in styleTile(style) } }.padding(.vertical, 4)
+            }
+        } header: { Text("Style") } footer: { Text(name.style.note) }
+    }
+    private func styleTile(_ style: StrataHomeName.Style) -> some View {
+        var sample = name; sample.style = style; sample.size = 1
+        let chosen = name.style == style, shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let word = String(name.shownText.split(separator: " ").first.map(String.init)?.prefix(8) ?? "Omni")
+        return Button { binding(\.style).wrappedValue = style } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() } }
+                    else { LinearGradient(colors: [.indigo, .purple, .orange], startPoint: .topLeading, endPoint: .bottomTrailing) }
+                    StrataNameFitted(name: sample, text: word, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture).padding(14)
+                }.frame(width: 132, height: 82).clipShape(shape).overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
+                Text(style.title).font(.caption.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? Color.primary : Color.secondary)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.strataPlain).accessibilityLabel(style.title).accessibilityAddTraits(chosen ? .isSelected : [])
     }
     private var letters: some View {
         Section("Letters") {
@@ -166,12 +189,13 @@ struct StrataHomeNameEditor: View {
         }
     }
     private var look: some View {
-        Section("Look") {
-            Picker("Blend", selection: binding(\.blend)) { ForEach(StrataHomeName.Blend.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
-            if name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
+        let floats = name.style == .floating
+        return Section("Look") {
+            if floats { Picker("Blend", selection: binding(\.blend)) { ForEach(StrataHomeName.Blend.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented) }
+            if !floats || name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
             slider("Strength", \.strength, 0.3...1.6)
-            StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
-            StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized }
+            if floats { StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
+            StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized } }
         }
     }
     private func slider(_ title: String, _ path: WritableKeyPath<StrataHomeName, Double>, _ range: ClosedRange<Double>) -> some View {
@@ -189,14 +213,18 @@ struct StrataHomeNameEditor: View {
                 .overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2 : 0)).contentShape(Rectangle())
         }.buttonStyle(.strataPlain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
+    private var picture: UIImage? {
+        let style = StrataLooks.shared.common.style
+        return style == .artwork || style == .smart ? StrataLastSelection.key.flatMap { artwork.backdrop(for: $0) } : nil
+    }
     /// Over the picture of the game last selected, so it looks as it will in the launcher.
     @ViewBuilder private var preview: some View {
-        let picture = StrataLooks.shared.common.style == .artwork || StrataLooks.shared.common.style == .smart ? StrataLastSelection.key.flatMap { artwork.backdrop(for: $0) } : nil
+        let picture = self.picture
         ZStack {
             if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() }
             else { StrataBackdropView(look: previewLook, colors: previewLook.palette.colors) }
             if name.text.isEmpty { Text("Your name appears here").foregroundStyle(.white.opacity(0.7)) }
-            else { StrataAmbientName(name: name, tint: StrataLooks.tint(previewLook.palette.colors), avoidsControls: false) }
+            else { StrataNameScene(name: name, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture, pictureID: picture.map { "preview:\(ObjectIdentifier($0).hashValue)" } ?? "", avoidsControls: false) }
         }
     }
 }

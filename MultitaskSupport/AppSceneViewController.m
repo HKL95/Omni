@@ -46,7 +46,7 @@
     self.bundleId = bundleId;
     self.scaleRatio = 1.0;
     self.isAppTerminationCleanUpCalled = false;
-    self.isNativeWindow = [NSUserDefaults.lcSharedDefaults integerForKey:@"LCMultitaskMode" ] == 1;
+    self.isNativeWindow = [NSUserDefaults.lcSharedDefaults integerForKey:@"LCMultitaskMode" ] == 1 && UIApplication.sharedApplication.supportsMultipleScenes;
     
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{

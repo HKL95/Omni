@@ -9,6 +9,8 @@ struct StrataQuickItem: Identifiable {
     let symbol: String
     let tint: Color
     var detail = ""
+    /// Read only for tiles that are on screen.
+    var fact: (() -> StrataQuickFact)? = nil
     let kind: Kind
     var acts = false
     var isWidget: Bool { if case .widget = kind { return true }; return false }
@@ -46,6 +48,8 @@ struct StrataQuickSettings: View {
     @ObservedObject private var switchboard = StrataSwitches.shared
     @ObservedObject private var refresh = StrataAutoRefresh.shared
     @ObservedObject private var vpn = StrataVPNStatus.shared
+    @ObservedObject private var backup = StrataBackup.shared
+    @ObservedObject private var saves = StrataSaves.shared
     @State private var dragged: String?
     @State private var chosen: StrataQuickTile?
     @State private var adding = false
@@ -93,7 +97,10 @@ struct StrataQuickSettings: View {
         let all: [StrataQuickItem] = items
         let map: [String: StrataQuickItem] = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let tiles: [StrataQuickTile] = layout.tiles.filter { map[$0.item] != nil }
-        if editing { editor(all, map, tiles) } else { grid(tiles, map).task { await vpn.look() } }
+        if editing { editor(all, map, tiles) } else {
+            TimelineView(.everyMinute) { _ in grid(tiles, map) }
+                .task { await vpn.look(); if saves.ready, saves.rows.isEmpty { saves.show() } }
+        }
     }
     private func editor(_ all: [StrataQuickItem], _ map: [String: StrataQuickItem], _ tiles: [StrataQuickTile]) -> some View {
         ScrollView { editorContent(tiles, map).padding(16) }
@@ -213,6 +220,7 @@ private struct StrataQuickSurface: View {
 private struct StrataQuickFace: View {
     let tile: StrataQuickTile
     let item: StrataQuickItem
+    private var fact: StrataQuickFact { item.fact?() ?? StrataQuickFact(line: item.detail) }
     private var active: Bool { item.isOn ?? true }
     /// A small switch lights up as a whole, so it reads at a glance.
     private var lit: Bool { tile.size == .small && item.isOn == true }
@@ -238,29 +246,36 @@ private struct StrataQuickFace: View {
         case .square, .large: tallFace
         }
     }
+    /// Something to look at stands out, unless the tile is bright itself.
+    private func note(_ fact: StrataQuickFact) -> Color { bright ? .white : fact.warns ? .orange : .primary }
     private var smallFace: some View {
-        VStack(spacing: 5) {
-            icon(36)
-            Text(item.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+        let fact = item.isOn == nil && !item.acts ? self.fact : StrataQuickFact(), told = !fact.value.isEmpty
+        return VStack(spacing: told ? 2 : 5) {
+            icon(told ? 28 : 36)
+            if told { Text(fact.value).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(note(fact)).lineLimit(1).minimumScaleFactor(0.6) }
+            Text(item.title).font(.system(size: told ? 9 : 10, weight: .medium)).opacity(told ? 0.7 : 1).lineLimit(1).minimumScaleFactor(0.7)
         }.padding(4)
     }
     private var rowFace: some View {
-        let detailed = !item.detail.isEmpty && (tile.size == .wide || item.isOn != nil)
+        let fact = self.fact, detailed = !fact.line.isEmpty
+        let line = tile.size == .wide && !fact.more.isEmpty ? fact.line + " · " + fact.more : fact.line
         return HStack(spacing: 10) {
             icon(40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
-                if detailed { Text(item.detail).font(.caption).opacity(0.65).lineLimit(1) }
+                Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(detailed ? 1 : 2).minimumScaleFactor(0.75)
+                if detailed { Text(line).font(.caption).foregroundStyle(note(fact)).opacity(fact.warns ? 1 : 0.65).lineLimit(1).minimumScaleFactor(0.8) }
             }
             Spacer(minLength: 0)
         }.padding(.horizontal, 12)
     }
     private var tallFace: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let fact = self.fact
+        return VStack(alignment: .leading, spacing: 3) {
             icon(46)
             Spacer(minLength: 0)
             Text(item.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
-            if !item.detail.isEmpty { Text(item.detail).font(.caption).opacity(0.65).lineLimit(2) }
+            if !fact.line.isEmpty { Text(fact.line).font(.caption).foregroundStyle(note(fact)).opacity(fact.warns ? 1 : 0.65).lineLimit(fact.more.isEmpty ? 2 : 1).minimumScaleFactor(0.8) }
+            if !fact.more.isEmpty { Text(fact.more).font(.caption).opacity(0.5).lineLimit(1).minimumScaleFactor(0.8) }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

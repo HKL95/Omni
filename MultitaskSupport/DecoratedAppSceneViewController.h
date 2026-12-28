@@ -18,6 +18,23 @@ API_AVAILABLE(ios(16.0))
 - (instancetype)initWindowName:(NSString*)windowName bundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID rootVC:(UIViewController*)rootVC;
 - (instancetype)initWindowName:(NSString*)windowName bundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID rootVC:(UIViewController*)rootVC fullScreen:(BOOL)fullScreen;
 - (instancetype)initWindowName:(NSString*)windowName bundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID rootVC:(UIViewController*)rootVC fullScreen:(BOOL)fullScreen jitToken:(NSString*)jitToken;
+/// Set just before a window is made: this game was asked for full screen, not in a window.
+@property(class, nonatomic) BOOL nextOpensFull;
+/// The game's process isn't there yet.
+@property(nonatomic) BOOL isStarting;
+@property(nonatomic) BOOL isClosing;
+/// Small in a corner while Omni is used; a touch brings it back.
+@property(nonatomic) BOOL inCorner;
+@property(nonatomic, readonly) UIInterfaceOrientationMask guestOrientationMask;
+@property(nonatomic, readonly) NSString *gameUUID;
+@property(nonatomic, readonly) BOOL hasOtherWindows;
+- (void)shrinkToCorner;
+- (void)leaveCorner;
+- (void)maximizeWindow;
+- (void)shareScreen;
+- (void)togglePiP;
+- (void)hostResized;
+- (void)refreshHandle;
 - (void)closeWindow;
 - (void)minimizeWindow;
 - (void)dismissImmersiveAnimated:(BOOL)animated completion:(void (^)(void))completion;

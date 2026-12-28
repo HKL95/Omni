@@ -24,6 +24,7 @@ struct LCTabView: View {
     
     var body: some View {
         LiveBoardRootView()
+        .modifier(StrataPlayScreenBars())
         .modifier(StrataRefreshBanner())
         .alert("Interface", isPresented: Binding(get: { sharedInterface != nil }, set: { if !$0 { sharedInterface = nil } })) {
             Button("Choose Interface") { sharedInterface = nil; NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }

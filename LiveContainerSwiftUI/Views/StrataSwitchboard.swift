@@ -24,7 +24,6 @@ struct StrataSwitchboard: View {
     @AppStorage("LiveBoardFavorites", store: LCUtils.appGroupUserDefault) private var favorites = "[]"
     @State private var gameSheet: StrataGameSheet?
     @ObservedObject private var display = StrataExternalDisplay.shared
-    @ObservedObject private var looks = StrataLooks.shared
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var savedHomeName = ""
     @State private var visible = false
     @State private var busy = false
@@ -134,9 +133,7 @@ struct StrataSwitchboard: View {
     }
 
     @ViewBuilder private var liveBackdrop: some View {
-        let look = looks.backdrop(selected, video: selected.map { artwork.backdropMotion(for: liveBoardAppKey($0)) != nil } ?? false, store: artwork)
-        StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy).ignoresSafeArea()
-        StrataAmbientName(name: StrataHomeName.decode(savedHomeName), tint: StrataLooks.nameTint(look, app: selected, store: artwork), playing: phase == .active && visible && !busy).ignoresSafeArea()
+        StrataGameBackdrop(app: selected, artwork: artwork, playing: phase == .active && visible && !busy, name: StrataConsoleCache.homeName(savedHomeName)).ignoresSafeArea()
     }
     private func gameItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         let key = liveBoardAppKey(app)

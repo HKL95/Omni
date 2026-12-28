@@ -6,46 +6,50 @@
 //
 
 import SwiftUI
+import AVKit
 
-/// Games in windows over Omni, instead of full screen.
+/// How games open, and what is at hand while one is played.
 struct LCMultitaskSettingView: View {
     @AppStorage("LCMultitaskMode", store: LCUtils.appGroupUserDefault) var multitaskMode: MultitaskMode = .virtualWindow
     @AppStorage("LCLaunchInMultitaskMode") var launchInMultitaskMode = false
     @AppStorage("LCLaunchMultitaskMaximized") var launchMultitaskMaximized = false
     @AppStorage("LCMultitaskBottomWindowBar", store: LCUtils.appGroupUserDefault) var bottomWindowBar = false
     @AppStorage("LCAutoEndPiP", store: LCUtils.appGroupUserDefault) var autoEndPiP = false
-    @AppStorage("LCSkipTerminatedScreen", store: LCUtils.appGroupUserDefault) var skipTerminatedScreen = false
     @AppStorage("LCRestartTerminatedApp", store: LCUtils.appGroupUserDefault) var restartTerminatedApp = false
     @AppStorage("LCMaxOneAppOnStage", store: LCUtils.appGroupUserDefault) var onlyOneAppOnStage = false
     @AppStorage("LCRedirectURLToHost", store: LCUtils.appGroupUserDefault) var redirectURLToHost = false
+    @AppStorage("StrataPlayHandle", store: LCUtils.appGroupUserDefault) var handle = true
+    private var iPad: Bool { UIApplication.shared.supportsMultipleScenes }
+    private var inside: Bool { !iPad || multitaskMode == .virtualWindow }
 
     var body: some View {
         Form {
             Section {
-                StrataNotedToggle(title: "Open games in windows", note: "One game only: its App Settings", isOn: $launchInMultitaskMode)
-                if UIApplication.shared.supportsMultipleScenes {
-                    Picker("Windows", selection: $multitaskMode) {
-                        Text("Inside Omni").tag(MultitaskMode.virtualWindow)
-                        Text("Made by iPadOS").tag(MultitaskMode.nativeWindow)
+                Picker("Open games", selection: $launchInMultitaskMode) {
+                    Text("Full screen").tag(false)
+                    Text("In a window").tag(true)
+                }.pickerStyle(.segmented)
+                if launchInMultitaskMode {
+                    if iPad {
+                        Picker("Windows", selection: $multitaskMode) {
+                            Text("Inside Omni").tag(MultitaskMode.virtualWindow)
+                            Text("Made by iPadOS").tag(MultitaskMode.nativeWindow)
+                        }
+                    }
+                    if inside {
+                        StrataNotedToggle(title: "Start at full size", note: "Then each game opens as you left it", isOn: $launchMultitaskMaximized)
+                        Toggle("Bar at the bottom", isOn: $bottomWindowBar)
+                        Toggle("One full-size game at a time", isOn: $onlyOneAppOnStage)
                     }
                 }
-            } footer: { Text("Tap a window’s name to place it. Put away with –, it comes back when you open the game again.") }
-            if multitaskMode == .virtualWindow {
-                Section("New windows") {
-                    Toggle("Start full size", isOn: $launchMultitaskMaximized)
-                    if launchMultitaskMaximized { Toggle("Show one at a time", isOn: $onlyOneAppOnStage) }
-                    Toggle("Bar at the bottom", isOn: $bottomWindowBar)
-                }
-                Section("When a game ends by itself") {
-                    Toggle("Close its window", isOn: $skipTerminatedScreen)
-                    if skipTerminatedScreen { Toggle("Open it again", isOn: $restartTerminatedApp) }
-                }
-                Section {
-                    Toggle("End picture in picture on return", isOn: $autoEndPiP)
-                    Toggle("Open links in Omni", isOn: $redirectURLToHost)
-                }
-            }
+            } header: { Text("Opening") } footer: { Text("One game only: its App Settings. Games with built-in JIT always open full screen.") }
+            Section {
+                StrataNotedToggle(title: "Handle over the game", note: "Guide, Notes, Corner, Window, Close", isOn: $handle)
+                Toggle("Reopen a game that closes by itself", isOn: $restartTerminatedApp)
+                Toggle("Open a game’s links in Omni", isOn: $redirectURLToHost)
+                if AVPictureInPictureController.isPictureInPictureSupported() { Toggle("End picture in picture on return", isOn: $autoEndPiP) }
+            } header: { Text("While playing") }
         }
-        .navigationTitle("Windows").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Windows & Guide").navigationBarTitleDisplayMode(.inline)
     }
 }

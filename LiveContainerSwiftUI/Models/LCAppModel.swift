@@ -15,6 +15,7 @@ class LCAppModel: ObservableObject, Hashable {
     @Published var appInfo : LCAppInfo
     
     @Published var isAppRunning = false
+    private var launchStarted = Date.distantPast
     @Published var isSigningInProgress = false
     @Published var signProgress = 0.0
     private var observer : NSKeyValueObservation?
@@ -230,8 +231,10 @@ class LCAppModel: ObservableObject, Hashable {
             return
         }
         let acquired = await MainActor.run { () -> Bool in
-            guard !self.isAppRunning else { return false }
+            // A launch that never finished must not block this game until Omni restarts.
+            guard !self.isAppRunning || Date().timeIntervalSince(self.launchStarted) > (self.appInfo.isJITNeeded || self.appInfo.is32bit ? 380 : 30) else { return false }
             self.isAppRunning = true
+            self.launchStarted = Date()
             return true
         }
         guard acquired else { return }
@@ -292,6 +295,16 @@ class LCAppModel: ObservableObject, Hashable {
 //            throw "lc.container.inUse".loc + "\n MultiTask"
 //        }
         
+        // Omni itself still holds the data but has no window for it: the game is on its way out. Opening Omni's
+        // own link would do nothing, so wait a moment instead.
+        if let folder = uiSelectedContainer?.folderName {
+            func leaving() -> Bool {
+                guard let holder = LCSharedUtils.getContainerUsingLCScheme(withFolderName: folder) else { return false }
+                return (holder as NSString).deletingPathExtension.lowercased() == UserDefaults.lcAppUrlScheme().lowercased()
+            }
+            for _ in 0..<24 where leaving() { try await Task.sleep(nanoseconds: 250_000_000) }
+            if leaving() { throw "\(displayName) is still closing. Try again in a moment." }
+        }
         // if the selected container is in use (either other lc or multitask), open the host lc associated with it
         if
             let fn = uiSelectedContainer?.folderName,
@@ -412,6 +425,8 @@ class LCAppModel: ObservableObject, Hashable {
                 }
             }
         } else if multitask, #available(iOS 16.0, *) {
+            // Not asked for a window: the game gets the whole screen.
+            await MainActor.run { DecoratedAppSceneViewController.nextOpensFull = seamless }
             try await LCUtils.launchMultitaskGuestApp(appInfo.displayName())
         } else {
             if #available(iOS 26.0, *), FileManager.default.fileExists(atPath: "\(appInfo.bundlePath()!)/Frameworks/MetalANGLE.framework/MetalANGLE") {

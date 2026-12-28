@@ -50,5 +50,8 @@ check jit-policy       swiftc $V/StrataJITScriptPolicy.swift Tests/jit-script-po
 check jit-script       swiftc -framework JavaScriptCore ShareExtension/StrataJITScriptSafety.swift Tests/jit-script-tests/main.swift
 check guest-gate       clang -fobjc-arc -fblocks -framework Foundation -I LiveProcess -I MultitaskSupport LiveProcess/StrataJITGuestGate.m Tests/guest-gate-tests/main.m
 check process-memory   clang -fobjc-arc -framework Foundation -framework Security -include Tests/process-memory-tests/mac-shim.h LiveContainer/StrataProcessMemory.m Tests/process-memory-tests/main.m
+check ago              swiftc $V/StrataAgo.swift Tests/ago-tests/main.swift
+check play-places      swiftc $V/StrataPlayPlaces.swift Tests/play-places-tests/main.swift
+check name-layout      swiftc $V/StrataNameLayout.swift Tests/name-layout-tests/main.swift
 wait
 [ ! -e "$out/failed" ]

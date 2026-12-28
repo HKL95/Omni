@@ -1,0 +1,33 @@
+import Foundation
+let wide = CGRect(x: 59, y: 0, width: 734, height: 372), tall = CGRect(x: 0, y: 59, width: 393, height: 759)
+for room in [wide, tall] {
+    for size in [CGSize(width: 852, height: 393), CGSize(width: 393, height: 852), CGSize(width: 300, height: 240)] {
+        for point in [CGPoint(x: -50, y: -50), CGPoint(x: 900, y: 10), CGPoint(x: 10, y: 2000), CGPoint(x: 2000, y: 2000)] {
+            let place = StrataPlaces.corner(size, near: point, in: room)
+            precondition(room.contains(place), "\(place)")
+            precondition(abs(place.width / place.height - size.width / size.height) < 0.001)
+            precondition((place.midX < room.midX) == (point.x < room.midX) && (place.midY < room.midY) == (point.y < room.midY))
+        }
+    }
+    // The guide opens beside or under the game, and always stays whole.
+    let first = StrataPlaces.panel(nil, in: room)
+    precondition(room.contains(first) && first.width * first.height < room.width * room.height * 0.55)
+    for saved in [[2.0, 2, 1, 1], [-3, -3, 0.01, 0.01], [0, 0, 9, 9], [.nan, 0, 1, 1], [1, 2]] { precondition(room.contains(StrataPlaces.panel(saved, in: room)), "\(saved)") }
+    let again = StrataPlaces.panel(StrataPlaces.part(first, of: room), in: room)
+    precondition(abs(again.minX - first.minX) < 0.01 && abs(again.height - first.height) < 0.01)
+}
+// The handle returns to where it was let go, and is always on screen.
+let size = CGSize(width: 852, height: 393), insets = StrataPlaces.Insets(top: 0, left: 59, bottom: 21, right: 59)
+for (point, edge) in [(CGPoint(x: 400, y: 20), "top"), (CGPoint(x: 15, y: 200), "left"), (CGPoint(x: 840, y: 200), "right"), (CGPoint(x: 400, y: 385), "bottom")] {
+    let saved = StrataPlaces.snap(point, size: size), spot = StrataPlaces.handle(saved, size: size, insets: insets)
+    precondition(spot.edge.rawValue == edge && CGRect(origin: .zero, size: size).contains(spot.center))
+}
+for text in ["", "nowhere:9", "top:nan", "left", "top:-4", ":::"] { precondition(CGRect(origin: .zero, size: size).contains(StrataPlaces.handle(text, size: size, insets: insets).center), text) }
+// Addresses and searches.
+precondition(StrataPlaces.address("  ") == nil)
+precondition(StrataPlaces.address("ign.com/wikis")?.absoluteString == "https://ign.com/wikis")
+precondition(StrataPlaces.address("https://a.b/c?d=1")?.absoluteString == "https://a.b/c?d=1")
+for words in ["zelda boss", "v1.2", "zelda", "3.5", "what is this."] { precondition(StrataPlaces.address(words)?.host == "duckduckgo.com", words) }
+precondition(StrataPlaces.search("tom & jerry = 1")?.absoluteString == "https://duckduckgo.com/?q=tom%20%26%20jerry%20%3D%201")
+precondition(StrataPlaces.search("x", videos: true)?.host == "m.youtube.com")
+print("The handle, guide and corner stay on screen.")
