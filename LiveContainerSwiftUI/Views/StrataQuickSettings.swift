@@ -93,7 +93,7 @@ struct StrataQuickSettings: View {
         let all: [StrataQuickItem] = items
         let map: [String: StrataQuickItem] = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let tiles: [StrataQuickTile] = layout.tiles.filter { map[$0.item] != nil }
-        if editing { editor(all, map, tiles) } else { grid(tiles, map) }
+        if editing { editor(all, map, tiles) } else { grid(tiles, map).task { await vpn.look() } }
     }
     private func editor(_ all: [StrataQuickItem], _ map: [String: StrataQuickItem], _ tiles: [StrataQuickTile]) -> some View {
         ScrollView { editorContent(tiles, map).padding(16) }
