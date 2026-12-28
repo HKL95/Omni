@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r01)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r02)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -21,7 +21,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | RAM tools | Included: requests Apple's increased memory limit, and its debugging limit for JIT. Live memory display |
 | VPN | Not built in, because a free Apple ID may not sign one. JIT and SideStore work with LocalDevVPN, the free WireGuard app, or others through a Shortcut |
 | Background running | Included: games stay open behind Omni, with an optional keep-alive |
-| Multitasking | Included, iOS 16.1 or later: games in windows, side by side, or in a corner while you use Omni (beta) |
+| Multitasking | Included, iOS 16.1 or later: games in windows, side by side, or in a corner while you use Omni, and one tap back to an open game (beta) |
 | Tweaks | Included: a global folder and one per app |
 | Backup | Included: saves, settings, pictures, music and controllers to iCloud Drive |
 | Frame generation | Included, experimental, for compatible Metal games |
@@ -35,7 +35,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Six interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade. You can use one in portrait and another in landscape.
 - **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and 34 kinds of widgets, from 1×1 switches to Game Hub.
 - **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
-- **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (beta: behind its figure, or as glass, light or carved letters), and buttons and sizes you arrange on screen.
+- **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (beta: solid, glass, metal, neon, carved or painted letters, with 11 fonts), and buttons and sizes you arrange on screen.
 - **My Interface:** build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
 - **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
 - **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. Your games are left as they are.

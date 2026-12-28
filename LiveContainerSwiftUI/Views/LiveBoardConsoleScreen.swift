@@ -233,6 +233,8 @@ struct LiveBoardConsoleScreen: View {
                 }.accessibilityIdentifier(index == 0 ? "console.library" : "console.favorites")
             }
             Spacer(minLength: 0)
+            // In portrait this line is full, and the category line below has them.
+            if landscape { StrataOpenGames(side: 28).padding(.trailing, 4) }
             Button { openSearch() } label: { Image(systemName: "magnifyingglass").frame(width: 36, height: 36).contentShape(Rectangle()) }.accessibilityLabel("Search").accessibilityIdentifier("console.search")
             ForEach(Array(buttons.enumerated()), id: \.element) { index, button in
                 if button == .layout { layoutMenu(index) }
@@ -292,6 +294,7 @@ struct LiveBoardConsoleScreen: View {
                     }
                 }.padding(.trailing, 20)
             }.strataFade(trailing: 20)
+            if !wide { StrataOpenGames(side: 26) }
             // Shares the category line instead of taking one of its own.
             StrataStatusPill()
         }.buttonStyle(.plain).frame(height: 28)

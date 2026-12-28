@@ -23,6 +23,21 @@ for (point, edge) in [(CGPoint(x: 400, y: 20), "top"), (CGPoint(x: 15, y: 200), 
     precondition(spot.edge.rawValue == edge && CGRect(origin: .zero, size: size).contains(spot.center))
 }
 for text in ["", "nowhere:9", "top:nan", "left", "top:-4", ":::"] { precondition(CGRect(origin: .zero, size: size).contains(StrataPlaces.handle(text, size: size, insets: insets).center), text) }
+// With the on-screen controller on it steps aside, along its own edge if there is room.
+let middle = CGRect(x: 402, y: 6, width: 48, height: 28)
+func area(_ spot: (edge: StrataPlaces.Edge, center: CGPoint)) -> CGRect {
+    let upright = spot.edge == .left || spot.edge == .right, wide = upright ? StrataPlaces.reach.height : StrataPlaces.reach.width, high = upright ? StrataPlaces.reach.width : StrataPlaces.reach.height
+    return CGRect(x: spot.center.x - wide / 2, y: spot.center.y - high / 2, width: wide, height: high)
+}
+let aside = StrataPlaces.handle("top:0.5", size: size, insets: insets, blocked: [middle])
+precondition(aside.edge == .top && !area(aside).intersects(middle) && abs(aside.center.x - 426) < 100)
+let bar = CGRect(x: 0, y: 0, width: 852, height: 60), other = StrataPlaces.handle("top:0.5", size: size, insets: insets, blocked: [bar])
+precondition(other.edge != .top && !area(other).intersects(bar) && CGRect(origin: .zero, size: size).contains(other.center))
+let nowhere = StrataPlaces.handle("top:0.5", size: size, insets: insets, blocked: [CGRect(origin: .zero, size: size)])
+precondition(nowhere.edge == .top && nowhere.center == StrataPlaces.handle("top:0.5", size: size, insets: insets).center)
+// A window let go at an edge.
+precondition(StrataPlaces.zone(CGPoint(x: 60, y: 200), in: wide) == 0 && StrataPlaces.zone(CGPoint(x: 790, y: 200), in: wide) == 1 && StrataPlaces.zone(CGPoint(x: 400, y: 2), in: wide) == 2 && StrataPlaces.zone(CGPoint(x: 400, y: 200), in: wide) == -1)
+precondition(StrataPlaces.zone(CGPoint(x: 3, y: 400), in: tall) == -1 && StrataPlaces.zone(CGPoint(x: 200, y: 815), in: tall) == 1 && StrataPlaces.zone(CGPoint(x: 200, y: 60), in: tall) == 2)
 // Addresses and searches.
 precondition(StrataPlaces.address("  ") == nil)
 precondition(StrataPlaces.address("ign.com/wikis")?.absoluteString == "https://ign.com/wikis")

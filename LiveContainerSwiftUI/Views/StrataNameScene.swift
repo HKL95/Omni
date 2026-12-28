@@ -5,14 +5,18 @@ import CoreImage
 
 extension StrataHomeName {
     /// What the name is made of. All but floating are one large title that belongs to the picture.
-    enum Style: String, Codable, CaseIterable { case depth, glass, light, carved, floating
-        var title: String { rawValue.capitalized }
+    enum Style: String, Codable, CaseIterable { case depth, glass, metal, light, carved, painted, floating
+        var title: String { self == .light ? "Neon" : rawValue.capitalized }
+        /// Stands in the scene, so whoever is in front of it hides a part. The others lie on the picture itself.
+        var stands: Bool { self == .depth || self == .metal || self == .light }
         var note: String {
             switch self {
-            case .depth: return "Stands behind the figure in the game’s picture"
-            case .glass: return "Clear letters that bend the picture"
-            case .light: return "Letters of light in the game’s colours"
-            case .carved: return "Cut into the picture"
+            case .depth: return "Solid letters that stand in the picture, behind its figure"
+            case .glass: return "Clear letters that bend the picture and catch its light"
+            case .light: return "Glowing tubes that light up the picture"
+            case .carved: return "Cut into the picture’s surface"
+            case .metal: return "Polished metal that mirrors the picture"
+            case .painted: return "Painted on the picture with a brush"
             case .floating: return "Several names that come and go"
             }
         }
@@ -27,12 +31,10 @@ extension StrataHomeName {
     }
     /// The ways to set the name, in this font.
     func blocks(_ text: String? = nil) -> [StrataNameLayout.Block] {
-        let sample = display(100), gap = pieces.count > 1 ? spacing : 0
-        let tall = font == .script || font == .elegant
-        return StrataNameLayout.splits(text ?? shownText).compactMap { lines in
-            StrataNameLayout.block(lines, leading: capitals && !tall ? 0.92 : tall ? 1.16 : 1.04) { line in
-                Double((line as NSString).size(withAttributes: [.font: sample]).width) / 100 + gap * Double(line.count)
-            }
+        // By what the letters really cover: a script is far taller than its line, capitals far lower.
+        StrataNameLayout.splits(text ?? shownText).compactMap { lines in
+            let ink = Dictionary(lines.map { ($0, self.ink($0)) }, uniquingKeysWith: { first, _ in first })
+            return StrataNameLayout.block(lines, tall: { Double(ink[$0]?.height ?? 1) + 0.13 }) { Double(ink[$0]?.width ?? 0) }
         }
     }
 }
@@ -94,106 +96,23 @@ enum StrataSubject {
     }
 }
 
-/// The letters themselves and how they meet the picture. Everything is drawn over the picture that is already there.
-struct StrataNameArt: View {
+/// The letters without any effect: for names that float past, and where the iPhone can't draw the effects.
+struct StrataNamePlain: View {
     let name: StrataHomeName
     let block: StrataNameLayout.Block
     let rect: CGRect
     var tint: [Color]? = nil
-    var picture: UIImage? = nil
-    /// The figure cut out of the picture.
-    var figure: UIImage? = nil
-    /// How much the picture is darkened under the name.
-    var shade: Double = 0
     var leading = false
-    /// Slowly moved by the scene.
-    var shift = CGSize.zero
-    var shine: CGFloat? = nil
-
-    private var strength: Double { min(1, 0.55 + 0.45 * name.strength) }
-    private var unit: CGFloat { CGFloat(block.lines.map(\.size).max() ?? 0) * rect.width }
-    private var colors: [Color] { name.colors(tint) }
-    private var fill: LinearGradient { LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom) }
-
-    private var shape: some View {
+    var body: some View {
         VStack(alignment: leading ? .leading : .center, spacing: 0) {
             ForEach(block.lines.indices, id: \.self) { index in
                 let line = block.lines[index], size = CGFloat(line.size) * rect.width
                 Text(line.text).font(Font(name.display(size) as CTFont)).tracking(name.pieces.count > 1 ? size * CGFloat(name.spacing) : 0)
                     .lineLimit(1).fixedSize().frame(height: CGFloat(line.height) * rect.width)
             }
-        }.fixedSize().position(x: rect.midX, y: rect.midY).offset(shift)
-    }
-    private func whole(_ image: UIImage) -> some View { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped() }
-    /// Only the edge that faces `x`, `y`.
-    private func edge(_ x: CGFloat, _ y: CGFloat, _ color: Color) -> some View {
-        ZStack { shape.foregroundStyle(color); shape.offset(x: x, y: y).foregroundStyle(.black).blendMode(.destinationOut) }.compositingGroup()
-    }
-    var body: some View {
-        ZStack {
-            letters.opacity(strength)
-            if let shine { glint(shine) }
-            // The figure is the same picture again, so only what it covers changes.
-            if name.style == .depth, let figure { whole(figure).colorMultiply(Color(white: 1 - shade)) }
-        }
-    }
-    @ViewBuilder private var letters: some View {
-        switch name.style {
-        case .depth, .floating: depth
-        case .glass: glass
-        case .light: light
-        case .carved: carved
-        }
-    }
-    private var depth: some View {
-        ZStack {
-            shape.foregroundStyle(fill)
-                // The lower part takes on the air of the picture, as far things do.
-                .mask { LinearGradient(stops: [.init(color: .black, location: 0.35), .init(color: .black.opacity(figure == nil ? 0.42 : 0.66), location: 1)], startPoint: .top, endPoint: .bottom).frame(height: rect.height * 1.1).position(x: rect.midX, y: rect.midY).offset(shift) }
-                .shadow(color: .black.opacity(name.finish == .black ? 0 : 0.3), radius: unit * 0.16, y: unit * 0.04)
-            if let figure {
-                // The figure throws a soft shadow on the letters behind it.
-                whole(figure).colorMultiply(.black).blur(radius: max(5, unit * 0.11)).offset(x: unit * 0.03, y: unit * 0.05).opacity(0.62).mask { shape }
-            }
-        }
-    }
-    private var glass: some View {
-        ZStack {
-            shape.foregroundStyle(.black.opacity(0.5)).blur(radius: unit * 0.09).offset(y: unit * 0.07)
-            if let picture {
-                whole(picture).scaleEffect(1.14, anchor: UnitPoint(x: 0.5, y: 0.5)).colorMultiply(Color(white: 1 - shade)).saturation(1.3).brightness(0.09).blur(radius: 1.2).mask { shape }
-            } else { shape.foregroundStyle(.ultraThinMaterial).environment(\.colorScheme, .light) }
-            if name.finish != .match { shape.foregroundStyle(fill).opacity(0.34) }
-            shape.foregroundStyle(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.04), .white.opacity(0.16)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            edge(1.1, 1.3, .white.opacity(0.9))
-            edge(-1.1, -1.3, .white.opacity(0.35))
-            edge(unit * 0.045, unit * 0.05, .white.opacity(0.22)).blur(radius: unit * 0.02).mask { shape }
-        }
-    }
-    private var light: some View {
-        ZStack {
-            shape.foregroundStyle(fill).blur(radius: unit * 0.42).opacity(0.75)
-            shape.foregroundStyle(fill).blur(radius: unit * 0.1).opacity(0.7)
-            shape.foregroundStyle(fill).opacity(0.75)
-            shape.foregroundStyle(.white).blur(radius: 0.6).opacity(0.45)
-        }.compositingGroup().blendMode(.plusLighter)
-    }
-    private var carved: some View {
-        ZStack {
-            edge(0, -1.5, .white.opacity(0.5)).offset(y: 1)
-            if let picture { whole(picture).colorMultiply(Color(white: 0.62 * (1 - shade))).saturation(1.15).mask { shape } }
-            else { shape.foregroundStyle(.black.opacity(0.34)) }
-            if name.finish != .match { shape.foregroundStyle(fill).opacity(0.3) }
-            ZStack { Color.black; shape.foregroundStyle(.black).blendMode(.destinationOut) }.compositingGroup()
-                .blur(radius: max(1.5, unit * 0.045)).offset(x: unit * 0.02, y: unit * 0.055).opacity(0.85).mask { shape }
-        }
-    }
-    /// A band of light that passes over the letters.
-    private func glint(_ place: CGFloat) -> some View {
-        LinearGradient(colors: [.clear, .white.opacity(0.7), .clear], startPoint: .leading, endPoint: .trailing)
-            .frame(width: rect.width * 0.3, height: rect.height * 2).rotationEffect(.degrees(18))
-            .position(x: rect.minX + rect.width * place, y: rect.midY)
-            .mask { shape }.blendMode(.plusLighter)
+        }.fixedSize().foregroundStyle(LinearGradient(colors: name.colors(tint), startPoint: .top, endPoint: .bottom))
+            .shadow(color: .black.opacity(name.finish == .black ? 0 : 0.3), radius: 6, y: 2)
+            .opacity(min(1, 0.55 + 0.45 * name.strength)).position(x: rect.midX, y: rect.midY)
     }
 }
 
@@ -234,22 +153,13 @@ private struct StrataNameStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown: Shown?
     @State private var lit = false
-    @State private var open = false
-    @State private var away = false
-    @State private var glint: CGFloat = -0.4
     @State private var probe = StrataNameProbe()
 
     var body: some View {
         ZStack {
             StrataNameProbeView(probe: probe)
             if let shown {
-                StrataNameArt(name: name, block: shown.block, rect: shown.rect, tint: tint, picture: shown.picture, figure: shown.figure, shade: shade,
-                              shift: away ? CGSize(width: 5, height: -2) : CGSize(width: -5, height: 2), shine: reduceMotion ? nil : glint)
-                    .mask {
-                        // Uncovered from one side to the other, with a soft edge.
-                        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.66), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: size.width * 1.6).offset(x: open || reduceMotion ? size.width * 0.3 : -size.width * 1.4)
-                    }
+                StrataNameInk(name: name, block: shown.block, rect: shown.rect, size: size, tint: tint, picture: shown.picture, figure: shown.figure, shade: shade, live: !reduceMotion)
                     .opacity(lit ? 1 : 0)
             }
         }
@@ -269,7 +179,7 @@ private struct StrataNameStage: View {
         withAnimation(.easeInOut(duration: 0.55)) { lit = false }
         await pause(0.6)
         guard !Task.isCancelled else { return }
-        shown = nil; open = false; away = false; glint = -0.4
+        shown = nil
     }
     private func run() async {
         await hide()
@@ -277,7 +187,7 @@ private struct StrataNameStage: View {
         // The picture settles first.
         await pause(avoidsControls ? 0.9 : 0.15)
         var figure: UIImage?
-        if name.style == .depth, let picture, !pictureID.isEmpty { figure = await StrataSubject.cut(picture, id: pictureID) }
+        if name.style.stands, let picture, !pictureID.isEmpty { figure = await StrataSubject.cut(picture, id: pictureID) }
         guard !Task.isCancelled else { return }
         let map = figure.map { StrataSubject.cover($0, in: size) } ?? [], blocks = name.blocks()
         while !Task.isCancelled {
@@ -285,20 +195,14 @@ private struct StrataNameStage: View {
             shown = next
             await pause(0.05)
             withAnimation(.easeOut(duration: 0.7)) { lit = true }
-            withAnimation(.easeInOut(duration: 1.7)) { open = true }
-            if !reduceMotion { withAnimation(.easeInOut(duration: 15).repeatForever(autoreverses: true)) { away = true } }
             await stayWhileFree(next)
             await hide()
             await pause(rest)
         }
     }
     private func stayWhileFree(_ now: Shown) async {
-        var passed = 0.0, glinted = -7.0
+        var passed = 0.0
         while !Task.isCancelled, passed < stay {
-            if !reduceMotion, passed > 1.8, passed - glinted > 11 {
-                glinted = passed; glint = -0.4
-                withAnimation(.easeInOut(duration: 2.4)) { glint = 1.4 }
-            }
             await pause(0.4); passed += 0.4
             if blocked().contains(where: { $0.intersects(now.rect) }) { return }
         }
@@ -331,7 +235,7 @@ struct StrataNameFitted: View {
             if let best = Self.best(blocks, size) {
                 let width = Self.width(best, size), height = width * CGFloat(best.height)
                 let x = corner ? 0 : (size.width - width) / 2, y = corner ? size.height - height : (size.height - height) / 2
-                StrataNameArt(name: name, block: best, rect: CGRect(x: x, y: y, width: width, height: height), tint: tint, picture: picture, leading: corner)
+                StrataNameInk(name: name, block: best, rect: CGRect(x: x, y: y, width: width, height: height), size: size, tint: tint, picture: picture, leading: corner)
             }
         }
     }

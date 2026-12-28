@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10), and the 1.2 (r01) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10), and the 1.2 (r02) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -82,7 +82,7 @@ In Game Design › **Music**, type your own words under **Online** to search App
 These pages are at the top of **Settings**; Customize in the Layout menu opens the same ones.
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
-- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. In the 1.2 beta it is one large title: **Depth** (behind the figure in a still game picture, iOS 17 or later), **Glass**, **Light** or **Carved**. **Floating** is the earlier look, with its own blend, angle and animation. Choose letters, size, colour and how often it appears.
+- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. In the 1.2 beta it is one large title drawn into the picture: **Depth**, **Glass**, **Metal**, **Neon**, **Carved** or **Painted**. With a still game picture, Depth, Metal and Neon stand behind its figure (iOS 17 or later). **Floating** is the earlier look, with its own blend, angle and animation. Choose letters, size, colour and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
 - **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. An interface shows 5 at most, Cinematic and Big Picture 4.
 - **Interface:** the order of games and rotation.
@@ -109,7 +109,7 @@ Needs iOS 16.1 or later. What follows is from the 1.2 beta.
 
 Settings › **Windows & Guide** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers its window size.
 
-**The handle** is the small line at the edge of a game that fills the screen. Drag it to another edge, or tap it:
+**The handle** is the small pill at the edge of a game that fills the screen. Drag it to another edge, or tap it. It moves aside for the on-screen controller:
 
 | Button | What it does |
 | --- | --- |
@@ -117,13 +117,13 @@ Settings › **Windows & Guide** › Open games: **Full screen** or **In a windo
 | Notes | Your own notes for this game |
 | Corner | The game keeps running in a corner while you use Omni. Tap it to return, or throw it off the side to put it away |
 | Window | A smaller window with a bar |
-| Split | Shares the screen with the other open game |
-| Omni | Puts the game away; it stays open |
+| Split | Shares the screen with another open game, also one that was put away |
+| Omni | Puts the game away; it stays open. Its icon with a green dot, beside the buttons on the home page, brings it back |
 | Close | Closes the game |
 
 Corner, Window and Split are for games opened with **In a window**, or when games stay open behind Omni; a game with built-in JIT has the others. Drag the guide by its top, resize it by its corner, and use the half circle to see through it.
 
-In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and the corner to resize it.
+In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and the corner to resize it. Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
 
 ## Controller
 

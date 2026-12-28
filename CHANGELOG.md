@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.2 (r02) Beta
+
+A test version. 1.1 (r10) stays the normal release.
+
+- **Handle, fixed:** taps on it often went to the game instead. It is now a clear pill with a large touch area, and it moves aside when the on-screen controller is on.
+- **Back to your game in one tap:** every open game has an icon with a green dot beside the buttons on the home page. Games shrink into it and grow out of it.
+- **Windows, smoother:** full size, window, split and corner change in one movement. Drag a window to an edge for half or full size, or double-tap its bar. Split also works with a game that was put away. Leaving a full-size game always brings you to Omni.
+- **Home name, redesigned:** letters with real depth, shadows and reflections, lit by the picture behind them. **Neon** was called Light; **Metal** and **Painted** are new. 11 new fonts: Poster, Marquee, Tubes, Royal, Fashion, Signature, Retro, Brush, Gothic, Arcade and Tall.
+
 ## 1.2 (r01) Beta
 
 A test version. 1.1 (r10) stays the normal release.

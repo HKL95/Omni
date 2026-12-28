@@ -32,11 +32,11 @@ enum StrataNameLayout {
         }
         return found
     }
-    /// `width` is how wide a text is at 1 point. nil when one line would shout over the others.
-    static func block(_ lines: [String], leading: Double = 1.02, width: (String) -> Double) -> Block? {
+    /// `width` and `tall` are how much room a text takes at 1 point. nil when one line would shout over the others.
+    static func block(_ lines: [String], tall: (String) -> Double = { _ in 1.02 }, width: (String) -> Double) -> Block? {
         let sizes = lines.map { line -> Double in let wide = width(line); return wide > 0 ? 1 / wide : 0 }
         guard let most = sizes.max(), let least = sizes.min(), least > 0, most / least <= 3 else { return nil }
-        return Block(lines: zip(lines, sizes).map { Block.Line(text: $0, size: $1, height: $1 * leading) })
+        return Block(lines: zip(lines, sizes).map { Block.Line(text: $0, size: $1, height: $1 * tall($0)) })
     }
 
     /// The largest spot clear of `blocked`. `cover` says how much of a spot the figure in the picture hides, 0 to 1:
@@ -63,8 +63,8 @@ enum StrataNameLayout {
                         // Centred, and rather high: that is where titles stand.
                         score *= 1 - 0.10 * abs(Double(column) - 3) / 3 - 0.10 * abs(Double(row) - 3) / 9
                         if let hidden = cover?(rect) {
-                            guard hidden < 0.42 else { continue }
-                            score *= hidden < 0.04 ? 0.8 : 1.12 - abs(hidden - 0.18) * 0.9
+                            guard hidden < 0.27 else { continue }
+                            score *= hidden < 0.03 ? 0.85 : 1.12 - abs(hidden - 0.12) * 1.2
                         }
                         if score > best?.score ?? 0 { best = (score, Place(block: index, rect: rect)) }
                     }

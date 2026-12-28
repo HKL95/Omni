@@ -225,6 +225,18 @@ struct StrataPadLayout: Equatable {
     typealias Room = (width: Double, height: Double)
     func mates(_ part: Part) -> [Part] { linked ? Self.groups.first { $0.contains(part) } ?? [part] : [part] }
     static func twin(_ part: Part) -> Part? { twins.first { $0.0 == part }?.1 ?? twins.first { $0.1 == part }?.0 }
+    /// What the controller covers on a screen of this size, with its own "…" button. StrataTouchPad.m keeps parts clear of the edges in the same way.
+    func covered(width: Double, height: Double, top: Double, left: Double, right: Double, bottom: Double) -> [CGRect] {
+        guard on, width > 1, height > 1 else { return [] }
+        let parts = places(width > height).compactMap { part, place -> CGRect? in
+            guard !place.hidden else { return nil }
+            let scale = min(2, max(0.5, place.scale)), wide = part.size.width * scale, high = part.size.height * scale
+            let x = min(max(place.x * width, max(4, left * 0.6) + wide / 2), width - max(4, right * 0.6) - wide / 2)
+            let y = min(max(place.y * height, 4 + high / 2), height - max(4, bottom * 0.5) - high / 2)
+            return CGRect(x: x - wide / 2, y: y - high / 2, width: wide, height: high)
+        }
+        return parts + [CGRect(x: width / 2 - 24, y: max(6, top), width: 48, height: 28)]
+    }
     func places(_ wide: Bool) -> [Part: Place] { wide ? landscape : portrait }
     mutating func change(_ wide: Bool, _ part: Part, _ work: (inout Place) -> Void) {
         guard var place = places(wide)[part] else { return }

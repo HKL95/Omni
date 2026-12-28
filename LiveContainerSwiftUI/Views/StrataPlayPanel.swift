@@ -20,39 +20,75 @@ struct StrataPlayScreenBars: ViewModifier {
 
 /// StrataPlaces, for the window code.
 @objc final class StrataWindowPlace: NSObject {
+    @objc(zoneFor:in:) static func zone(_ point: CGPoint, in room: CGRect) -> Int { StrataPlaces.zone(point, in: room) }
     @objc(cornerFor:near:in:) static func corner(_ size: CGSize, near point: CGPoint, room: CGRect) -> CGRect { StrataPlaces.corner(size, near: point, in: room) }
 }
 
-/// Stands in for a window's bar while a game fills the screen: a small line that fades, and opens the controls.
+/// Stands in for a window's bar while a game fills the screen: a small pill that opens the controls.
+///
+/// A game is drawn by its own process, and iOS gives it every touch that lands where Omni draws nothing. So everything
+/// here that can be touched is also drawn, however faintly; a clear margin would belong to the game.
 @available(iOS 16.0, *)
 @objc final class StrataPlayHandle: UIView {
     static let key = "StrataPlayHandle", placeKey = "StrataPlayHandlePlace"
     @objc static var isOn: Bool { LCUtils.appGroupUserDefault.object(forKey: key) as? Bool ?? true }
+    /// Seen by iOS when it looks for what is under a finger, not by the eye.
+    static let trace = UIColor(white: 0.5, alpha: 0.02)
 
     private weak var owner: DecoratedAppSceneViewController?
-    private let line = UIView()
+    private let pill = UIView(), line = UIView()
     private var controls: UIView?
     private var panel: StrataGuidePanel?
     private var idle: DispatchWorkItem?
     private var asked = false
+    private var start = CGPoint.zero, home = CGPoint.zero, dragging = false
+    private var pad: StrataPadLayout?, watch: Timer?
 
     @objc init(owner: DecoratedAppSceneViewController) {
         self.owner = owner
-        super.init(frame: CGRect(x: 0, y: 0, width: 72, height: 30))
+        super.init(frame: CGRect(origin: .zero, size: StrataPlaces.reach))
+        backgroundColor = Self.trace
+        Self.solid(self)
+        pill.backgroundColor = UIColor(white: 0.06, alpha: 0.62)
+        pill.layer.borderWidth = 0.5; pill.layer.borderColor = UIColor.white.withAlphaComponent(0.28).cgColor
+        pill.layer.cornerRadius = 11; pill.layer.cornerCurve = .continuous
         line.backgroundColor = .white
-        line.layer.cornerRadius = 2.5
-        line.layer.shadowColor = UIColor.black.cgColor
-        line.layer.shadowOpacity = 0.55
-        line.layer.shadowRadius = 2.5
-        line.layer.shadowOffset = .zero
-        line.isUserInteractionEnabled = false
-        addSubview(line)
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
-        addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged(_:))))
+        line.layer.cornerRadius = 2
+        pill.isUserInteractionEnabled = false
+        pill.addSubview(line)
+        addSubview(pill)
+        // One recognizer from the first contact on: nothing waits for another gesture to fail.
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
+        press.minimumPressDuration = 0; press.allowableMovement = .greatestFiniteMagnitude
+        press.delaysTouchesBegan = false; press.delaysTouchesEnded = false
+        addGestureRecognizer(press)
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityLabel = "Game controls"
         rest()
+    }
+    /// Asks iOS outright to count the whole view, where it knows how.
+    static func solid(_ view: UIView) {
+        if view.layer.responds(to: NSSelectorFromString("setHitTestsAsOpaque:")) { view.layer.setValue(true, forKey: "hitTestsAsOpaque") }
+    }
+    override func accessibilityActivate() -> Bool { tapped(); return true }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        watch?.invalidate(); watch = nil
+        guard window != nil else { return }
+        readPad()
+        // The controller is turned on and arranged inside the game, which doesn't tell.
+        let timer = Timer(timeInterval: 2.5, repeats: true) { [weak self] _ in MainActor.assumeIsolatedCompat { self?.readPad() } }
+        timer.tolerance = 0.5
+        RunLoop.main.add(timer, forMode: .common)
+        watch = timer
+    }
+    private func readPad() {
+        guard !isHidden, !dragging, let uuid = owner?.gameUUID else { return }
+        let next = StrataPads.load(MultitaskDockManager.shared.key(uuid))
+        guard next != pad else { return }
+        pad = next
+        UIView.animate(withDuration: 0.3, delay: 0, options: .allowUserInteraction) { self.place() }
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -62,14 +98,18 @@ struct StrataPlayScreenBars: ViewModifier {
     }
     private var insets: UIEdgeInsets { (superview?.window ?? owner?.view.window)?.safeAreaInsets ?? .zero }
     @objc func place() {
-        guard !isHidden, let parent = superview, parent.bounds.width > 1 else { return }
+        guard !isHidden, !dragging, let parent = superview, parent.bounds.width > 1 else { return }
         let inset = insets
         let spot = StrataPlaces.handle(LCUtils.appGroupUserDefault.string(forKey: sideKey) ?? "top:0.5", size: parent.bounds.size,
-                                       insets: .init(top: inset.top, left: inset.left, bottom: inset.bottom, right: inset.right))
+                                       insets: .init(top: inset.top, left: inset.left, bottom: inset.bottom, right: inset.right),
+                                       blocked: pad?.covered(width: Double(parent.bounds.width), height: Double(parent.bounds.height), top: Double(inset.top), left: Double(inset.left), right: Double(inset.right), bottom: Double(inset.bottom)) ?? [])
         let upright = spot.edge == .left || spot.edge == .right
-        bounds.size = upright ? CGSize(width: 30, height: 72) : CGSize(width: 72, height: 30)
-        line.bounds.size = upright ? CGSize(width: 5, height: 38) : CGSize(width: 38, height: 5)
-        line.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        func turned(_ long: CGFloat, _ short: CGFloat) -> CGSize { upright ? CGSize(width: short, height: long) : CGSize(width: long, height: short) }
+        bounds.size = turned(StrataPlaces.reach.width, StrataPlaces.reach.height)
+        pill.bounds.size = turned(54, 22)
+        pill.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        line.bounds.size = turned(32, 4)
+        line.center = CGPoint(x: pill.bounds.midX, y: pill.bounds.midY)
         center = spot.center
         panel?.settle(in: room)
         if let controls { placeControls(controls, edge: spot.edge) }
@@ -81,29 +121,45 @@ struct StrataPlayScreenBars: ViewModifier {
         guard let parent = superview else { return .zero }
         return parent.bounds.inset(by: insets).insetBy(dx: 8, dy: 8)
     }
-    /// Barely there until it is needed.
+    /// Quiet until it is needed, but never gone.
     private func rest() {
         idle?.cancel()
-        alpha = 1
+        pill.alpha = 1
         let work = DispatchWorkItem { [weak self] in
             self?.closeControls()
-            UIView.animate(withDuration: 0.7, delay: 0, options: .allowUserInteraction) { self?.alpha = 0.3 }
+            UIView.animate(withDuration: 0.7, delay: 0, options: .allowUserInteraction) { self?.pill.alpha = 0.5 }
         }
         idle = work
         DispatchQueue.main.asyncAfter(deadline: .now() + (controls == nil ? 3 : 7), execute: work)
     }
-    @objc private func tapped() {
+    private func tapped() {
         if controls == nil { openControls() } else { closeControls() }
         rest()
     }
-    @objc private func dragged(_ pan: UIPanGestureRecognizer) {
+    @objc private func pressed(_ press: UILongPressGestureRecognizer) {
         guard let parent = superview else { return }
-        closeControls(); rest()
-        let move = pan.translation(in: parent); pan.setTranslation(.zero, in: parent)
-        center = CGPoint(x: center.x + move.x, y: center.y + move.y)
-        guard pan.state == .ended || pan.state == .cancelled else { return }
-        LCUtils.appGroupUserDefault.set(StrataPlaces.snap(center, size: parent.bounds.size), forKey: sideKey)
-        UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0, options: .allowUserInteraction) { self.place() }
+        let point = press.location(in: parent)
+        switch press.state {
+        case .began:
+            start = point; home = center; dragging = false
+            idle?.cancel()
+            UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) { self.pill.alpha = 1; self.pill.transform = CGAffineTransform(scaleX: 1.14, y: 1.14) }
+        case .changed:
+            // A thumb is never quite still.
+            if !dragging, hypot(point.x - start.x, point.y - start.y) > 14 { dragging = true; closeControls() }
+            if dragging { center = CGPoint(x: home.x + point.x - start.x, y: home.y + point.y - start.y) }
+        case .ended, .cancelled, .failed:
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) { self.pill.transform = .identity }
+            guard dragging else {
+                if press.state == .ended { UIImpactFeedbackGenerator(style: .light).impactOccurred(); tapped() } else { rest() }
+                return
+            }
+            dragging = false
+            LCUtils.appGroupUserDefault.set(StrataPlaces.snap(center, size: parent.bounds.size), forKey: sideKey)
+            UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0, options: .allowUserInteraction) { self.place() }
+            rest()
+        default: break
+        }
     }
 
     // MARK: The controls
@@ -116,7 +172,7 @@ struct StrataPlayScreenBars: ViewModifier {
         if !owner.immersivePresented {
             list.append(Tool(title: "Corner", symbol: "arrow.down.right.and.arrow.up.left", red: false) { [weak owner] in owner?.shrinkToCorner() })
             list.append(Tool(title: "Window", symbol: "macwindow", red: false) { [weak owner] in owner?.maximizeWindow() })
-            if owner.hasOtherWindows { list.append(Tool(title: "Split", symbol: "rectangle.split.2x1", red: false) { [weak owner] in owner?.shareScreen() }) }
+            if owner.canShareScreen { list.append(Tool(title: "Split", symbol: "rectangle.split.2x1", red: false) { [weak owner] in owner?.shareScreen() }) }
         }
         list.append(Tool(title: "Omni", symbol: "house.fill", red: false) { [weak owner] in owner?.minimizeWindow() })
         list.append(Tool(title: asked ? "Sure?" : "Close", symbol: "xmark", red: true) { [weak self] in self?.close() })
@@ -143,6 +199,7 @@ struct StrataPlayScreenBars: ViewModifier {
         }
         let glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
         glass.layer.cornerRadius = 24; glass.layer.cornerCurve = .continuous; glass.clipsToBounds = true
+        glass.contentView.backgroundColor = UIColor(white: 0, alpha: 0.28); Self.solid(glass)
         glass.layer.borderWidth = 0.5; glass.layer.borderColor = UIColor.white.withAlphaComponent(0.22).cgColor
         column.translatesAutoresizingMaskIntoConstraints = false
         glass.contentView.addSubview(column)
@@ -257,6 +314,7 @@ final class StrataGuidePanel: UIView, WKNavigationDelegate, WKUIDelegate, UIText
     }
     private func build() {
         overrideUserInterfaceStyle = .dark
+        backgroundColor = UIColor(white: 0, alpha: 0.3); StrataPlayHandle.solid(self)
         layer.cornerRadius = 22; layer.cornerCurve = .continuous; clipsToBounds = true
         layer.borderWidth = 0.5; layer.borderColor = UIColor.white.withAlphaComponent(0.2).cgColor
         let glass = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))

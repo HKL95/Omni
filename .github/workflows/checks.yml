@@ -5,17 +5,23 @@ on:
     branches: [main]
     paths: ['Tests/**', 'LiveContainerSwiftUI/Views/**', 'SideStoreSupport/**', 'LiveContainer/**', 'LiveProcess/**', 'ShareExtension/**', '.github/workflows/checks.yml']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Another kind of Mac, when GitHub has none of the usual ones free
+        type: choice
+        default: macos-26-intel
+        options: [macos-26-intel, macos-26, macos-15-intel, macos-15]
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.ref }}-${{ inputs.runner || 'macos-26-intel' }}
   cancel-in-progress: true
 
 jobs:
   checks:
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6

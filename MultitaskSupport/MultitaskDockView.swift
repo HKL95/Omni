@@ -704,28 +704,35 @@ class AppInfoProvider {
         }
         
         if isHidden {
+            decoratedVC?.isLeaving = false
             view.layer.removeAllAnimations()
             view.isHidden = true
             view.transform = .identity
+            // Put away in one orientation, back in the other: its size is right before it shows.
+            decoratedVC?.dressWindow()
+            if isMaximized, let room = view.superview?.bounds, room.width > 1 { view.frame = room }
             let pipManager = PiPManager.shared!
             if let decoratedVC = view._viewDelegate(), pipManager.isPiP(withDecoratedVC: decoratedVC) {
                 pipManager.stopPiP()
             } else {
                 // Only scaled: changing its size would make the app inside lay itself out twice.
-                view.transform = CGAffineTransform(scaleX: 0.86, y: 0.86)
+                view.transform = decoratedVC?.awayTransform() ?? CGAffineTransform(scaleX: 0.86, y: 0.86)
+                decoratedVC?.roundLikeIcon()
+                view.alpha = 0
                 view.isHidden = false
             }
             
             self.bringViewToFront(view, in: window)
+            UIView.animate(withDuration: 0.14, delay: 0, options: .allowUserInteraction) { view.alpha = 1 }
             UIView.animate(
-                withDuration: Constants.standardAnimationDuration,
+                withDuration: 0.42,
                 delay: 0,
-                usingSpringWithDamping: 1.0,
+                usingSpringWithDamping: 0.9,
                 initialSpringVelocity: 0,
-                options: .curveEaseInOut,
+                options: .allowUserInteraction,
                 animations: {
-                    view.alpha = 1.0
                     view.transform = .identity
+                    decoratedVC?.dressWindow()
                 }, completion: { _ in
                     // The screen may have turned while it was away.
                     guard let vc = decoratedVC, !vc.view.isHidden, !vc.inCorner else { return }
@@ -1339,6 +1346,7 @@ extension MultitaskDockManager {
         }
         return nil
     }
+    @MainActor @objc public var windowInFront: Bool { LiveBoardControllerInput.windowOpen }
     /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
     @objc public func windowsChanged() {
         DispatchQueue.main.async {
@@ -1354,7 +1362,9 @@ extension MultitaskDockManager {
                 let all = self.windowHostingView.subviews, own = all.firstIndex(of: vc.view) ?? 0
                 if used.contains(where: { (all.firstIndex(of: $0.view) ?? 0) > own }) { self.windowHostingView.bringSubviewToFront(vc.view) }
             }
-            self.fill(with: used.first { $0.isMaximized })
+            // The one in front decides how the screen turns, not the one opened first.
+            let order = self.windowHostingView.subviews
+            self.fill(with: used.filter { $0.isMaximized }.max { (order.firstIndex(of: $0.view) ?? 0) < (order.firstIndex(of: $1.view) ?? 0) })
             guard open != LiveBoardControllerInput.windowOpen else { return }
             LiveBoardControllerInput.windowOpen = open
             NotificationCenter.default.post(name: open ? LiveBoardControllerInput.pauseNotification : LiveBoardControllerInput.resumeNotification, object: nil)

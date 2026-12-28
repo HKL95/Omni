@@ -190,6 +190,7 @@ struct StrataSwitchboard: View {
     }
     private var shortcutButtons: some View {
         HStack(spacing: 18) {
+            StrataOpenGames(side: 44)
             ForEach(StrataDockButton.shown(savedButtons, mode: "switchboard")) { button in
                 if button == .layout {
                     StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },

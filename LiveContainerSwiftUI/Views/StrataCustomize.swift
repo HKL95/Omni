@@ -1,14 +1,30 @@
 import SwiftUI
+import CoreText
 
 // MARK: Home name
 
 /// A name that appears now and then in the background, with a finish and an animation.
 struct StrataHomeName: Codable, Equatable {
-    enum Font: String, Codable, CaseIterable { case modern, light, rounded, serif, mono, elegant, geometric, engraved, script, typewriter
+    enum Font: String, Codable, CaseIterable {
+        case poster, marquee, tubes, royal, fashion, signature, retro, brush, gothic, arcade, tall
+        case modern, light, rounded, serif, mono, elegant, geometric, engraved, script, typewriter
         var title: String { rawValue.capitalized }
-        /// Fonts that come with iOS; the first five are Apple's system designs.
+        /// Letters that touch each other can't be spaced or moved apart.
+        var joined: Bool { self == .script || self == .signature || self == .retro }
+        /// The first row comes with Omni, the last five with iOS; the others are Apple's system designs.
         var family: String? {
             switch self {
+            case .poster: return StrataFonts.named("Anton-Regular")
+            case .marquee: return StrataFonts.named("Limelight-Regular")
+            case .tubes: return StrataFonts.named("Monoton-Regular")
+            case .royal: return StrataFonts.named("CinzelDecorative-Bold")
+            case .fashion: return StrataFonts.named("AbrilFatface-Regular")
+            case .signature: return StrataFonts.named("AlexBrush-Regular")
+            case .retro: return StrataFonts.named("Pacifico-Regular")
+            case .brush: return StrataFonts.named("SedgwickAveDisplay-Regular")
+            case .gothic: return StrataFonts.named("UnifrakturCook-Bold")
+            case .arcade: return StrataFonts.named("Audiowide-Regular")
+            case .tall: return StrataFonts.named("BebasNeue-Regular")
             case .elegant: return "Didot"
             case .geometric: return "Futura-Medium"
             case .engraved: return "Copperplate"
@@ -61,7 +77,7 @@ struct StrataHomeName: Codable, Equatable {
     var text = ""
     var style: Style = .depth
     var frequency: Frequency = .sometimes
-    var font: Font = .modern
+    var font: Font = .poster
     var finish: Finish = .match
     var motion: Motion = .none
     var blend: Blend = .natural
@@ -89,7 +105,7 @@ struct StrataHomeName: Codable, Equatable {
     var shownText: String { capitals ? text.uppercased() : text }
     /// Letters, so each can move on its own. Scripts with joined letters stay whole.
     var pieces: [String] {
-        let joined = font == .script || text.unicodeScalars.contains { (0x0590...0x10FF).contains($0.value) }
+        let joined = font.joined || text.unicodeScalars.contains { (0x0590...0x10FF).contains($0.value) }
         return joined ? [shownText] : shownText.map(String.init)
     }
     private func measuring(_ size: CGFloat) -> UIFont {
@@ -124,6 +140,17 @@ extension StrataHomeName {
         size = min(2, max(0.5, read(.size, size))); strength = min(1.6, max(0.3, read(.strength, strength)))
         spacing = min(0.5, max(0, read(.spacing, spacing))); capitals = read(.capitals, capitals)
     }
+}
+/// The fonts that come with Omni, under the Open Font License.
+enum StrataFonts {
+    private final class Place {}
+    private static let ready: Bool = {
+        let bundle = Bundle(for: Place.self)
+        let files = (bundle.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []) + (bundle.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? [])
+        for file in files { CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil) }
+        return !files.isEmpty
+    }()
+    static func named(_ name: String) -> String { _ = ready; return name }
 }
 /// How often the name appears; also shown directly in Customize.
 struct StrataNameFrequencyPicker: View {

@@ -53,5 +53,7 @@ check process-memory   clang -fobjc-arc -framework Foundation -framework Securit
 check ago              swiftc $V/StrataAgo.swift Tests/ago-tests/main.swift
 check play-places      swiftc $V/StrataPlayPlaces.swift Tests/play-places-tests/main.swift
 check name-layout      swiftc $V/StrataNameLayout.swift Tests/name-layout-tests/main.swift
+check name-field       swiftc $V/StrataNameField.swift Tests/name-field-tests/main.swift
+check name-ink         swiftc $V/StrataInkShader.swift Tests/name-ink-tests/main.swift
 wait
 [ ! -e "$out/failed" ]
