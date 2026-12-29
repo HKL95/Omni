@@ -198,13 +198,10 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
         
         do {
             var extraInfo: [String : Any] = [:]
-            if useGameCategory {
-                extraInfo["LSApplicationCategoryType"] = "public.app-category.games"
-            }
-            if allowGameMode {
-                extraInfo["GCSupportsGameMode"] = true
-                extraInfo["LSSupportsGameMode"] = true
-            }
+            // Omni itself is a game with Game Mode, so a copy without them has to say so.
+            extraInfo["LSApplicationCategoryType"] = useGameCategory ? "public.app-category.games" : "public.app-category.education"
+            extraInfo["GCSupportsGameMode"] = allowGameMode
+            extraInfo["LSSupportsGameMode"] = allowGameMode
             let packedIpaUrl = try LCUtils.archiveIPA(withBundleName: name, includingExtraInfoDict: extraInfo)
             
             shareURL = packedIpaUrl

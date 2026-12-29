@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r02)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r03)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -18,7 +18,8 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | Run IPAs without installing each one | Yes, inside Omni, so they don't each use one of a free Apple ID's app slots |
 | SideStore | Included in **Omni+SideStore.ipa** |
 | JIT | Built in; needs a pairing file and a VPN app (see below). StikDebug, StosDebug, SideStore and others can be used instead |
-| RAM tools | Included: requests Apple's increased memory limit, and its debugging limit for JIT. Live memory display |
+| RAM tools | Included: requests Apple's increased memory limit, and supports games that borrow memory from helper processes. Live memory display |
+| Game Mode | Yes, on iOS 18 or later: iOS decides when to turn it on for Omni and the games in it (beta) |
 | VPN | Not built in, because a free Apple ID may not sign one. JIT and SideStore work with LocalDevVPN, the free WireGuard app, or others through a Shortcut |
 | Background running | Included: games stay open behind Omni, with an optional keep-alive |
 | Multitasking | Included, iOS 16.1 or later: games in windows, side by side, or in a corner while you use Omni, and one tap back to an open game (beta) |
@@ -66,6 +67,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 
 - **JIT** per game, with a choice of JIT enablers and scripts.
 - **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
+- **Game Mode** (beta): iOS cuts background activity and speeds up Bluetooth controllers while you play.
 - **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** at 2× to 4×, which is experimental.
 - **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it.
 - **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose. Tiles show what matters, such as the time since the last backup (beta).

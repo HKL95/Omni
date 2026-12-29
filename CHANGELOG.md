@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.2 (r03) Beta
+
+A test version. 1.1 (r10) stays the normal release.
+
+- **Game Mode, fixed:** Omni told iOS that it doesn't support Game Mode, so it could never start. Now iOS can turn it on for Omni and the games in it. Turn it off in Control Center if you don't want it.
+- **Helper Process Support, fixed:** games that borrow memory from helper processes got none of it with the normal Launch. With this option on, in the game's App Settings, they now run inside Omni itself, where it works.
+- **VPN on by itself, more often:** also when a game with JIT is opened by a link or Shortcut, and when StikDebug, StosDebug or SideStore gives the JIT.
+- Omni no longer changes a game's own files for Game Mode; it never needed to.
+
 ## 1.2 (r02) Beta
 
 A test version. 1.1 (r10) stays the normal release.

@@ -148,6 +148,9 @@ struct LCAppSettingsView: View {
                     Text("lc.appSettings.helperProcessesSupport".loc)
                 }
                 .disabled(model.uiIs32bit)
+                if model.uiHelperProcessesSupport, !model.uiIs32bit {
+                    Text("For games that borrow memory from helper processes. Runs inside Omni, so returning to Omni closes the game.").font(.footnote).foregroundStyle(.secondary)
+                }
                 Toggle(isOn: $model.uiIsJITNeeded) {
                     Text("lc.appSettings.launchWithJit".loc)
                 }
