@@ -60,9 +60,12 @@ enum StrataVPNApp: String, CaseIterable {
     /// Switches it on if it is off. Whatever the answer, the caller goes on: another VPN may do the same job.
     @discardableResult static func ready(asked: Bool = false) async -> Bool {
         if connected { return await settled() }
-        guard automatic || asked && app == .localDevVPN, !waiting, UIApplication.shared.applicationState == .active else { return false }
+        guard automatic || asked && app == .localDevVPN, !waiting else { return false }
         waiting = true
         defer { waiting = false }
+        // Opened by a link or a Shortcut, Omni is not quite in front yet, and iOS would refuse to open the VPN app.
+        for _ in 0..<20 where UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 150_000_000) }
+        guard UIApplication.shared.applicationState == .active else { return false }
         guard await UIApplication.shared.open(app == .localDevVPN ? StrataTunnel.link : StrataTunnel.shortcut) else { return false }
         // Only time in front counts: the VPN app may be asking for permission the first time.
         var here = 0

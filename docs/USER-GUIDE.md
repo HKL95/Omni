@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10), and the 1.2 (r02) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10), and the 1.2 (r03) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -99,7 +99,7 @@ Settings › **Return to Omni** has every choice.
 | Controller, held for a second | Menu + Options | L1 + R1 + Menu, off |
 
 - With **Keep games open** on, the game waits behind Omni and continues where you left it.
-- Games that run inside Omni itself, such as those using HostJIT or Classic Mode, **close** when you return and lose unsaved progress. Omni asks you to do it twice first.
+- Games that run inside Omni itself, such as those using HostJIT, Helper Process Support or Classic Mode, **close** when you return and lose unsaved progress. Omni asks you to do it twice first.
 - iOS may use the Home button for something else. Change that in iPhone Settings › General › Game Controller, or hold the button combination.
 - A new touch gesture applies the next time a game opens.
 
@@ -233,11 +233,13 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 1. Enable Developer Mode in iPhone Settings.
 2. Set up a VPN app, see [VPN](#vpn).
 3. In Omni, open Settings › **JIT**, import your pairing file and tap **Prepare device**.
-4. In the game's menu, open **App Settings** and turn on **Launch with JIT**. From then on Launch uses JIT.
+4. In the game's menu, open **App Settings** and turn on **Launch with JIT**. From then on Launch uses JIT, and Omni switches the VPN on first if it is off.
 
 ## Memory and frame generation
 
 - **Memory & Signing** asks Apple to allow more memory for Omni. Reinstall afterwards; a refresh may not be enough. Omni tells you once if the permission is missing. iOS decides how much a game really gets.
+- **Helper Process Support** (App Settings of a game) is for emulators that borrow memory from helper processes. Such a game runs inside Omni itself (beta).
+- **Game Mode** (iOS 18 or later, beta): iOS turns it on by itself while Omni or a game in it is on screen. Turn it off in Control Center.
 - **Frame Generation** is experimental and only for compatible Metal games.
 
 ## Refresh

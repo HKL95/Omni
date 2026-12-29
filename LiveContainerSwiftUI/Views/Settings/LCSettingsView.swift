@@ -20,6 +20,8 @@ enum JITEnablerType : Int, CaseIterable, Identifiable {
     case StosDebugLC = 6
     case BuiltIn = 7
     
+    /// These reach this iPhone through the VPN; the others use a computer or a server.
+    var usesVPN: Bool { self != .SideJITServer && self != .JITStreamerEBLegacy }
     var displayName: String {
         switch self {
         case .BuiltIn: "Built-in JIT"

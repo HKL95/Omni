@@ -238,8 +238,9 @@ class LCAppModel: ObservableObject, Hashable {
             return true
         }
         guard acquired else { return }
-        // SideStore and the built-in debugger talk to this iPhone through the VPN.
-        if appInfo is BuiltInSideStoreAppInfo || LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue && (forceJIT ?? (appInfo.isJITNeeded || appInfo.is32bit)) { await StrataVPN.ready() }
+        // SideStore, the built-in debugger and the debugger apps talk to this iPhone through the VPN.
+        let enabler = JITEnablerType(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType"))
+        if appInfo is BuiltInSideStoreAppInfo || enabler?.usesVPN == true && (forceJIT ?? (appInfo.isJITNeeded || appInfo.is32bit)) { await StrataVPN.ready() }
         defer { Task { await MainActor.run { self.isAppRunning = false } } }
         if appInfo.is32bit {
             guard let delegate else { throw "App library is not ready to prepare the 32-bit runtime." }
@@ -266,21 +267,16 @@ class LCAppModel: ObservableObject, Hashable {
         let builtInJIT = LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue && (forceJIT ?? (appInfo.isJITNeeded || appInfo.is32bit))
         let hostOptions = (LCUtils.appGroupUserDefault.string(forKey: "StrataHostJITApps") ?? "{}").data(using: .utf8).flatMap { try? JSONDecoder().decode([String: Bool].self, from: $0) } ?? [:]
         let hostKey = "\(uiIsShared ? "shared" : "local"):\(appInfo.relativeBundlePath ?? bundleIdentifier)"
-        let hostJIT = builtInJIT && hostOptions[hostKey] == true && multitask != true && classicMode == 0
         if builtInJIT && classicMode != 0 {
             throw "Built-in JIT requires normal compatibility mode. Turn off Classic Mode for this app, then retry."
         }
-        let preferredMultitask = hostJIT ? false : (classicMode == 0 ? (multitask ?? (builtInJIT ? false : shouldLaunchInMultitaskMode)) : false)
-        // Keep the JIT target alive in a full-screen guest when normal presentation is requested.
-        let fullScreenJIT = builtInJIT && !hostJIT && !preferredMultitask
-        // Seamless switching: run each app in its own process, full screen, so switching brings its
-        // window to the front instead of relaunching Strata. Explicit in-process requests (HostJIT,
-        // Classic Mode, Request Game Mode = multitask false) keep the old path.
-        let seamless = (LCUtils.appGroupUserDefault.object(forKey: "StrataSeamlessSwitching") as? Bool ?? true)
-            && !hostJIT && classicMode == 0 && multitask == nil && !preferredMultitask
-            // The built-in SideStore lives inside Strata and can't run in a LiveProcess.
-            && bundleIdOverride == nil && !(appInfo is BuiltInSideStoreAppInfo)
-        let multitask = preferredMultitask || fullScreenJIT || seamless
+        // Seamless switching runs each game in its own process, full screen, so that switching brings its window to
+        // the front instead of relaunching Omni. Some games have to run inside Omni itself.
+        let path = StrataLaunchPath.choose(asked: multitask, builtInJIT: builtInJIT, hostJITChosen: hostOptions[hostKey] == true,
+            helpers: appInfo.helperProcessesSupport && !appInfo.is32bit, classic: classicMode != 0, windowed: shouldLaunchInMultitaskMode,
+            staysOpen: LCUtils.appGroupUserDefault.object(forKey: "StrataSeamlessSwitching") as? Bool ?? true,
+            sideStore: bundleIdOverride != nil || appInfo is BuiltInSideStoreAppInfo)
+        let hostJIT = path.hostJIT, fullScreenJIT = path.fullJIT, seamless = path.seamless, multitask = path.ownProcess
         
         if MultitaskManager.isMultitasking() || multitask,
            let currentDataFolder {
@@ -391,7 +387,7 @@ class LCAppModel: ObservableObject, Hashable {
         if jitNeeded && hostJIT {
             guard let relative = appInfo.relativeBundlePath, let folder = uiSelectedContainer?.folderName else { throw "HostJIT needs a registered guest and data container." }
             let hostPairingURL = await LiveBoardBuiltInJIT.pairingURL
-            guard FileManager.default.fileExists(atPath: hostPairingURL.path) else { throw "Import a pairing file and prepare the device before testing HostJIT." }
+            guard FileManager.default.fileExists(atPath: hostPairingURL.path) else { throw "Import a pairing file and prepare the device in Settings › JIT first." }
             UserDefaults.standard.set(["app": relative, "container": folder, "created": Date().timeIntervalSince1970, "script": resolvedJITScript ?? LCUtils.base64EncodedUniversalJITScript()], forKey: "StrataHostJITRequest")
             LCSharedUtils.launchToGuestApp(withClassicMode: classicMode)
         } else if jitNeeded {
