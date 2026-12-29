@@ -126,7 +126,7 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
                     self?.refreshView()
                 }
             }
-            menuChildren.append(UIMenu(title: "Containers", options: .displayInline, children: containerActions))
+            menuChildren.append(UIMenu(title: "Containers".ui, options: .displayInline, children: containerActions))
         }
 
         // 2. Main Section
@@ -160,7 +160,7 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
                 UIAction(title: "lc.appBanner.copyLaunchUrl".loc, image: UIImage(systemName: "link")) { [weak self] _ in
                     self?.copyLaunchUrl()
                 },
-                UIAction(title: "Copy omni:// Link", image: UIImage(systemName: "link")) { [weak self] _ in
+                UIAction(title: "Copy omni:// Link".ui, image: UIImage(systemName: "link")) { [weak self] _ in
                     guard let bundle = self?.configuration.model.bundleIdentifier else { return }
                     UIPasteboard.general.string = StrataLaunchLink(bundle: bundle).text
                 },

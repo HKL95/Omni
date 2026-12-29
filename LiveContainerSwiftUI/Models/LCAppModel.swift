@@ -322,8 +322,15 @@ class LCAppModel: ObservableObject, Hashable {
             }
         }
         
+        // Game Mode belongs to an installed app, not to what runs inside it. A tool can stay out of it only in a copy
+        // of Omni that was made without Game Mode.
+        let elsewhere = await MainActor.run {
+            self.uiIsShared && !hostJIT && !builtInJIT && !(forceJIT ?? (self.appInfo.isJITNeeded || self.appInfo.is32bit)) && bundleIdOverride == nil
+                && LCUtils.appGroupUserDefault.bool(forKey: "StrataToolsInCopy") && UserDefaults.lcAppUrlScheme().lowercased() == "livecontainer"
+                && LiveBoardSharedCategories.category(forKey: liveBoardAppKey(self)) == "Tools"
+        }
         // find a free lc to run non-multitasking shared app. If none, ask user if they want to terminate all multitasking apps
-        if MultitaskManager.isMultitasking() && !multitask {
+        if elsewhere || MultitaskManager.isMultitasking() && !multitask {
             if self.uiIsShared {
                 var freeScheme: String? = nil
                 LCUtils.forEachInstalledLC(isFree: true) { scheme, shouldBreak in
@@ -360,8 +367,10 @@ class LCAppModel: ObservableObject, Hashable {
                 }
             }
             
-            guard let ans = await delegate?.showRunWhenMultitaskAlert(), ans else {
-                return
+            if MultitaskManager.isMultitasking() && !multitask {
+                guard let ans = await delegate?.showRunWhenMultitaskAlert(), ans else {
+                    return
+                }
             }
         }
         

@@ -154,6 +154,6 @@ struct StrataControlsWidget: View {
                     .background(on ? item.tint : .white.opacity(0.16), in: Circle())
                 if names { Text(item.title).font(.system(size: 9.5, weight: .medium)).lineLimit(1).minimumScaleFactor(0.65) }
             }.frame(maxWidth: .infinity).opacity(on ? 1 : 0.8).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(item.title).accessibilityValue(on ? "On" : "Off")
+        }.buttonStyle(.plain).accessibilityLabel(item.title.ui).accessibilityValue(on ? "On" : "Off")
     }
 }

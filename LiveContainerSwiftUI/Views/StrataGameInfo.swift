@@ -28,7 +28,7 @@ struct StrataGameFacts: View {
     private func fact(_ symbol: String, _ text: String, spoken: String? = nil) -> some View {
         HStack(spacing: 4) { Image(systemName: symbol); Text(text) }
             .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
-            .accessibilityElement(children: .ignore).accessibilityLabel(spoken ?? text)
+            .accessibilityElement(children: .ignore).accessibilityLabel((spoken ?? text).ui)
     }
     static func ago(_ date: Date, now: Date = Date()) -> String {
         let calendar = Calendar.current
@@ -160,7 +160,7 @@ struct StrataCategoriesView: View {
                         Text(name)
                         Spacer(minLength: 8)
                         Button(role: .destructive) { update { $0.removeCategory(name) } } label: { Image(systemName: "trash").foregroundStyle(.red) }
-                            .buttonStyle(.strataPlain).accessibilityLabel("Remove " + name)
+                            .buttonStyle(.strataPlain).accessibilityLabel(("Remove " + name).ui)
                     }
                 }
             }
@@ -173,7 +173,7 @@ struct StrataCategoriesView: View {
             Toggle(isOn: Binding(get: { !state.hidden.contains(key) }, set: { show in update { if show { $0.hidden.remove(key) } else { $0.hidden.insert(key) } } })) {
                 HStack(spacing: 10) {
                     LiveBoardIconImage(app: app, dark: false).frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    Text(names.name(app)).lineLimit(1)
+                    Text(verbatim: names.name(app)).lineLimit(1)
                 }
             }
             StrataPicker("Category", selection: Binding(get: { state.assignments[key] ?? "" }, set: { name in update { $0.assignments[key] = name.isEmpty ? nil : name } }),

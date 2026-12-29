@@ -12,7 +12,7 @@ struct StrataAboutView: View {
                         icon.resizable().frame(width: 80, height: 80).clipShape(RoundedRectangle(cornerRadius: 19))
                     }
                     Text(StrataName.shown(homeName)).font(.largeTitle.bold()).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(StrataVersion.full).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: StrataVersion.full).font(.subheadline).foregroundStyle(.secondary)
                     Text("Your apps. Your interface.").font(.subheadline).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 14)
             }

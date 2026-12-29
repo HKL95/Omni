@@ -73,11 +73,11 @@ private final class StrataWebGameController: UIViewController, WKNavigationDeleg
         menu.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
         menu.tintColor = .white
         menu.alpha = 0.45
-        menu.accessibilityLabel = "Game menu"
+        menu.accessibilityLabel = "Game menu".ui
         menu.showsMenuAsPrimaryAction = true
         menu.menu = UIMenu(children: [
-            UIAction(title: "Reload", image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in self?.reload() },
-            UIAction(title: "Close game", image: UIImage(systemName: "xmark"), attributes: .destructive) { [weak self] _ in self?.close() },
+            UIAction(title: "Reload".ui, image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in self?.reload() },
+            UIAction(title: "Close game".ui, image: UIImage(systemName: "xmark"), attributes: .destructive) { [weak self] _ in self?.close() },
         ])
         menu.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(menu)
@@ -109,9 +109,9 @@ private final class StrataWebGameController: UIViewController, WKNavigationDeleg
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }
-        let alert = UIAlertController(title: "The game didn’t load", message: error.localizedDescription, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Try again", style: .default) { [weak self] _ in self?.reload() })
-        alert.addAction(UIAlertAction(title: "Close", style: .cancel) { [weak self] _ in self?.close() })
+        let alert = UIAlertController(title: "The game didn’t load".ui, message: error.localizedDescription, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Try again".ui, style: .default) { [weak self] _ in self?.reload() })
+        alert.addAction(UIAlertAction(title: "Close".ui, style: .cancel) { [weak self] _ in self?.close() })
         if presentedViewController == nil { present(alert, animated: true) }
     }
     // Links that would open a new window stay in the game.
@@ -129,8 +129,8 @@ private final class StrataWebGameController: UIViewController, WKNavigationDeleg
         guard presentedViewController == nil else { return false }
         return await withCheckedContinuation { continuation in
             let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            if cancel { alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in continuation.resume(returning: false) }) }
-            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in continuation.resume(returning: true) })
+            if cancel { alert.addAction(UIAlertAction(title: "Cancel".ui, style: .cancel) { _ in continuation.resume(returning: false) }) }
+            alert.addAction(UIAlertAction(title: "OK".ui, style: .default) { _ in continuation.resume(returning: true) })
             present(alert, animated: true)
         }
     }

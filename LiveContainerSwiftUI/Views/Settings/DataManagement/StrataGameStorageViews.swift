@@ -106,7 +106,7 @@ struct StrataGameStorageSections: View {
         let url = URL(fileURLWithPath: "/" + item.path)
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Text(String(url.deletingLastPathComponent().path.dropFirst())).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
             }
             Spacer(minLength: 12)

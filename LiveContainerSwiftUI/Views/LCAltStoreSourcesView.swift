@@ -994,7 +994,7 @@ private struct LCSourceAppBanner: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        Text(app.name)
+                        Text(verbatim: app.name)
                             .font(.system(size: 16)).bold()
                         if app.isBeta {
                             Text("lc.sources.badge.beta".loc.uppercased())

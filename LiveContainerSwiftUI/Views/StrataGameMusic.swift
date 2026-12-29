@@ -855,7 +855,7 @@ struct StrataGameMusicView: View {
             Section("Removed") {
                 ForEach(gone, id: \.self) { track in
                     HStack {
-                        Text(StrataGameSounds.name(track)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: StrataGameSounds.name(track)).foregroundStyle(.secondary).lineLimit(1)
                         Spacer(minLength: 8)
                         Button("Restore") { sounds.bringBack(track, for: key); Task { await look(again: false) } }.buttonStyle(.strataPlain).foregroundStyle(.blue)
                     }
@@ -881,7 +881,7 @@ struct StrataGameMusicView: View {
     }
     private func side(_ symbol: String, _ tint: Color, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(tint).frame(width: 34, height: 34).contentShape(Rectangle()) }
-            .buttonStyle(.strataPlain).accessibilityLabel(label)
+            .buttonStyle(.strataPlain).accessibilityLabel(label.ui)
     }
     /// Added to the game's list with "+"; what Omni found by itself can also be removed for good.
     private func item(_ track: String, bin: Bool) -> some View {

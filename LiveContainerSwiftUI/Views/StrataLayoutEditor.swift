@@ -40,7 +40,7 @@ struct StrataLayoutHandle: ViewModifier {
                     if let start { moved(item, start, value.translation) }
                 }
                 .onEnded { _ in start = nil; ended() })
-            .accessibilityElement().accessibilityLabel(item.label).accessibilityIdentifier("layout.handle." + item.rawValue)
+            .accessibilityElement().accessibilityLabel(item.label.ui).accessibilityIdentifier("layout.handle." + item.rawValue)
     }
 }
 

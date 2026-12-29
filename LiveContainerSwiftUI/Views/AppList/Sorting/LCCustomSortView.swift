@@ -28,7 +28,7 @@ struct LCCustomSortView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 16))
                                 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(app.appInfo.displayName())
+                                    Text(verbatim: app.appInfo.displayName())
                                         .font(.system(size: 16, weight: .bold))
                                         .lineLimit(1)
                                     Text("\(app.appInfo.version() ?? "?") - \(app.appInfo.bundleIdentifier() ?? "?")")
@@ -58,7 +58,7 @@ struct LCCustomSortView: View {
                                     .frame(width: 60, height: 60)
                                 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(app.appInfo.displayName())
+                                    Text(verbatim: app.appInfo.displayName())
                                         .font(.system(size: 16, weight: .bold))
                                         .lineLimit(1)
                                     Text("\(app.appInfo.version() ?? "?") - \(app.appInfo.bundleIdentifier() ?? "?")")

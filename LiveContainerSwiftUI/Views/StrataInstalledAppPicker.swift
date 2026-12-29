@@ -42,7 +42,7 @@ struct StrataInstalledAppPicker: View {
                         do { try store.save(.init(name: app.name, target: "", shortcut: false, bundleIdentifier: app.id), image: nil) }
                         catch { self.error = error.localizedDescription }
                     } label: {
-                        HStack { StrataPhoneAppIconView(bundleIdentifier: app.id); Text(app.name); Spacer(); Image(systemName: added ? "checkmark.circle.fill" : "plus.circle").foregroundStyle(added ? .green : .blue) }
+                        HStack { StrataPhoneAppIconView(bundleIdentifier: app.id); Text(verbatim: app.name); Spacer(); Image(systemName: added ? "checkmark.circle.fill" : "plus.circle").foregroundStyle(added ? .green : .blue) }
                     }.disabled(added).accessibilityValue(added ? "Added" : "Not added").accessibilityIdentifier("installedApp." + app.id)
                 }
             }
@@ -55,7 +55,7 @@ struct StrataInstalledAppPicker: View {
                         let added = store.entries.contains { $0.bundleIdentifier == app.id }
                         Button { Task { await addStoreApp(app) } } label: {
                             HStack { AsyncImage(url: app.artwork) { $0.resizable() } placeholder: { Color.gray.opacity(0.3) }.frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                VStack(alignment: .leading) { Text(app.name).lineLimit(1); Text(app.seller).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                                VStack(alignment: .leading) { Text(verbatim: app.name).lineLimit(1); Text(verbatim: app.seller).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
                                 Spacer(); Image(systemName: added ? "checkmark.circle.fill" : "plus.circle").foregroundStyle(added ? .green : .blue) }
                         }.disabled(added)
                     }

@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10), and the 1.2 (r03) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10), and the 1.2 (r04) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -239,8 +239,9 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 
 - **Memory & Signing** asks Apple to allow more memory for Omni. Reinstall afterwards; a refresh may not be enough. Omni tells you once if the permission is missing. iOS decides how much a game really gets.
 - **Helper Process Support** (App Settings of a game) is for emulators that borrow memory from helper processes. Such a game runs inside Omni itself (beta).
-- **Game Mode** (iOS 18 or later, beta): iOS turns it on by itself while Omni or a game in it is on screen. Turn it off in Control Center.
-- **Frame Generation** is experimental and only for compatible Metal games.
+- **Game Mode** (iOS 18 or later, beta): iOS turns it on by itself while Omni or a game in it is on screen. Turn it off in Control Center. It covers the whole of Omni, not one app in it.
+- **Tools without Game Mode** (beta): install a second copy of Omni with **Allow Game Mode** off and turn on **Open Tools in the copy**, both in Settings › Advanced. Shared apps in the Tools category then open in the copy.
+- **Frame Generation** (beta) shows up to 4× the frames of a compatible Metal game, never more than the screen can show. Choose the games in Settings › Frame Generation. If a game flickers or can't use it, turn it off for that game.
 
 ## Refresh
 
@@ -260,6 +261,16 @@ JIT, refresh and installing need a VPN app, because a free Apple ID may not sign
 - **Another app:** make a Shortcut named "Omni VPN" that connects it.
 
 iOS allows one VPN at a time, so this one replaces any other that is on.
+
+## Language
+
+Omni follows your iPhone's language: English, or Chinese in Simplified or Traditional characters (beta). To change only Omni, add the language in iOS Settings › General › Language & Region, then choose it in iOS Settings › Apps › Omni › Language. Games keep their own language, set in App Settings.
+
+## iPhone apps
+
+Apps installed on the iPhone can be added in Settings › **iPhone Apps**. Popular ones, such as YouTube, Spotify, Discord and Steam, open through their web address (beta), which iOS doesn't ask about. For others iOS may ask "Open in…?" first; Omni can't turn that off. A Shortcut with **Open App** is the way for apps that don't open at all.
+
+Widgets, keyboards and share buttons of apps inside Omni can't be used, because iOS accepts them only from an installed app. To send a link or file to an app in Omni, use the share sheet and choose Omni.
 
 ## If something goes wrong
 

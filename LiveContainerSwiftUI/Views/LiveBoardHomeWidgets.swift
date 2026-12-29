@@ -232,7 +232,7 @@ struct LiveBoardHomeWidgetCard: View {
             .modifier(LiveBoardWidgetBackground(appearance: widget.appearance, palette: palette, active: context.active, radius: widget.size.radius))
             .clipShape(RoundedRectangle(cornerRadius: widget.size.radius, style: .continuous))
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(widget.kind.title + " widget")
+            .accessibilityLabel((widget.kind.title + " widget").ui)
     }
     private var palette: StrataLook.Palette { widget.tint.flatMap { StrataLook.Palette(rawValue: $0) } ?? .midnight }
     private var design: String { widget.shownDesign }
@@ -590,7 +590,7 @@ private struct StrataStatusWidget: View {
     }
     private var heading: some View {
         HStack(spacing: 6) {
-            Text(StrataName.app).font(.system(size: tall ? 20 : 13, weight: .bold))
+            Text(verbatim: StrataName.app).font(.system(size: tall ? 20 : 13, weight: .bold))
             Text(small ? StrataVersion.marketing : StrataVersion.full).font(.system(size: tall ? 14 : 11, weight: .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -714,7 +714,7 @@ private struct StrataHubWidget: View {
                     icon(app, small ? 44 : 50)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Continue").font(.system(size: 11)).foregroundStyle(.white.opacity(0.65))
-                        Text(names.name(app)).font(.system(size: small ? 13 : 17, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
+                        Text(verbatim: names.name(app)).font(.system(size: small ? 13 : 17, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
                     }
                     Spacer(minLength: 0)
                 }.frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -778,7 +778,7 @@ private struct StrataInterfaceWidget: View {
                 if size != .small { Text(item.title).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7) }
             }.frame(maxWidth: .infinity, minHeight: size == .small ? 30 : 40).contentShape(Rectangle())
                 .opacity(!split && item.rawValue == mode ? 1 : 0.6)
-        }.buttonStyle(.plain).accessibilityLabel(item.title)
+        }.buttonStyle(.plain).accessibilityLabel(item.title.ui)
     }
 }
 
@@ -806,7 +806,7 @@ private struct StrataGameWidget: View {
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 10) {
                     LiveBoardIconImage(app: app, dark: context.dark).frame(width: 38, height: 38).strataIcon(radius: 9, size: 38)
-                    Text(names.name(app)).font(.system(size: 15, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(verbatim: names.name(app)).font(.system(size: 15, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
                     Image(systemName: "play.fill").font(.system(size: 15))
                 }.padding(12)
@@ -846,7 +846,7 @@ private struct StrataGamesWidget: View {
                 Button { context.launch(app) } label: {
                     VStack(spacing: 4) {
                         icon(app, side: 52)
-                        if size != .small { Text(names.name(app)).font(.system(size: 10)).lineLimit(1) }
+                        if size != .small { Text(verbatim: names.name(app)).font(.system(size: 10)).lineLimit(1) }
                     }
                 }.buttonStyle(.plain).accessibilityLabel(names.name(app))
             }
@@ -856,7 +856,7 @@ private struct StrataGamesWidget: View {
         Button { context.launch(app) } label: {
             HStack(spacing: 10) {
                 icon(app, side: 40)
-                Text(names.name(app)).font(.system(size: 14, weight: .medium)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(verbatim: names.name(app)).font(.system(size: 14, weight: .medium)).lineLimit(2).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 if size != .small { Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(.white.opacity(0.7)) }
             }.contentShape(Rectangle())
@@ -874,7 +874,7 @@ private struct StrataNameWidget: View {
     var body: some View {
         let name = StrataHomeName.decode(saved), shown = StrataName.shown(saved)
         StrataNameFitted(name: name, text: name.capitals ? shown.uppercased() : shown, corner: corner)
-            .padding(small ? 14 : 18).accessibilityElement().accessibilityLabel(shown)
+            .padding(small ? 14 : 18).accessibilityElement().accessibilityLabel(shown.ui)
     }
 }
 

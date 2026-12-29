@@ -118,7 +118,9 @@ class StrataPhoneAppInfo: LCAppInfo {
             }
             guard let error else { return }
             // Free-signed builds are usually refused direct opening (LaunchServices error 115).
-            // Fall back to the app's own registered link, which is public API.
+            // Its web address first: iOS opens the app without asking, or does nothing when it can't.
+            if let link = StrataPhoneAppPolicy.webLink(bundleID), await UIApplication.shared.open(link, options: [.universalLinksOnly: true]) { return }
+            // Then the app's own registered link, which is public API but makes iOS ask first.
             let schemes = Self.schemes(for: bundleID)
             for scheme in schemes {
                 if let url = URL(string: scheme + "://"), await UIApplication.shared.open(url) { return }
@@ -129,6 +131,8 @@ class StrataPhoneAppInfo: LCAppInfo {
         }
         var linked = entry; linked.bundleIdentifier = nil
         guard let url = Self.launchURL(linked) else { throw "Invalid app URL or Shortcut name." }
+        // A web address given for an installed app is meant for that app, if it accepts it.
+        if entry.bundleIdentifier != nil, !entry.shortcut, StrataWebGame.isWebAddress(url), await UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { return }
         if !entry.shortcut && StrataWebGame.isWebAddress(url) { try StrataWebGame.open(url, key: "phone:" + entry.id.uuidString); return }
         let opened = await UIApplication.shared.open(url)
         if !opened { throw "iOS could not open this app. Check its URL, or create a Shortcut with Open App and use that Shortcut's name." }
@@ -156,7 +160,7 @@ struct StrataPhoneAppsView: View {
             Section("Added apps") {
                 ForEach(visibleEntries) { entry in
                     NavigationLink { StrataPhoneAppEditor(entry: entry) } label: {
-                        VStack(alignment: .leading) { Text(entry.name); Text(entry.bundleIdentifier != nil && entry.target.isEmpty ? "iPhone app" : entry.shortcut ? "Shortcut · \(entry.target)" : entry.target).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        VStack(alignment: .leading) { Text(verbatim: entry.name); Text(entry.bundleIdentifier != nil && entry.target.isEmpty ? "iPhone app" : entry.shortcut ? "Shortcut · \(entry.target)" : entry.target).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                     }
                 }.onDelete { offsets in let ids = offsets.map { visibleEntries[$0].id }; ids.forEach(store.remove) }
             }

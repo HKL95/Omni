@@ -23,6 +23,25 @@ enum StrataPhoneAppPolicy {
                 && value.unicodeScalars.allSatisfy(allowed.contains) && !blocked.contains(lower) && !lower.hasPrefix("livecontainer") && seen.insert(lower).inserted
         }.prefix(12).map { $0 }
     }
+    /// Web addresses that these apps have registered with Apple to open in the app. iOS follows them without
+    /// asking "Open in…?", which it always asks for an app's own link such as spotify://.
+    private static let webLinks: [String: String] = [
+        "com.google.ios.youtube": "https://www.youtube.com/",
+        "com.google.ios.youtubemusic": "https://music.youtube.com/",
+        "com.spotify.client": "https://open.spotify.com/",
+        "com.burbn.instagram": "https://www.instagram.com/",
+        "com.netflix.Netflix": "https://www.netflix.com/browse/",
+        "com.hammerandchisel.discord": "https://discord.com/app",
+        "com.zhiliaoapp.musically": "https://www.tiktok.com/",
+        "com.ss.iphone.ugc.Ame": "https://www.tiktok.com/",
+        "com.atebits.Tweetie2": "https://x.com/home",
+        "com.reddit.Reddit": "https://www.reddit.com/",
+        "com.facebook.Facebook": "https://www.facebook.com/",
+        "tv.twitch": "https://www.twitch.tv/home",
+        "ph.telegra.Telegraph": "https://t.me/",
+        "com.valvesoftware.Steam": "https://store.steampowered.com/"
+    ]
+    static func webLink(_ bundleIdentifier: String) -> URL? { webLinks[bundleIdentifier].flatMap(URL.init(string:)) }
     static func launchURL(_ entry: StrataPhoneAppEntry) -> URL? {
         guard entry.bundleIdentifier == nil else { return nil }
         let target = entry.target.trimmingCharacters(in: .whitespacesAndNewlines)

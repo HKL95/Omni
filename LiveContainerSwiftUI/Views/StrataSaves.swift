@@ -361,14 +361,14 @@ struct StrataSavesView: View {
         if rows.isEmpty { Section { Text(saves.busy ?? "No games").foregroundStyle(.secondary) } }
     }
     @ViewBuilder private func section(_ title: String, _ rows: [StrataSaves.Row]) -> some View {
-        if !rows.isEmpty { Section(title) { ForEach(rows) { row in link(row) } } }
+        if !rows.isEmpty { Section(title.ui) { ForEach(rows) { row in link(row) } } }
     }
     private func link(_ row: StrataSaves.Row) -> some View {
         NavigationLink { StrataSaveDetail(id: row.id) } label: {
             HStack(spacing: 12) {
                 LiveBoardIconImage(app: row.app, dark: false).frame(width: 40, height: 40).strataIcon(radius: 9, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(names.name(row.app) + (row.detail.map { " · " + $0 } ?? "")).lineLimit(1)
+                    Text(verbatim: names.name(row.app) + (row.detail.map { " · " + $0 } ?? "")).lineLimit(1)
                     Text(StrataSaveDetail.title(row.state)).font(.caption).foregroundStyle(StrataSaveDetail.tint(row.state))
                 }
             }

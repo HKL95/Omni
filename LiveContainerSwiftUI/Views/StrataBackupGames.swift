@@ -120,7 +120,7 @@ struct StrataBackupGames: View {
         HStack(spacing: 12) {
             if let app = row.app { LiveBoardIconImage(app: app, dark: false).frame(width: 40, height: 40).strataIcon(radius: 9, size: 40) }
             VStack(alignment: .leading, spacing: 3) {
-                Text(row.name).foregroundStyle(.primary).lineLimit(1)
+                Text(verbatim: row.name).foregroundStyle(.primary).lineLimit(1)
                 HStack(spacing: 10) {
                     part("photo", row.pictures, "Pictures"); part("music.note", row.music, "Music")
                     part("gamecontroller", row.controller, "Controller"); part("doc.on.doc", row.saves, "Saves")
@@ -131,7 +131,7 @@ struct StrataBackupGames: View {
         }
     }
     @ViewBuilder private func part(_ symbol: String, _ bytes: Int64, _ title: String) -> some View {
-        if bytes > 0 { HStack(spacing: 3) { Image(systemName: symbol); Text(size(bytes)) }.font(.caption2).foregroundStyle(.secondary).lineLimit(1).accessibilityElement(children: .ignore).accessibilityLabel(title + " " + size(bytes)) }
+        if bytes > 0 { HStack(spacing: 3) { Image(systemName: symbol); Text(size(bytes)) }.font(.caption2).foregroundStyle(.secondary).lineLimit(1).accessibilityElement(children: .ignore).accessibilityLabel((title + " " + size(bytes)).ui) }
     }
     private func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
 

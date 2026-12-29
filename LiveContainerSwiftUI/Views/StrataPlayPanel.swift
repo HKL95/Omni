@@ -64,7 +64,7 @@ struct StrataPlayScreenBars: ViewModifier {
         addGestureRecognizer(press)
         isAccessibilityElement = true
         accessibilityTraits = .button
-        accessibilityLabel = "Game controls"
+        accessibilityLabel = "Game controls".ui
         rest()
     }
     /// Asks iOS outright to count the whole view, where it knows how.

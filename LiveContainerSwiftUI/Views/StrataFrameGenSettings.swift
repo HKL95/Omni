@@ -13,7 +13,7 @@ struct StrataFrameGenSettings: View {
             else {
                 Section("Games & apps") {
                     ForEach(apps.filter { !($0.appInfo is BuiltInSideStoreAppInfo) }, id: \.self) { app in
-                        NavigationLink { StrataFrameGenSettings(apps: apps, selected: app) } label: { Text(app.displayName) }
+                        NavigationLink { StrataFrameGenSettings(apps: apps, selected: app) } label: { Text(verbatim: app.displayName) }
                     }
                 }
             }

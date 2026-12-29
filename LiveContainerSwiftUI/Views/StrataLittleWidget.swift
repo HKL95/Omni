@@ -197,7 +197,7 @@ struct StrataLittleWidget: View {
             case .wide:
                 HStack(spacing: 10) {
                     LiveBoardIconImage(app: app, dark: context.dark).frame(width: 44, height: 44).strataIcon(radius: 10, size: 44)
-                    Text(names.name(app)).font(.system(size: 13, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: names.name(app)).font(.system(size: 13, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "play.fill").font(.system(size: 13))
                 }.padding(.horizontal, 10)
             case .upright:

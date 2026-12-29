@@ -335,7 +335,7 @@ struct StrataPicker<Value: Hashable>: View {
         self.title = title; _selection = selection; self.options = options; self.name = name
     }
     var body: some View {
-        Picker(title, selection: $selection) { ForEach(options, id: \.self) { Text(name($0)).tag($0) } }
+        Picker(title.ui, selection: $selection) { ForEach(options, id: \.self) { Text(name($0)).tag($0) } }
             .pickerStyle(.menu)
             .strataFocusable(confirm: { step(1) }, adjust: { step($0) })
     }

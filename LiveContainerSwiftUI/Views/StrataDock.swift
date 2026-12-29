@@ -108,7 +108,7 @@ struct StrataDockEditor: View {
                         ForEach(rest) { button in
                             Button { store(shown + [button]) } label: {
                                 HStack { Label(button.title, systemImage: button.symbol); Spacer(); Image(systemName: "plus.circle.fill").foregroundStyle(full ? Color.gray.opacity(0.4) : .green) }.contentShape(Rectangle())
-                            }.buttonStyle(.strataPlain).disabled(full).accessibilityLabel("Add " + button.title)
+                            }.buttonStyle(.strataPlain).disabled(full).accessibilityLabel(("Add " + button.title).ui)
                         }
                     }
                 }
@@ -123,7 +123,7 @@ struct StrataDockEditor: View {
             Button { move(index, -1) } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }.disabled(index == 0).accessibilityLabel("Move \(button.title) up")
             Button { move(index, 1) } label: { Image(systemName: "chevron.down").frame(width: 30, height: 30).contentShape(Rectangle()) }.disabled(index == shown.count - 1).accessibilityLabel("Move \(button.title) down")
             Button { store(shown.filter { $0 != button }) } label: { Image(systemName: "minus.circle.fill").foregroundStyle(button == .layout ? Color.gray.opacity(0.4) : .red).frame(width: 30, height: 30).contentShape(Rectangle()) }
-                .disabled(button == .layout).accessibilityLabel("Remove " + button.title)
+                .disabled(button == .layout).accessibilityLabel(("Remove " + button.title).ui)
         }.buttonStyle(.strataPlain)
     }
     private func move(_ index: Int, _ step: Int) {

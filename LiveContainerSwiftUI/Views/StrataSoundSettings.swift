@@ -57,7 +57,7 @@ private struct StrataVolumeSlider: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack { Text(title); Spacer(minLength: 8); Text("\(Int((value * 100).rounded()))%").foregroundStyle(.secondary).monospacedDigit() }
-            Slider(value: $value, in: 0.05...1) { began in if !began { done() } }.accessibilityLabel(title + " volume")
+            Slider(value: $value, in: 0.05...1) { began in if !began { done() } }.accessibilityLabel((title + " volume").ui)
         }
     }
 }

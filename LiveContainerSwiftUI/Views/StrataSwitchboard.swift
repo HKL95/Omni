@@ -128,7 +128,7 @@ struct StrataSwitchboard: View {
                                     .accessibilityLabel(customization.name(app))
                                     .accessibilityIdentifier("switchboard.tile." + key)
                                     .contextMenu {
-                                        ForEach(gameItems(app)) { item in Button(item.title, systemImage: item.symbol, action: item.action) }
+                                        ForEach(gameItems(app)) { item in Button(item.title.ui, systemImage: item.symbol, action: item.action) }
                                     }
     }
 
@@ -184,7 +184,7 @@ struct StrataSwitchboard: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 18) {
                 Button("All") { category = nil }.opacity(category == nil ? 1 : 0.55)
-                ForEach(library.visibleCategories(apps), id: \.self) { value in Button(value) { category = value }.opacity(category == value ? 1 : 0.55) }
+                ForEach(library.visibleCategories(apps), id: \.self) { value in Button(value.ui) { category = value }.opacity(category == value ? 1 : 0.55) }
             }.font(.subheadline.weight(.semibold)).buttonStyle(.plain).padding(.trailing, 20)
         }.frame(height: 30).strataFade(trailing: 20)
     }
@@ -196,7 +196,7 @@ struct StrataSwitchboard: View {
                     StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
                                      categories: { editingLibrary = true }, customize: { controller.stop(); customizing = true }) { roundIcon(button) }
                 } else {
-                    Button { press(button) } label: { roundIcon(button) }.accessibilityLabel(button.title)
+                    Button { press(button) } label: { roundIcon(button) }.accessibilityLabel(button.title.ui)
                 }
             }
         }.buttonStyle(.plain)

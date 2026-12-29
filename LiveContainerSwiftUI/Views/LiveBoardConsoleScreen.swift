@@ -238,7 +238,7 @@ struct LiveBoardConsoleScreen: View {
             Button { openSearch() } label: { Image(systemName: "magnifyingglass").frame(width: 36, height: 36).contentShape(Rectangle()) }.accessibilityLabel("Search").accessibilityIdentifier("console.search")
             ForEach(Array(buttons.enumerated()), id: \.element) { index, button in
                 if button == .layout { layoutMenu(index) }
-                else { Button { press(button) } label: { headerIcon(button, index) }.accessibilityLabel(button.title).accessibilityIdentifier("console." + button.rawValue) }
+                else { Button { press(button) } label: { headerIcon(button, index) }.accessibilityLabel(button.title.ui).accessibilityIdentifier("console." + button.rawValue) }
             }
         }.buttonStyle(.plain).frame(maxWidth: .infinity).frame(height: 40)
             .animation(motion(.easeOut(duration: 0.18)), value: navigation)
@@ -330,7 +330,7 @@ struct LiveBoardConsoleScreen: View {
                             let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { navigation.selectedIndex = index; activate(app) },
                                                              design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) }, category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                                                              settings: { controller.stop(); manage(app) })
-                            ForEach(items) { item in Button(item.title, systemImage: item.symbol, action: item.action) }
+                            ForEach(items) { item in Button(item.title.ui, systemImage: item.symbol, action: item.action) }
                         }
                         .accessibilityLabel(appCustomization.name(app))
                         .accessibilityValue(focused ? "Selected" : "")
@@ -462,7 +462,7 @@ struct LiveBoardConsoleScreen: View {
     private func titleBlock(_ app: LCAppModel, landscape: Bool) -> some View {
             VStack(alignment: .leading, spacing: landscape ? 4 : 14) {
                 StrataGameFacts(app: app, category: category(app), favorite: favoriteKeys.contains(liveBoardAppKey(app)), short: !landscape)
-                Text(appCustomization.name(app)).font(.system(size: landscape ? 28 : 38, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(verbatim: appCustomization.name(app)).font(.system(size: landscape ? 28 : 38, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
                     .shadow(color: .black.opacity(0.35), radius: 8)
                     .accessibilityIdentifier("console.selected.title")
                 if launchReturned {
@@ -648,7 +648,7 @@ struct LiveBoardConsoleScreen: View {
         ZStack {
             Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { details = false }
             VStack(alignment: .leading, spacing: 10) {
-                Text(appCustomization.name(app)).font(.headline).lineLimit(1)
+                Text(verbatim: appCustomization.name(app)).font(.headline).lineLimit(1)
                 ScrollViewReader { proxy in
                     ScrollView {
                         // No gaps: a tap between two rows went to the highlighted one, "Launch".
@@ -687,7 +687,7 @@ struct LiveBoardConsoleScreen: View {
                     } label: {
                         HStack(spacing: 12) {
                             LiveBoardIconImage(app: app, dark: darkIcons).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 11))
-                            Text(appCustomization.name(app)).foregroundStyle(.primary)
+                            Text(verbatim: appCustomization.name(app)).foregroundStyle(.primary)
                         }
                     }.buttonStyle(.plain)
                 }
