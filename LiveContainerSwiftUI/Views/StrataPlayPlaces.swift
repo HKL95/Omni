@@ -52,6 +52,16 @@ enum StrataPlaces {
         return (edge, spot(edge, part))
     }
     /// What a window becomes when it is let go at an edge of the screen: 0 and 1 are the halves, 2 is full size, -1 nothing.
+    static func zone(_ point: CGPoint, in room: CGRect, from start: CGPoint) -> Int {
+        // Only a finger that went toward an edge means it. A window that already stands there can be moved along it.
+        let found = zone(point, in: room), dx = point.x - start.x, dy = point.y - start.y, far: CGFloat = 30
+        switch found {
+        case 2: return dy < -far ? found : -1
+        case 0: return dx < -far ? found : -1
+        case 1: return (room.width > room.height ? dx : dy) > far ? found : -1
+        default: return -1
+        }
+    }
     static func zone(_ point: CGPoint, in room: CGRect) -> Int {
         if point.y < room.minY + 8 { return 2 }
         if room.width > room.height { return point.x < room.minX + 22 ? 0 : point.x > room.maxX - 22 ? 1 : -1 }

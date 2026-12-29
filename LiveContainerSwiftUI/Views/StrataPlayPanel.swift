@@ -22,7 +22,7 @@ struct StrataPlayScreenBars: ViewModifier {
 
 /// StrataPlaces, for the window code.
 @objc final class StrataWindowPlace: NSObject {
-    @objc(zoneFor:in:) static func zone(_ point: CGPoint, in room: CGRect) -> Int { StrataPlaces.zone(point, in: room) }
+    @objc(zoneFor:from:in:) static func zone(_ point: CGPoint, from start: CGPoint, in room: CGRect) -> Int { StrataPlaces.zone(point, in: room, from: start) }
     @objc(cornerFor:near:in:) static func corner(_ size: CGSize, near point: CGPoint, room: CGRect) -> CGRect { StrataPlaces.corner(size, near: point, in: room) }
 }
 
@@ -43,7 +43,7 @@ struct StrataPlayScreenBars: ViewModifier {
     private var panel: StrataGuidePanel?
     private var idle: DispatchWorkItem?
     private var asked = false
-    private var start = CGPoint.zero, home = CGPoint.zero, dragging = false
+    private var start = CGPoint.zero, home = CGPoint.zero, dragging = false, pressedAt: CFTimeInterval = 0
     private var pad: StrataPadLayout?, watch: Timer?
 
     @objc init(owner: DecoratedAppSceneViewController) {
@@ -143,7 +143,7 @@ struct StrataPlayScreenBars: ViewModifier {
         let point = press.location(in: parent)
         switch press.state {
         case .began:
-            start = point; home = center; dragging = false
+            start = point; home = center; dragging = false; pressedAt = CACurrentMediaTime()
             idle?.cancel()
             UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) { self.pill.alpha = 1; self.pill.transform = CGAffineTransform(scaleX: 1.14, y: 1.14) }
         case .changed:
@@ -153,7 +153,8 @@ struct StrataPlayScreenBars: ViewModifier {
         case .ended, .cancelled, .failed:
             UIView.animate(withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) { self.pill.transform = .identity }
             guard dragging else {
-                if press.state == .ended { UIImpactFeedbackGenerator(style: .light).impactOccurred(); tapped() } else { rest() }
+                // A thumb that only rested there didn’t ask for anything.
+                if press.state == .ended, CACurrentMediaTime() - pressedAt < 0.6 { UIImpactFeedbackGenerator(style: .light).impactOccurred(); tapped() } else { rest() }
                 return
             }
             dragging = false

@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.2 (r08)
+
+The official 1.2.
+
+- **Update window:** what is new, which app file, and who installs it (picked for you, you can change it). Nothing starts until you tap **Update now**.
+- **New versions are found:** Omni looks each time you come back to it, at most once an hour. **Check now** is always there, and tells you when only a newer beta exists.
+- **Multitask:** a window snaps only when you drag toward an edge; close, full screen and put away no longer drag or resize the window; a small window near the side is no longer put away by a short flick; a thumb resting on the handle no longer opens it.
+- **Since 1.1:** a Performance page for each game with Game Mode, frame generation up to 4×, JIT and more; a resizable on-screen controller; TV by cable or AirPlay; nine languages besides English; update and refresh with SideStore or BariStore; 1×1 Quick Settings tiles; a tappable handle and icons for open games.
+
 ## 1.2 (r07) Beta
 
 A test version. 1.1 (r10) stays the normal release.

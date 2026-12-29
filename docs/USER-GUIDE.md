@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10), and the 1.2 (r07) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.2 (r08). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -55,7 +55,7 @@ Hold an empty spot to arrange. Tap apps to select several, then **Move here**, p
 Hold a game, or tap **...**:
 
 - **Launch**, or **Resume** if the game is still open.
-- **Performance:** switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD (beta). See [Performance](#performance).
+- **Performance:** switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD. See [Performance](#performance).
 - **Game Design:** its icon, backgrounds, covers, look, music, on-screen controller and links.
 - **Favorite** and **Category:** the same in every interface.
 - **Open Game Folder:** its files in the Files app.
@@ -83,7 +83,7 @@ In Game Design › **Music**, type your own words under **Online** to search App
 These pages are at the top of **Settings**; Customize in the Layout menu opens the same ones.
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
-- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. In the 1.2 beta it is one large title drawn into the picture: **Depth**, **Glass**, **Metal**, **Neon**, **Carved** or **Painted**. With a still game picture, Depth, Metal and Neon stand behind its figure (iOS 17 or later). **Floating** is the earlier look, with its own blend, angle and animation. Choose letters, size, colour and how often it appears.
+- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. It is one large title drawn into the picture: **Depth**, **Glass**, **Metal**, **Neon**, **Carved** or **Painted**. With a still game picture, Depth, Metal and Neon stand behind its figure (iOS 17 or later). **Floating** is the earlier look, with its own blend, angle and animation. Choose letters, size, colour and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
 - **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. An interface shows 5 at most, Cinematic and Big Picture 4.
 - **Interface:** the order of games and rotation.
@@ -100,14 +100,14 @@ Settings › **Return to Omni** has every choice.
 | Controller, held for a second | Menu + Options | L1 + R1 + Menu, off |
 
 - With **Keep games open** on, the game waits behind Omni and continues where you left it.
-- **Pause games you leave** (beta, off at first) stops a game while it waits, so the one you play runs faster. Music or a download in the paused game stops too.
+- **Pause games you leave** (off at first) stops a game while it waits, so the one you play runs faster. Music or a download in the paused game stops too.
 - Games that run inside Omni itself, such as those using HostJIT, Helper Process Support or Classic Mode, **close** when you return and lose unsaved progress. Omni asks you to do it twice first.
 - iOS may use the Home button for something else. Change that in iPhone Settings › General › Game Controller, or hold the button combination.
 - A new touch gesture applies the next time a game opens.
 
 ## Windows and guide
 
-Needs iOS 16.1 or later. What follows is from the 1.2 beta.
+Needs iOS 16.1 or later.
 
 Settings › **Windows & Guide** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers the size and place of its window. Games with extra memory on always fill the screen.
 
@@ -120,13 +120,13 @@ Settings › **Windows & Guide** › Open games: **Full screen** or **In a windo
 | Corner | The game keeps running in a corner while you use Omni. Tap it to return, or throw it off the side to put it away |
 | Window | A smaller window with a bar |
 | Split | Shares the screen with another open game, also one that was put away |
-| Next game | Straight to another open game (beta) |
+| Next game | Straight to another open game |
 | Omni | Puts the game away; it stays open. Its icon with a green dot, beside the buttons on the home page, brings it back |
 | Close | Closes the game |
 
 Corner, Window and Split are for games opened with **In a window**, or when games stay open behind Omni; a game with built-in JIT has the others. Drag the guide by its top, resize it by its corner, and use the half circle to see through it.
 
-In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and either lower corner to resize it; the game takes its new size when you let go. The menu under the name also lists your other open games (beta). Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
+In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and either lower corner to resize it; the game takes its new size when you let go. The menu under the name also lists your other open games. Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
 
 ## Controller
 
@@ -142,12 +142,12 @@ In a small window, tap the name to give it half the screen, share the screen or 
 
 ## Updates
 
-Once a day Omni looks at its [releases](https://github.com/HKL95/Omni/releases) and shows when there is a new one. Settings › About has **Check now**, a switch to turn this off, and **Beta updates**, which offers test versions too.
+When you open Omni it looks at its [releases](https://github.com/HKL95/Omni/releases), at most once an hour, and shows when there is a new one. Settings › About has **Check now**, a switch to turn this off, and **Beta updates**, which offers test versions too.
 
-The Update page fills in what Omni can tell, and you can change it. With **BariStore** (beta), choose Omni's own App ID there, or a second, empty Omni appears:
+The window shows what is new, and picks the app file and the installer for you; you can change both. Nothing starts until you tap **Update now**. With **BariStore**, choose Omni's own App ID there, or a second, empty Omni appears:
 
 - **Version:** the one you have, **Omni + SideStore** or **Omni**.
-- **Install with:** the built-in SideStore, or the SideStore or AltStore app. If Omni can't tell, it asks. It remembers your answer. **Download the file** is for any other way.
+- **Install with:** the built-in SideStore, the SideStore or AltStore app, or BariStore. If Omni can't tell, it asks. It remembers your answer. **Download the file** is for any other way.
 - **When asked about app extensions:** what to choose when SideStore asks, so that it matches the Omni you have. SideStore always asks this itself, and Omni can't answer for you.
 
 Tap **Install**. Omni switches the VPN on by itself. SideStore asks once more and installs over the old one.
@@ -165,13 +165,13 @@ Game Design › **Controller** puts a controller on the screen of that one game.
 - **Arrange & try** opens it at full size. Drag a button, or tap it for its size, its exact place, **Mirror**, and **Icon & job**. **Try** lets you press the buttons and shows what each does. Buttons that overlap are marked orange. Drag the panel by its handle if it is in the way. Turn the iPhone for the other orientation, which is remembered separately.
 - **Groups** moves and resizes A, B, X and Y as one, and the shoulder buttons of each side. **Align** puts the four in an even diamond.
 - **Layout:** PlayStation, Xbox or Switch, sized for your screen and clear of the camera. **My layouts** saves yours, or copies one from another game. The one with a ★ is used when you first set up another game.
-- **Look:** Xbox, PlayStation or Nintendo buttons, the D-pad's shape, opacity, **Fade while not used**, and **Below the game** (beta): in a tall window the game is on top and the controller under it. With **Game shows these too**, games that follow the controller's type show the same signs.
+- **Look:** Xbox, PlayStation or Nintendo buttons, the D-pad's shape, opacity, **Fade while not used**, and **Below the game**: in a tall window the game is on top and the controller under it. With **Game shows these too**, games that follow the controller's type show the same signs.
 - **Feel:** a stick that starts under your thumb, its speed and dead zone, the D-pad with or without diagonals, vibration and turbo speed.
 - **Each button:** show or hide it, give it an icon, letters or your own picture, another job, a second button it presses at the same time, turbo, or staying down until the next tap.
 
 A game that is still open takes over the changes when you return to it. Turning the controller on, or **Game shows these too**, needs the game to be reopened.
 
-Its buttons follow the size of the game's window (beta). It steps aside while a real controller is connected.
+Its buttons follow the size of the game's window. It steps aside while a real controller is connected.
 
 It works in games that support controllers. Touch buttons a game draws itself can't be moved, but many games hide them once a controller is there.
 
@@ -221,15 +221,15 @@ Open Settings › **Play Together** on two iPhones (it can also be a button), ch
 
 ## Quick Settings
 
-Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can be a switch, an action such as Refresh Now, live information, or open a page. Switches can be as small as 1×1 and light up when on. In the 1.2 beta, pages also show a fact, such as the time since the last backup; bigger tiles show more.
+Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a tile for its size, colour and style. A tile can be a switch, an action such as Refresh Now, live information, or open a page. Switches can be as small as 1×1 and light up when on. Pages also show a fact, such as the time since the last backup; bigger tiles show more.
 
 ## External display
 
-Connect a TV or monitor, by cable or AirPlay. Omni moves (in 1.1, turn on Settings › **Omni on external display** first). It goes to the TV or monitor at the right shape, and the iPhone becomes a black touchpad. If Omni is showing on the iPhone instead, the Layout menu has **Show on external display**.
+Connect a TV or monitor, by cable or AirPlay. Omni moves. It goes to the TV or monitor at the right shape, and the iPhone becomes a black touchpad. If Omni is showing on the iPhone instead, the Layout menu has **Show on external display**.
 
 It works by cable and with AirPlay: open Control Center on the iPhone, tap Screen Mirroring and choose the TV.
 
-**Games** (beta): with a controller connected, the game in front fills the TV at its shape instead of a mirrored iPhone with black bars, and the iPhone goes black. **Show on iPhone** brings it back. iOS gives a TV no touches, so without a real controller the iPhone is mirrored as usual. Games only for portrait, and games that run inside Omni itself, are always mirrored.
+**Games**: with a controller connected, the game in front fills the TV at its shape instead of a mirrored iPhone with black bars, and the iPhone goes black. **Show on iPhone** brings it back. iOS gives a TV no touches, so without a real controller the iPhone is mirrored as usual. Games only for portrait, and games that run inside Omni itself, are always mirrored.
 
 ## JIT
 
@@ -237,25 +237,25 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 
 1. Enable Developer Mode in iPhone Settings.
 2. Set up a VPN app, see [VPN](#vpn).
-3. In Omni, open Settings › **JIT**, import your pairing file (or use SideStore's, in one tap) and tap **Test connection** (in 1.1: **Prepare device**).
-4. In the game's menu, open **Performance** and turn on **JIT** (in 1.1: App Settings › **Launch with JIT**). From then on Launch uses JIT, and Omni switches the VPN on first if it is off.
+3. In Omni, open Settings › **JIT**, import your pairing file (or use SideStore's, in one tap) and tap **Test connection**.
+4. In the game's menu, open **Performance** and turn on **JIT**. From then on Launch uses JIT, and Omni switches the VPN on first if it is off.
 
 ## Performance
 
-Hold a game and choose **Performance**, or see all games in Settings › **Game performance**. Changes count from the next time the game opens. Icons among the game's facts show what is on. From the 1.2 beta:
+Hold a game and choose **Performance**, or see all games in Settings › **Game performance**. Changes count from the next time the game opens. Icons among the game's facts show what is on.
 
 - **Memory & Signing** asks Apple to allow more memory for Omni. Reinstall afterwards; a refresh may not be enough. Omni tells you once if the permission is missing. iOS decides how much a game really gets.
 - **Extra memory** (Helper Process Support) is for emulators that borrow memory from helper processes. Such a game runs inside Omni itself, always full screen, and closes when you return.
-- **Game Mode** (iOS 18 or later, beta): iOS turns it on by itself while Omni or a game in it is on screen. Turn it off in Control Center. It covers the whole of Omni, not one app in it.
+- **Game Mode** (iOS 18 or later): iOS turns it on by itself while Omni or a game in it is on screen. Turn it off in Control Center. It covers the whole of Omni, not one app in it.
 - **One game without Game Mode**: install a second copy of Omni with **Allow Game Mode** off, in Settings › Advanced, and make the app shared. Its Game Mode switch then works, and with it off the game opens in the copy. Not for games with JIT.
 - **Metal HUD** is Apple's own display of frame rate and memory, for Metal games.
-- **Frame Generation** (beta) shows up to 4× the frames of a compatible Metal game, never more than the screen can show. Turn it on for the game; its options appear below the switches. If a game flickers or can't use it, turn it off for that game.
+- **Frame Generation** shows up to 4× the frames of a compatible Metal game, never more than the screen can show. Turn it on for the game; its options appear below the switches. If a game flickers or can't use it, turn it off for that game.
 
 ## Refresh
 
 With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. Open Settings › **Refresh**:
 
-- **Refresh and update with** (beta): Automatic, SideStore or [BariStore](https://github.com/barismd/BariStore). Set BariStore up in the a-Shell app first. If it is already open there, tap Refresh all in it.
+- **Refresh and update with**: Automatic, SideStore or [BariStore](https://github.com/barismd/BariStore). Set BariStore up in the a-Shell app first. If it is already open there, tap Refresh all in it.
 - **Refresh Now** switches the VPN on and refreshes. With SideStore it needs Omni + SideStore, signed in, or opens the SideStore app.
 - **Auto Refresh** does the same when you open Omni with the chosen number of days left, or fewer.
 - **In the background** also tries while Omni is closed. iOS decides when, or whether, that happens, and the VPN has to be on already.
@@ -273,11 +273,11 @@ iOS allows one VPN at a time, so this one replaces any other that is on.
 
 ## Language
 
-Settings › **Language** (beta): English, Simplified or Traditional Chinese, Japanese, Korean, Malay, Arabic, German, Spanish, French, or the same as the iPhone. In Arabic, Settings and the game pages read right to left; a few rare technical messages stay in English. Omni starts in English. Settings closes and the home page appears in the new language. Games keep their own language, set in App Settings. Windows that belong to iOS, such as sharing and permissions, stay in the iPhone's language.
+Settings › **Language**: English, Simplified or Traditional Chinese, Japanese, Korean, Malay, Arabic, German, Spanish, French, or the same as the iPhone. In Arabic, Settings and the game pages read right to left; a few rare technical messages stay in English. Omni starts in English. Settings closes and the home page appears in the new language. Games keep their own language, set in App Settings. Windows that belong to iOS, such as sharing and permissions, stay in the iPhone's language.
 
 ## iPhone apps
 
-Apps installed on the iPhone can be added in Settings › **iPhone Apps**. Popular ones, such as YouTube, Spotify, Discord and Steam, open through their web address (beta), which iOS doesn't ask about. For others iOS may ask "Open in…?" first; Omni can't turn that off. A Shortcut with **Open App** is the way for apps that don't open at all.
+Apps installed on the iPhone can be added in Settings › **iPhone Apps**. Popular ones, such as YouTube, Spotify, Discord and Steam, open through their web address, which iOS doesn't ask about. For others iOS may ask "Open in…?" first; Omni can't turn that off. A Shortcut with **Open App** is the way for apps that don't open at all.
 
 Widgets, keyboards and share buttons of apps inside Omni can't be used, because iOS accepts them only from an installed app. To send a link or file to an app in Omni, use the share sheet and choose Omni.
 
