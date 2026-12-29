@@ -40,7 +40,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (beta: solid, glass, metal, neon, carved or painted letters, with 11 fonts), and buttons and sizes you arrange on screen.
 - **My Interface:** build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
 - **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
-- **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. Your games are left as they are.
+- **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. With a controller connected, games fill the TV at its shape too, by cable or AirPlay (beta).
 
 ### Sound and music
 

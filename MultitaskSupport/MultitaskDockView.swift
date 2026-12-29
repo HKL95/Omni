@@ -1376,6 +1376,8 @@ extension MultitaskDockManager {
         }
         return nil
     }
+    /// The game an external display would show.
+    var gameInFront: DecoratedAppSceneViewController? { frontApp()?.1 }
     @MainActor @objc public var windowInFront: Bool { LiveBoardControllerInput.windowOpen }
     /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
     @objc public func windowsChanged() {

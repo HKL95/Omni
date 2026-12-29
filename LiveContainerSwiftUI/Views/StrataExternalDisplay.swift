@@ -45,7 +45,8 @@ import UIKit
     /// Shown in Settings, to tell "no display" apart from "iOS is only mirroring".
     var status: String {
         let state: String
-        if !moved.isEmpty { state = "showing on the external display" }
+        if showsGame { state = "showing a game on the external display" }
+        else if !moved.isEmpty { state = "showing on the external display" }
         else if external != nil { state = "display ready, not in use" }
         else if UIScreen.screens.count > 1 { state = "display detected, but iOS is only mirroring it" }
         else { state = "no external display" }
@@ -108,6 +109,7 @@ import UIKit
         guard scene === external else { return }
         // Unplugged, rather than withdrawn for an app.
         if requesting { keepOnPhone = false }
+        if #available(iOS 16.0, *) { StrataGameDisplay.shared.unplugged(forGood: requesting) }
         restore()
         external = nil
         publish()
@@ -150,8 +152,19 @@ import UIKit
         }
         return visible(window)
     }
-    private func follow() {
+    func follow() {
         defer { publish() }
+        if #available(iOS 16.0, *), registration != nil {
+            let games = StrataGameDisplay.shared
+            games.check(enabled: enabled)
+            if enabled, appOnScreen, let front = games.wanted {
+                appRequested = nil
+                if !moved.isEmpty { restore() }
+                request(true)
+                if let external { games.show(front, on: external) }
+                return
+            }
+        }
         guard external != nil || !requesting else { return }
         if !enabled { restore(); request(false); return }
         if appOnScreen { appRequested = nil; restore(); request(false); return }
@@ -172,13 +185,8 @@ import UIKit
             .first { $0 !== external && $0.screen == UIScreen.main }
         let windows = phone?.windows.filter { !$0.isHidden && $0.windowLevel == .normal } ?? []
         guard let phone, !windows.isEmpty else { return }
-        // Use the display's highest resolution. Apple requires the mode to be set before a window is attached.
         let screen = external.screen
-        if original == nil { original = (screen, screen.currentMode, screen.overscanCompensation) }
-        if let best = screen.availableModes.max(by: { $0.size.width * $0.size.height < $1.size.width * $1.size.height }),
-           best != screen.currentMode {
-            screen.currentMode = best
-        }
+        sharpen(screen)
         for window in windows {
             moved.append((window, phone, window.frame))
             window.windowScene = external
@@ -190,6 +198,24 @@ import UIKit
         black.isHidden = false
         remote = black
         UIApplication.shared.isIdleTimerDisabled = true
+    }
+    private var showsGame: Bool {
+        if #available(iOS 16.0, *) { return StrataGameDisplay.shared.showing }
+        return false
+    }
+    /// The highest resolution. iOS wants it chosen before a window is there.
+    func sharpen(_ screen: UIScreen) {
+        if original == nil { original = (screen, screen.currentMode, screen.overscanCompensation) }
+        if let best = screen.availableModes.max(by: { $0.size.width * $0.size.height < $1.size.width * $1.size.height }),
+           best != screen.currentMode {
+            screen.currentMode = best
+        }
+    }
+    func resetScreen() {
+        guard let original else { return }
+        if let mode = original.mode, original.screen.currentMode != mode { original.screen.currentMode = mode }
+        original.screen.overscanCompensation = original.overscan
+        self.original = nil
     }
     /// Draws at the display's own size, which is sharp.
     private func fit(_ window: UIWindow, to scene: UIWindowScene) {
@@ -211,11 +237,7 @@ import UIKit
             UIApplication.shared.isIdleTimerDisabled = false
         }
         moved.removeAll()
-        if let original {
-            if let mode = original.mode, original.screen.currentMode != mode { original.screen.currentMode = mode }
-            original.screen.overscanCompensation = original.overscan
-            self.original = nil
-        }
+        if !showsGame { resetScreen() }
         remote?.isHidden = true
         remote = nil
     }

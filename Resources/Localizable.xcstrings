@@ -37811,6 +37811,23 @@
         }
       }
     },
+    "Cable or AirPlay, with a controller connected · beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过连接线或隔空播放，需连接手柄 · 测试版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過連線線或隔空播放，需連線手柄 · 測試版"
+          }
+        }
+      }
+    },
     "Caches" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43961,6 +43978,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "備份中的遊戲"
+          }
+        }
+      }
+    },
+    "Games too, at the TV's shape" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏也按电视的比例显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遊戲也按電視的比例顯示"
           }
         }
       }
@@ -63205,6 +63239,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "個存檔待同步"
+          }
+        }
+      }
+    },
+    "showing a game on the external display" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在外接显示器上显示游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在外接顯示器上顯示遊戲"
           }
         }
       }

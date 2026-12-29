@@ -25,6 +25,9 @@
 @property(nonatomic) NSInteger snapZone;
 @property(nonatomic) UIView *morphCover;
 @property(nonatomic) BOOL opensInWindow;
+@property(nonatomic, readwrite) BOOL onDisplay;
+@property(nonatomic) UIView *displayStage;
+@property(nonatomic) UIView *displayCover;
 /// The second handle, at the lower left.
 @property(nonatomic) UIView *otherHandle;
 /// The size the game had when the pull on a corner began.
@@ -208,6 +211,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [MultitaskDockManager.shared windowsChanged];
 }
 - (void)togglePiP {
+    [self backFromDisplay];
     if ([PiPManager.shared isPiPWithVC:self.appSceneVC]) [PiPManager.shared stopPiP];
     else [PiPManager.shared startPiPWithVC:self.appSceneVC];
 }
@@ -329,6 +333,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 
 /// The picture is only scaled, so the game itself keeps its size and never notices.
 - (void)shrinkToCorner {
+    [self backFromDisplay];
     if (self.inCorner || self.immersivePresented || self.view.hidden) return;
     self.inCorner = YES;
     [self.playHandle closePanel];
@@ -384,6 +389,74 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (self.view.hidden && !self.immersivePresented && !self.isClosing && ![PiPManager.shared isPiPWithDecoratedVC:self]) [self.appSceneVC setResting:YES];
     });
+}
+#pragma mark On an external display
+
+- (BOOL)showOnDisplay:(UIView *)stage {
+    UIView *game = self.appSceneVC.contentView;
+    CGSize room = stage.bounds.size;
+    if (self.onDisplay || !game || !self.appSceneVC.isAppRunning || self.inCorner || self.isStarting || self.isClosing || self.isLeaving || self.view.hidden || room.width < room.height || room.height < 1) return NO;
+    // A game that is only for portrait looks the same on a mirrored screen.
+    if (!(self.guestOrientationMask & UIInterfaceOrientationMaskLandscape) || [PiPManager.shared isPiPWithDecoratedVC:self]) return NO;
+    // As high as the iPhone is wide and as wide as the display's shape asks for, so texts and buttons keep a sensible size.
+    CGSize phone = UIScreen.mainScreen.bounds.size;
+    CGFloat height = MIN(phone.width, phone.height), width = round(height * room.width / room.height);
+    [self scaleTo:1];
+    [self.appSceneVC updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
+        settings.interfaceOrientation = UIInterfaceOrientationLandscapeRight;
+        settings.deviceOrientation = UIDeviceOrientationLandscapeLeft;
+        settings.frame = CGRectMake(0, 0, height, width);
+        settings.peripheryInsets = UIEdgeInsetsZero;
+        settings.safeAreaInsetsPortrait = UIEdgeInsetsZero;
+    }];
+    // From here on the iPhone's own size and turns don't reach the game.
+    self.appSceneVC.shouldIgnoreSceneUpdates = YES;
+    self.onDisplay = YES;
+    UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height)];
+    holder.clipsToBounds = YES;
+    holder.center = CGPointMake(room.width / 2, room.height / 2);
+    CGFloat scale = MIN(room.width / width, room.height / height);
+    holder.transform = CGAffineTransformMakeScale(scale, scale);
+    [stage addSubview:holder];
+    [holder addSubview:game];
+    self.displayStage = holder;
+
+    UIView *cover = [[UIView alloc] initWithFrame:self.appSceneVC.view.frame];
+    cover.backgroundColor = UIColor.blackColor;
+    UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
+    [back setTitle:@"Show on iPhone".loc forState:UIControlStateNormal];
+    back.tintColor = [UIColor colorWithWhite:0.4 alpha:1];
+    [back addAction:[UIAction actionWithHandler:^(UIAction *action) { [StrataGameDisplay.shared showOnPhone]; }] forControlEvents:UIControlEventTouchUpInside];
+    back.translatesAutoresizingMaskIntoConstraints = cover.translatesAutoresizingMaskIntoConstraints = NO;
+    [cover addSubview:back];
+    [self.view insertSubview:cover aboveSubview:self.appSceneVC.view];
+    UIView *place = self.appSceneVC.view;
+    [NSLayoutConstraint activateConstraints:@[
+        [cover.topAnchor constraintEqualToAnchor:place.topAnchor], [cover.bottomAnchor constraintEqualToAnchor:place.bottomAnchor],
+        [cover.leadingAnchor constraintEqualToAnchor:place.leadingAnchor], [cover.trailingAnchor constraintEqualToAnchor:place.trailingAnchor],
+        [back.centerXAnchor constraintEqualToAnchor:cover.centerXAnchor], [back.centerYAnchor constraintEqualToAnchor:cover.centerYAnchor],
+    ]];
+    self.displayCover = cover;
+    return YES;
+}
+- (void)backFromDisplay {
+    if (!self.onDisplay) return;
+    self.onDisplay = NO;
+    UIView *game = self.appSceneVC.contentView;
+    if (game && game.superview == self.displayStage) [self.appSceneVC.view insertSubview:game atIndex:0];
+    [self.displayStage removeFromSuperview]; self.displayStage = nil;
+    [self.displayCover removeFromSuperview]; self.displayCover = nil;
+    self.appSceneVC.shouldIgnoreSceneUpdates = self.inCorner;
+    if (!self.appSceneVC.isAppRunning) return;
+    [self scaleTo:_scaleRatio];
+    [self updateVerticalConstraints];
+    self.appSceneVC.shouldSkipDebounceOnce = YES;
+    [self.appSceneVC updateFrameWithSettingsBlock:nil];
+    [self.view setNeedsLayout];
+}
+- (void)scaleTo:(CGFloat)scale {
+    if (self.appSceneVC.usesHostingControllerAPI) self.appSceneVC.contentView.transform = CGAffineTransformMakeScale(scale, scale);
+    else self.appSceneVC.contentView.layer.sublayerTransform = CATransform3DMakeScale(scale, scale, 1);
 }
 /// Back to its own size.
 - (void)endCornerAnimated:(BOOL)animated {
@@ -1033,7 +1106,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 - (void)resizeWindow:(UIPanGestureRecognizer*)sender {
     BOOL began = sender.state == UIGestureRecognizerStateBegan, ended = sender.state == UIGestureRecognizerStateEnded || sender.state == UIGestureRecognizerStateCancelled;
     if (began) [self bringToFront];
-    if (_isMaximized || self.inCorner) {
+    if (_isMaximized || self.inCorner || self.onDisplay) {
         // Something else changed its size meanwhile.
         if (ended && self.sizeBeforePull.width > 0) [self endPull];
         return;
@@ -1072,6 +1145,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [self scaleGameX:now.width / old.width y:now.height / old.height];
 }
 - (void)endPull {
+    if (self.onDisplay) { self.sizeBeforePull = CGSizeZero; return; }
     // The last picture stays until the game has drawn itself in its new size.
     UIView *place = self.appSceneVC.view, *cover = [place snapshotViewAfterScreenUpdates:NO];
     self.sizeBeforePull = CGSizeZero;

@@ -227,7 +227,9 @@ Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a 
 
 Turn on Settings › **Omni on external display**. Omni moves to the TV or monitor at the right shape, and the iPhone becomes a black touchpad. If Omni is showing on the iPhone instead, the Layout menu has **Show on external display**.
 
-Only Omni's own screens move. Games decide for themselves how to use the display, exactly as they would without Omni.
+It works by cable and with AirPlay: open Control Center on the iPhone, tap Screen Mirroring and choose the TV.
+
+**Games** (beta): with **Games too, at the TV's shape** on and a controller connected, the game in front fills the TV at its shape instead of a mirrored iPhone with black bars, and the iPhone goes black. **Show on iPhone** brings it back. iOS gives a TV no touches, so without a real controller the iPhone is mirrored as usual. Games only for portrait, and games that run inside Omni itself, are always mirrored.
 
 ## JIT
 

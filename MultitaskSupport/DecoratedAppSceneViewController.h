@@ -40,6 +40,10 @@ API_AVAILABLE(ios(16.0))
 - (void)dressWindow;
 - (void)shrinkToCorner;
 - (void)stepBehind;
+/// The game fills a TV or monitor at its shape, and the iPhone goes black. NO if it can't.
+- (BOOL)showOnDisplay:(UIView *)stage;
+- (void)backFromDisplay;
+@property(nonatomic, readonly) BOOL onDisplay;
 - (void)leaveCorner;
 - (void)maximizeWindow;
 - (void)shareScreen;
