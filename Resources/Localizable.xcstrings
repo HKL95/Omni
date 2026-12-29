@@ -46532,6 +46532,23 @@
         }
       }
     },
+    "Language" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語言"
+          }
+        }
+      }
+    },
     "Large Home icons" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50748,6 +50765,23 @@
         }
       }
     },
+    "Only Omni changes. Games and iOS windows, such as sharing, keep their own language." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只更改 Omni。游戏和 iOS 自带的窗口（例如共享）保留各自的语言。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只更改 Omni。遊戲和 iOS 自帶的視窗（例如共享）保留各自的語言。"
+          }
+        }
+      }
+    },
     "Only a held icon’s music" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -54773,6 +54807,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安全副本"
+          }
+        }
+      }
+    },
+    "Same as iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与 iPhone 相同"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與 iPhone 相同"
           }
         }
       }

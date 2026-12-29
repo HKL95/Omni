@@ -671,9 +671,27 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 }
 
 - (void)closeWindow {
+    // Asked once is enough.
+    if (self.isClosing) return;
     _isAppTerminationRequested = true;
     self.isClosing = YES;
     if([_appSceneVC isAppRunning]) {
+        // Some games take a few seconds to end when asked. Their window leaves at once all the same.
+        if (self.immersivePresented) {
+            [self dismissImmersiveAnimated:NO completion:^{
+                [self.appSceneVC terminate];
+                [NSNotificationCenter.defaultCenter postNotificationName:@"LiveBoardResumeController" object:nil];
+            }];
+            return;
+        }
+        [self.playHandle closePanel];
+        [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+            self.view.alpha = 0;
+            self.view.transform = CGAffineTransformScale(self.view.transform, 0.9, 0.9);
+        } completion:^(BOOL finished) {
+            self.view.hidden = YES;
+            [MultitaskDockManager.shared windowsChanged];
+        }];
         [_appSceneVC terminate];
     } else {
         [self appSceneVCAppDidExit:self.appSceneVC];

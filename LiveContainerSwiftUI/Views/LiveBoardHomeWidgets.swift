@@ -516,7 +516,7 @@ struct StrataReading {
         default:
             guard let expiry = StrataRefreshExpiry.installedExpiry() else { return StrataReading(detail: "No expiry found") }
             let left = max(0, expiry.timeIntervalSinceNow), value = StrataAgo.left(expiry)
-            return StrataReading(part: min(1, left / (7 * 86400)), value: value, detail: "until " + expiry.formatted(date: .abbreviated, time: .shortened), warns: left < 2 * 86400)
+            return StrataReading(part: min(1, left / (7 * 86400)), value: value, detail: "until " + expiry.omni(date: .abbreviated, time: .shortened), warns: left < 2 * 86400)
         }
     }
 }

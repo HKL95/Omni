@@ -28,7 +28,7 @@ struct StrataInstalledAppPicker: View {
                 HStack { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("App name", text: $query).autocapitalization(.none).disableAutocorrection(true).submitLabel(.search) }
             }
             if query.isEmpty { Section {
-                if importedCatalog { Text("List from your Mac" + (catalogDate.map { " on " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "") + ".").font(.caption).foregroundStyle(.secondary) }
+                if importedCatalog { Text("List from your Mac" + (catalogDate.map { " on " + $0.omni(date: .abbreviated, time: .shortened) } ?? "") + ".").font(.caption).foregroundStyle(.secondary) }
                 if loading { ProgressView("Reading installed apps…") }
                 if !loading && apps.isEmpty {
                     Text("iOS hides the app list. Search by name instead.").font(.footnote)

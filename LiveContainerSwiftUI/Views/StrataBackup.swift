@@ -147,7 +147,7 @@ struct StrataBackupSection: View {
         if let busy = backup.busy { return busy }
         if let problem = backup.problem { return problem }
         if backup.other != nil { return "Waiting for your choice" }
-        if let date = backup.date { return "Backed up " + date.formatted(date: .abbreviated, time: .shortened) }
+        if let date = backup.date { return "Backed up " + date.omni(date: .abbreviated, time: .shortened) }
         return "Settings, pictures, music, controllers, playtime"
     }
     var body: some View {
@@ -169,7 +169,7 @@ struct StrataBackupSection: View {
             )
             if on {
                 if let other = backup.other {
-                    Text("Found a backup from \(other.device), \(other.date.formatted(date: .abbreviated, time: .shortened))").font(.subheadline)
+                    Text("Found a backup from \(other.device), \(other.date.omni(date: .abbreviated, time: .shortened))").font(.subheadline)
                     Button("Restore it here") { asking = .restore }
                     Button("Replace it with this iPhone’s") { asking = .replace }
                 } else {

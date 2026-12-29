@@ -15,7 +15,7 @@ import UIKit
         overlay.windowLevel = .alert + 3
         overlay.isUserInteractionEnabled = false
         overlay.backgroundColor = .clear
-        let host = UIHostingController(rootView: StrataMemoryOverlayView())
+        let host = UIHostingController(rootView: StrataMemoryOverlayView().strataLanguage())
         host.view.backgroundColor = .clear
         overlay.rootViewController = host
         overlay.isHidden = false

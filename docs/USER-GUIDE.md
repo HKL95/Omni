@@ -268,7 +268,7 @@ iOS allows one VPN at a time, so this one replaces any other that is on.
 
 ## Language
 
-Omni follows your iPhone's language: English, or Chinese in Simplified or Traditional characters (beta). To change only Omni, add the language in iOS Settings › General › Language & Region, then choose it in iOS Settings › Apps › Omni › Language. Games keep their own language, set in App Settings.
+Settings › **Language** (beta): English, Simplified Chinese, Traditional Chinese, or the same as the iPhone. Omni starts in English. Settings closes and the home page appears in the new language. Games keep their own language, set in App Settings. Windows that belong to iOS, such as sharing and permissions, stay in the iPhone's language.
 
 ## iPhone apps
 

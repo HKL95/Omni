@@ -26,6 +26,7 @@ struct StrataQuickFact {
             let name = JITEnablerType(rawValue: store.integer(forKey: "LCJITEnablerType"))?.displayName ?? ""
             let needs = apps.filter { $0.uiIsJITNeeded }.count
             return .init(line: name, more: needs == 0 ? "" : count(needs, "game uses it", "games use it"))
+        case "language": return .init(line: StrataLanguageChoice.current.name)
         case "about":
             if let found = StrataUpdate.shared.found {
                 let next = found.title.replacingOccurrences(of: "Omni ", with: "")

@@ -347,7 +347,15 @@
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [self.extension _kill:SIGKILL];
         });
+        [self awaitEndUntil:NSProcessInfo.processInfo.systemUptime + 6.0];
     }
+}
+
+/// iOS doesn't always tell that the game has ended. Its window must not wait for that.
+- (void)awaitEndUntil:(NSTimeInterval)deadline {
+    if (_isAppTerminationCleanUpCalled) return;
+    if (!self.isAppRunning || NSProcessInfo.processInfo.systemUptime >= deadline) { [self appTerminationCleanUp]; return; }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ [self awaitEndUntil:deadline]; });
 }
 
 - (void)_performActionsForUIScene:(UIScene *)scene withUpdatedFBSScene:(id)fbsScene settingsDiff:(FBSSceneSettingsDiff *)diff fromSettings:(UIApplicationSceneSettings *)settings transitionContext:(id)context lifecycleActionType:(uint32_t)actionType {

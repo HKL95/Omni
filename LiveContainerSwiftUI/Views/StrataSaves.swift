@@ -453,7 +453,7 @@ struct StrataSaveDetail: View {
             Text(title)
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(date.formatted(date: .abbreviated, time: .shortened))
+                Text(date.omni(date: .abbreviated, time: .shortened))
                 Text((files == 1 ? "1 file" : "\(files) files") + (bytes.map { " · " + ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "")).font(.caption)
             }.foregroundStyle(.secondary)
         }
@@ -463,7 +463,7 @@ struct StrataSaveDetail: View {
         let kind = !manifest.usable ? "Incomplete" : manifest.kind == "pre-restore" ? "Safety copy" : manifest.kind == "auto" ? "Automatic" : "Backup"
         return HStack {
             VStack(alignment: .leading, spacing: 1) {
-                Text(manifest.created.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.primary)
+                Text(manifest.created.omni(date: .abbreviated, time: .shortened)).foregroundStyle(.primary)
                 Text(kind + (manifest.device.isEmpty ? "" : " · " + manifest.device)).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

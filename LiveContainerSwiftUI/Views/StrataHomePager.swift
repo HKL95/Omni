@@ -60,9 +60,9 @@ struct StrataHomePager: UIViewControllerRepresentable {
                 let child = childrenViews.removeLast(); child.willMove(toParent: nil); child.view.removeFromSuperview(); child.removeFromParent()
             }
             for (index, page) in pages.enumerated() {
-                if index < childrenViews.count { childrenViews[index].rootView = page }
+                if index < childrenViews.count { childrenViews[index].rootView = AnyView(page.strataLanguage()) }
                 else {
-                    let child = UIHostingController(rootView: page)
+                    let child = UIHostingController(rootView: AnyView(page.strataLanguage()))
                     if #available(iOS 16.4, *) { child.safeAreaRegions = [] }
                     child.view.backgroundColor = .clear; addChild(child); scroll.addSubview(child.view); child.didMove(toParent: self)
                     childrenViews.append(child)
