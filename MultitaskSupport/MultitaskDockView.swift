@@ -741,6 +741,7 @@ class AppInfoProvider {
             // Put away in one orientation, back in the other: its size is right before it shows.
             decoratedVC?.dressWindow()
             if isMaximized, let room = view.superview?.bounds, room.width > 1 { view.frame = room }
+            decoratedVC?.placeAfterTurn()
             let pipManager = PiPManager.shared!
             if let decoratedVC = view._viewDelegate(), pipManager.isPiP(withDecoratedVC: decoratedVC) {
                 pipManager.stopPiP()
@@ -1382,6 +1383,7 @@ extension MultitaskDockManager {
     /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
     @objc public func windowsChanged() {
         DispatchQueue.main.async {
+            StrataFloatingPad.shared.update()
             let shown = self.apps.compactMap { app -> DecoratedAppSceneViewController? in
                 guard let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController else { return nil }
                 return !vc.immersiveRequested && !vc.view.isHidden && !vc.isClosing ? vc : nil

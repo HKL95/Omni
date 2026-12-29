@@ -15,7 +15,9 @@
 @property(nonatomic) NSString* dataUUID;
 @property(nonatomic) int pid;
 @property(nonatomic) CGRect originalFrame;
-@property(nonatomic) UIBarButtonItem *maximizeButton;
+/// How the iPhone was held, and how large the room then was, when `originalFrame` was set.
+@property(nonatomic) NSInteger placedWay;
+@property(nonatomic) CGSize placedRoom;
 @property(nonatomic) bool isAppTerminationRequested;
 @property(nonatomic) UIInterfaceOrientationMask guestOrientationMask;
 @property(nonatomic) StrataPlayHandle *playHandle;
@@ -37,6 +39,54 @@
 @end
 
 static BOOL strataNextOpensFull = NO;
+static const CGFloat StrataBarHeight = 26;
+
+/// A window's bar: thin, without the game's name, with four small buttons. The space between them moves the window.
+@interface StrataWindowBar : UIView
+@property(nonatomic) UIButton *more;
+/// From the outer edge inwards: close, full size, put away.
+@property(nonatomic) NSArray<UIButton *> *buttons;
+@property(nonatomic) BOOL onLeft;
+@property(nonatomic) UIView *grip;
+@end
+@implementation StrataWindowBar
++ (UIButton *)button:(NSString *)symbol color:(UIColor *)color label:(NSString *)label {
+    UIButtonConfiguration *look = [UIButtonConfiguration plainButtonConfiguration];
+    look.contentInsets = NSDirectionalEdgeInsetsZero;
+    // A small dot with its sign; the whole of its room takes the finger.
+    UIImageSymbolConfiguration *config = [[UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold]
+        configurationByApplyingConfiguration:[UIImageSymbolConfiguration configurationWithPaletteColors:@[[UIColor colorWithWhite:0 alpha:0.7], color]]];
+    look.image = [UIImage systemImageNamed:symbol withConfiguration:config];
+    UIButton *button = [UIButton buttonWithConfiguration:look primaryAction:nil];
+    button.accessibilityLabel = label;
+    return button;
+}
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.backgroundColor = UIColor.secondarySystemBackgroundColor;
+    self.grip = [UIView new];
+    self.grip.backgroundColor = UIColor.tertiaryLabelColor;
+    self.grip.layer.cornerRadius = 2;
+    self.grip.userInteractionEnabled = NO;
+    [self addSubview:self.grip];
+    return self;
+}
+- (void)setButtons:(NSArray<UIButton *> *)buttons more:(UIButton *)more {
+    self.buttons = buttons; self.more = more;
+    for (UIButton *button in buttons) [self addSubview:button];
+    [self addSubview:more];
+}
+- (void)setOnLeft:(BOOL)onLeft { _onLeft = onLeft; [self setNeedsLayout]; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = self.bounds.size.width, high = self.bounds.size.height, room = 32, edge = 4;
+    [self.buttons enumerateObjectsUsingBlock:^(UIButton *button, NSUInteger i, BOOL *stop) {
+        button.frame = CGRectMake(self.onLeft ? edge + room * i : width - edge - room * (i + 1), 0, room, high);
+    }];
+    self.more.frame = CGRectMake(self.onLeft ? width - edge - room : edge, 0, room, high);
+    self.grip.frame = CGRectMake((width - 34) / 2, (high - 4) / 2, 34, 4);
+}
+@end
 static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 
 @implementation DecoratedAppSceneViewController
@@ -103,39 +153,29 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     
 
     __weak typeof(self) weakSelf = self;
-    [self.navigationItem setTitleMenuProvider:^UIMenu *(NSArray<UIMenuElement *> *suggestedActions){
-        if(!weakSelf.appSceneVC.isAppRunning) {
-            return [UIMenu menuWithTitle:NSLocalizedString(@"lc.multitaskAppWindow.appTerminated", nil) children:@[]];
+    // Built each time it opens, for the places and the games there are then.
+    UIDeferredMenuElement *now = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^done)(NSArray<UIMenuElement *> *)) {
+        if (!weakSelf.appSceneVC.isAppRunning) {
+            done(@[[UIMenu menuWithTitle:NSLocalizedString(@"lc.multitaskAppWindow.appTerminated", nil) children:@[]]]);
         } else {
-            return [UIMenu menuWithTitle:@"" children:[[weakSelf placeItems] arrayByAddingObjectsFromArray:menuItems]];
+            done([[weakSelf placeItems] arrayByAddingObjectsFromArray:menuItems]);
         }
     }];
-    
-    UIImage *minimizeImage = [UIImage systemImageNamed:@"minus.circle"];
-    UIImageConfiguration *minimizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
-    minimizeImage = [minimizeImage imageWithConfiguration:minimizeConfig];
-    UIBarButtonItem *minimizeButton = [[UIBarButtonItem alloc] initWithImage:minimizeImage style:UIBarButtonItemStylePlain target:self action:@selector(minimizeWindow)];
-    minimizeButton.tintColor = [UIColor systemYellowColor];
-    
-    UIImage *maximizeImage = [UIImage systemImageNamed:@"arrow.up.left.and.arrow.down.right.circle"];
-    UIImageConfiguration *maximizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
-    maximizeImage = [maximizeImage imageWithConfiguration:maximizeConfig];
-    self.maximizeButton = [[UIBarButtonItem alloc] initWithImage:maximizeImage style:UIBarButtonItemStylePlain target:self action:@selector(maximizeWindow)];
-    self.maximizeButton.tintColor = [UIColor systemGreenColor];
-    
-    UIImage *closeImage = [UIImage systemImageNamed:@"xmark.circle"];
-    UIImageConfiguration *closeConfig = [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightMedium];
-    closeImage = [closeImage imageWithConfiguration:closeConfig];
-    UIBarButtonItem *closeButton = [[UIBarButtonItem alloc] initWithImage:closeImage style:UIBarButtonItemStylePlain target:self action:@selector(closeWindow)];
-    closeButton.tintColor = [UIColor systemRedColor];
-    
-    NSArray *barButtonItems = @[closeButton, self.maximizeButton, minimizeButton];
-    if([NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"]) {
-        // resize handle overlaps the close button, so put the buttons on the left
-        self.navigationItem.leftBarButtonItems = barButtonItems;
-    } else {
-        self.navigationItem.rightBarButtonItems = barButtonItems;
-    }
+    UIButton *more = [StrataWindowBar button:@"ellipsis.circle.fill" color:UIColor.systemGrayColor label:@"More".loc];
+    more.menu = [UIMenu menuWithTitle:@"" children:@[now]];
+    more.showsMenuAsPrimaryAction = YES;
+
+    UIButton *minimizeButton = [StrataWindowBar button:@"minus.circle.fill" color:UIColor.systemYellowColor label:@"Put away".loc];
+    [minimizeButton addTarget:self action:@selector(minimizeWindow) forControlEvents:UIControlEventTouchUpInside];
+    UIButton *maximizeButton = [StrataWindowBar button:@"arrow.up.left.and.arrow.down.right.circle.fill" color:UIColor.systemGreenColor label:@"Full size".loc];
+    [maximizeButton addTarget:self action:@selector(maximizeWindow) forControlEvents:UIControlEventTouchUpInside];
+    UIButton *closeButton = [StrataWindowBar button:@"xmark.circle.fill" color:UIColor.systemRedColor label:@"Close".loc];
+    [closeButton addTarget:self action:@selector(closeWindow) forControlEvents:UIControlEventTouchUpInside];
+
+    StrataWindowBar *bar = (StrataWindowBar *)self.navigationBar;
+    [bar setButtons:@[closeButton, maximizeButton, minimizeButton] more:more];
+    // The resize handle would lie on the close button, so a bar at the bottom has its buttons on the left.
+    bar.onLeft = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"];
 
     return self;
 }
@@ -300,6 +340,25 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 
 #pragma mark Remembered size
 
+- (NSInteger)strataWay { return MultitaskDockManager.shared.windowHostingView.window.windowScene.interfaceOrientation; }
+- (void)setOriginalFrame:(CGRect)frame {
+    _originalFrame = frame;
+    _placedWay = [self strataWay];
+    _placedRoom = [self strataRoom].size;
+}
+/// The iPhone turned: a window stays on the same spot of the glass, at the same size. Only what is in it turns.
+/// Worked out from the place it was given, not from the view, which may have been moved by the turn already.
+- (BOOL)keepPlaceAcrossTurn {
+    NSInteger way = [self strataWay], old = self.placedWay;
+    CGSize room = [self strataRoom].size, before = self.placedRoom, screen = MultitaskDockManager.shared.windowHostingView.bounds.size;
+    if (way == UIInterfaceOrientationUnknown || old == UIInterfaceOrientationUnknown || way == old) return NO;
+    // The new way is known a moment before the screen has its new shape.
+    if ((screen.width > screen.height) != UIInterfaceOrientationIsLandscape(way) || room.width < 1 || room.height < 1 || before.width < 1) return NO;
+    CGRect place = CGRectMake(self.originalFrame.origin.x * before.width, self.originalFrame.origin.y * before.height, self.originalFrame.size.width, self.originalFrame.size.height);
+    CGRect turned = [StrataWindowPlace turn:place from:old to:way screen:screen];
+    self.originalFrame = CGRectMake(turned.origin.x / room.width, turned.origin.y / room.height, turned.size.width, turned.size.height);
+    return YES;
+}
 - (NSString *)placeSide { CGRect room = [self strataRoom]; return room.size.width > room.size.height ? @"wide" : @"tall"; }
 /// Where this game's window was last, separately for portrait and landscape.
 - (NSDictionary *)savedPlace {
@@ -310,6 +369,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 - (void)savePlace {
     // A game that was opened full screen never asked for a window.
     if (!self.dataUUID || self.immersiveRequested) return;
+    [self keepPlaceAcrossTurn];
     NSUserDefaults *defaults = NSUserDefaults.lcSharedDefaults;
     NSMutableDictionary *all = [([defaults dictionaryForKey:StrataWindowPlacesKey] ?: @{}) mutableCopy];
     NSMutableDictionary *mine = [([self savedPlace] ?: @{}) mutableCopy];
@@ -497,11 +557,16 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     self.resizeHandle.alpha = self.otherHandle.alpha = big ? 0 : 1;
 }
 - (CGRect)windowFrame {
+    [self keepPlaceAcrossTurn];
     CGRect room = [self strataRoom];
     CGRect frame = CGRectMake(self.originalFrame.origin.x * room.size.width, self.originalFrame.origin.y * room.size.height, self.originalFrame.size.width, self.originalFrame.size.height);
     frame.size.width = MIN(frame.size.width, room.size.width);
     frame.size.height = MIN(frame.size.height, room.size.height);
     return [self keptOnScreen:frame];
+}
+/// A window that was put away while the iPhone turned is in its spot before it shows again.
+- (void)placeAfterTurn {
+    if (!self.isMaximized && [self keepPlaceAcrossTurn]) self.view.frame = [self windowFrame];
 }
 /// The screen turned or Omni's window changed.
 - (void)hostResized {
@@ -509,7 +574,8 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     if (self.inCorner) { [self placeCorner]; return; }
     // On its way in or out: its size is set when that ends.
     if (!CGAffineTransformIsIdentity(self.view.transform)) return;
-    CGRect frame = self.isMaximized ? self.view.superview.bounds : [self keptOnScreen:self.view.frame];
+    BOOL turned = !self.isMaximized && [self keepPlaceAcrossTurn];
+    CGRect frame = self.isMaximized ? self.view.superview.bounds : turned ? [self windowFrame] : [self keptOnScreen:self.view.frame];
     if (self.isMaximized) self.view.layer.cornerRadius = 0;
     if (!CGRectEqualToRect(frame, self.view.frame) && frame.size.width > 1) self.view.frame = frame;
 }
@@ -528,8 +594,8 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     CGRect room = [self strataRoom];
     CGFloat shown = MIN(frame.size.width, 120);
     BOOL bottomBar = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"];
-    CGFloat least = bottomBar ? CGRectGetMinY(room) + 44 - frame.size.height : CGRectGetMinY(room);
-    CGFloat most = bottomBar ? CGRectGetMaxY(room) - frame.size.height : CGRectGetMaxY(room) - 44;
+    CGFloat least = bottomBar ? CGRectGetMinY(room) + StrataBarHeight - frame.size.height : CGRectGetMinY(room);
+    CGFloat most = bottomBar ? CGRectGetMaxY(room) - frame.size.height : CGRectGetMaxY(room) - StrataBarHeight;
     frame.origin.x = MAX(CGRectGetMinX(room) + shown - frame.size.width, MIN(CGRectGetMaxX(room) - shown, frame.origin.x));
     frame.origin.y = MAX(least, MIN(MAX(least, most), frame.origin.y));
     return frame;
@@ -615,7 +681,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 }
 
 - (void)setupDecoratedView {
-    CGFloat navBarHeight = 44;
+    CGFloat navBarHeight = StrataBarHeight;
     // As large as the screen allows, and a little lower and to the side of the windows already open.
     CGRect room = [self strataRoom];
     CGFloat step = 26 * ([self strataOtherWindows].count % 4);
@@ -639,10 +705,8 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     self.view.frame = _isMaximized ? MultitaskDockManager.shared.windowHostingView.bounds : [self windowFrame];
     
     // Navigation bar
-    UINavigationBar *navigationBar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, navBarHeight)];
+    StrataWindowBar *navigationBar = [[StrataWindowBar alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, navBarHeight)];
     navigationBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    UINavigationItem *navigationItem = [[UINavigationItem alloc] initWithTitle:self.title];
-    navigationBar.items = @[navigationItem];
     
     self.view.axis = UILayoutConstraintAxisVertical;
     self.view.backgroundColor = UIColor.systemBackgroundColor;
@@ -651,7 +715,6 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     self.view.layer.masksToBounds = YES;
 
     self.navigationBar = navigationBar;
-    self.navigationItem = navigationBar.items.firstObject;
     if (!self.navigationBar.superview) {
         [self.view addArrangedSubview:self.navigationBar];
     }
@@ -1039,13 +1102,10 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [self.view layoutIfNeeded];
     [UIView animateWithDuration:0.3 animations:^{
         BOOL bottomWindowBar = [change[NSKeyValueChangeNewKey] boolValue];
+        ((StrataWindowBar *)self.navigationBar).onLeft = bottomWindowBar;
         if(bottomWindowBar) {
-            self.navigationItem.leftBarButtonItems = self.navigationItem.rightBarButtonItems;
-            self.navigationItem.rightBarButtonItems = nil;
             [self.view addArrangedSubview:self.navigationBar];
         } else {
-            self.navigationItem.rightBarButtonItems = self.navigationItem.leftBarButtonItems;
-            self.navigationItem.leftBarButtonItems = nil;
             [self.view insertArrangedSubview:self.navigationBar atIndex:0];
         }
         
@@ -1136,7 +1196,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     CGPoint point = [sender translationInView:self.view.superview];
     [sender setTranslation:CGPointZero inView:self.view.superview];
 
-    // Never smaller than its bar with a name and three buttons, nor larger than the screen.
+    // Never smaller than its bar and buttons need, nor larger than the screen.
     CGRect frame = self.view.frame, room = [self strataRoom];
     BOOL left = sender.view == self.otherHandle;
     CGFloat right = CGRectGetMaxX(frame);
@@ -1187,7 +1247,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [UIView animateWithDuration:0.3 animations:^{
         BOOL bottomWindowBar = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"];
         BOOL hideWindowBar = self.immersiveRequested || self.isMaximized; // full size means the whole screen; the handle has the controls
-        CGFloat navBarHeight = hideWindowBar ? 0 : 44;
+        CGFloat navBarHeight = hideWindowBar ? 0 : StrataBarHeight;
         self.navigationBar.alpha = hideWindowBar ? 0 : 1;
         self.navigationBar.hidden = hideWindowBar;
         
@@ -1266,6 +1326,8 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     settings.safeAreaInsetsPortrait = UIEdgeInsetsZero;
     if (self.inCorner) return;
     
+    // Across a turn of the iPhone it goes to its own spot; otherwise it stays where it is, kept within reach.
+    BOOL turned = [self keepPlaceAcrossTurn];
     CGRect newFrame = CGRectMake(self.originalFrame.origin.x * maxFrame.size.width, self.originalFrame.origin.y * maxFrame.size.height, self.originalFrame.size.width, self.originalFrame.size.height);
     CGPoint center = self.view.center;
     CGRect frame = CGRectZero;
@@ -1274,6 +1336,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     CGFloat oobOffset = MAX(30, frame.size.width - 30);
     frame.origin.x = MAX(maxFrame.origin.x - oobOffset, MIN(CGRectGetMaxX(maxFrame) - frame.size.width + oobOffset, center.x - frame.size.width / 2));
     frame.origin.y = MAX(maxFrame.origin.y, MIN(center.y - frame.size.height / 2, CGRectGetMaxY(maxFrame) - frame.size.height));
+    if (turned) frame = [self windowFrame];
     if (!CGAffineTransformIsIdentity(self.view.transform) || CGRectEqualToRect(CGRectIntegral(frame), CGRectIntegral(self.view.frame))) return;
     [UIView animateWithDuration:0.3 animations:^{
         self.view.frame = frame;
