@@ -55,6 +55,7 @@ check play-places      swiftc $V/StrataPlayPlaces.swift Tests/play-places-tests/
 check name-layout      swiftc $V/StrataNameLayout.swift Tests/name-layout-tests/main.swift
 check name-field       swiftc $V/StrataNameField.swift Tests/name-field-tests/main.swift
 check launch-path      swiftc $V/StrataLaunchPath.swift Tests/launch-path-tests/main.swift
+check framegen         clang++ -std=c++17 -fobjc-arc -Wno-deprecated-declarations -I Tests/framegen-tests/stub -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics Vendor/MetalFG/Source/MetalFGWarper.mm Tests/framegen-tests/main.mm
 check name-ink         swiftc $V/StrataInkShader.swift Tests/name-ink-tests/main.swift
 wait
 [ ! -e "$out/failed" ]

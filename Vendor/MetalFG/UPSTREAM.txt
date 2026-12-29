@@ -1,4 +1,4 @@
 MetalFG — https://github.com/dnullptr/MetalFG
-Pinned revision c6e5f49cb4eb1a466eca1c66e3bf200ebbdab9e9
+Shaders and warper: based on c6e5f49cb4eb1a466eca1c66e3bf200ebbdab9e9, with the v3.0.0 shaders, motion history and separate output layer (taken 2026-12-29).
 License: MIT, retained in LICENSE.
-Strata port uses the warper and touch tracker. Upstream Logos injection, fixed120Hz synchronizer and overlay are not loaded. Port modifications add configurable presentation duration, offscreen benchmark output and GPU-completion callbacks, and remove jailbreak resource paths. See FrameGeneration/.
+Omni uses the warper and touch tracker. Upstream Logos injection, fixed 120 Hz synchronizer and overlay are not loaded. Changes: a position between frames for 3x and 4x, configurable presentation duration, offscreen benchmark output, GPU completion callbacks, and no jailbreak resource paths. The output layer is in FrameGeneration/.

@@ -7,7 +7,7 @@ struct StrataFrameGenSettings: View {
     var body: some View {
         Form {
             Section {
-                Text("Experimental. Restart the game after a change.")
+                Text("Beta, for games that use Metal. Restart the game after a change.")
             }
             if let selected { StrataFrameGenAppOptions(app: selected) }
             else {
@@ -17,7 +17,7 @@ struct StrataFrameGenSettings: View {
                     }
                 }
             }
-            Section("Latest guest measurement") {
+            Section("Latest measurement") {
                 if let status = sample["status"] as? String {
                     Text(status)
                     Text("Native GPU: \(number("nativeGPUFPS")) FPS\nGenerated GPU: \(number("generatedGPUFPS")) FPS\nComputed total: \(number("computedFPS")) FPS\nPresented: \(number("presentedFPS")) FPS")
@@ -47,14 +47,14 @@ private struct StrataFrameGenAppOptions: View {
     var body: some View {
         Section("Frame generation") {
             Picker("Mode", selection: Binding(get: { all[key]?["mode"] ?? "off" }, set: { set("mode", $0) })) {
-                Text("Off").tag("off"); Text("2× displayed (experimental)").tag("2x"); Text("3× displayed (experimental)").tag("3x"); Text("4× displayed (experimental)").tag("4x"); Text("Uncapped 2× GPU benchmark").tag("benchmark")
+                Text("Off").tag("off"); Text("Automatic, up to 4×").tag("4x"); Text("Up to 3×").tag("3x"); Text("2×").tag("2x"); Text("Benchmark").tag("benchmark")
             }
-            Picker("Source cadence request", selection: Binding(get: { all[key]?["sourceFPS"] ?? "0" }, set: { set("sourceFPS", $0) })) {
+            Picker("Game frame rate", selection: Binding(get: { all[key]?["sourceFPS"] ?? "0" }, set: { set("sourceFPS", $0) })) {
                 Text("Use game setting").tag("0")
-                Text("30 fps source").tag("30"); Text("40 fps source").tag("40"); Text("45 fps source").tag("45"); Text("60 fps source").tag("60")
-                Text("120 → 240 computed (benchmark)").tag("120")
+                Text("30 FPS").tag("30"); Text("40 FPS").tag("40"); Text("45 FPS").tag("45"); Text("60 FPS").tag("60"); Text("120 FPS").tag("120")
             }
-            Text("More generated frames add delay and artifacts.").font(.caption).foregroundStyle(.secondary)
+            Toggle("Show frame rate in the game", isOn: Binding(get: { all[key]?["hud"] == "1" }, set: { set("hud", $0 ? "1" : "0") }))
+            Text("Never more than the screen can show: a 60 FPS game gets 2× at 120 Hz. Adds a little delay.").font(.caption).foregroundStyle(.secondary)
         }
     }
     private func set(_ field: String, _ value: String) {

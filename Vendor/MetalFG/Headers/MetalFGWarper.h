@@ -32,6 +32,7 @@ extern const char kMetalFGIsSyntheticKey;
 @property (nonatomic) CFTimeInterval presentationDuration;
 @property (nonatomic) BOOL benchmarkOnly;
 @property (nonatomic) BOOL lastFrameSubmitted;
+@property (nonatomic, strong, nullable) id sourceOwner;   // kept until the GPU has read the source
 @property (nonatomic, strong, nullable) id<MTLTexture> benchmarkTexture;
 @property (nonatomic, copy, nullable) void (^frameCompleted)(BOOL generated, BOOL success);
 // Lifecycle
@@ -54,6 +55,10 @@ extern const char kMetalFGIsSyntheticKey;
 
 // Option 3: Full 1-Frame Latency True Interpolation Pipeline (v2.0.0)
 - (BOOL)processAndInterpolateNativeDrawable:(id<CAMetalDrawable>)drawable;
+// Reads the game's frame and draws into another drawable of the same size and format (from MetalFG v3.0.0).
+// With benchmarkOnly the drawable may be nil: the result goes to benchmarkTexture.
+- (BOOL)processSourceTexture:(id<MTLTexture>)sourceTexture outputDrawable:(nullable id<CAMetalDrawable>)drawable;
+- (void)resetFrameHistory;
 - (BOOL)presentCachedNativeFrameToDrawable:(id<CAMetalDrawable>)targetDrawable;
 - (BOOL)renderInterpolatedPhase:(float)phase toDrawable:(id<CAMetalDrawable>)targetDrawable;
 
