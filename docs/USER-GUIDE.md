@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.2 (r09). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.2 (r08) and the 1.3 (r02) beta. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -126,7 +126,18 @@ Settings › **Windows & Guide** › Open games: **Full screen** or **In a windo
 
 Corner, Window and Split are for games opened with **In a window**, or when games stay open behind Omni; a game with built-in JIT has the others. Drag the guide by its top, resize it by its corner, and use the half circle to see through it.
 
-In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and either lower corner to resize it; the game takes its new size when you let go. The menu under the name also lists your other open games. Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
+A small window has a thin bar. Its **…** button gives the game half the screen, shares the screen, uses picture in picture or switches to another open game. Drag the bar to move the window and either lower corner to resize it; the game takes its new size when you let go. When you turn the iPhone, the window stays on the same spot of the screen at the same size, and the game inside turns (1.3 beta). Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
+
+**Floating controller** (1.3 beta): turn it on in Settings › Windows & Guide. While a game is open, a water drop floats at the edge; drag it anywhere.
+
+| Tap | What it does |
+| --- | --- |
+| The drop | Shows or hides the controller |
+| A game window | That game now gets the controller |
+| Arrows or game icons at the top | The next, previous or chosen game comes to the front |
+| The four-way arrow at the top | Drag the buttons to where you want them, then tap the tick |
+
+It plays only games that support game controllers. It sends controller buttons, not keyboard keys, and hides while a real controller is connected. A game that looks for a controller only when it starts finds it if the drop's controller is already showing then.
 
 ## Controller
 

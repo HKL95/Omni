@@ -19,6 +19,7 @@ struct LCMultitaskSettingView: View {
     @AppStorage("LCMaxOneAppOnStage", store: LCUtils.appGroupUserDefault) var onlyOneAppOnStage = false
     @AppStorage("LCRedirectURLToHost", store: LCUtils.appGroupUserDefault) var redirectURLToHost = false
     @AppStorage("StrataPlayHandle", store: LCUtils.appGroupUserDefault) var handle = true
+    @AppStorage("StrataSharedPad", store: LCUtils.appGroupUserDefault) var floating = false
     private var iPad: Bool { UIApplication.shared.supportsMultipleScenes }
     private var inside: Bool { !iPad || multitaskMode == .virtualWindow }
 
@@ -45,6 +46,7 @@ struct LCMultitaskSettingView: View {
             } header: { Text("Opening") } footer: { Text("One game only: its App Settings. Games with extra memory on are always full screen.") }
             Section {
                 StrataNotedToggle(title: "Handle over the game", note: "Guide, Notes, Corner, Window, Close", isOn: $handle)
+                if inside { StrataNotedToggle(title: "Floating controller", note: "One controller for the game in front · beta", isOn: $floating) }
                 Toggle("Reopen a game that closes by itself", isOn: $restartTerminatedApp)
                 Toggle("Open a game’s links in Omni", isOn: $redirectURLToHost)
                 if AVPictureInPictureController.isPictureInPictureSupported() { Toggle("End picture in picture on return", isOn: $autoEndPiP) }

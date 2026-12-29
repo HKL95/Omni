@@ -94,6 +94,24 @@ enum StrataPlaces {
         let width = min(room.width, max(260, frame.width)), height = min(room.height, max(170, frame.height))
         return CGRect(x: min(room.maxX - width, max(room.minX, frame.minX)), y: min(room.maxY - height, max(room.minY, frame.minY)), width: width, height: height)
     }
+    /// Where a place on the screen is after the iPhone turned, so that it stays on the same spot of the glass at the same size.
+    /// The ways are UIInterfaceOrientation's numbers: 1 upright, 2 upside down, 3 home bar right, 4 home bar left.
+    static func turn(_ rect: CGRect, from: Int, to: Int, screen: CGSize) -> CGRect {
+        let short = min(screen.width, screen.height), long = max(screen.width, screen.height)
+        let glass: CGRect
+        switch from {
+        case 2: glass = CGRect(x: short - rect.maxX, y: long - rect.maxY, width: rect.width, height: rect.height)
+        case 3: glass = CGRect(x: short - rect.maxY, y: rect.minX, width: rect.height, height: rect.width)
+        case 4: glass = CGRect(x: rect.minY, y: long - rect.maxX, width: rect.height, height: rect.width)
+        default: glass = rect
+        }
+        switch to {
+        case 2: return CGRect(x: short - glass.maxX, y: long - glass.maxY, width: glass.width, height: glass.height)
+        case 3: return CGRect(x: glass.minY, y: short - glass.maxX, width: glass.height, height: glass.width)
+        case 4: return CGRect(x: long - glass.maxY, y: glass.minX, width: glass.height, height: glass.width)
+        default: return glass
+        }
+    }
     static func part(_ frame: CGRect, of room: CGRect) -> [Double] {
         guard room.width > 1, room.height > 1 else { return [] }
         return [Double((frame.minX - room.minX) / room.width), Double((frame.minY - room.minY) / room.height), Double(frame.width / room.width), Double(frame.height / room.height)]

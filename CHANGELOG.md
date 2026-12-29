@@ -1,10 +1,20 @@
 # What's new in Omni
 
-## 1.2 (r09)
+## 1.3 (r02) Beta
+
+A test version. 1.2 (r08) stays the normal release.
 
 - **Apple ID sign-in:** fixes error -20970 in Settings' own sign-in, after Apple changed its servers on 25 December.
 - **SideStore inside Omni+SideStore:** has the same sign-in fix.
-- **Version label:** 1.2 no longer says Beta.
+
+## 1.3 (r01) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Floating controller:** a water drop opens one on-screen controller for whichever game window is in front, with shortcuts to the other open games. Turn it on in Settings › Windows & Guide. For games that support controllers.
+- **Window bar:** thin, without the game's name, with small buttons.
+- **Turning the iPhone:** a window stays on the same spot of the screen at the same size; the game inside turns.
+- **Performance icons:** each game shows its own again when you move between games.
 
 ## 1.2 (r08)
 
