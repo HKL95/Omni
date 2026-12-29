@@ -27,6 +27,7 @@ check saves            swiftc $V/StrataSaveStore.swift Tests/save-tests/main.swi
 check music            swiftc $V/StrataGameArchive.swift $V/StrataMusicMatch.swift $V/StrataMusicSources.swift $V/StrataTrackScore.swift $V/StrataMusicHighlight.swift Tests/music-tests/main.swift
 check backup           swiftc $V/LiveBoardArtworkFiles.swift $V/StrataSaveStore.swift $V/StrataBackupStore.swift Tests/backup-tests/main.swift
 check pad              swiftc $V/StrataPadLayout.swift Tests/pad-tests/main.swift
+check pad-fit          clang -I LiveContainer Tests/pad-fit-tests/main.c
 check own              swiftc $V/StrataOwnInterface.swift Tests/own-tests/main.swift
 check tunnel           swiftc $V/StrataTunnel.swift Tests/tunnel-tests/main.swift
 check wireguard        swiftc $V/StrataWireGuard.swift Tests/wireguard-tests/main.swift

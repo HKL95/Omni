@@ -18,6 +18,7 @@
 
 @interface AppSceneViewController()
 @property int resizeDebounceToken;
+@property(nonatomic) BOOL strataResting;
 @property(nonatomic) NSString *strataJITToken;
 @property(nonatomic) NSURL *strataJITRecordURL;
 @property CFTimeInterval lastResizeRequestTime;
@@ -339,6 +340,15 @@
     self.contentView.layer.position = CGPointMake(0, 0);
     
     [self.view.window.windowScene _registerSettingsDiffActionArray:@[self] forKey:self.sceneID];
+}
+
+- (void)setResting:(BOOL)resting {
+    if (resting == _strataResting || !self.presenter) return;
+    _strataResting = resting;
+    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
+        settings.foreground = !resting;
+        if (!resting) settings.deactivationReasons = 0;
+    }];
 }
 
 - (void)terminate {

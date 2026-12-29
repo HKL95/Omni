@@ -164,6 +164,7 @@ struct StrataPadView: View {
             Section {
                 HStack(spacing: 12) { Text("Opacity"); Slider(value: slide(\.opacity), in: 0.15...1) }
                 Toggle("Fade while not used", isOn: change(\.fades))
+                StrataNotedToggle(title: "Below the game", note: "When the screen or window is tall", isOn: change(\.apart))
             }
         }.navigationTitle("Look").navigationBarTitleDisplayMode(.inline)
     }

@@ -1,4 +1,5 @@
 #import "StrataTouchPad.h"
+#import "StrataPadFit.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
@@ -293,6 +294,14 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 @property(nonatomic) NSDate *stamp;
 @property(nonatomic) NSDate *touched;
 @property(nonatomic) BOOL idle;
+/// How the controller fits the game's window now, and where its uppermost button was when editing began.
+@property(nonatomic) StrataPadFit fit;
+@property(nonatomic) double highest;
+/// The game's own view, while it stands above the controller.
+@property(nonatomic, weak) UIView *raised;
+@property(nonatomic) UIView *ground;
+- (void)placeGame;
+- (void)measure;
 @end
 
 @implementation StrataTouchPadView
@@ -381,8 +390,60 @@ static CGSize StrataPartSize(NSString *name) {
     if ([name isEqualToString:@"menu"] || [name isEqualToString:@"options"]) return CGSizeMake(36, 36);
     return [name hasSuffix:@"3"] ? CGSizeMake(40, 40) : CGSizeMake(68, 40);
 }
+/// A game that only knows portrait keeps the whole window.
+static BOOL StrataPlaysWide(void) {
+    static BOOL wide; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSArray *ways = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UISupportedInterfaceOrientations~iphone"] ?: [NSBundle.mainBundle objectForInfoDictionaryKey:@"UISupportedInterfaceOrientations"];
+        wide = ![ways isKindOfClass:NSArray.class] || ways.count == 0 || [ways containsObject:@"UIInterfaceOrientationLandscapeLeft"] || [ways containsObject:@"UIInterfaceOrientationLandscapeRight"];
+    });
+    return wide;
+}
+- (void)measure {
+    // The screen itself, however large the game's window is.
+    CGSize whole = UIScreen.mainScreen.nativeBounds.size; CGFloat scale = MAX(1, UIScreen.mainScreen.nativeScale);
+    double shorter = MIN(whole.width, whole.height) / scale, longer = MAX(whole.width, whole.height) / scale;
+    if (!self.editing || self.highest <= 0) {
+        double highest = 1;
+        for (NSString *name in self.parts) {
+            NSDictionary *place = [self place:name];
+            if (!place || [place[@"hidden"] boolValue]) continue;
+            highest = MIN(highest, StrataNumber(place, @"y", 0.5) - StrataPartSize(name).height * StrataNumber(place, @"scale", 1) / 2 / MAX(1, longer));
+        }
+        self.highest = highest;
+    }
+    self.fit = StrataPadFitMake(self.bounds.size.width, self.bounds.size.height, shorter, longer, self.highest, self.window.safeAreaInsets.top,
+                                StrataPlaysWide() && [self yes:@"apart" other:YES] && !self.away && !self.hidden);
+}
+static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"] || [name isEqualToString:@"options"]; }
+/// In a tall window the game gets the upper part, so that no button lies on it. It is told its new size like after any turn of the screen.
+- (void)placeGame {
+    UIViewController *root = self.window.rootViewController;
+    UIView *game = root.isViewLoaded ? root.view : nil;
+    BOOL apart = self.fit.apart && !self.hidden && !self.away && game.superview && game != self.superview;
+    if (self.raised && (!apart || self.raised != game)) {
+        UIView *old = self.raised; self.raised = nil;
+        if (old.superview) old.frame = old.superview.bounds;
+    }
+    self.ground.hidden = !apart;
+    if (!apart) return;
+    CGFloat top = self.window.safeAreaInsets.top;
+    CGRect place = [self convertRect:CGRectMake(0, top, self.bounds.size.width, floor(self.fit.gameHeight)) toView:game.superview];
+    self.raised = game;
+    if (!CGRectEqualToRect(CGRectIntegral(game.frame), CGRectIntegral(place))) game.frame = place;
+    if (!self.ground) {
+        self.ground = [UIView new];
+        self.ground.backgroundColor = [UIColor colorWithWhite:0.07 alpha:1];
+        self.ground.userInteractionEnabled = NO;
+        [self insertSubview:self.ground atIndex:0];
+    }
+    self.ground.frame = CGRectMake(0, top + floor(self.fit.gameHeight), self.bounds.size.width, MAX(0, self.bounds.size.height - top - floor(self.fit.gameHeight)));
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
+    [self measure];
+    [self placeGame];
+    StrataPadFit fit = self.fit;
     CGFloat opacity = MIN(1, MAX(0.15, StrataNumber(self.settings, @"opacity", 0.55)));
     CGRect room = self.bounds;
     UIEdgeInsets safe = self.window.safeAreaInsets;
@@ -393,17 +454,22 @@ static CGSize StrataPartSize(NSString *name) {
         part.alpha = self.editing ? (hidden ? 0.25 : MAX(0.6, opacity)) : self.idle ? opacity * 0.25 : opacity;
         part.chosen = self.editing && [name isEqualToString:self.picked];
         CGFloat scale = MIN(2, MAX(0.5, StrataNumber(place, @"scale", 1)));
-        CGSize size = StrataPartSize(name); size.width *= scale; size.height *= scale;
-        CGFloat x = StrataNumber(place, @"x", 0.5) * room.size.width, y = StrataNumber(place, @"y", 0.5) * room.size.height;
+        CGSize size = StrataPartSize(name);
+        CGFloat x = StrataPadFitX(fit, StrataNumber(place, @"x", 0.5)), y = StrataPadFitY(fit, StrataNumber(place, @"y", 0.5), StrataIsHigh(name));
+        // Drawn smaller as a whole, so letters and lines shrink with the button.
+        part.transform = CGAffineTransformMakeScale(fit.scale, fit.scale);
+        CGSize drawn = CGSizeMake(size.width * scale, size.height * scale);
+        size = CGSizeMake(drawn.width * fit.scale, drawn.height * fit.scale);
         // Kept clear of the edges, the notch and the home bar.
         x = MIN(MAX(x, MAX(4, safe.left * 0.6) + size.width / 2), room.size.width - MAX(4, safe.right * 0.6) - size.width / 2);
         y = MIN(MAX(y, 4 + size.height / 2), room.size.height - MAX(4, safe.bottom * 0.5) - size.height / 2);
-        part.bounds = (CGRect){CGPointZero, size};
+        part.bounds = (CGRect){CGPointZero, drawn};
         NSValue *held = self.moved[name];
         part.center = held && !self.editing ? held.CGPointValue : CGPointMake(x, y);
     }];
     CGFloat top = MAX(6, safe.top);
-    self.handle.frame = CGRectMake(CGRectGetMidX(room) - 22, top, 44, 26);
+    // Over the controller when it has its own place, else over the game.
+    self.handle.frame = CGRectMake(CGRectGetMidX(room) - 22, fit.apart ? top + fit.gameHeight + 4 : top, 44, 26);
     self.handle.hidden = self.editing;
     CGSize fit = [self.tools systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
     self.bar.bounds = CGRectMake(0, 0, MIN(room.size.width - 16, fit.width + 20), 48);
@@ -525,7 +591,7 @@ static CGSize StrataPartSize(NSString *name) {
     for (StrataPadPart *part in self.parts.allValues) {
         if (part.hidden || (only && part.kind != StrataPartButton)) continue;
         // A stick that starts under the thumb is found from further away.
-        CGFloat around = part.kind == StrataPartStick && [self yes:@"floating" other:NO] && !self.editing ? part.bounds.size.width * 0.35 : 7;
+        CGFloat around = part.kind == StrataPartStick && [self yes:@"floating" other:NO] && !self.editing ? part.frame.size.width * 0.35 : 7 + (1 - self.fit.scale) * 8;
         CGRect area = CGRectInset(part.frame, -around, -around);
         CGFloat distance = hypot(point.x - part.center.x, point.y - part.center.y);
         if (CGRectContainsPoint(area, point) && distance < nearest) { nearest = distance; best = part.name; }
@@ -541,7 +607,7 @@ static CGSize StrataPartSize(NSString *name) {
 }
 - (void)steer:(UITouch *)touch part:(StrataPadPart *)part {
     CGPoint point = [touch locationInView:self];
-    CGFloat reach = part.bounds.size.width * (part.kind == StrataPartStick ? 0.36 : 0.5);
+    CGFloat reach = part.frame.size.width * (part.kind == StrataPartStick ? 0.36 : 0.5);
     CGFloat x = (point.x - part.center.x) / reach, y = (point.y - part.center.y) / reach, length = hypot(x, y);
     if (part.kind == StrataPartDpad) {
         // Eight ways, with a still middle.
@@ -650,7 +716,7 @@ static CGSize StrataPartSize(NSString *name) {
     for (NSString *mate in mates) {
         CGPoint center = self.parts[mate].center;
         NSMutableDictionary *place = [self place:mate];
-        place[@"x"] = @(MIN(1, MAX(0, (center.x + dx) / MAX(1, room.width)))); place[@"y"] = @(MIN(1, MAX(0, (center.y + dy) / MAX(1, room.height))));
+        place[@"x"] = @(StrataPadFitShareX(self.fit, center.x + dx)); place[@"y"] = @(StrataPadFitShareY(self.fit, center.y + dy, StrataIsHigh(mate)));
     }
     if (!self.lineX) {
         self.lineX = [UIView new]; self.lineY = [UIView new];
@@ -675,7 +741,7 @@ static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFProperty
 }
 /// A, B, X and Y in an even diamond, around where they are now.
 - (void)align {
-    CGSize room = self.bounds.size;
+    CGSize room = CGSizeMake(self.fit.screenWidth, self.fit.screenHeight);
     [self remember];
     double x = 0, y = 0, scale = 0;
     for (NSString *name in @[@"a", @"b", @"x", @"y"]) { NSDictionary *place = [self place:name]; x += StrataNumber(place, @"x", 0.5) / 4; y += StrataNumber(place, @"y", 0.5) / 4; scale += StrataNumber(place, @"scale", 1) / 4; }
@@ -710,7 +776,7 @@ static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFProperty
         [self button:@"arrow.uturn.backward" title:@"Undo" action:@selector(undo)], link, [self button:@"circle.grid.cross" title:@"Align A, B, X and Y" action:@selector(align)],
         [self button:@"minus.magnifyingglass" title:@"Smaller" action:@selector(smaller)], [self button:@"plus.magnifyingglass" title:@"Larger" action:@selector(larger)],
         [self button:@"eye" title:@"Show or hide this button" action:@selector(toggle)], [self button:@"circle.lefthalf.filled" title:@"Opacity" action:@selector(fade)],
-        [self button:@"arrow.counterclockwise" title:@"Reset" action:@selector(reset)], [self button:@"chevron.down" title:@"Put the controller away for now" action:@selector(putAway)], done]];
+        [self button:@"arrow.counterclockwise" title:@"Reset" action:@selector(reset)], [self button:@"rectangle.split.1x2" title:@"Controller below the game" action:@selector(part)], [self button:@"chevron.down" title:@"Put the controller away for now" action:@selector(putAway)], done]];
     CGFloat width = MIN(44, (self.bounds.size.width - 40) / self.tools.arrangedSubviews.count);
     for (UIView *view in self.tools.arrangedSubviews) [view.widthAnchor constraintEqualToConstant:width].active = YES;
     [self.bar.contentView addSubview:self.tools];
@@ -758,6 +824,11 @@ static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFProperty
     self.picked = nil;
     [self setNeedsLayout];
 }
+/// Game above and controller below, or the controller over the game.
+- (void)part {
+    self.settings[@"apart"] = @(![self yes:@"apart" other:YES]);
+    [self setNeedsLayout];
+}
 - (void)putAway { self.away = YES; [self done]; }
 - (void)done {
     self.editing = NO; self.picked = nil; self.backgroundColor = nil;
@@ -797,6 +868,8 @@ static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFProperty
     // Games often add their own views later.
     else if (window.subviews.lastObject != self.view) [window bringSubviewToFront:self.view];
     if ([self.view refresh]) [self controllersChanged];
+    // Games and iOS may give the game its old size again.
+    [self.view placeGame];
     [self.view rest];
     if (!self.announced) { self.announced = YES; [self tell:@"GCControllerDidConnectNotification"]; [self tell:@"GCControllerDidBecomeCurrentNotification"]; }
 }
@@ -808,7 +881,7 @@ static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFProperty
     BOOL wanted = [self.view yes:@"on" other:NO] && StrataPhysicalControllers().count == 0;
     if (wanted == StrataPadConnected) return;
     if (!wanted) [self.view releaseAll];
-    StrataPadConnected = wanted; self.view.hidden = !wanted;
+    StrataPadConnected = wanted; self.view.hidden = !wanted; [self.view measure]; [self.view placeGame]; [self.view setNeedsLayout];
     if (self.announced) [self tell:wanted ? @"GCControllerDidConnectNotification" : @"GCControllerDidDisconnectNotification"];
 }
 - (void)askHandlers {

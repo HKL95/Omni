@@ -125,6 +125,8 @@ struct StrataPadLayout: Equatable {
     var diagonals = true
     /// Almost gone while nobody touches it.
     var fades = false
+    /// In a tall window the game is above and the controller below it.
+    var apart = true
     /// The user's own pictures, by file name.
     var pictures: [Part: String] = [:]
     /// The person moved or hid something, so detection leaves it alone from now on.
@@ -350,7 +352,7 @@ struct StrataPadLayout: Equatable {
     }
     /// `defaults` is what "Reset" inside the game goes back to.
     func data(defaults: StrataPadLayout) throws -> Data {
-        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades]
+        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades, "apart": apart]
         if let preset { values["preset"] = preset.rawValue }
         values["labels"] = Dictionary(uniqueKeysWithValues: labels.map { ($0.key.rawValue, $0.value) })
         values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
@@ -375,7 +377,7 @@ struct StrataPadLayout: Equatable {
         for (name, value) in values["labels"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), !value.isEmpty { labels[part] = String(value.prefix(40)) } }
         for (name, value) in values["sends"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value) { sends[part] = other } }
         for (name, value) in values["also"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value), other.isButton { also[part] = other } }
-        floating = values["floating"] as? Bool ?? false; diagonals = values["diagonals"] as? Bool ?? true; fades = values["fades"] as? Bool ?? false
+        floating = values["floating"] as? Bool ?? false; diagonals = values["diagonals"] as? Bool ?? true; fades = values["fades"] as? Bool ?? false; apart = values["apart"] as? Bool ?? true
         dead = min(0.4, max(0, values["dead"] as? Double ?? 0.08))
         for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
         for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }

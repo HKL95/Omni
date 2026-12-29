@@ -39,6 +39,7 @@ API_AVAILABLE(ios(16.0))
 - (void)roundLikeIcon;
 - (void)dressWindow;
 - (void)shrinkToCorner;
+- (void)stepBehind;
 - (void)leaveCorner;
 - (void)maximizeWindow;
 - (void)shareScreen;

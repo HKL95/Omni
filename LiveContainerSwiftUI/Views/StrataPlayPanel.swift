@@ -6,6 +6,8 @@ import WebKit
 final class StrataPlayScreen: ObservableObject {
     static let shared = StrataPlayScreen()
     @Published var full = false
+    /// A game is open in a window, so Omni behind it holds still.
+    @Published var busy = false
     var mask: UIInterfaceOrientationMask?
 }
 /// The clock, battery and Home indicator step aside for a full-size game.
@@ -173,6 +175,9 @@ struct StrataPlayScreenBars: ViewModifier {
             list.append(Tool(title: "Corner", symbol: "arrow.down.right.and.arrow.up.left", red: false) { [weak owner] in owner?.shrinkToCorner() })
             list.append(Tool(title: "Window", symbol: "macwindow", red: false) { [weak owner] in owner?.maximizeWindow() })
             if owner.canShareScreen { list.append(Tool(title: "Split", symbol: "rectangle.split.2x1", red: false) { [weak owner] in owner?.shareScreen() }) }
+        }
+        if let next = MultitaskDockManager.shared.next(after: owner.gameUUID) {
+            list.append(Tool(title: "Next game", symbol: "rectangle.2.swap", red: false) { [weak owner] in MultitaskDockManager.shared.switchTo(next.appUUID, from: owner) })
         }
         list.append(Tool(title: "Omni", symbol: "house.fill", red: false) { [weak owner] in owner?.minimizeWindow() })
         list.append(Tool(title: asked ? "Sure?" : "Close", symbol: "xmark", red: true) { [weak self] in self?.close() })
