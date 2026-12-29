@@ -111,8 +111,8 @@ struct StrataPadPair: View {
         GeometryReader { geo in
             let height = max(1, (geo.size.width - 10) / (ratio + 1 / ratio))
             HStack(spacing: 10) {
-                StrataPadPicture(layout: layout, pictures: pictures).frame(width: height * ratio, height: height).background(Color(white: 0.1), in: shape)
-                StrataPadPicture(layout: layout, pictures: pictures, wide: false).frame(width: height / ratio, height: height).background(Color(white: 0.1), in: shape)
+                StrataPadPicture(layout: layout, pictures: pictures).strataUnturned().frame(width: height * ratio, height: height).background(Color(white: 0.1), in: shape)
+                StrataPadPicture(layout: layout, pictures: pictures, wide: false).strataUnturned().frame(width: height / ratio, height: height).background(Color(white: 0.1), in: shape)
             }
         }.aspectRatio(ratio + 1 / ratio, contentMode: .fit)
     }

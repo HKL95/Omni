@@ -9,6 +9,7 @@ A test version. 1.1 (r10) stays the normal release.
 - **Moving:** a window you throw glides on a little and stops inside the screen.
 - **Switching games:** a window's menu lists your other open games, and the handle of a full-screen game has **Next game**.
 - **Games on a TV, by cable or AirPlay:** with a controller connected, the game fills the TV at its own shape instead of a mirrored iPhone with black bars. The switch is in Settings, under External Display. Without a real controller iOS mirrors the iPhone, because a TV takes no touches.
+- **Seven more languages:** Japanese, Korean, Malay, Arabic, German, Spanish and French, in Settings › Language. In Arabic, Settings and the game pages read right to left; the interfaces keep their sides. A few rare technical messages are still in English.
 - **Less load:** Omni's moving backgrounds and videos stand still behind an open window. New switch, off at first: Settings › Return to Omni › **Pause games you leave**.
 
 ## 1.2 (r05) Beta

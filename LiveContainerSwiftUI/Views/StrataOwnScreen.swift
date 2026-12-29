@@ -314,7 +314,7 @@ struct StrataOwnEditing: ViewModifier {
                     let new = saved && !StrataInterfaceSplit.shows(item.id)
                     made = new ? item : nil
                     design = nil
-                }
+                }.strataUnturned()
             }
             .alert("Saved. Use it now?", isPresented: $asking, presenting: made) { item in
                 Button("Portrait") { use(item, true, false) }

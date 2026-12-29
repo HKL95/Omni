@@ -31,6 +31,7 @@ struct StrataGameSheetView: View {
         .navigationViewStyle(.stack)
         .preferredColorScheme(.dark)
         .strataControllerPanel()
+        .strataReading()
     }
 }
 
@@ -205,7 +206,7 @@ struct StrataArtworkBrowser: View {
         }
         .onChange(of: showingPage) { if !$0 { page.collect() } }
         .onChange(of: page.caught) { file in if let file { page.caught = nil; chosen = file } }
-        .sheet(item: $chosen) { found in StrataPictureUse(app: app, slot: slot, picture: found, referer: page.web.url, artwork: artwork) }
+        .sheet(item: $chosen) { found in StrataPictureUse(app: app, slot: slot, picture: found, referer: page.web.url, artwork: artwork).strataUnturned() }
     }
     private func search() { measured = [:]; page.shape = wanted; page.search(query) }
     /// Other ways to look for the same game.
@@ -531,7 +532,7 @@ struct StrataLinkBar: View {
             if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
             else if slot == nil { Text("You’ll see it first, then crop it and choose where it goes.").font(.caption).foregroundStyle(.secondary) }
         }
-        .sheet(item: $chosen, onDismiss: { address = "" }) { StrataPictureUse(app: app, slot: slot, picture: $0, referer: nil, artwork: artwork) }
+        .sheet(item: $chosen, onDismiss: { address = "" }) { StrataPictureUse(app: app, slot: slot, picture: $0, referer: nil, artwork: artwork).strataUnturned() }
     }
     private func pill(_ title: String, filled: Bool) -> some View {
         Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(height: 36)

@@ -46,4 +46,15 @@ for name in ["zh-Hans", "zh-Hant"] {
     for index in 0..<200 { _ = real.translate("Some unknown text number \(index)") }
     precondition(Date().timeIntervalSince(start) < 4, "Unknown texts take too long")
 }
-print("Chinese texts are complete.")
+// The other languages: a rare technical message may stay English, but what is there keeps its blanks.
+for name in ["ja", "ko", "ms", "ar", "de", "es", "fr"] {
+    var count = 0
+    for (key, entry) in strings where !key.hasPrefix("lc.") {
+        let all = entry["localizations"] as? [String: [String: Any]] ?? [:]
+        guard let unit = all[name]?["stringUnit"] as? [String: Any], let value = unit["value"] as? String else { continue }
+        precondition(!value.isEmpty && blanks(key) == blanks(value), "\(name): \(key)")
+        count += 1
+    }
+    precondition(count > 1400, "\(name) has only \(count) texts")
+}
+print("Texts are complete.")

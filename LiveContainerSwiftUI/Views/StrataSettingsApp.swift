@@ -114,7 +114,7 @@ struct StrataSettingsApp: View {
             close()
             // The list can only open once this window is gone.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
-        }, open: { open($0) }, editing: editing)
+        }, open: { open($0) }, editing: editing).strataUnturned()
     }
     private var matches: [Entry] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -125,7 +125,8 @@ struct StrataSettingsApp: View {
     @State private var path: [String] = []
     @State private var started = false
 
-    var body: some View {
+    var body: some View { pages.strataReading() }
+    @ViewBuilder private var pages: some View {
         if #available(iOS 16.0, *) {
             // Value-based navigation: every row pushes its own destination reliably
             // (NavigationView links in a long List could highlight without opening).

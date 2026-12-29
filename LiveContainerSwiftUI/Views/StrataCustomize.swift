@@ -199,7 +199,7 @@ struct StrataHomeNameEditor: View {
                 ZStack {
                     if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() } }
                     else { LinearGradient(colors: [.indigo, .purple, .orange], startPoint: .topLeading, endPoint: .bottomTrailing) }
-                    StrataNameFitted(name: sample, text: word, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture).padding(14)
+                    StrataNameFitted(name: sample, text: word, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture).strataUnturned().padding(14)
                 }.frame(width: 132, height: 82).clipShape(shape).overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
                 Text(style.title).font(.caption.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? Color.primary : Color.secondary)
             }.contentShape(Rectangle())
@@ -251,7 +251,7 @@ struct StrataHomeNameEditor: View {
             if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() }
             else { StrataBackdropView(look: previewLook, colors: previewLook.palette.colors) }
             if name.text.isEmpty { Text("Your name appears here").foregroundStyle(.white.opacity(0.7)) }
-            else { StrataNameScene(name: name, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture, pictureID: picture.map { "preview:\(ObjectIdentifier($0).hashValue)" } ?? "", avoidsControls: false) }
+            else { StrataNameScene(name: name, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture, pictureID: picture.map { "preview:\(ObjectIdentifier($0).hashValue)" } ?? "", avoidsControls: false).strataUnturned() }
         }
     }
 }

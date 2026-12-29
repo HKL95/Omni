@@ -26,7 +26,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | Tweaks | Included: a global folder and one per app |
 | Backup | Included: saves, settings, pictures, music and controllers to iCloud Drive |
 | Frame generation | Included, up to 4×, for compatible Metal games (beta) |
-| Languages | English and Chinese, Simplified and Traditional, chosen in Omni (beta) |
+| Languages | English, Chinese (Simplified and Traditional), Japanese, Korean, Malay, Arabic, German, Spanish and French, chosen in Omni (beta) |
 | Updates | Included: checked daily, installed through SideStore |
 | Price, account, ads | Free and open source. No Omni account and no ads |
 

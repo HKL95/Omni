@@ -272,7 +272,7 @@ iOS allows one VPN at a time, so this one replaces any other that is on.
 
 ## Language
 
-Settings › **Language** (beta): English, Simplified Chinese, Traditional Chinese, or the same as the iPhone. Omni starts in English. Settings closes and the home page appears in the new language. Games keep their own language, set in App Settings. Windows that belong to iOS, such as sharing and permissions, stay in the iPhone's language.
+Settings › **Language** (beta): English, Simplified or Traditional Chinese, Japanese, Korean, Malay, Arabic, German, Spanish, French, or the same as the iPhone. In Arabic, Settings and the game pages read right to left; a few rare technical messages stay in English. Omni starts in English. Settings closes and the home page appears in the new language. Games keep their own language, set in App Settings. Windows that belong to iOS, such as sharing and permissions, stay in the iPhone's language.
 
 ## iPhone apps
 
