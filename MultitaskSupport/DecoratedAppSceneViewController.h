@@ -20,6 +20,9 @@ API_AVAILABLE(ios(16.0))
 - (instancetype)initWindowName:(NSString*)windowName bundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID rootVC:(UIViewController*)rootVC fullScreen:(BOOL)fullScreen jitToken:(NSString*)jitToken;
 /// Set just before a window is made: this game was asked for full screen, not in a window.
 @property(class, nonatomic) BOOL nextOpensFull;
+/// How the game was last asked to open. Opening it again after the setting changed gives it the other size.
+@property(nonatomic, readonly) BOOL opensInWindow;
+- (void)openInWindow:(BOOL)window NS_SWIFT_NAME(open(inWindow:));
 /// The game's process isn't there yet.
 @property(nonatomic) BOOL isStarting;
 @property(nonatomic) BOOL isClosing;

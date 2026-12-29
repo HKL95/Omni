@@ -21,7 +21,7 @@ struct StrataIdentitySettings: View {
                     LabeledContent("Storage", value: secured ? "Shared device-only Keychain" : "Legacy preferences")
                     LabeledContent("Team", value: metadata["teamID"] as? String ?? "Unknown")
                     if let expiry = metadata["expires"] as? Date {
-                        LabeledContent("Certificate expiry", value: expiry.formatted(date: .abbreviated, time: .omitted))
+                        LabeledContent("Certificate expiry", value: expiry.omni(date: .abbreviated, time: .omitted))
                         if expiry < Date() { Label("Expired — import a current identity", systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                     }
                     if metadata["expires"] == nil { Text("Expiry unknown. Check it in SideStore.").font(.caption).foregroundStyle(.secondary) }

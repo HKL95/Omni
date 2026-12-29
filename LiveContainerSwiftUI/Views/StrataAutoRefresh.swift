@@ -258,7 +258,7 @@ private struct StrataRefreshCard: View {
     private func words(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(expiry.map { StrataRefreshPolicy.left($0, now: now) } ?? "Time left unknown").font(.title3.weight(.semibold))
-            if let expiry { Text("Until " + expiry.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())).font(.subheadline).foregroundStyle(.secondary) }
+            if let expiry { Text("Until " + expiry.formatted(.dateTime.locale(StrataLanguageChoice.locale).weekday(.abbreviated).day().month(.abbreviated).hour().minute())).font(.subheadline).foregroundStyle(.secondary) }
         }
     }
     private var button: some View {

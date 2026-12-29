@@ -1,6 +1,6 @@
 import Foundation
 
-/// Puts text that is built while Omni runs into the language iOS chose for Omni. Plain labels are looked up by
+/// Puts text that is built while Omni runs into the language chosen in Omni. Plain labels are looked up by
 /// SwiftUI itself; this covers messages with names and numbers already filled in, such as "Backed up 3 games".
 /// A text without a translation is returned as it is.
 final class StrataLanguage: @unchecked Sendable {
@@ -10,13 +10,19 @@ final class StrataLanguage: @unchecked Sendable {
     private var known: [String: String] = [:]
     private let lock = NSLock()
 
+    private static let gate = NSLock()
+    private static var chosen: StrataLanguage?
     /// nil in English and in languages that only have LiveContainer's own texts.
-    static let current: StrataLanguage? = {
-        guard let name = Bundle.main.preferredLocalizations.first, name.hasPrefix("zh"),
+    static var current: StrataLanguage? {
+        get { gate.lock(); defer { gate.unlock() }; return chosen }
+        set { gate.lock(); chosen = newValue; gate.unlock() }
+    }
+    static func load(_ name: String?) -> StrataLanguage? {
+        guard let name, name.hasPrefix("zh"),
               let url = Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: name),
               let table = NSDictionary(contentsOf: url) as? [String: String] else { return nil }
         return StrataLanguage(table: table)
-    }()
+    }
     static func translate(_ text: String) -> String { current?.translate(text) ?? text }
 
     init(table: [String: String]) {

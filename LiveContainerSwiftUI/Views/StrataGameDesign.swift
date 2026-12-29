@@ -393,10 +393,12 @@ private struct StrataShuffleCard: View {
 
 /// The game menu, the same everywhere: the long press and the "..." button show exactly this.
 enum StrataGameMenu {
-    @MainActor static func items(_ app: LCAppModel, favorite: Bool, launch: @escaping () -> Void, design: @escaping () -> Void,
+    @MainActor static func items(_ app: LCAppModel, favorite: Bool, launch: @escaping () -> Void, performance: @escaping () -> Void, design: @escaping () -> Void,
                                  toggleFavorite: @escaping () -> Void, category: @escaping () -> Void, settings: @escaping () -> Void) -> [StrataMenuPanel.Item] {
         var items: [StrataMenuPanel.Item] = [
-            .init(title: StrataRunningGames.isOpen(app) ? "Resume" : "Launch", symbol: "play.fill", action: launch),
+            .init(title: StrataRunningGames.isOpen(app) ? "Resume" : "Launch", symbol: "play.fill", action: launch)]
+        if StrataPerformance.supports(app) { items.append(.init(title: "Performance", symbol: "speedometer", action: performance)) }
+        items += [
             .init(title: "Game Design", symbol: "paintpalette.fill", action: design),
             .init(title: favorite ? "Remove Favorite" : "Add Favorite", symbol: favorite ? "star.slash" : "star", action: toggleFavorite),
             .init(title: "Category", symbol: "tag", action: category)]

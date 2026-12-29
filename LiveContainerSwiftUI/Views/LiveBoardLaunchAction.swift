@@ -14,14 +14,14 @@ extension LCAppModel {
             if #available(iOS 16.1, *) {
                 found = MultitaskWindowManager.openExistingAppWindow(dataUUID: folder)
             }
-            if !found { found = MultitaskDockManager.shared.bringMultitaskViewToFront(uuid: folder) }
+            if !found { found = MultitaskDockManager.shared.bringMultitaskViewToFront(uuid: folder, window: multitask ?? shouldLaunchInMultitaskMode) }
             if found { return }
         }
         if appInfo.isLocked && !DataManager.shared.model.isHiddenAppUnlocked {
             guard try await LCUtils.authenticateUser() else { return }
         }
         var hud = LCUtils.appGroupUserDefault.dictionary(forKey: "StrataMetalHUDApps") as? [String: Bool] ?? [:]
-        hud[liveBoardAppKey(self)] = metalHUD
+        hud[liveBoardAppKey(self)] = metalHUD || StrataPerformance.isOn(.hud, self)
         LCUtils.appGroupUserDefault.set(hud, forKey: "StrataMetalHUDApps")
         do { try await runApp(multitask: gameMode ? false : multitask, forceJIT: forceJIT ? true : nil) }
         catch {

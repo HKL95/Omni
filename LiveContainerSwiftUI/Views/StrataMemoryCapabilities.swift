@@ -160,7 +160,7 @@ struct StrataMemorySettings: View {
                     if sample["footprintReported"] as? Bool == true, let bytes = sample["footprintBytes"] as? NSNumber {
                         Text("Running app memory used at sample: \(bytes.uint64Value / 1_048_576) MB")
                     }
-                    Text("Sampled: " + Date(timeIntervalSince1970: timestamp).formatted(date: .abbreviated, time: .standard)).font(.caption)
+                    Text("Sampled: " + Date(timeIntervalSince1970: timestamp).omni(date: .abbreviated, time: .standard)).font(.caption)
                     Button("Copy app memory report") {
                         if let data = try? JSONSerialization.data(withJSONObject: sample, options: [.prettyPrinted, .sortedKeys]) {
                             UIPasteboard.general.string = String(data: data, encoding: .utf8)

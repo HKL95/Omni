@@ -10,6 +10,7 @@ import SwiftUI
 
 struct LCTabView: View {
     @State private var sharedInterface: String?
+    @ObservedObject private var language = StrataLanguageState.shared
     @State var errorShow = false
     @State var crashReportShow = false
     @State var errorInfo = ""
@@ -23,7 +24,7 @@ struct LCTabView: View {
     let pub = NotificationCenter.default.publisher(for: UIScene.didDisconnectNotification)
     
     var body: some View {
-        LiveBoardRootView()
+        LiveBoardRootView().id(language.revision)
         .modifier(StrataPlayScreenBars())
         .modifier(StrataRefreshBanner())
         .alert("Interface", isPresented: Binding(get: { sharedInterface != nil }, set: { if !$0 { sharedInterface = nil } })) {

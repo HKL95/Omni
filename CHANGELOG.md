@@ -1,5 +1,18 @@
 # What's new in Omni
 
+## 1.2 (r05) Beta
+
+A test version. 1.1 (r10) stays the normal release.
+
+- **Performance for each game:** a new page in the game menu, above Game Design, with one switch each for Game Mode, Frame Generation, JIT, extra memory (Helper Process Support) and the Metal HUD. JIT and helper processes moved here from App Settings. All games together: Settings › Game performance.
+- **Icons for what is on:** they appear among the facts of the selected game.
+- **Full screen or window, fixed:** games with JIT always opened full screen, a game that once filled the screen kept doing so, and a game still open behind Omni kept its old size. Now all follow Settings › Windows & Guide. Only games that run inside Omni itself, such as those with extra memory on, are always full screen.
+- **Language in Omni:** Settings › Language offers English, 简体中文, 繁體中文 or the same as the iPhone. It starts in English and no longer follows the iPhone by itself.
+- **Closing, fixed:** some games take a few seconds to end, and their window stayed as if nothing had happened, so it took a second tap. It now leaves at the first tap. The question before closing is a switch: Settings › Return to Omni › Ask before closing a game.
+- **Turning, fixed:** when a game is put away or closed, Omni turns at once to the way you hold the iPhone, instead of staying as the game left it.
+
+Game Mode belongs to all of Omni in iOS. Its switch works for one game only if the app is shared and a second copy of Omni, made without Game Mode, is installed.
+
 ## 1.2 (r04) Beta
 
 A test version. 1.1 (r10) stays the normal release.

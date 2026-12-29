@@ -3,7 +3,7 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     static let marketing = "1.2"
-    static let revision = "r04"
+    static let revision = "r05"
     static let channel = "Beta"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
@@ -75,7 +75,7 @@ struct StrataSettingsApp: View {
             Entry(id: "customize", title: "On this interface", symbol: "paintbrush.fill", tint: .blue, section: "Customize", keywords: "customize arrange on screen layout sizes wallpaper edit home large icons") { AnyView(EmptyView()) },
             Entry(id: "jit", title: "JIT", symbol: "bolt.fill", tint: .yellow, section: "Performance", keywords: "jit enabler stikjit debugger script universal localdevvpn pairing sidejitserver jitstreamer address udid") { AnyView(LiveBoardJITSetup()) },
             Entry(id: "memory", title: "Memory & Signing", symbol: "memorychip", tint: .green, section: "Performance", keywords: "ram memory limit bypass entitlement increased capability apple id overlay") { AnyView(StrataMemorySettings()) },
-            Entry(id: "framegen", title: "Frame Generation", symbol: "square.3.layers.3d", tint: .purple, section: "Performance", keywords: "fps frame generation metal 120hz") { AnyView(StrataFrameGenSettings(apps: sharedModel.apps)) },
+            Entry(id: "framegen", title: "Game performance", symbol: "speedometer", tint: .purple, section: "Performance", keywords: "performance game mode fps frame generation metal hud 120hz jit helper memory") { AnyView(StrataPerformanceList(apps: sharedModel.apps)) },
             Entry(id: "storage", title: "Storage", symbol: "internaldrive", tint: .gray, section: "Performance", keywords: "storage space size cache data") { AnyView(LCStorageManagementView()) },
             Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Playing", keywords: "return home button controller three finger tap gesture leave game close menu combination keep open alive background reopen") { AnyView(StrataReturnSettings()) },
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
@@ -89,6 +89,7 @@ struct StrataSettingsApp: View {
             Entry(id: "runtime", title: "Runtime Manager", symbol: "shippingbox.fill", tint: .brown, section: "System", keywords: "runtime guests files backups restore containers hostjit") { if #available(iOS 16.0, *) { return AnyView(runtimeCenter) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
             Entry(id: "refresh", title: "Refresh", symbol: "arrow.triangle.2.circlepath", tint: .cyan, section: "System", keywords: "refresh auto background wireguard localdevvpn connect sidestore expiry certificate vpn shortcut automation") { AnyView(StrataAutoRefreshSettings()) },
             Entry(id: "identity", title: "Signing Identity", symbol: "signature", tint: .mint, section: "System", keywords: "signing identity certificate localsigner keychain") { if #available(iOS 16.0, *) { return AnyView(StrataIdentitySettings()) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
+            Entry(id: "language", title: "Language", symbol: "globe", tint: .blue, section: "System", keywords: "language english chinese 中文 简体 繁體 语言 語言 translation") { AnyView(StrataLanguagePage(close: close)) },
             Entry(id: "advanced", title: "Advanced (LiveContainer)", symbol: "gearshape.2", tint: .gray, section: "System", keywords: "advanced livecontainer settings certificate import jit-less multiple 32-bit emulator links notifications developer") { AnyView(LCSettingsView()) },
             Entry(id: "about", title: "About", symbol: "info.circle", tint: .blue, section: "About", keywords: "about version update runtime credits github") { AnyView(StrataAboutView()) },
         ]
@@ -181,7 +182,7 @@ struct StrataSettingsApp: View {
         }
         Section("Playing") { link("return"); link("windows"); link("saves"); link("playtime"); link("together") }
         Section("Performance") { link("jit"); link("memory"); link("framegen"); link("storage") }
-        Section("System") { link("runtime"); link("refresh"); link("identity"); link("advanced") }
+        Section("System") { link("language"); link("runtime"); link("refresh"); link("identity"); link("advanced") }
         Section { link("about") }
     }
 

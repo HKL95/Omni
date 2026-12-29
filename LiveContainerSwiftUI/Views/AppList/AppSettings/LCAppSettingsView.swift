@@ -143,18 +143,8 @@ struct LCAppSettingsView: View {
             }
             
             
-            Section {
-                Toggle(isOn: $model.uiHelperProcessesSupport) {
-                    Text("lc.appSettings.helperProcessesSupport".loc)
-                }
-                .disabled(model.uiIs32bit)
-                if model.uiHelperProcessesSupport, !model.uiIs32bit {
-                    Text("For games that borrow memory from helper processes. Runs inside Omni, so returning to Omni closes the game.").font(.footnote).foregroundStyle(.secondary)
-                }
-                Toggle(isOn: $model.uiIsJITNeeded) {
-                    Text("lc.appSettings.launchWithJit".loc)
-                }
-                .disabled(model.uiIs32bit)
+            // Whether it uses JIT is a switch on the game's Performance page.
+            if model.uiIsJITNeeded || model.uiIs32bit { Section {
                 if #available(iOS 26.0, *) {
                     Picker("JIT script", selection: Binding(get: { model.strataJITScriptMode }, set: { model.strataJITScriptMode = $0 })) {
                         ForEach(StrataJITScriptMode.allCases) { mode in Text(mode.title).tag(mode) }
@@ -223,7 +213,7 @@ struct LCAppSettingsView: View {
                     } else {
                         StrataHint("lc.appSettings.launchWithJitDesc".loc)
                     }
-            }
+            } }
 
             Section {
                 Toggle(isOn: $model.uiIsLocked) {

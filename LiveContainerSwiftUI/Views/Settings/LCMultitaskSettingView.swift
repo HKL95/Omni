@@ -42,7 +42,7 @@ struct LCMultitaskSettingView: View {
                         Toggle("One full-size game at a time", isOn: $onlyOneAppOnStage)
                     }
                 }
-            } header: { Text("Opening") } footer: { Text("One game only: its App Settings. Games with built-in JIT always open full screen.") }
+            } header: { Text("Opening") } footer: { Text("One game only: its App Settings. Games with extra memory on are always full screen.") }
             Section {
                 StrataNotedToggle(title: "Handle over the game", note: "Guide, Notes, Corner, Window, Close", isOn: $handle)
                 Toggle("Reopen a game that closes by itself", isOn: $restartTerminatedApp)

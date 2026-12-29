@@ -60,9 +60,9 @@ struct StrataLittleWidget: View {
     private func fact(_ date: Date) -> Fact {
         switch kind {
         case .clock:
-            return Fact(head: date.formatted(.dateTime.weekday(.abbreviated)), value: date.formatted(date: .omitted, time: .shortened), title: date.formatted(.dateTime.day().month(.abbreviated)))
+            return Fact(head: date.formatted(.dateTime.locale(StrataLanguageChoice.locale).weekday(.abbreviated)), value: date.omni(date: .omitted, time: .shortened), title: date.formatted(.dateTime.locale(StrataLanguageChoice.locale).day().month(.abbreviated)))
         case .calendar:
-            return Fact(head: date.formatted(.dateTime.weekday(.abbreviated)).uppercased(), value: date.formatted(.dateTime.day()), title: date.formatted(.dateTime.month(.wide)), color: .red)
+            return Fact(head: date.formatted(.dateTime.locale(StrataLanguageChoice.locale).weekday(.abbreviated)).uppercased(), value: date.formatted(.dateTime.locale(StrataLanguageChoice.locale).day()), title: date.formatted(.dateTime.locale(StrataLanguageChoice.locale).month(.wide)), color: .red)
         case .battery, .storage, .memory, .refresh:
             let symbol = reading.symbol.isEmpty ? kind.symbol : reading.symbol
             return Fact(symbol: symbol, value: reading.value, title: kind.title, part: reading.part, color: reading.color(kind))
@@ -83,12 +83,12 @@ struct StrataLittleWidget: View {
             return Fact(symbol: plays ? "music.note" : "speaker.slash.fill", title: title, color: plays ? .pink : .white)
         case .countdown:
             guard let count = LiveBoardHomeLayout.Countdown(widget.option) else { return Fact(symbol: kind.symbol, title: "Choose a date") }
-            let days = count.days(date), name = count.name.isEmpty ? count.date.formatted(.dateTime.day().month(.abbreviated)) : count.name
+            let days = count.days(date), name = count.name.isEmpty ? count.date.formatted(.dateTime.locale(StrataLanguageChoice.locale).day().month(.abbreviated)) : count.name
             return Fact(symbol: days == 0 ? "party.popper.fill" : kind.symbol, value: days == 0 ? "Today" : "\(abs(days)) d", title: days < 0 ? "since " + name : name, color: .yellow)
         case .world:
             let zone = TimeZone(identifier: widget.option ?? "Asia/Tokyo") ?? .current
-            var time = Date.FormatStyle(date: .omitted, time: .shortened); time.timeZone = zone
-            var day = Date.FormatStyle().weekday(.abbreviated); day.timeZone = zone
+            var time = Date.FormatStyle(date: .omitted, time: .shortened); time.timeZone = zone; time.locale = StrataLanguageChoice.locale
+            var day = Date.FormatStyle().weekday(.abbreviated); day.timeZone = zone; day.locale = StrataLanguageChoice.locale
             return Fact(head: date.formatted(day), value: date.formatted(time), title: Self.city(widget.option))
         case .streak:
             let days = playtime.log.streak(today: date)

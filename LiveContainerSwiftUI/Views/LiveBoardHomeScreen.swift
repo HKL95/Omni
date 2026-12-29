@@ -25,7 +25,6 @@ struct LiveBoardHomeScreen: View {
     @State private var refreshSetup = false
     @State private var runtimeSetup = false
     @State private var frameGenSetup = false
-    @State private var frameGenApp: LCAppModel?
     @ObservedObject private var toolsRefresh = StrataAutoRefresh.shared
     @StateObject private var toolsStorage = LCStorageManagementModel()
     @EnvironmentObject private var toolsSharedModel: SharedModel
@@ -193,7 +192,7 @@ struct LiveBoardHomeScreen: View {
         }
         .sheet(isPresented: $memorySetup) { NavigationView { StrataMemorySettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { memorySetup = false } } } } }
         .sheet(isPresented: $runtimeSetup) { if #available(iOS 16.0, *) { NavigationView { StrataRuntimeCenter(apps: toolsSharedModel.apps + toolsSharedModel.hiddenApps, launch: { app in runtimeSetup = false; launch(app) }, manage: { app in runtimeSetup = false; manage(app) }).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { runtimeSetup = false } } } } } }
-        .sheet(isPresented: $frameGenSetup) { NavigationView { StrataFrameGenSettings(apps: apps, selected: frameGenApp).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { frameGenSetup = false } } } } }
+        .sheet(isPresented: $frameGenSetup) { NavigationView { StrataPerformanceList(apps: apps).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { frameGenSetup = false } } } } }
         .sheet(isPresented: $refreshSetup) { NavigationView { StrataAutoRefreshSettings().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { refreshSetup = false } } } } }
         .sheet(item: $gameSheet) { StrataGameSheetView(sheet: $0, artwork: artwork) }
         .sheet(isPresented: $savesPage) { NavigationView { StrataSavesView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { savesPage = false } } } }.navigationViewStyle(.stack) }
@@ -674,6 +673,7 @@ struct LiveBoardHomeScreen: View {
     }
     @ViewBuilder private func appMenu(_ key: String, app: LCAppModel) -> some View {
         let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { launch(app) },
+                                         performance: { searching = false; gameSheet = StrataGameSheet(app: app, page: .performance) },
                                          design: { searching = false; gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
                                          category: { searching = false; gameSheet = StrataGameSheet(app: app, page: .category) }, settings: { searching = false; manage(app) })
         ForEach(items) { item in
@@ -910,7 +910,7 @@ struct LiveBoardHomeScreen: View {
             .init(id: "runtimes", title: "Runtime Manager", detail: "Guests · Files · Backups · Signing", symbol: "shippingbox.fill", action: { runtimeSetup = true }),
             .init(id: "interface", title: "Interface", detail: "iOS Home Screen", symbol: "square.grid.3x3.fill", action: openInterface),
             .init(id: "refresh", title: "Automatic refresh", detail: toolsRefresh.enabled ? "With \(toolsRefresh.daysLeft) days left" : "Off", symbol: "arrow.triangle.2.circlepath", action: { refreshSetup = true }),
-            .init(id: "framegen", title: "Frame Generation", detail: "Up to 4× · beta", symbol: "square.3.layers.3d", action: { frameGenApp = nil; frameGenSetup = true }),
+            .init(id: "framegen", title: "Game performance", detail: "Switches for each game", symbol: "speedometer", action: { frameGenSetup = true }),
             .init(id: "sources", title: "lc.tabView.sources".loc, detail: secondaryInstance ? "Manage in primary instance" : "Discover & install", symbol: "books.vertical", disabled: secondaryInstance, action: { openTab(.sources) }),
             .init(id: "tweaks", title: "lc.tabView.tweaks".loc, detail: secondaryInstance ? "Manage in primary instance" : "App extensions", symbol: "wrench.and.screwdriver", disabled: secondaryInstance, action: { openTab(.tweaks) }),
             .init(id: "together", title: "Play Together", detail: "Nearby iPhones", symbol: "person.2.fill", action: { openSettings("together") }),

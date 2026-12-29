@@ -115,7 +115,7 @@ struct StrataWeekBars: View {
                     }
                     Text(week[index].date, format: .dateTime.weekday(.narrow)).font(.system(size: 11, weight: .medium)).opacity(0.7)
                 }.accessibilityElement(children: .ignore)
-                    .accessibilityLabel(week[index].date.formatted(.dateTime.weekday(.wide)) + ", " + StrataPlaytimeLog.text(week[index].seconds))
+                    .accessibilityLabel(week[index].date.formatted(.dateTime.locale(StrataLanguageChoice.locale).weekday(.wide)) + ", " + StrataPlaytimeLog.text(week[index].seconds))
             }
         }
     }

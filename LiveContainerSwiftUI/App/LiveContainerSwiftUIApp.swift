@@ -9,6 +9,7 @@ import SwiftUI
 @main
 struct LiveContainerSwiftUIApp : SwiftUI.App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    init() { StrataLanguageChoice.apply() }
     
     @MainActor private static var libraryLoadStarted = false
     @MainActor static func loadLibrary() async {
@@ -110,6 +111,7 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
     var body: some Scene {
         WindowGroup(id: "Main") {
             StrataLibraryLoadingView()
+                .strataLanguage()
                 .task { await Self.loadLibrary() }
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .environmentObject(DataManager.shared.model)
@@ -119,7 +121,7 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
         if UIApplication.shared.supportsMultipleScenes, #available(iOS 16.1, *) {
             WindowGroup(id: "appView", for: String.self) { $id in
                 if let id {
-                    MultitaskAppWindow(id: id)
+                    MultitaskAppWindow(id: id).strataLanguage()
                 }
             }
 
