@@ -55,3 +55,17 @@ precondition(StrataPlaces.zone(CGPoint(x: 60, y: 200), in: wide, from: CGPoint(x
 precondition(StrataPlaces.zone(CGPoint(x: 790, y: 200), in: wide, from: CGPoint(x: 785, y: 60)) == -1)
 precondition(StrataPlaces.zone(CGPoint(x: 200, y: 815), in: tall, from: CGPoint(x: 200, y: 600)) == 1)
 print("PASS: snapping is meant.")
+
+// A window stays on the same spot of the glass, at the same size, when the iPhone turns.
+let glass = CGSize(width: 390, height: 844), held = CGRect(x: 20, y: 100, width: 300, height: 460)
+for side in [3, 4] {
+    let turned = StrataPlaces.turn(held, from: 1, to: side, screen: glass)
+    precondition(turned.width == held.height && turned.height == held.width, "\(turned)")
+    precondition(turned.minX >= 0 && turned.minY >= 0 && turned.maxX <= 844 && turned.maxY <= 390 + 100)
+    precondition(StrataPlaces.turn(turned, from: side, to: 1, screen: glass) == held)
+}
+// The home bar on the right: what was at the top of the glass is now on the right... and back again from either side.
+precondition(StrataPlaces.turn(CGRect(x: 0, y: 0, width: 10, height: 20), from: 1, to: 3, screen: glass) == CGRect(x: 0, y: 380, width: 20, height: 10))
+precondition(StrataPlaces.turn(CGRect(x: 0, y: 0, width: 10, height: 20), from: 1, to: 4, screen: glass) == CGRect(x: 824, y: 0, width: 20, height: 10))
+precondition(StrataPlaces.turn(StrataPlaces.turn(held, from: 1, to: 3, screen: glass), from: 3, to: 4, screen: glass) == StrataPlaces.turn(held, from: 1, to: 4, screen: glass))
+print("PASS: windows stay put when the iPhone turns.")

@@ -146,7 +146,8 @@ struct StrataGameTags: View {
     @ObservedObject private var sizes = StrataGameSizes.shared
     @ObservedObject private var saves = StrataSaves.shared
     @ObservedObject private var music = StrataNowPlaying.shared
-    @State private var pad = false
+    /// The game found to have an on-screen controller. Its key, so another game never shows its sign.
+    @State private var padKey: String?
     private var key: String { liveBoardAppKey(app) }
     private var backup: Date? { saves.rows.filter { liveBoardAppKey($0.app) == key }.compactMap { $0.report?.backups.map(\.manifest.created).max() }.max() }
     var body: some View {
@@ -155,13 +156,13 @@ struct StrataGameTags: View {
                 tag("internaldrive.fill", ByteCountFormatter.string(fromByteCount: size, countStyle: .file), tint: .cyan, spoken: "Size")
             }
             if let backup { tag("arrow.up.doc.fill", Self.ago(backup), tint: .green, spoken: "Saves backed up") }
-            if pad { tag("gamecontroller.fill", nil, tint: .purple, spoken: "On-screen controller") }
+            if padKey == key { tag("gamecontroller.fill", nil, tint: .purple, spoken: "On-screen controller") }
             StrataPerformanceIcons(app: app)
             if let title = music.title { tag("music.note", title, tint: .pink, spoken: "Playing").layoutPriority(-1) }
         }
         .animation(.easeOut(duration: 0.2), value: music.title)
         .task(id: key) {
-            pad = StrataPads.load(key)?.on ?? false
+            padKey = StrataPads.load(key)?.on == true ? key : nil
             // Only once the selection rests.
             try? await Task.sleep(nanoseconds: 500_000_000)
             if !Task.isCancelled { sizes.measure([app]) }
