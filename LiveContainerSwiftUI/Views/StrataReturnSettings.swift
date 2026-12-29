@@ -23,6 +23,7 @@ struct StrataReturnSettings: View {
     @AppStorage("StrataSeamlessSwitching", store: LCUtils.appGroupUserDefault) private var keepsGames = true
     @AppStorage("StrataResumeAfterSystemClose", store: LCUtils.appGroupUserDefault) private var reopens = false
     @AppStorage("StrataKeepGuestAlive", store: LCUtils.appGroupUserDefault) private var alive = false
+    @AppStorage("StrataPauseHidden", store: LCUtils.appGroupUserDefault) private var pauses = false
     @State private var unavailable = false
     var body: some View {
         Form {
@@ -36,6 +37,7 @@ struct StrataReturnSettings: View {
             } header: { Text("Controller") }
             Section {
                 StrataNotedToggle(title: "Keep games open", note: "Continue where you left off", isOn: $keepsGames)
+                if keepsGames { StrataNotedToggle(title: "Pause games you leave", note: "Faster when several games are open · beta", isOn: $pauses) }
                 Toggle("Ask before closing a game", isOn: $confirm)
             } header: { Text("Leaving a game") }
             Section {

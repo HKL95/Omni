@@ -3,7 +3,7 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     static let marketing = "1.2"
-    static let revision = "r05"
+    static let revision = "r06"
     static let channel = "Beta"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
@@ -40,6 +40,7 @@ struct StrataSettingsApp: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var homeName = ""
     @State private var query = ""
     @State private var errorInfo: String?
+    @AppStorage("StrataExternalGames", store: LCUtils.appGroupUserDefault) private var externalGames = true
     @AppStorage(StrataExternalDisplay.key, store: LCUtils.appGroupUserDefault) private var externalDisplay = true
 
     private struct Entry: Identifiable {
@@ -113,7 +114,7 @@ struct StrataSettingsApp: View {
             close()
             // The list can only open once this window is gone.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
-        }, open: { open($0) }, editing: editing)
+        }, open: { open($0) }, editing: editing).strataUnturned()
     }
     private var matches: [Entry] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -124,7 +125,8 @@ struct StrataSettingsApp: View {
     @State private var path: [String] = []
     @State private var started = false
 
-    var body: some View {
+    var body: some View { pages.strataReading() }
+    @ViewBuilder private var pages: some View {
         if #available(iOS 16.0, *) {
             // Value-based navigation: every row pushes its own destination reliably
             // (NavigationView links in a long List could highlight without opening).
@@ -175,6 +177,7 @@ struct StrataSettingsApp: View {
         Section("Customize") { ForEach(StrataCustomizePage.allCases) { link($0.rawValue) }; link("categories"); if arranges { link("customize") } }
         Section {
             Toggle(isOn: Binding(get: { externalDisplay }, set: { externalDisplay = $0; StrataExternalDisplay.shared.settingChanged() })) { row("Omni on external display", symbol: "tv", tint: .blue, note: StrataExternalDisplay.shared.status) }
+            if externalDisplay { StrataNotedToggle(title: "Games too, at the TV's shape", note: "Cable or AirPlay, with a controller connected · beta", isOn: $externalGames) }
         } header: { Text("External Display") }
         Section("Apps") {
             actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }

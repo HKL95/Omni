@@ -14,7 +14,8 @@ extension Label where Title == Text, Icon == Image {
 
 /// Chosen in Settings › Language, apart from the iPhone's. Only Omni's own screens use it; a game never sees it.
 enum StrataLanguageChoice: String, CaseIterable, Identifiable {
-    case english = "en", simplified = "zh-Hans", traditional = "zh-Hant", iphone = "iphone"
+    case english = "en", simplified = "zh-Hans", traditional = "zh-Hant", japanese = "ja", korean = "ko", malay = "ms", arabic = "ar"
+    case german = "de", spanish = "es", french = "fr", iphone = "iphone"
     static let key = "StrataLanguage"
     var id: String { rawValue }
     /// Each language by its own name, so it can be found from any other.
@@ -23,12 +24,25 @@ enum StrataLanguageChoice: String, CaseIterable, Identifiable {
         case .english: return "English"
         case .simplified: return "简体中文"
         case .traditional: return "繁體中文"
+        case .japanese: return "日本語"
+        case .korean: return "한국어"
+        case .malay: return "Bahasa Melayu"
+        case .arabic: return "العربية"
+        case .german: return "Deutsch"
+        case .spanish: return "Español"
+        case .french: return "Français"
         case .iphone: return "Same as iPhone".ui
         }
     }
     static var current: Self { LCUtils.appGroupUserDefault.string(forKey: key).flatMap { Self(rawValue: $0) } ?? .english }
     /// For texts and dates. The region stays the iPhone's.
     private(set) static var locale = Locale.current
+    /// Arabic is read from right to left. Settings and the pages of a game turn around; the interfaces stay as they are, because
+    /// a controller, a swipe and an arranged page have the same left and right in every language.
+    static var direction: LayoutDirection {
+        let name = current == .iphone ? Bundle.main.preferredLocalizations.first ?? "en" : current.rawValue
+        return name.hasPrefix("ar") || name.hasPrefix("he") ? .rightToLeft : .leftToRight
+    }
     /// Before the first screen, and when another language is chosen.
     static func apply() {
         let choice = current
@@ -43,9 +57,13 @@ enum StrataLanguageChoice: String, CaseIterable, Identifiable {
 /// Looks texts up in the chosen language instead of the iPhone's. It exists only in Omni's own process, never in a game.
 private final class StrataLanguageBundle: Bundle, @unchecked Sendable {
     static var chosen: Bundle?
+    static let english = Bundle.main.path(forResource: "en", ofType: "lproj").flatMap { Bundle(path: $0) }
     override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String {
         guard let chosen = Self.chosen else { return super.localizedString(forKey: key, value: value, table: tableName) }
-        return chosen.localizedString(forKey: key, value: value, table: tableName)
+        let text = chosen.localizedString(forKey: key, value: nil, table: tableName)
+        // LiveContainer's own texts have a code as their key, so a missing one is taken from English.
+        guard text == key, key.hasPrefix("lc.") else { return text }
+        return Self.english?.localizedString(forKey: key, value: value, table: tableName) ?? text
     }
 }
 
@@ -63,9 +81,13 @@ private final class StrataLanguageBundle: Bundle, @unchecked Sendable {
 }
 private struct StrataLanguageEnvironment: ViewModifier {
     @ObservedObject private var state = StrataLanguageState.shared
-    func body(content: Content) -> some View { content.environment(\.locale, StrataLanguageChoice.locale) }
+    func body(content: Content) -> some View { content.environment(\.locale, StrataLanguageChoice.locale).strataUnturned() }
 }
 extension View {
+    /// For a page of text and rows: turned around in Arabic.
+    func strataReading() -> some View { environment(\.layoutDirection, StrataLanguageChoice.direction) }
+    /// For parts that are arranged or drawn by position, inside such a page.
+    func strataUnturned() -> some View { environment(\.layoutDirection, .leftToRight) }
     /// For the root of everything Omni shows.
     func strataLanguage() -> some View { modifier(StrataLanguageEnvironment()) }
 }

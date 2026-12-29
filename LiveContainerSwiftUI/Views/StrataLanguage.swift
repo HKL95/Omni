@@ -12,13 +12,13 @@ final class StrataLanguage: @unchecked Sendable {
 
     private static let gate = NSLock()
     private static var chosen: StrataLanguage?
-    /// nil in English and in languages that only have LiveContainer's own texts.
+    /// nil in English.
     static var current: StrataLanguage? {
         get { gate.lock(); defer { gate.unlock() }; return chosen }
         set { gate.lock(); chosen = newValue; gate.unlock() }
     }
     static func load(_ name: String?) -> StrataLanguage? {
-        guard let name, name.hasPrefix("zh"),
+        guard let name, !name.hasPrefix("en"),
               let url = Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: name),
               let table = NSDictionary(contentsOf: url) as? [String: String] else { return nil }
         return StrataLanguage(table: table)

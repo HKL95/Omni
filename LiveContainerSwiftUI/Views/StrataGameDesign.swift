@@ -345,7 +345,7 @@ private struct StrataArtSlotView: View {
                 picking = false
             }
         }
-        .sheet(item: $cropping, onDismiss: { artwork.replacesNext = false }) { StrataPictureUse(app: app, slot: slot, picture: $0, referer: nil, artwork: artwork) }
+        .sheet(item: $cropping, onDismiss: { artwork.replacesNext = false }) { StrataPictureUse(app: app, slot: slot, picture: $0, referer: nil, artwork: artwork).strataUnturned() }
     }
     @ViewBuilder private var preview: some View {
         if let video = slot.motion(app, artwork) {

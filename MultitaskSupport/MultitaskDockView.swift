@@ -653,6 +653,7 @@ class AppInfoProvider {
         }
         passURLSchemeToView(view)
         if !Self.immersiveOrientationActive { MainActor.assumeIsolated { LiveBoardOrientation.remember() } }
+        vc.appSceneVC?.setResting(false)
         if let asWindow { vc.open(inWindow: asWindow) }
         if vc.immersiveRequested {
             if !vc.immersivePresented, let root = window.rootViewController { hideControls(); vc.presentImmersive(from: root) }
@@ -662,6 +663,26 @@ class AppInfoProvider {
             vc.refreshHandle()
         }
         return true
+    }
+
+    /// The games that are open, as "id|name", for a window's menu.
+    @objc public var otherGames: [String] { apps.filter { $0.view != nil }.map { $0.appUUID + "|" + $0.appName } }
+    /// From one game straight to another, without the way through Omni.
+    @objc(switchTo:from:) public func switchTo(_ uuid: String, from current: DecoratedAppSceneViewController?) {
+        func open() {
+            guard bringMultitaskViewToFront(uuid: uuid), let current, let next = apps.first(where: { $0.appUUID == uuid })?.view?._viewDelegate() as? DecoratedAppSceneViewController, next !== current else { return }
+            // Covered completely: it needn't draw any more.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if next.isMaximized || next.immersivePresented, !next.view.isHidden { current.stepBehind() } }
+        }
+        let next = apps.first(where: { $0.appUUID == uuid })?.view?._viewDelegate() as? DecoratedAppSceneViewController
+        // Two games over the whole screen change places by themselves.
+        if let current, current.immersivePresented, next?.immersiveRequested != true { current.dismissImmersive(animated: false) { open() } } else { open() }
+    }
+    /// The game after this one, for the handle.
+    func next(after uuid: String?) -> DockAppModel? {
+        let open = apps.filter { $0.view != nil }
+        guard open.count > 1, let index = open.firstIndex(where: { $0.appUUID == uuid }) else { return nil }
+        return open[(index + 1) % open.count]
     }
 
     /// The windows sit in the launcher's own view, which can be replaced or covered at any time.
@@ -1355,6 +1376,8 @@ extension MultitaskDockManager {
         }
         return nil
     }
+    /// The game an external display would show.
+    var gameInFront: DecoratedAppSceneViewController? { frontApp()?.1 }
     @MainActor @objc public var windowInFront: Bool { LiveBoardControllerInput.windowOpen }
     /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
     @objc public func windowsChanged() {
@@ -1374,6 +1397,8 @@ extension MultitaskDockManager {
             // The one in front decides how the screen turns, not the one opened first.
             let order = self.windowHostingView.subviews
             self.fill(with: used.filter { $0.isMaximized }.max { (order.firstIndex(of: $0.view) ?? 0) < (order.firstIndex(of: $1.view) ?? 0) })
+            // What moves behind a window would only take power from the game.
+            if StrataPlayScreen.shared.busy != open { StrataPlayScreen.shared.busy = open }
             guard open != LiveBoardControllerInput.windowOpen else { return }
             LiveBoardControllerInput.windowOpen = open
             NotificationCenter.default.post(name: open ? LiveBoardControllerInput.pauseNotification : LiveBoardControllerInput.resumeNotification, object: nil)

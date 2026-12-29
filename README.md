@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r05)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r06)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -26,7 +26,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | Tweaks | Included: a global folder and one per app |
 | Backup | Included: saves, settings, pictures, music and controllers to iCloud Drive |
 | Frame generation | Included, up to 4×, for compatible Metal games (beta) |
-| Languages | English and Chinese, Simplified and Traditional, chosen in Omni (beta) |
+| Languages | English, Chinese (Simplified and Traditional), Japanese, Korean, Malay, Arabic, German, Spanish and French, chosen in Omni (beta) |
 | Updates | Included: checked daily, installed through SideStore |
 | Price, account, ads | Free and open source. No Omni account and no ads |
 
@@ -40,7 +40,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (beta: solid, glass, metal, neon, carved or painted letters, with 11 fonts), and buttons and sizes you arrange on screen.
 - **My Interface:** build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
 - **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
-- **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. Your games are left as they are.
+- **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. With a controller connected, games fill the TV at its shape too, by cable or AirPlay (beta).
 
 ### Sound and music
 
@@ -53,6 +53,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **On-screen controller** per game, with PlayStation, Xbox and Switch layouts, a full-size editor to arrange and try it, saved layouts, turbo, button combinations, sticks that start under your thumb, and your own button pictures.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
 - **Guide and Notes** over the game (beta): a walkthrough, map or video beside what you play, remembered for each game.
+- **Windows** (beta): move, resize and split games, and switch between open ones. The on-screen controller follows the window's size and sits below the game in a tall window.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
 - **More than sideloaded apps:** add web games and shortcuts to games already installed on the iPhone.

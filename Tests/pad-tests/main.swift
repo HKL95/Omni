@@ -56,7 +56,7 @@ check(back == mine && back!.custom && back!.shows(.b) && !back!.shows(.x), "roun
 check(Layout(Data("junk".utf8)) == nil, "a damaged file is not used")
 check(Layout.fileName("shared:com.a.b_1.app/é") == "shared_com.a.b_1.app__.plist", "file name")
 // Older files, and everything new
-var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]; full.cross = .separate; full.labels = [.a: "#bolt.fill", .b: "JUMP"]; full.preset = .xbox; full.also = [.r1: .a]; full.floating = true; full.dead = 0.2; full.diagonals = false; full.fades = true
+var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]; full.cross = .separate; full.labels = [.a: "#bolt.fill", .b: "JUMP"]; full.preset = .xbox; full.also = [.r1: .a]; full.floating = true; full.dead = 0.2; full.diagonals = false; full.fades = true; full.apart = false
 check(Layout(try! full.data(defaults: .automatic(all))) == full, "round trip of everything")
 // Arranging
 let room: Layout.Room = (width: 844, height: 390)

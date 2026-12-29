@@ -25,6 +25,13 @@
 @property(nonatomic) NSInteger snapZone;
 @property(nonatomic) UIView *morphCover;
 @property(nonatomic) BOOL opensInWindow;
+@property(nonatomic, readwrite) BOOL onDisplay;
+@property(nonatomic) UIView *displayStage;
+@property(nonatomic) UIView *displayCover;
+/// The second handle, at the lower left.
+@property(nonatomic) UIView *otherHandle;
+/// The size the game had when the pull on a corner began.
+@property(nonatomic) CGSize sizeBeforePull;
 @end
 
 static BOOL strataNextOpensFull = NO;
@@ -85,7 +92,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     if (!fullScreen && _isMaximized && [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMaxOneAppOnStage"]) [MultitaskDockManager.shared minimizeAllWindowsWithExcept:self];
     
     NSArray *menuItems = @[
-        [UIAction actionWithTitle:@"Shrink to corner" image:[UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left"] identifier:nil handler:^(UIAction * _Nonnull action) { [self shrinkToCorner]; }],
+        [UIAction actionWithTitle:@"Shrink to corner".loc image:[UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left"] identifier:nil handler:^(UIAction * _Nonnull action) { [self shrinkToCorner]; }],
         [UIAction actionWithTitle:@"lc.multitask.enablePip".loc image:[UIImage systemImageNamed:@"pip.enter"] identifier:nil handler:^(UIAction * _Nonnull action) { [self togglePiP]; }],
         [UICustomViewMenuElement elementWithViewProvider:^UIView *(UICustomViewMenuElement *element) {
             return [self scaleSliderViewWithTitle:@"lc.multitask.scale".loc min:0.5 max:2.0 value:self.scaleRatio stepInterval:0.01];
@@ -153,11 +160,19 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     BOOL wide = room.size.width > room.size.height;
     __weak typeof(self) weakSelf = self;
     NSMutableArray *items = [NSMutableArray arrayWithArray:@[
-        [UIAction actionWithTitle:wide ? @"Left half" : @"Top half" image:[UIImage systemImageNamed:wide ? @"rectangle.lefthalf.filled" : @"rectangle.tophalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:0]; }],
-        [UIAction actionWithTitle:wide ? @"Right half" : @"Bottom half" image:[UIImage systemImageNamed:wide ? @"rectangle.righthalf.filled" : @"rectangle.bottomhalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:1]; }],
+        [UIAction actionWithTitle:(wide ? @"Left half" : @"Top half").loc image:[UIImage systemImageNamed:wide ? @"rectangle.lefthalf.filled" : @"rectangle.tophalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:0]; }],
+        [UIAction actionWithTitle:(wide ? @"Right half" : @"Bottom half").loc image:[UIImage systemImageNamed:wide ? @"rectangle.righthalf.filled" : @"rectangle.bottomhalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:1]; }],
     ]];
     if (self.canShareScreen) {
-        [items addObject:[UIAction actionWithTitle:@"Share the screen" image:[UIImage systemImageNamed:wide ? @"rectangle.split.2x1" : @"rectangle.split.1x2"] identifier:nil handler:^(UIAction *action) { [weakSelf shareScreen]; }]];
+        [items addObject:[UIAction actionWithTitle:@"Share the screen".loc image:[UIImage systemImageNamed:wide ? @"rectangle.split.2x1" : @"rectangle.split.1x2"] identifier:nil handler:^(UIAction *action) { [weakSelf shareScreen]; }]];
+    }
+    for (NSString *name in MultitaskDockManager.shared.otherGames) {
+        // "id|name"
+        NSRange mark = [name rangeOfString:@"|"];
+        if (mark.location == NSNotFound) continue;
+        NSString *uuid = [name substringToIndex:mark.location], *title = [name substringFromIndex:mark.location + 1];
+        if ([uuid isEqualToString:self.dataUUID]) continue;
+        [items addObject:[UIAction actionWithTitle:title image:[UIImage systemImageNamed:@"gamecontroller.fill"] identifier:nil handler:^(UIAction *action) { [MultitaskDockManager.shared switchTo:uuid from:weakSelf]; }]];
     }
     return items;
 }
@@ -196,6 +211,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [MultitaskDockManager.shared windowsChanged];
 }
 - (void)togglePiP {
+    [self backFromDisplay];
     if ([PiPManager.shared isPiPWithVC:self.appSceneVC]) [PiPManager.shared stopPiP];
     else [PiPManager.shared startPiPWithVC:self.appSceneVC];
 }
@@ -317,6 +333,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 
 /// The picture is only scaled, so the game itself keeps its size and never notices.
 - (void)shrinkToCorner {
+    [self backFromDisplay];
     if (self.inCorner || self.immersivePresented || self.view.hidden) return;
     self.inCorner = YES;
     [self.playHandle closePanel];
@@ -326,7 +343,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     cover.backgroundColor = [UIColor colorWithWhite:0 alpha:0.001];
     cover.isAccessibilityElement = YES;
     cover.accessibilityTraits = UIAccessibilityTraitButton;
-    cover.accessibilityLabel = [NSString stringWithFormat:@"Back to %@", self.title ?: @"the game"];
+    cover.accessibilityLabel = [NSString stringWithFormat:@"Back to %@".loc, self.title ?: @"the game".loc];
     [cover addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(leaveCorner)]];
     [cover addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(moveCorner:)]];
     [self.view addSubview:cover];
@@ -356,6 +373,90 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     if (end.x < 0 || end.x > host.bounds.size.width) { [self minimizeWindow]; return; }
     self.cornerCenter = end;
     [UIView animateWithDuration:0.38 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self placeCorner]; } completion:nil];
+}
+/// Another game has taken the whole screen: out of sight at once, or both would go on drawing.
+- (void)stepBehind {
+    if (self.view.hidden || self.immersivePresented || self.inCorner) return;
+    [self.playHandle closePanel];
+    self.isLeaving = NO;
+    self.view.hidden = YES;
+    [self pauseIfHidden];
+    [MultitaskDockManager.shared windowsChanged];
+}
+/// If chosen, a game that was put away rests like any app in the background, until it is opened again.
+- (void)pauseIfHidden {
+    if (![NSUserDefaults.lcSharedDefaults boolForKey:@"StrataPauseHidden"]) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (self.view.hidden && !self.immersivePresented && !self.isClosing && ![PiPManager.shared isPiPWithDecoratedVC:self]) [self.appSceneVC setResting:YES];
+    });
+}
+#pragma mark On an external display
+
+- (BOOL)showOnDisplay:(UIView *)stage {
+    UIView *game = self.appSceneVC.contentView;
+    CGSize room = stage.bounds.size;
+    if (self.onDisplay || !game || !self.appSceneVC.isAppRunning || self.inCorner || self.isStarting || self.isClosing || self.isLeaving || self.view.hidden || room.width < room.height || room.height < 1) return NO;
+    // A game that is only for portrait looks the same on a mirrored screen.
+    if (!(self.guestOrientationMask & UIInterfaceOrientationMaskLandscape) || [PiPManager.shared isPiPWithDecoratedVC:self]) return NO;
+    // As high as the iPhone is wide and as wide as the display's shape asks for, so texts and buttons keep a sensible size.
+    CGSize phone = UIScreen.mainScreen.bounds.size;
+    CGFloat height = MIN(phone.width, phone.height), width = round(height * room.width / room.height);
+    [self scaleTo:1];
+    [self.appSceneVC updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
+        settings.interfaceOrientation = UIInterfaceOrientationLandscapeRight;
+        settings.deviceOrientation = UIDeviceOrientationLandscapeLeft;
+        settings.frame = CGRectMake(0, 0, height, width);
+        settings.peripheryInsets = UIEdgeInsetsZero;
+        settings.safeAreaInsetsPortrait = UIEdgeInsetsZero;
+    }];
+    // From here on the iPhone's own size and turns don't reach the game.
+    self.appSceneVC.shouldIgnoreSceneUpdates = YES;
+    self.onDisplay = YES;
+    UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height)];
+    holder.clipsToBounds = YES;
+    holder.center = CGPointMake(room.width / 2, room.height / 2);
+    CGFloat scale = MIN(room.width / width, room.height / height);
+    holder.transform = CGAffineTransformMakeScale(scale, scale);
+    [stage addSubview:holder];
+    [holder addSubview:game];
+    self.displayStage = holder;
+
+    UIView *cover = [[UIView alloc] initWithFrame:self.appSceneVC.view.frame];
+    cover.backgroundColor = UIColor.blackColor;
+    UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
+    [back setTitle:@"Show on iPhone".loc forState:UIControlStateNormal];
+    back.tintColor = [UIColor colorWithWhite:0.4 alpha:1];
+    [back addAction:[UIAction actionWithHandler:^(UIAction *action) { [StrataGameDisplay.shared showOnPhone]; }] forControlEvents:UIControlEventTouchUpInside];
+    back.translatesAutoresizingMaskIntoConstraints = cover.translatesAutoresizingMaskIntoConstraints = NO;
+    [cover addSubview:back];
+    [self.view insertSubview:cover aboveSubview:self.appSceneVC.view];
+    UIView *place = self.appSceneVC.view;
+    [NSLayoutConstraint activateConstraints:@[
+        [cover.topAnchor constraintEqualToAnchor:place.topAnchor], [cover.bottomAnchor constraintEqualToAnchor:place.bottomAnchor],
+        [cover.leadingAnchor constraintEqualToAnchor:place.leadingAnchor], [cover.trailingAnchor constraintEqualToAnchor:place.trailingAnchor],
+        [back.centerXAnchor constraintEqualToAnchor:cover.centerXAnchor], [back.centerYAnchor constraintEqualToAnchor:cover.centerYAnchor],
+    ]];
+    self.displayCover = cover;
+    return YES;
+}
+- (void)backFromDisplay {
+    if (!self.onDisplay) return;
+    self.onDisplay = NO;
+    UIView *game = self.appSceneVC.contentView;
+    if (game && game.superview == self.displayStage) [self.appSceneVC.view insertSubview:game atIndex:0];
+    [self.displayStage removeFromSuperview]; self.displayStage = nil;
+    [self.displayCover removeFromSuperview]; self.displayCover = nil;
+    self.appSceneVC.shouldIgnoreSceneUpdates = self.inCorner;
+    if (!self.appSceneVC.isAppRunning) return;
+    [self scaleTo:_scaleRatio];
+    [self updateVerticalConstraints];
+    self.appSceneVC.shouldSkipDebounceOnce = YES;
+    [self.appSceneVC updateFrameWithSettingsBlock:nil];
+    [self.view setNeedsLayout];
+}
+- (void)scaleTo:(CGFloat)scale {
+    if (self.appSceneVC.usesHostingControllerAPI) self.appSceneVC.contentView.transform = CGAffineTransformMakeScale(scale, scale);
+    else self.appSceneVC.contentView.layer.sublayerTransform = CATransform3DMakeScale(scale, scale, 1);
 }
 /// Back to its own size.
 - (void)endCornerAnimated:(BOOL)animated {
@@ -388,7 +489,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     BOOL big = self.isMaximized;
     self.view.layer.cornerRadius = big ? 0 : 14;
     self.view.layer.borderWidth = big ? 0 : 1;
-    self.resizeHandle.alpha = big ? 0 : 1;
+    self.resizeHandle.alpha = self.otherHandle.alpha = big ? 0 : 1;
 }
 - (CGRect)windowFrame {
     CGRect room = [self strataRoom];
@@ -440,6 +541,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return self.immersivePresented ? UIRectEdgeAll : UIRectEdgeNone; }
 - (void)presentImmersiveFrom:(UIViewController *)presenter {
     if (!self.immersiveRequested || self.immersivePresented || !self.appSceneVC.isAppRunning) return;
+    [self.appSceneVC setResting:NO];
     // Switching from another full-screen app: iOS won't present over it, so keep its last frame on screen,
     // step it aside, then grow this app in over that frame (no flash, no failed switch).
     UIViewController *current = presenter.presentedViewController;
@@ -499,7 +601,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [super viewDidLayoutSubviews];
     if (!self.inCorner) [self.playHandle place];
     if (self.immersivePresented) {
-        self.resizeHandle.hidden = YES;
+        self.resizeHandle.hidden = self.otherHandle.hidden = YES;
         [self.appSceneVC updateFrameWithSettingsBlock:^(UIMutableApplicationSceneSettings *settings) {
             settings.peripheryInsets = self.view.safeAreaInsets;
             settings.safeAreaInsetsPortrait = LCUIEdgeInsetsRotateToOrientation(self.view.safeAreaInsets, self.view.window.windowScene.interfaceOrientation);
@@ -581,10 +683,21 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     UIPanGestureRecognizer *resizeGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(resizeWindow:)];
     resizeGesture.minimumNumberOfTouches = 1;
     resizeGesture.maximumNumberOfTouches = 1;
-    self.resizeHandle = [[ResizeHandleView alloc] initWithFrame:CGRectMake(self.view.frame.size.width - navBarHeight, self.view.frame.size.height - navBarHeight, navBarHeight, navBarHeight)];
-    self.resizeHandle.alpha = _isMaximized ? 0.0 : 1.0;
+    // Small, because the game gets no touches there.
+    CGFloat corner = 36;
+    self.resizeHandle = [[ResizeHandleView alloc] initWithFrame:CGRectMake(self.view.frame.size.width - corner, self.view.frame.size.height - corner, corner, corner)];
     [self.resizeHandle addGestureRecognizer:resizeGesture];
     [self.view addSubview:self.resizeHandle];
+    if (![NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"]) {
+        self.otherHandle = [[ResizeHandleView alloc] initWithFrame:CGRectMake(0, self.view.frame.size.height - corner, corner, corner)];
+        self.otherHandle.autoresizingMask = UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin;
+        self.otherHandle.transform = CGAffineTransformMakeScale(-1, 1);
+        UIPanGestureRecognizer *otherGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(resizeWindow:)];
+        otherGesture.maximumNumberOfTouches = 1;
+        [self.otherHandle addGestureRecognizer:otherGesture];
+        [self.view addSubview:self.otherHandle];
+    }
+    self.resizeHandle.alpha = self.otherHandle.alpha = _isMaximized ? 0.0 : 1.0;
     
     self.view.layer.borderWidth = _isMaximized ? 0.0 : 1.0;
     self.view.layer.borderColor = UIColor.secondarySystemBackgroundColor.CGColor;
@@ -751,6 +864,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     self.view.hidden = YES;
     self.appSceneVC.delegate = self;
     [self.playHandle closePanel];
+    [self pauseIfHidden];
 }
 - (void)minimizeWindow {
     if (self.immersivePresented) {
@@ -797,6 +911,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [self dressWindow];
     [self endCornerAnimated:NO];
     [self.view.superview sendSubviewToBack:self.view];
+    [self pauseIfHidden];
     [MultitaskDockManager.shared windowsChanged];
 }
 
@@ -896,7 +1011,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         settings.userInterfaceStyle = baseSettings.userInterfaceStyle;
         settings.interfaceOrientation = baseSettings.interfaceOrientation;
         settings.deviceOrientation = baseSettings.deviceOrientation;
-        settings.foreground = YES;
+        settings.foreground = !self.appSceneVC.strataResting;
         
         if(self.isMaximized) {
             [self updateMaximizedFrameWithSettings:settings];
@@ -952,7 +1067,9 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         if (zone == 0 || zone == 1) { [self placeInHalf:(int)zone]; return; }
         // Back in a window it stands where it was before.
         if (zone == 2) { self.originalFrame = self.placeBeforeMove; [self morph:^{ self.isMaximized = YES; }]; return; }
-        CGRect kept = [self keptOnScreen:self.view.frame];
+        // It glides on a little in the direction it was thrown.
+        CGPoint speed = [sender velocityInView:self.view.superview];
+        CGRect kept = [self keptOnScreen:CGRectOffset(self.view.frame, fabs(speed.x) > 250 ? speed.x * 0.09 : 0, fabs(speed.y) > 250 ? speed.y * 0.09 : 0)];
         if (!CGRectEqualToRect(kept, self.view.frame)) {
             [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ self.view.frame = kept; } completion:^(BOOL done) { [self updateOriginalFrame]; [self savePlace]; }];
         } else { [self updateOriginalFrame]; [self savePlace]; }
@@ -984,20 +1101,62 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [UIView animateWithDuration:0.28 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:^{ hint.frame = frame; hint.alpha = 1; } completion:nil];
 }
 
+/// The game's picture is stretched while a finger pulls, and the game takes its new size once, at the end. Telling it at every
+/// step made it build its pictures anew again and again, which is where the stutter came from.
 - (void)resizeWindow:(UIPanGestureRecognizer*)sender {
-    if (sender.state == UIGestureRecognizerStateBegan) [self bringToFront];
-    if(_isMaximized) return;
-    
+    BOOL began = sender.state == UIGestureRecognizerStateBegan, ended = sender.state == UIGestureRecognizerStateEnded || sender.state == UIGestureRecognizerStateCancelled;
+    if (began) [self bringToFront];
+    if (_isMaximized || self.inCorner || self.onDisplay) {
+        // Something else changed its size meanwhile.
+        if (ended && self.sizeBeforePull.width > 0) [self endPull];
+        return;
+    }
+    if (began) {
+        self.sizeBeforePull = self.appSceneVC.view.bounds.size;
+        self.appSceneVC.shouldIgnoreSceneUpdates = YES;
+    }
     CGPoint point = [sender translationInView:self.view.superview];
     [sender setTranslation:CGPointZero inView:self.view.superview];
 
     // Never smaller than its bar with a name and three buttons, nor larger than the screen.
     CGRect frame = self.view.frame, room = [self strataRoom];
-    frame.size.width = MIN(room.size.width, MAX(220, frame.size.width + point.x));
+    BOOL left = sender.view == self.otherHandle;
+    CGFloat right = CGRectGetMaxX(frame);
+    frame.size.width = MIN(room.size.width, MAX(220, frame.size.width + (left ? -point.x : point.x)));
+    if (left) frame.origin.x = right - frame.size.width;
     frame.size.height = MIN(room.size.height, MAX(180, frame.size.height + point.y));
     self.view.frame = frame;
+    [self.view layoutIfNeeded];
     [self updateOriginalFrame];
-    if (sender.state == UIGestureRecognizerStateEnded || sender.state == UIGestureRecognizerStateCancelled) [self savePlace];
+    if (ended) { [self endPull]; [self savePlace]; }
+    else [self stretchGame];
+}
+- (void)scaleGameX:(CGFloat)x y:(CGFloat)y {
+    if (self.appSceneVC.usesHostingControllerAPI) self.appSceneVC.contentView.transform = CGAffineTransformMakeScale(_scaleRatio * x, _scaleRatio * y);
+    else {
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        self.appSceneVC.contentView.layer.sublayerTransform = CATransform3DMakeScale(_scaleRatio * x, _scaleRatio * y, 1.0);
+        [CATransaction commit];
+    }
+}
+- (void)stretchGame {
+    CGSize now = self.appSceneVC.view.bounds.size, old = self.sizeBeforePull;
+    if (old.width < 1 || old.height < 1) return;
+    [self scaleGameX:now.width / old.width y:now.height / old.height];
+}
+- (void)endPull {
+    if (self.onDisplay) { self.sizeBeforePull = CGSizeZero; return; }
+    // The last picture stays until the game has drawn itself in its new size.
+    UIView *place = self.appSceneVC.view, *cover = [place snapshotViewAfterScreenUpdates:NO];
+    self.sizeBeforePull = CGSizeZero;
+    self.appSceneVC.shouldIgnoreSceneUpdates = self.inCorner;
+    [self scaleGameX:1 y:1];
+    self.appSceneVC.shouldSkipDebounceOnce = YES;
+    [self.appSceneVC updateFrameWithSettingsBlock:nil];
+    if (!cover) return;
+    cover.frame = place.frame; cover.userInteractionEnabled = NO;
+    [self.view insertSubview:cover aboveSubview:place];
+    [UIView animateWithDuration:0.22 delay:0.16 options:UIViewAnimationOptionAllowUserInteraction animations:^{ cover.alpha = 0; } completion:^(BOOL done) { [cover removeFromSuperview]; }];
 }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {

@@ -24,7 +24,7 @@ struct StrataRuntimeCenter: View {
                 } else { Text("LiveExec32 · prepared on first 32-bit launch").foregroundStyle(.secondary) }
                 NavigationLink("HostJIT-InProcess · Experimental") {
                     Form {
-                        Section { Text("Turn it on per game, prepare the device in JIT setup, then turn on Launch with JIT.") }
+                        Section { Text("Turn it on per game, prepare the device in JIT setup, then turn on JIT.") }
                         Section("Current fallback") { Text("Off by default. If it can’t attach within 12 seconds, you return to the launcher.") }
                     }.navigationTitle("HostJIT")
                 }
@@ -85,7 +85,7 @@ struct StrataGuestDetail: View {
             }
             Section("Experimental execution") {
                 Toggle("HostJIT-InProcess", isOn: hostEnabled)
-                Text("Needs Launch with JIT. Prepare the device in JIT setup first.").font(.caption).foregroundStyle(.secondary)
+                Text("Needs JIT. Prepare the device in JIT setup first.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Data containers") {
                 ForEach(app.uiContainers, id: \.self) { container in

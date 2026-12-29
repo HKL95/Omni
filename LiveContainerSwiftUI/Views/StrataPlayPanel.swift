@@ -6,6 +6,8 @@ import WebKit
 final class StrataPlayScreen: ObservableObject {
     static let shared = StrataPlayScreen()
     @Published var full = false
+    /// A game is open in a window, so Omni behind it holds still.
+    @Published var busy = false
     var mask: UIInterfaceOrientationMask?
 }
 /// The clock, battery and Home indicator step aside for a full-size game.
@@ -174,6 +176,9 @@ struct StrataPlayScreenBars: ViewModifier {
             list.append(Tool(title: "Window", symbol: "macwindow", red: false) { [weak owner] in owner?.maximizeWindow() })
             if owner.canShareScreen { list.append(Tool(title: "Split", symbol: "rectangle.split.2x1", red: false) { [weak owner] in owner?.shareScreen() }) }
         }
+        if let next = MultitaskDockManager.shared.next(after: owner.gameUUID) {
+            list.append(Tool(title: "Next game", symbol: "rectangle.2.swap", red: false) { [weak owner] in MultitaskDockManager.shared.switchTo(next.appUUID, from: owner) })
+        }
         list.append(Tool(title: "Omni", symbol: "house.fill", red: false) { [weak owner] in owner?.minimizeWindow() })
         list.append(Tool(title: asked ? "Sure?" : "Close", symbol: "xmark", red: true) { [weak self] in self?.close() })
         return list
@@ -219,7 +224,7 @@ struct StrataPlayScreenBars: ViewModifier {
         look.imagePlacement = .top; look.imagePadding = 6
         look.baseForegroundColor = tool.red ? .systemRed : .white
         look.contentInsets = .zero
-        look.attributedTitle = AttributedString(tool.title, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 11, weight: .medium)]))
+        look.attributedTitle = AttributedString(tool.title.ui, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 11, weight: .medium)]))
         let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in
             // Close asks once more in its own place.
             if !tool.red { self?.closeControls() }
@@ -340,7 +345,7 @@ final class StrataGuidePanel: UIView, WKNavigationDelegate, WKUIDelegate, UIText
         let find = icon("sparkle.magnifyingglass", "Find for this game") {}
         find.showsMenuAsPrimaryAction = true
         find.menu = UIMenu(children: [("Walkthrough", "map", "walkthrough", false), ("Videos", "play.rectangle", "guide", true), ("Map", "mappin.and.ellipse", "interactive map", false), ("Tips", "lightbulb", "tips", false)].map { (title: String, symbol: String, word: String, videos: Bool) in
-            UIAction(title: title, image: UIImage(systemName: symbol)) { [weak self] _ in self?.find(word, videos: videos) }
+            UIAction(title: title.ui, image: UIImage(systemName: symbol)) { [weak self] _ in self?.find(word, videos: videos) }
         })
         webTools = UIStackView(arrangedSubviews: [icon("chevron.left", "Back") { [weak self] in self?.web?.goBack() }, field, find])
         webTools.spacing = 2; webTools.alignment = .center

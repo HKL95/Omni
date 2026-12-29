@@ -630,6 +630,8 @@ struct StrataGameBackdrop: View {
     var shade: Double = 0.28
     var changed: ((Stage) -> Void)? = nil
     @ObservedObject private var looks = StrataLooks.shared
+    @ObservedObject private var screen = StrataPlayScreen.shared
+    private var moves: Bool { playing && !screen.busy }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage: Stage?
     /// The picture under everything but an effect; kept while an effect covers or leaves it.
@@ -666,14 +668,14 @@ struct StrataGameBackdrop: View {
                             .opacity(stage.effect || stage.image == nil ? 0 : 1)
                         if let movie {
                             // Starts on its own first frame, so it appears at once; it leaves by fading to the next game.
-                            StrataMotionView(url: movie, playing: playing, maxPixels: 960).id(movie)
+                            StrataMotionView(url: movie, playing: moves, maxPixels: 960).id(movie)
                                 .transition(.asymmetric(insertion: .identity, removal: .opacity))
                         }
                         Color.black.opacity(stage.image == nil ? 0 : stage.effect ? shade * 0.6 : shade)
                         if let name {
                             // A video moves under the name, so it can't lend it a figure or a reflection.
                             let still = !stage.effect && stage.video == nil && stage.iconApp == nil
-                            StrataNameScene(name: name, tint: stage.tint, picture: still ? picture.image : nil, pictureID: still ? picture.id : "", shade: stage.image == nil ? 0 : shade, playing: playing && showsName)
+                            StrataNameScene(name: name, tint: stage.tint, picture: still ? picture.image : nil, pictureID: still ? picture.id : "", shade: stage.image == nil ? 0 : shade, playing: moves && showsName)
                         }
                     }
                 }
@@ -684,7 +686,7 @@ struct StrataGameBackdrop: View {
     private func effect(_ stage: Stage) -> some View {
         // A video is never mixed with an effect: that looked like ghosting.
         let shown = stage.video == nil ? stage.image.map { StrataBackdropPicture(id: stage.imageID, image: $0, strength: stage.look.artwork) } : nil
-        return StrataBackdropView(look: stage.look, colors: stage.colors, playing: playing && !covered, picture: stage.effect ? shown : nil)
+        return StrataBackdropView(look: stage.look, colors: stage.colors, playing: moves && !covered, picture: stage.effect ? shown : nil)
     }
     private func arrive(_ next: Stage?) async {
         guard let next else { return }

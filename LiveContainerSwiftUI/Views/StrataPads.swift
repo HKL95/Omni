@@ -109,7 +109,7 @@ struct StrataPadView: View {
                 Section {
                     Button { editing = true } label: {
                         VStack(spacing: 10) {
-                            StrataPadPair(layout: layout, pictures: pictures)
+                            StrataPadPair(layout: layout, pictures: pictures).strataUnturned()
                             Label("Arrange & try", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
                         }.contentShape(Rectangle())
                     }.buttonStyle(.strataPlain).listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 12, trailing: 10))
@@ -143,7 +143,7 @@ struct StrataPadView: View {
             if now != .active { if writing != nil { save() } }
             else if ready, let latest = StrataPads.load(key), latest != layout { layout = latest; pictures = StrataPads.pictures(latest) }
         }
-        .fullScreenCover(isPresented: $editing) { StrataPadEditor(app: app, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures, save: save) }
+        .fullScreenCover(isPresented: $editing) { StrataPadEditor(app: app, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures, save: save).strataUnturned() }
     }
     private func titled(_ title: String, _ detail: String) -> some View {
         HStack { Text(title); Spacer(minLength: 8); Text(detail).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
@@ -154,7 +154,7 @@ struct StrataPadView: View {
     }
     private var looks: some View {
         Form {
-            Section { StrataPadPair(layout: layout, pictures: pictures).listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)) }
+            Section { StrataPadPair(layout: layout, pictures: pictures).strataUnturned().listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)) }
             Section {
                 StrataPicker("Buttons", selection: change(\.style), options: StrataPadLayout.Style.allCases) { $0.title }
                 if layout.style != .nintendo { Toggle("Coloured", isOn: change(\.colors)) }
@@ -164,6 +164,7 @@ struct StrataPadView: View {
             Section {
                 HStack(spacing: 12) { Text("Opacity"); Slider(value: slide(\.opacity), in: 0.15...1) }
                 Toggle("Fade while not used", isOn: change(\.fades))
+                StrataNotedToggle(title: "Below the game", note: "When the screen or window is tall", isOn: change(\.apart))
             }
         }.navigationTitle("Look").navigationBarTitleDisplayMode(.inline)
     }
@@ -191,7 +192,7 @@ struct StrataPadView: View {
             layout.apply(style, on: StrataPads.screen); save()
         } label: {
             VStack(spacing: 6) {
-                StrataPadPicture(layout: sample, pictures: [:]).background(Color(white: 0.1), in: shape).overlay(shape.strokeBorder(on ? Color.blue : .white.opacity(0.12), lineWidth: on ? 2 : 1))
+                StrataPadPicture(layout: sample, pictures: [:]).strataUnturned().background(Color(white: 0.1), in: shape).overlay(shape.strokeBorder(on ? Color.blue : .white.opacity(0.12), lineWidth: on ? 2 : 1))
                 Text(style == .nintendo ? "Switch" : style.title).font(.caption.weight(on ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
             }.contentShape(Rectangle())
         }.buttonStyle(.strataPlain).accessibilityLabel((style.title + " layout").ui)
@@ -309,7 +310,7 @@ struct StrataPadSavedPage: View {
     private func row(_ name: String, _ one: StrataPadLayout) -> some View {
         Button { use(one); used = name } label: {
             HStack(spacing: 12) {
-                StrataPadPicture(layout: one, pictures: [:]).frame(width: 84).background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                StrataPadPicture(layout: one, pictures: [:]).strataUnturned().frame(width: 84).background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 Text(name).lineLimit(2)
                 Spacer(minLength: 4)
                 if used == name { Image(systemName: "checkmark").foregroundStyle(.blue) }
