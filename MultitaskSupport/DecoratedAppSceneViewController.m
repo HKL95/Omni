@@ -24,6 +24,7 @@
 @property(nonatomic) UIView *snapHint;
 @property(nonatomic) NSInteger snapZone;
 @property(nonatomic) UIView *morphCover;
+@property(nonatomic) BOOL opensInWindow;
 @end
 
 static BOOL strataNextOpensFull = NO;
@@ -68,8 +69,9 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         }
         if (mask) _guestOrientationMask = mask;
     }
-    NSNumber *wasFull = [self savedPlace][@"full"];
-    _isMaximized = fullScreen || opensFull || (wasFull ? wasFull.boolValue : [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"]);
+    // Asked for in a window, it opens in one, even if it filled the screen last time.
+    _opensInWindow = !fullScreen && !opensFull;
+    _isMaximized = !_opensInWindow || [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];
     _appSceneVC = [[AppSceneViewController alloc] initWithBundleId:bundleId dataUUID:dataUUID delegate:self jitToken:jitToken];
     if (!_appSceneVC) {
         [self.view removeFromSuperview];
@@ -293,10 +295,22 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     NSUserDefaults *defaults = NSUserDefaults.lcSharedDefaults;
     NSMutableDictionary *all = [([defaults dictionaryForKey:StrataWindowPlacesKey] ?: @{}) mutableCopy];
     NSMutableDictionary *mine = [([self savedPlace] ?: @{}) mutableCopy];
-    mine[@"full"] = @(self.isMaximized);
+    [mine removeObjectForKey:@"full"];
     if (!self.isMaximized && self.view.bounds.size.width > 100) mine[[self placeSide]] = NSStringFromCGRect(self.originalFrame);
     all[self.dataUUID] = mine;
     [defaults setObject:all forKey:StrataWindowPlacesKey];
+}
+
+/// The game is still open and is launched again. Its size stays as the person left it, unless they now chose the other way.
+- (void)openInWindow:(BOOL)window {
+    if (window == self.opensInWindow || self.immersivePresented || self.isClosing) return;
+    self.opensInWindow = window;
+    if (self.isMaximized != window && !(window && self.immersiveRequested)) return;
+    [self morph:^{
+        self.immersiveRequested = NO;
+        self.view.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleBottomMargin;
+        self.isMaximized = !window;
+    }];
 }
 
 #pragma mark In a corner
@@ -676,6 +690,8 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         }];
     };
     UIWindow *window = self.view.window;
+    // The screen is about to turn: a picture flying to its icon would arrive in the wrong place.
+    BOOL turns = MultitaskDockManager.turnsOnReturn;
     UIView *cover = animated && !UIAccessibilityIsReduceMotionEnabled() && window ? [self.view snapshotViewAfterScreenUpdates:NO] : nil;
     if (!cover) { finish(); return; }
     // A picture of the game leaves over the launcher, which is there from the start.
@@ -686,6 +702,11 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [window addSubview:cover];
     [self dismissViewControllerAnimated:NO completion:^{
         [self settleAfterImmersive:root];
+        if (turns) {
+            [UIView animateWithDuration:0.2 animations:^{ cover.alpha = 0; } completion:^(BOOL done) { [cover removeFromSuperview]; }];
+            if (completion) completion();
+            return;
+        }
         CGRect spot = self.gameUUID ? [StrataOpenSpots spotFor:self.gameUUID] : CGRectNull;
         CGSize size = cover.bounds.size;
         CGFloat scale = 0.82;
@@ -735,23 +756,30 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         }
     }
     [self.morphCover removeFromSuperview];
-    CGAffineTransform away = [self awayTransform];
     self.isLeaving = YES;
+    if (self.isMaximized && !self.inCorner && MultitaskDockManager.turnsOnReturn) {
+        // The screen is about to turn: fade at once, so the turn needn't wait for the way to the icon.
+        [UIView animateWithDuration:0.14 delay:0 options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionAllowUserInteraction animations:^{ self.view.alpha = 0; } completion:^(BOOL finished) { [self putAway]; }];
+        return;
+    }
+    CGAffineTransform away = [self awayTransform];
     [UIView animateWithDuration:0.36 delay:0 usingSpringWithDamping:0.96 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
         self.view.transform = away;
         [self roundLikeIcon];
-    } completion:^(BOOL finished) {
-        // Brought back while it was leaving.
-        if (!self.isLeaving) return;
-        self.isLeaving = NO;
-        self.view.hidden = YES;
-        self.view.transform = CGAffineTransformIdentity;
-        [self dressWindow];
-        [self endCornerAnimated:NO];
-        [self.view.superview sendSubviewToBack:self.view];
-        [MultitaskDockManager.shared windowsChanged];
-    }];
+    } completion:^(BOOL finished) { [self putAway]; }];
     [UIView animateWithDuration:0.16 delay:0.14 options:UIViewAnimationOptionCurveEaseIn | UIViewAnimationOptionAllowUserInteraction animations:^{ self.view.alpha = 0; } completion:nil];
+}
+
+- (void)putAway {
+    // Brought back while it was leaving.
+    if (!self.isLeaving) return;
+    self.isLeaving = NO;
+    self.view.hidden = YES;
+    self.view.transform = CGAffineTransformIdentity;
+    [self dressWindow];
+    [self endCornerAnimated:NO];
+    [self.view.superview sendSubviewToBack:self.view];
+    [MultitaskDockManager.shared windowsChanged];
 }
 
 - (void)minimizeWindowPiP {

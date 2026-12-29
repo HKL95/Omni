@@ -17,6 +17,8 @@ import AVFoundation
         }
         // Strata's own screens only make short cues and muted video, so they never take over other audio.
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        // iOS tells how the iPhone is held only to those who ask.
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         StrataAutoRefresh.shared.register()
         Task { @MainActor in StrataExternalDisplay.shared.register() }
         // Catch the external display even if iOS connects its scene without asking for our delegate.

@@ -54,7 +54,7 @@ struct StrataGameLine: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 StrataGameFacts(app: app, category: category, favorite: favorite, short: short)
-                if !short { StrataGameTags(app: app) }
+                if short { StrataPerformanceIcons(app: app) } else { StrataGameTags(app: app) }
             }.padding(.trailing, 20).frame(minWidth: width, alignment: align)
         }.frame(height: 24).strataFade(trailing: 20)
     }

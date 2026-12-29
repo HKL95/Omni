@@ -36349,6 +36349,23 @@
         }
       }
     },
+    "Apple's own display of frame rate and memory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 自带的帧率和内存显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 自帶的幀率和記憶體顯示"
+          }
+        }
+      }
+    },
     "Apple’s guide to automations" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38266,6 +38283,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此裝置和 iCloud 都有更改"
+          }
+        }
+      }
+    },
+    "Changes count from the next time the game opens." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改在下次打开游戏时生效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改在下次開啟遊戲時生效。"
           }
         }
       }
@@ -41993,6 +42027,23 @@
         }
       }
     },
+    "Extra memory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额外内存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "額外記憶體"
+          }
+        }
+      }
+    },
     "Extra memory is off" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42843,6 +42894,23 @@
         }
       }
     },
+    "For emulators and games that need it" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于需要它的模拟器和游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用於需要它的模擬器和遊戲"
+          }
+        }
+      }
+    },
     "For games that borrow memory from helper processes. Runs inside Omni, so returning to Omni closes the game." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42856,6 +42924,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "適用於向輔助程序借用記憶體的遊戲。遊戲在 Omni 內部執行，因此返回 Omni 會關閉遊戲。"
+          }
+        }
+      }
+    },
+    "For games that borrow memory. Runs inside Omni, full screen; returning closes the game" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于借用内存的游戏。在 Omni 内全屏运行；返回时会关闭游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用於借用記憶體的遊戲。在 Omni 內全屏執行；返回時會關閉遊戲"
           }
         }
       }
@@ -43009,6 +43094,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "幀生成"
+          }
+        }
+      }
+    },
+    "Frame generation options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帧生成选项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幀生成選項"
           }
         }
       }
@@ -43319,6 +43421,23 @@
         }
       }
     },
+    "Game Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏模式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遊戲模式"
+          }
+        }
+      }
+    },
     "Game Music" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43621,6 +43740,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "遊戲名稱"
+          }
+        }
+      }
+    },
+    "Game performance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏性能"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遊戲效能"
           }
         }
       }
@@ -45801,6 +45937,23 @@
         }
       }
     },
+    "JIT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JIT"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JIT"
+          }
+        }
+      }
+    },
     "JIT acquisition will continue in SideStore." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47671,6 +47824,23 @@
         }
       }
     },
+    "Metal HUD" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal HUD"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metal HUD"
+          }
+        }
+      }
+    },
     "MetalFG — upstream project" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47769,6 +47939,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多"
+          }
+        }
+      }
+    },
+    "More frames in Metal games · beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让 Metal 游戏有更多帧 · 测试版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 Metal 遊戲有更多幀 · 測試版"
           }
         }
       }
@@ -49745,6 +49932,23 @@
         }
       }
     },
+    "Off: opens in the second copy of Omni" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关闭：在第二个 Omni 中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉：在第二個 Omni 中開啟"
+          }
+        }
+      }
+    },
     "Off: plays even in silent mode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50353,6 +50557,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只針對一個遊戲：在它的“應用設定”中。使用內建 JIT 的遊戲總是全屏開啟。"
+          }
+        }
+      }
+    },
+    "One game only: its App Settings. Games with extra memory on are always full screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只针对一个游戏：在它的应用设置中。打开了额外内存的游戏始终全屏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只針對一個遊戲：在它的應用設定中。開啟了額外記憶體的遊戲始終全屏。"
           }
         }
       }
@@ -55321,6 +55542,23 @@
         }
       }
     },
+    "Set it up in your provider, then turn on JIT on the game’s Performance page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的 JIT 工具中完成设置，然后在游戏的“性能”页面打开 JIT。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的 JIT 工具中完成設定，然後在遊戲的“效能”頁面開啟 JIT。"
+          }
+        }
+      }
+    },
     "Set it up in your provider, then turn on Launch with JIT in App Settings." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57905,6 +58143,23 @@
         }
       }
     },
+    "Switches for each game" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个游戏的开关"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個遊戲的開關"
+          }
+        }
+      }
+    },
     "Switches · %@ of %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -60081,6 +60336,23 @@
         }
       }
     },
+    "Turn on JIT on the game’s Performance page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在游戏的“性能”页面打开 JIT。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在遊戲的“效能”頁面開啟 JIT。"
+          }
+        }
+      }
+    },
     "Turn on Launch with JIT in the game’s App Settings." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -61390,6 +61662,23 @@
         }
       }
     },
+    "With Game Mode off here, a shared game can stay out of Game Mode: switch it off on its Performance page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此关闭游戏模式后，共享的游戏可以不使用游戏模式：在它的“性能”页面关闭即可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此關閉遊戲模式後，共享的遊戲可以不使用遊戲模式：在它的“效能”頁面關閉即可。"
+          }
+        }
+      }
+    },
     "Without app-group data and Keychain" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -62376,6 +62665,23 @@
         }
       }
     },
+    "iOS gives it to all of Omni. To turn it off for one game, share the app and install a second copy of Omni" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 将它用于整个 Omni。要为单个游戏关闭，请共享该应用并安装第二个 Omni"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 將它用於整個 Omni。要為單個遊戲關閉，請共享該應用並安裝第二個 Omni"
+          }
+        }
+      }
+    },
     "iOS hides the app list. Search by name instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -62389,6 +62695,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iOS 隱藏了應用列表，請改用名稱搜尋。"
+          }
+        }
+      }
+    },
+    "iOS starts it when the game is full screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏全屏时由 iOS 启动"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遊戲全屏時由 iOS 啟動"
           }
         }
       }

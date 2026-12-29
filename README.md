@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r04)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r05)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -69,6 +69,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **JIT** per game, with a choice of JIT enablers and scripts.
 - **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
 - **Game Mode** (beta): iOS cuts background activity and speeds up Bluetooth controllers while you play.
+- **Performance page for each game** (beta): switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
 - **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games (beta).
 - **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it.
 - **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose. Tiles show what matters, such as the time since the last backup (beta).

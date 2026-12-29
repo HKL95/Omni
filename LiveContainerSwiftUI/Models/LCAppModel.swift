@@ -280,7 +280,7 @@ class LCAppModel: ObservableObject, Hashable {
         
         if MultitaskManager.isMultitasking() || multitask,
            let currentDataFolder {
-            if await bringExistingMultitaskWindowIfNeeded(dataUUID: currentDataFolder, urlScheme: urlStr) {
+            if await bringExistingMultitaskWindowIfNeeded(dataUUID: currentDataFolder, urlScheme: urlStr, window: path.window) {
                 return
             }
             
@@ -325,9 +325,7 @@ class LCAppModel: ObservableObject, Hashable {
         // Game Mode belongs to an installed app, not to what runs inside it. A tool can stay out of it only in a copy
         // of Omni that was made without Game Mode.
         let elsewhere = await MainActor.run {
-            self.uiIsShared && !hostJIT && !builtInJIT && !(forceJIT ?? (self.appInfo.isJITNeeded || self.appInfo.is32bit)) && bundleIdOverride == nil
-                && LCUtils.appGroupUserDefault.bool(forKey: "StrataToolsInCopy") && UserDefaults.lcAppUrlScheme().lowercased() == "livecontainer"
-                && LiveBoardSharedCategories.category(forKey: liveBoardAppKey(self)) == "Tools"
+            !hostJIT && !builtInJIT && !(forceJIT ?? false) && bundleIdOverride == nil && StrataPerformance.opensInCopy(self)
         }
         // find a free lc to run non-multitasking shared app. If none, ask user if they want to terminate all multitasking apps
         if elsewhere || MultitaskManager.isMultitasking() && !multitask {
@@ -401,6 +399,7 @@ class LCAppModel: ObservableObject, Hashable {
             LCSharedUtils.launchToGuestApp(withClassicMode: classicMode)
         } else if jitNeeded {
             if multitask, #available(iOS 17.4, *) {
+                await MainActor.run { DecoratedAppSceneViewController.nextOpensFull = false }
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                     LCUtils.launchMultitaskGuestApp(appInfo.displayName(), fullScreen: fullScreenJIT || seamless, waitForJIT: builtInJIT) { pidNumber, error in
                         if let error {
@@ -579,7 +578,7 @@ class LCAppModel: ObservableObject, Hashable {
         
     }
     
-    private func bringExistingMultitaskWindowIfNeeded(dataUUID: String, urlScheme: String?) async -> Bool {
+    private func bringExistingMultitaskWindowIfNeeded(dataUUID: String, urlScheme: String?, window: Bool) async -> Bool {
         guard #available(iOS 16.0, *) else { return false }
         return await MainActor.run {
             if let urlScheme {
@@ -590,7 +589,7 @@ class LCAppModel: ObservableObject, Hashable {
                 found = MultitaskWindowManager.openExistingAppWindow(dataUUID: dataUUID)
             }
             if !found {
-                found = MultitaskDockManager.shared.bringMultitaskViewToFront(uuid: dataUUID)
+                found = MultitaskDockManager.shared.bringMultitaskViewToFront(uuid: dataUUID, window: window)
             }
             if let urlScheme, !found  {
                 UserDefaults.standard.removeObject(forKey: "launchAppUrlScheme")

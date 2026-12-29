@@ -9,7 +9,8 @@ precondition(path(stays: false) == StrataLaunchPath() && path(store: true) == St
 // A window when asked for, or when that is the setting.
 precondition(path(true) == StrataLaunchPath(window: true) && path(windowed: true) == StrataLaunchPath(window: true))
 precondition(path(true, jit: true, host: true) == StrataLaunchPath(window: true))
-precondition(path(jit: true, windowed: true) == StrataLaunchPath(fullJIT: true, seamless: true))
+// Also with built-in JIT: such games used to open full screen whatever the setting said.
+precondition(path(jit: true, windowed: true) == StrataLaunchPath(window: true))
 // HostJIT and Classic Mode run inside Omni.
 precondition(path(jit: true, host: true) == StrataLaunchPath(hostJIT: true) && path(host: true) == StrataLaunchPath(seamless: true))
 precondition(!path(classic: true).ownProcess && !path(true, classic: true).ownProcess)

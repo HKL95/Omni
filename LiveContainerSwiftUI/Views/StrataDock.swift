@@ -156,7 +156,7 @@ struct StrataGameTags: View {
             }
             if let backup { tag("arrow.up.doc.fill", Self.ago(backup), tint: .green, spoken: "Saves backed up") }
             if pad { tag("gamecontroller.fill", nil, tint: .purple, spoken: "On-screen controller") }
-            if app.uiIsJITNeeded { tag("bolt.fill", nil, tint: .yellow, spoken: "Uses JIT") }
+            StrataPerformanceIcons(app: app)
             if let title = music.title { tag("music.note", title, tint: .pink, spoken: "Playing").layoutPriority(-1) }
         }
         .animation(.easeOut(duration: 0.2), value: music.title)

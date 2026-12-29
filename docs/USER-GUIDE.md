@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10), and the 1.2 (r04) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10), and the 1.2 (r05) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -55,10 +55,11 @@ Hold an empty spot to arrange. Tap apps to select several, then **Move here**, p
 Hold a game, or tap **...**:
 
 - **Launch**, or **Resume** if the game is still open.
+- **Performance:** switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD (beta). See [Performance](#performance).
 - **Game Design:** its icon, backgrounds, covers, look, music, on-screen controller and links.
 - **Favorite** and **Category:** the same in every interface.
 - **Open Game Folder:** its files in the Files app.
-- **App Settings:** JIT, language, data folders and more.
+- **App Settings:** language, data folders and more.
 - **Close Game:** only shown while the game is open.
 
 On iOS Home the menu also has **Edit Home Screen** and adding or removing the icon. Drag icons to move them.
@@ -107,7 +108,7 @@ Settings › **Return to Omni** has every choice.
 
 Needs iOS 16.1 or later. What follows is from the 1.2 beta.
 
-Settings › **Windows & Guide** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers its window size.
+Settings › **Windows & Guide** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers the size and place of its window. Games with extra memory on always fill the screen.
 
 **The handle** is the small pill at the edge of a game that fills the screen. Drag it to another edge, or tap it. It moves aside for the on-screen controller:
 
@@ -233,15 +234,18 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 1. Enable Developer Mode in iPhone Settings.
 2. Set up a VPN app, see [VPN](#vpn).
 3. In Omni, open Settings › **JIT**, import your pairing file and tap **Prepare device**.
-4. In the game's menu, open **App Settings** and turn on **Launch with JIT**. From then on Launch uses JIT, and Omni switches the VPN on first if it is off.
+4. In the game's menu, open **Performance** and turn on **JIT** (in 1.1: App Settings › **Launch with JIT**). From then on Launch uses JIT, and Omni switches the VPN on first if it is off.
 
-## Memory and frame generation
+## Performance
+
+Hold a game and choose **Performance**, or see all games in Settings › **Game performance**. Changes count from the next time the game opens. Icons among the game's facts show what is on. From the 1.2 beta:
 
 - **Memory & Signing** asks Apple to allow more memory for Omni. Reinstall afterwards; a refresh may not be enough. Omni tells you once if the permission is missing. iOS decides how much a game really gets.
-- **Helper Process Support** (App Settings of a game) is for emulators that borrow memory from helper processes. Such a game runs inside Omni itself (beta).
+- **Extra memory** (Helper Process Support) is for emulators that borrow memory from helper processes. Such a game runs inside Omni itself, always full screen, and closes when you return.
 - **Game Mode** (iOS 18 or later, beta): iOS turns it on by itself while Omni or a game in it is on screen. Turn it off in Control Center. It covers the whole of Omni, not one app in it.
-- **Tools without Game Mode** (beta): install a second copy of Omni with **Allow Game Mode** off and turn on **Open Tools in the copy**, both in Settings › Advanced. Shared apps in the Tools category then open in the copy.
-- **Frame Generation** (beta) shows up to 4× the frames of a compatible Metal game, never more than the screen can show. Choose the games in Settings › Frame Generation. If a game flickers or can't use it, turn it off for that game.
+- **One game without Game Mode**: install a second copy of Omni with **Allow Game Mode** off, in Settings › Advanced, and make the app shared. Its Game Mode switch then works, and with it off the game opens in the copy. Not for games with JIT.
+- **Metal HUD** is Apple's own display of frame rate and memory, for Metal games.
+- **Frame Generation** (beta) shows up to 4× the frames of a compatible Metal game, never more than the screen can show. Turn it on for the game; its options appear below the switches. If a game flickers or can't use it, turn it off for that game.
 
 ## Refresh
 

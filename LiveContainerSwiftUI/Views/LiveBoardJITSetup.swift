@@ -54,11 +54,11 @@ struct LiveBoardJITSetup: View {
                         if !session.message.isEmpty { Text(session.message).font(.footnote).textSelection(.enabled).accessibilityIdentifier("jit.status") }
                     }
                     Section("Launch") {
-                        Text("Turn on Launch with JIT in the game’s App Settings.")
+                        Text("Turn on JIT on the game’s Performance page.")
                     }
                 } else {
                     Section("External provider") {
-                        Text("Set it up in your provider, then turn on Launch with JIT in App Settings.")
+                        Text("Set it up in your provider, then turn on JIT on the game’s Performance page.")
                         if provider == JITEnablerType.SideJITServer.rawValue || provider == JITEnablerType.JITStreamerEBLegacy.rawValue {
                             TextField(provider == JITEnablerType.SideJITServer.rawValue ? "Address, http://x.x.x.x:8080" : "Address, http://[fd00::]:9172", text: $serverAddress)
                                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()

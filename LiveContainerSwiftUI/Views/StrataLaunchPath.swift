@@ -18,7 +18,7 @@ struct StrataLaunchPath: Equatable {
         var path = StrataLaunchPath()
         let inside = helpers && !classic && asked != true
         path.hostJIT = builtInJIT && (hostJITChosen || inside) && asked != true && !classic
-        if !path.hostJIT && !inside && !classic { path.window = asked ?? (builtInJIT ? false : windowed) }
+        if !path.hostJIT && !inside && !classic { path.window = asked ?? windowed }
         path.fullJIT = builtInJIT && !path.hostJIT && !path.window
         // The built-in SideStore can't run in a process of its own.
         path.seamless = staysOpen && !path.hostJIT && !inside && !classic && asked == nil && !path.window && !sideStore

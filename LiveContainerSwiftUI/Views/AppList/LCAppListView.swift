@@ -680,7 +680,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         let category = LiveBoardSharedCategories.category(forKey: liveBoardAppKey(app))
         // With seamless switching, Game Mode already applies to Strata as a whole; keep games switchable.
         let seamless = LCUtils.appGroupUserDefault.object(forKey: "StrataSeamlessSwitching") as? Bool ?? true
-        let automaticGameMode = !seamless && multitask != true && (category == "Games" || category == "Ports")
+        let automaticGameMode = !seamless && !(multitask ?? app.shouldLaunchInMultitaskMode) && (category == "Games" || category == "Ports")
         do {
             try await app.launchFromLibrary(multitask: multitask, forceJIT: forceJIT, gameMode: gameMode || automaticGameMode, metalHUD: metalHUD)
         } catch {

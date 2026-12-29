@@ -328,6 +328,7 @@ struct LiveBoardConsoleScreen: View {
                         .strataReorderable(liveBoardAppKey(app), all: apps, lift: tileLift(tile, selected: index == selectedIndex))
                         .contextMenu {
                             let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { navigation.selectedIndex = index; activate(app) },
+                                                             performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) },
                                                              design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) }, category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                                                              settings: { controller.stop(); manage(app) })
                             ForEach(items) { item in Button(item.title.ui, systemImage: item.symbol, action: item.action) }
@@ -672,6 +673,7 @@ struct LiveBoardConsoleScreen: View {
     }
     private func detailItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { activate(app) },
+                             performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) },
                              design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) }, category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                              settings: { controller.stop(); manage(app) })
     }

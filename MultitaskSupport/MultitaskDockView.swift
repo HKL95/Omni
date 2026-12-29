@@ -133,7 +133,14 @@ class AppInfoProvider {
     @Published var apps: [DockAppModel] = [] { didSet { DispatchQueue.main.async { StrataControlsLibrary.refreshRunning() } } }
     private var controlsRequested = false
     private var lastControlsRequest = ""
-    @objc public static var immersiveOrientationActive = false
+    @objc public static var immersiveOrientationActive = false {
+        didSet {
+            guard oldValue, !immersiveOrientationActive else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { LiveBoardOrientation.comeBack() } }
+        }
+    }
+    /// Whether the screen will turn when the game over it leaves.
+    @objc public static var turnsOnReturn: Bool { MainActor.assumeIsolated { LiveBoardOrientation.turnsOnReturn } }
     @Published @objc public var immersiveGuestActive = false {
         didSet {
             Self.immersiveOrientationActive = immersiveGuestActive || StrataPlayScreen.shared.full
@@ -636,7 +643,7 @@ class AppInfoProvider {
     }
     
     // Find and bring corresponding multitask view to front
-    func bringMultitaskViewToFront(uuid: String, from center: CGPoint? = nil) -> Bool {
+    func bringMultitaskViewToFront(uuid: String, from center: CGPoint? = nil, window asWindow: Bool? = nil) -> Bool {
         guard let window = keyWindow, let view = apps.first(where: { $0.appUUID == uuid })?.view else { return false }
         guard let vc = view._viewDelegate() as? DecoratedAppSceneViewController, !vc.isClosing, vc.isStarting || vc.appSceneVC?.isAppRunning == true else {
             // The game ended without telling. Its empty window must not stand in for a new one.
@@ -645,6 +652,8 @@ class AppInfoProvider {
             return false
         }
         passURLSchemeToView(view)
+        if !Self.immersiveOrientationActive { MainActor.assumeIsolated { LiveBoardOrientation.remember() } }
+        if let asWindow { vc.open(inWindow: asWindow) }
         if vc.immersiveRequested {
             if !vc.immersivePresented, let root = window.rootViewController { hideControls(); vc.presentImmersive(from: root) }
         } else {
@@ -1378,7 +1387,7 @@ extension MultitaskDockManager {
         screen.full = vc != nil
         Self.immersiveOrientationActive = immersiveGuestActive || screen.full
         // Omni's own rotation comes back with the resume message.
-        LiveBoardOrientation.apply(mask ?? .allButUpsideDown, window: keyWindow)
+        LiveBoardOrientation.apply(mask ?? LiveBoardOrientation.own, window: keyWindow)
         if vc == nil { NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil) }
     }
     fileprivate func presentedImmersiveApp() -> (DockAppModel, DecoratedAppSceneViewController)? {

@@ -138,6 +138,7 @@ struct StrataSwitchboard: View {
     private func gameItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         let key = liveBoardAppKey(app)
         return StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { activate(app) },
+                                    performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) },
                                     design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
                                     category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
                                     settings: { controller.stop(); manage(app) })
