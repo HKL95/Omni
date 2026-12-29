@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10), and the 1.2 (r06) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10), and the 1.2 (r07) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -144,7 +144,7 @@ In a small window, tap the name to give it half the screen, share the screen or 
 
 Once a day Omni looks at its [releases](https://github.com/HKL95/Omni/releases) and shows when there is a new one. Settings › About has **Check now**, a switch to turn this off, and **Beta updates**, which offers test versions too.
 
-The Update page fills in what Omni can tell, and you can change it:
+The Update page fills in what Omni can tell, and you can change it. With **BariStore** (beta), choose Omni's own App ID there, or a second, empty Omni appears:
 
 - **Version:** the one you have, **Omni + SideStore** or **Omni**.
 - **Install with:** the built-in SideStore, or the SideStore or AltStore app. If Omni can't tell, it asks. It remembers your answer. **Download the file** is for any other way.
@@ -225,11 +225,11 @@ Tap **Edit** beside Quick Settings to add, remove, drag and resize tiles. Tap a 
 
 ## External display
 
-Turn on Settings › **Omni on external display**. Omni moves to the TV or monitor at the right shape, and the iPhone becomes a black touchpad. If Omni is showing on the iPhone instead, the Layout menu has **Show on external display**.
+Connect a TV or monitor, by cable or AirPlay. Omni moves (in 1.1, turn on Settings › **Omni on external display** first). It goes to the TV or monitor at the right shape, and the iPhone becomes a black touchpad. If Omni is showing on the iPhone instead, the Layout menu has **Show on external display**.
 
 It works by cable and with AirPlay: open Control Center on the iPhone, tap Screen Mirroring and choose the TV.
 
-**Games** (beta): with **Games too, at the TV's shape** on and a controller connected, the game in front fills the TV at its shape instead of a mirrored iPhone with black bars, and the iPhone goes black. **Show on iPhone** brings it back. iOS gives a TV no touches, so without a real controller the iPhone is mirrored as usual. Games only for portrait, and games that run inside Omni itself, are always mirrored.
+**Games** (beta): with a controller connected, the game in front fills the TV at its shape instead of a mirrored iPhone with black bars, and the iPhone goes black. **Show on iPhone** brings it back. iOS gives a TV no touches, so without a real controller the iPhone is mirrored as usual. Games only for portrait, and games that run inside Omni itself, are always mirrored.
 
 ## JIT
 
@@ -237,7 +237,7 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 
 1. Enable Developer Mode in iPhone Settings.
 2. Set up a VPN app, see [VPN](#vpn).
-3. In Omni, open Settings › **JIT**, import your pairing file and tap **Prepare device**.
+3. In Omni, open Settings › **JIT**, import your pairing file (or use SideStore's, in one tap) and tap **Test connection** (in 1.1: **Prepare device**).
 4. In the game's menu, open **Performance** and turn on **JIT** (in 1.1: App Settings › **Launch with JIT**). From then on Launch uses JIT, and Omni switches the VPN on first if it is off.
 
 ## Performance
@@ -255,7 +255,8 @@ Hold a game and choose **Performance**, or see all games in Settings › **Game 
 
 With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. Open Settings › **Refresh**:
 
-- **Refresh Now** switches the VPN on and refreshes. It needs Omni + SideStore, signed in.
+- **Refresh and update with** (beta): Automatic, SideStore or [BariStore](https://github.com/barismd/BariStore). Set BariStore up in the a-Shell app first. If it is already open there, tap Refresh all in it.
+- **Refresh Now** switches the VPN on and refreshes. With SideStore it needs Omni + SideStore, signed in, or opens the SideStore app.
 - **Auto Refresh** does the same when you open Omni with the chosen number of days left, or fewer.
 - **In the background** also tries while Omni is closed. iOS decides when, or whether, that happens, and the VPN has to be on already.
 - A daily Shortcut can do it at a fixed time; the page explains how.

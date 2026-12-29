@@ -24,7 +24,7 @@ struct StrataQuickLayout: Codable, Equatable {
     static let columns = 4
     var tiles: [StrataQuickTile]
     static let standard = StrataQuickLayout(tiles: [
-        .init(item: "customize"), .init(item: "toggle.external"),
+        .init(item: "customize"), .init(item: "do.refresh", size: .small), .init(item: "do.update", size: .small),
         .init(item: "gauge.memory", size: .square), .init(item: "gauge.refresh", size: .square),
         .init(item: "jit", size: .small), .init(item: "framegen", size: .small), .init(item: "storage", size: .small), .init(item: "toggle.overlay", size: .small),
         .init(item: "toggle.previews", size: .small), .init(item: "toggle.sounds", size: .small), .init(item: "toggle.autorefresh", size: .small), .init(item: "toggle.windows", size: .small),

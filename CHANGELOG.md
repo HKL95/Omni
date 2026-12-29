@@ -1,5 +1,15 @@
 # What's new in Omni
 
+## 1.2 (r07) Beta
+
+A test version. 1.1 (r10) stays the normal release.
+
+- **Update with BariStore:** the update page offers BariStore, which runs in the a-Shell app. There, choose Omni's own App ID, so it installs over the old one instead of beside it.
+- **Refresh with SideStore or BariStore:** Settings › Refresh › **Refresh and update with**: Automatic, SideStore or BariStore. Automatic takes the SideStore that is there, else BariStore.
+- **1×1 tiles:** **Refresh Now** and **Update Omni** in Quick Settings. If you changed your tiles before, add them with Add Tile.
+- **JIT page, clearer:** what is ready and what is missing, one button to test, SideStore's pairing file in one tap when it is there, and the rest under Advanced.
+- **TV always fitted:** the two External Display switches are gone. Omni and, with a controller connected, games fill the TV at its shape.
+
 ## 1.2 (r06) Beta
 
 A test version. 1.1 (r10) stays the normal release.

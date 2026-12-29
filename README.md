@@ -27,7 +27,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | Backup | Included: saves, settings, pictures, music and controllers to iCloud Drive |
 | Frame generation | Included, up to 4×, for compatible Metal games (beta) |
 | Languages | English, Chinese (Simplified and Traditional), Japanese, Korean, Malay, Arabic, German, Spanish and French, chosen in Omni (beta) |
-| Updates | Included: checked daily, installed through SideStore |
+| Updates | Included: checked daily, installed through SideStore or BariStore |
 | Price, account, ads | Free and open source. No Omni account and no ads |
 
 ## Features
@@ -72,7 +72,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Game Mode** (beta): iOS cuts background activity and speeds up Bluetooth controllers while you play.
 - **Performance page for each game** (beta): switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
 - **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games (beta).
-- **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it.
+- **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it. It can also be handed to [BariStore](https://github.com/barismd/BariStore) (beta).
 - **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose. Tiles show what matters, such as the time since the last backup (beta).
 
 ### From LiveContainer

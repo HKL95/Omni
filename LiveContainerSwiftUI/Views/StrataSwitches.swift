@@ -24,7 +24,6 @@ struct StrataSwitch: Identifiable {
             StrataSwitch(id: id, title: title, symbol: symbol, tint: tint, get: { store.object(forKey: key) as? Bool ?? usual }, set: { store.set($0, forKey: key); then() })
         }
         let looks: [StrataSwitch] = [
-            plain("external", "External display", "tv", .blue, StrataExternalDisplay.key, true) { StrataExternalDisplay.shared.settingChanged() },
             StrataSwitch(id: "smart", title: "Smart background", symbol: "sparkles", tint: .purple, get: { StrataLooks.shared.common.style == .smart }, set: { on in
                 var next = StrataLooks.shared.common; next.style = on ? .smart : .artwork; StrataLooks.shared.set(next, for: nil)
             }),
@@ -138,7 +137,7 @@ struct StrataControlsWidget: View {
     let size: LiveBoardHomeLayout.Widget.Size
     @ObservedObject private var switches = StrataSwitches.shared
     static func room(_ size: LiveBoardHomeLayout.Widget.Size) -> Int { size == .small ? 4 : size == .medium ? 8 : size == .large ? 16 : 24 }
-    static func ids(_ option: String?) -> [String] { option.map { $0.split(separator: ",").map(String.init) } ?? StrataSwitches.usual + ["external", "dark", "games", "windows"] }
+    static func ids(_ option: String?) -> [String] { option.map { $0.split(separator: ",").map(String.init) } ?? StrataSwitches.usual + ["dark", "games", "windows"] }
     var body: some View {
         let items = Self.ids(option).compactMap { switches.find($0) }.prefix(Self.room(size))
         let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: size == .small ? 2 : 4)

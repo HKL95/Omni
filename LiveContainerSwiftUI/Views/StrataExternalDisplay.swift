@@ -5,7 +5,6 @@ import UIKit
 /// external screen, laid out for that screen's shape, and leaves a black touchpad on the iPhone.
 @MainActor final class StrataExternalDisplay: ObservableObject {
     static let shared = StrataExternalDisplay()
-    static let key = "StrataExternalDisplay"
     /// Bigger controls on the TV at the cost of sharpness.
     /// A display is connected but Strata is on the iPhone.
     @Published private(set) var canSend = false
@@ -40,24 +39,10 @@ import UIKit
         return fallback
     }
 
-    private var enabled: Bool { LCUtils.appGroupUserDefault.object(forKey: Self.key) as? Bool ?? true }
-
-    /// Shown in Settings, to tell "no display" apart from "iOS is only mirroring".
-    var status: String {
-        let state: String
-        if showsGame { state = "showing a game on the external display" }
-        else if !moved.isEmpty { state = "showing on the external display" }
-        else if external != nil { state = "display ready, not in use" }
-        else if UIScreen.screens.count > 1 { state = "display detected, but iOS is only mirroring it" }
-        else { state = "no external display" }
-        let request = registration == nil ? "not requested" : requesting ? "requested" : "released for an app"
-        return "Status: \(state), \(request). iOS \(UIDevice.current.systemVersion)."
-    }
-
     /// From iOS 27 the system offers an external display only to a screen that asks for it. Asking here,
     /// instead of declaring it in Info.plist, keeps it out of the apps Strata opens.
     func register(retries: Int = 20) {
-        guard registration == nil, enabled else { return }
+        guard registration == nil else { return }
         let phone = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.screen == UIScreen.main && $0.session.role == .windowApplication }
         guard let phone, Self.appWindow != nil else {
@@ -124,16 +109,9 @@ import UIKit
     func showOnPhone() { keepOnPhone = true; restore(); publish() }
     func showOnExternal() { keepOnPhone = false; appRequested = nil; follow() }
     private func publish() {
-        let next = enabled && external != nil && moved.isEmpty
+        let next = external != nil && moved.isEmpty
         if canSend != next { canSend = next }
     }
-    func settingChanged() {
-        keepOnPhone = false
-        register()
-        if let external { moved.forEach { fit($0.window, to: external) } }
-        follow()
-    }
-
     /// Apps opened inside Strata are drawn in Strata's window, so it stays on the iPhone while one shows.
     private var appOnScreen: Bool {
         if StrataWebGame.isOpen { return true }
@@ -156,8 +134,8 @@ import UIKit
         defer { publish() }
         if #available(iOS 16.0, *), registration != nil {
             let games = StrataGameDisplay.shared
-            games.check(enabled: enabled)
-            if enabled, appOnScreen, let front = games.wanted {
+            games.check()
+            if appOnScreen, let front = games.wanted {
                 appRequested = nil
                 if !moved.isEmpty { restore() }
                 request(true)
@@ -166,7 +144,6 @@ import UIKit
             }
         }
         guard external != nil || !requesting else { return }
-        if !enabled { restore(); request(false); return }
         if appOnScreen { appRequested = nil; restore(); request(false); return }
         // Give an app that was just requested time to appear before taking the display back.
         if let requested = appRequested, Date().timeIntervalSince(requested) < 8 { return }
@@ -179,7 +156,7 @@ import UIKit
     }
     /// Moves Strata to the display. The timer tries again if the iPhone window isn't ready yet.
     private func refresh() {
-        guard let external, enabled else { restore(); return }
+        guard let external else { restore(); return }
         guard moved.isEmpty else { return }
         let phone = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0 !== external && $0.screen == UIScreen.main }

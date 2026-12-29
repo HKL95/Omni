@@ -9,77 +9,91 @@ struct LiveBoardJITSetup: View {
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) private var serverAddress = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) private var deviceUDID = ""
     @ObservedObject private var session = LiveBoardJITSession.shared
+    @ObservedObject private var vpn = StrataVPNStatus.shared
     @State private var importing = false
     @State private var hasPairing = FileManager.default.fileExists(atPath: LiveBoardBuiltInJIT.pairingURL.path)
+    @State private var fromSideStore = LiveBoardBuiltInJIT.sideStorePairing
+    private var builtIn: Bool { provider == JITEnablerType.BuiltIn.rawValue }
     var body: some View {
         NavigationView {
             Form {
-                Section("JIT method") {
+                Section {
                     Picker("Enable JIT using", selection: $provider) {
                         ForEach(JITEnablerType.allCases) { Text($0.displayName).tag($0.rawValue) }
                     }
-                    Button("Use built-in JIT") { provider = JITEnablerType.BuiltIn.rawValue }
-                }
-                if provider == JITEnablerType.BuiltIn.rawValue {
-                    Section("One-time setup") {
-                        Label(hasPairing ? "Pairing file imported" : "Pairing file needed", systemImage: hasPairing ? "checkmark.circle" : "doc.badge.plus")
-                        Button(hasPairing ? "Replace pairing file" : "Import remote pairing file") { importing = true }
-                        if hasPairing {
-                            Button("Remove pairing file", role: .destructive) {
-                                do { try FileManager.default.removeItem(at: LiveBoardBuiltInJIT.pairingURL); hasPairing = false; session.message = "Pairing file removed." }
-                                catch { session.message = error.localizedDescription }
-                            }
-                        }
-                        Text("Needs Developer Mode, Wi-Fi and a VPN (Settings › Refresh).")
-                        Label(LCUtils.strataCanDebug() ? "Debugging permission available" : "Re-signing required: debugging permission missing", systemImage: LCUtils.strataCanDebug() ? "checkmark.shield" : "exclamationmark.shield")
-                    }
-                    Section("Device connection") {
-                        TextField("Device IP (without /32)", text: $deviceAddress)
-                            .keyboardType(.decimalPad).autocorrectionDisabled()
-                        TextField("Remote pairing port", text: $remotePairPort)
-                            .keyboardType(.numberPad)
-                        Text("Same values as in SideStore").font(.footnote).foregroundStyle(.secondary)
-                    }.disabled(session.busy)
-                    Section("Connection check") {
-                        Button("Prepare device") { perform("prepare") }.disabled(session.busy || !hasPairing)
-                        Button("Reset developer disk image cache") { perform("reset") }.disabled(session.busy || !hasPairing)
-                        if session.busy {
-                            ProgressView("Working…")
-                            Button("Cancel") { session.cancel() }
-                        }
-                        if let operationSucceeded = session.success {
-                            Label(operationSucceeded ? "Completed" : "Could not complete", systemImage: operationSucceeded ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                .foregroundStyle(operationSucceeded ? .green : .orange)
-                        }
-                        if !session.message.isEmpty { Text(session.message).font(.footnote).textSelection(.enabled).accessibilityIdentifier("jit.status") }
-                    }
-                    Section("Launch") {
-                        Text("Turn on JIT on the game’s Performance page.")
-                    }
-                } else {
-                    Section("External provider") {
-                        Text("Set it up in your provider, then turn on JIT on the game’s Performance page.")
-                        if provider == JITEnablerType.SideJITServer.rawValue || provider == JITEnablerType.JITStreamerEBLegacy.rawValue {
-                            TextField(provider == JITEnablerType.SideJITServer.rawValue ? "Address, http://x.x.x.x:8080" : "Address, http://[fd00::]:9172", text: $serverAddress)
-                                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        }
-                        if provider == JITEnablerType.SideJITServer.rawValue {
-                            TextField("This iPhone’s UDID", text: $deviceUDID).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        }
-                    }
-                }
-                if provider != JITEnablerType.BuiltIn.rawValue && !session.message.isEmpty { Section { Text(session.message) } }
+                } footer: { Text("Turn JIT on for a game in its menu, under Performance. It helps only games made for it, such as emulators.") }
+                if builtIn { setup } else { external }
             }.navigationTitle("JIT setup")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                 .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
-                    do {
-                        let url = try result.get()
-                        try LiveBoardBuiltInJIT.importPairing(url)
-                        hasPairing = true
-                        session.message = "Pairing file imported. Now launch an app with JIT."
-                    } catch { session.message = error.localizedDescription }
+                    do { use(try result.get()) }
+                    catch { session.message = error.localizedDescription }
                 }
+                .task { await vpn.look() }
         }.navigationViewStyle(.stack)
+    }
+    @ViewBuilder private var setup: some View {
+        Section("Ready to use") {
+            check("Pairing file", hasPairing)
+            check("Debugging permission", LCUtils.strataCanDebug())
+            check("VPN", vpn.state == .on)
+            Button("Test connection") { perform("prepare") }.disabled(session.busy || !hasPairing)
+            if session.busy {
+                ProgressView("Working…")
+                Button("Cancel") { session.cancel() }
+            }
+            if let succeeded = session.success {
+                Label(succeeded ? "Completed" : "Could not complete", systemImage: succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(succeeded ? .green : .orange)
+            }
+            if !session.message.isEmpty { Text(session.message).font(.footnote).textSelection(.enabled).accessibilityIdentifier("jit.status") }
+        }
+        Section {
+            if let fromSideStore { Button("Use SideStore’s pairing file") { use(fromSideStore) } }
+            Button(hasPairing ? "Replace pairing file" : "Import remote pairing file") { importing = true }
+        } header: { Text("Pairing file") } footer: { Text("On iOS 27, BariStore can make one on this iPhone, without a computer.") }
+        Section {
+            DisclosureGroup("Advanced") {
+                TextField("Device IP (without /32)", text: $deviceAddress)
+                    .keyboardType(.decimalPad).autocorrectionDisabled()
+                TextField("Remote pairing port", text: $remotePairPort)
+                    .keyboardType(.numberPad)
+                Button("Reset developer disk image cache") { perform("reset") }.disabled(session.busy || !hasPairing)
+                if hasPairing {
+                    Button("Remove pairing file", role: .destructive) {
+                        do { try FileManager.default.removeItem(at: LiveBoardBuiltInJIT.pairingURL); hasPairing = false; session.message = "Pairing file removed." }
+                        catch { session.message = error.localizedDescription }
+                    }
+                }
+            }
+        }
+    }
+    @ViewBuilder private var external: some View {
+        Section("External provider") {
+            Text("Set it up in your provider, then turn on JIT on the game’s Performance page.")
+            if provider == JITEnablerType.SideJITServer.rawValue || provider == JITEnablerType.JITStreamerEBLegacy.rawValue {
+                TextField(provider == JITEnablerType.SideJITServer.rawValue ? "Address, http://x.x.x.x:8080" : "Address, http://[fd00::]:9172", text: $serverAddress)
+                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+            if provider == JITEnablerType.SideJITServer.rawValue {
+                TextField("This iPhone’s UDID", text: $deviceUDID).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+        }
+        if !session.message.isEmpty { Section { Text(session.message) } }
+    }
+    private func check(_ title: String, _ done: Bool) -> some View {
+        HStack {
+            Text(title.ui)
+            Spacer(minLength: 8)
+            Image(systemName: done ? "checkmark.circle.fill" : "xmark.circle").foregroundStyle(done ? Color.green : .orange)
+        }.accessibilityElement(children: .combine).accessibilityValue(done ? "On" : "Off")
+    }
+    private func use(_ url: URL) {
+        do {
+            try LiveBoardBuiltInJIT.importPairing(url)
+            hasPairing = true
+            session.message = "Pairing file imported. Now launch an app with JIT."
+        } catch { session.message = error.localizedDescription }
     }
     private func perform(_ operation: String) { session.start(operation) }
 }

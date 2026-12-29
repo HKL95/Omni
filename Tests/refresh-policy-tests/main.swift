@@ -24,3 +24,11 @@ check(Policy.background(now: now, expiry: now.addingTimeInterval(5 * day), lastS
 check(Policy.background(now: now, expiry: now, lastSuccess: nil, lastAttempt: nil, daysLeft: 3) == now.addingTimeInterval(60), "background soon")
 check(Policy.left(now.addingTimeInterval(1.5 * day), now: now) == "1 day left" && Policy.left(now.addingTimeInterval(7200), now: now) == "2 hours left" && Policy.left(now, now: now) == "Expired", "words")
 print("PASS refresh policy")
+
+// Who refreshes: a choice in Settings wins; Automatic takes the SideStore that is there.
+precondition(StrataRefresher.resolve(chosen: nil, bundled: true, sideStoreApp: false) == .sideStore)
+precondition(StrataRefresher.resolve(chosen: "automatic", bundled: false, sideStoreApp: true) == .sideStore)
+precondition(StrataRefresher.resolve(chosen: nil, bundled: false, sideStoreApp: false) == .bariStore)
+precondition(StrataRefresher.resolve(chosen: "bariStore", bundled: true, sideStoreApp: true) == .bariStore)
+precondition(StrataRefresher.resolve(chosen: "sideStore", bundled: false, sideStoreApp: false) == .sideStore)
+print("PASS: the refresher is chosen.")
