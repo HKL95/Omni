@@ -47,3 +47,11 @@ for words in ["zelda boss", "v1.2", "zelda", "3.5", "what is this."] { precondit
 precondition(StrataPlaces.search("tom & jerry = 1")?.absoluteString == "https://duckduckgo.com/?q=tom%20%26%20jerry%20%3D%201")
 precondition(StrataPlaces.search("x", videos: true)?.host == "m.youtube.com")
 print("The handle, guide and corner stay on screen.")
+
+// A window snaps only when the finger went toward the edge.
+precondition(StrataPlaces.zone(CGPoint(x: 400, y: 2), in: wide, from: CGPoint(x: 400, y: 100)) == 2)
+precondition(StrataPlaces.zone(CGPoint(x: 600, y: 2), in: wide, from: CGPoint(x: 300, y: 12)) == -1)
+precondition(StrataPlaces.zone(CGPoint(x: 60, y: 200), in: wide, from: CGPoint(x: 200, y: 200)) == 0)
+precondition(StrataPlaces.zone(CGPoint(x: 790, y: 200), in: wide, from: CGPoint(x: 785, y: 60)) == -1)
+precondition(StrataPlaces.zone(CGPoint(x: 200, y: 815), in: tall, from: CGPoint(x: 200, y: 600)) == 1)
+print("PASS: snapping is meant.")

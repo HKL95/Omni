@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// Looks for a new Omni on GitHub once a day and, when the person agrees, hands it to SideStore.
+/// Looks for a new Omni on GitHub when Omni comes to the front and, when the person agrees, hands it to the installer.
 @MainActor final class StrataUpdate: ObservableObject {
     static let shared = StrataUpdate()
     static let onKey = "StrataUpdateCheck", betaKey = "StrataUpdateBeta", wayKey = "StrataUpdateWay"
     /// Everything on top of the interface closes, so that SideStore can open.
     static let clearNotification = Notification.Name("StrataUpdateClear")
-    private static let nextKey = "StrataUpdateNext"
+    private static let nextKey = "StrataUpdateAsk", skippedKey = "StrataUpdateSkipped", untilKey = "StrataUpdateSkippedUntil"
     @Published private(set) var found: StrataRelease?
     @Published private(set) var note: String?
     @Published private(set) var busy = false
+    /// A beta newer than this Omni that isn't offered, because beta updates are off.
+    @Published private(set) var betaWaits = false
     /// The home screen asks when this is set.
     @Published var asking = false
     private var defaults: UserDefaults { LCUtils.appGroupUserDefault }
@@ -17,28 +19,45 @@ import SwiftUI
 
     private var beta: Bool { defaults.bool(forKey: Self.betaKey) }
     /// After the kind of updates was changed.
-    func startOver() { found = nil; note = nil; defaults.removeObject(forKey: Self.nextKey) }
+    func startOver() {
+        found = nil; note = nil; betaWaits = false
+        [Self.nextKey, Self.skippedKey, Self.untilKey].forEach(defaults.removeObject(forKey:))
+    }
 
-    /// Quiet unless there is something new.
-    func checkDaily() async -> Bool {
+    /// Looks at most once an hour. True when there is something to ask about.
+    func checkQuietly() async -> Bool {
         guard on, !busy, defaults.double(forKey: Self.nextKey) < Date().timeIntervalSince1970 else { return false }
         await check()
-        if note != nil { return false }
-        later(1)
-        return found != nil
+        // A look that failed is tried again the next time.
+        guard note == nil else { return false }
+        defaults.set(Date().addingTimeInterval(3600).timeIntervalSince1970, forKey: Self.nextKey)
+        guard let found else { return false }
+        return found.title != defaults.string(forKey: Self.skippedKey) || defaults.double(forKey: Self.untilKey) < Date().timeIntervalSince1970
     }
-    func later(_ days: Double) { defaults.set(Date().addingTimeInterval(days * 86400).timeIntervalSince1970, forKey: Self.nextKey) }
+    /// Stops asking about this version for some days. A newer one is asked about at once.
+    func later(_ days: Double) {
+        defaults.set(found?.title, forKey: Self.skippedKey)
+        defaults.set(Date().addingTimeInterval(days * 86400).timeIntervalSince1970, forKey: Self.untilKey)
+    }
     func check() async {
         guard !busy else { return }
         busy = true; note = nil
         defer { busy = false }
         let beta = beta
-        var request = URLRequest(url: StrataRelease.feed(beta: beta), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        // The whole list, so that a beta can be mentioned when only releases are wanted.
+        var request = URLRequest(url: StrataRelease.feed(beta: true), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await URLSession.shared.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200,
-              let release = StrataRelease.newest(data, beta: beta) else { note = "Couldn’t check. Try again later."; return }
+        let answer = try? await URLSession.shared.data(for: request)
+        let status = (answer?.1 as? HTTPURLResponse)?.statusCode
+        guard let data = answer?.0, status == 200, let any = StrataRelease.newest(data, beta: true) else {
+            // GitHub allows a network only so many looks an hour.
+            note = status == 403 || status == 429 ? "GitHub is busy. Try again in an hour." : "Couldn’t check. Try again later."
+            return
+        }
         guard beta == self.beta else { return }
-        found = StrataRelease.isNewer(release.title, than: StrataVersion.display) ? release : nil
+        let offered = beta ? any : StrataRelease.newest(data, beta: false)
+        found = offered.flatMap { StrataRelease.isNewer($0.title, than: StrataVersion.display) ? $0 : nil }
+        betaWaits = !beta && any.title != offered?.title && StrataRelease.isNewer(any.title, than: StrataVersion.display)
     }
     // MARK: What is installed
     static var edition: StrataRelease.Edition { UserDefaults.sideStoreExist() ? .full : .plain }
@@ -110,12 +129,18 @@ struct StrataUpdatePrompt: ViewModifier {
         content
             .task {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
-                guard await update.checkDaily() else { return }
-                while !Task.isCancelled, !StrataUpdate.free || UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 2_000_000_000) }
-                guard !Task.isCancelled, update.found != nil else { return }
-                update.asking = true
+                await ask()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                Task { await ask() }
             }
             .background(Color.clear.sheet(isPresented: $update.asking) { StrataUpdateView(close: { update.asking = false }).preferredColorScheme(.dark).strataControllerPanel(dismiss: { update.asking = false }) })
+    }
+    private func ask() async {
+        guard !update.asking, await update.checkQuietly() else { return }
+        while !Task.isCancelled, !StrataUpdate.free || UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+        guard !Task.isCancelled, update.found != nil else { return }
+        update.asking = true
     }
 }
 
@@ -127,6 +152,8 @@ struct StrataUpdateView: View {
     @State private var way = StrataUpdate.installer
     @State private var failure: String?
     @State private var working = false
+    @State private var allNotes = false
+    private let suggested = StrataUpdate.installer
     private let installed = StrataUpdate.edition
     private let extensions = StrataUpdate.extensions
     var body: some View {
@@ -140,7 +167,14 @@ struct StrataUpdateView: View {
                             Text("You have " + StrataVersion.display).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }.padding(.vertical, 4)
-                    if let page = update.found?.page { Button("What’s new") { UIApplication.shared.open(page) } }
+                }
+                Section("What’s new") {
+                    let lines = StrataRelease.lines(update.found?.notes ?? "")
+                    ForEach(Array(lines.prefix(allNotes ? lines.count : 5).enumerated()), id: \.offset) { line in
+                        Text((try? AttributedString(markdown: line.element)) ?? AttributedString(line.element)).font(.subheadline)
+                    }
+                    if lines.count > 5, !allNotes { Button("Show all") { allNotes = true } }
+                    if let page = update.found?.page { Button("Release page") { UIApplication.shared.open(page) } }
                 }
                 Section {
                     ForEach(editions, id: \.self) { item in
@@ -148,7 +182,22 @@ struct StrataUpdateView: View {
                     }
                 } header: { Text("Version") } footer: { if installed == .full, edition == .plain { Text("This removes the built-in SideStore. You need another way to refresh Omni.") } }
                 Section(way == nil ? "How do you install Omni?" : "Install with") {
-                    ForEach(StrataInstaller.choices(bundled: installed == .full), id: \.self) { item in choice(item.title, note: nil, on: way == item) { way = item; failure = nil } }
+                    if let way {
+                        Menu {
+                            ForEach(StrataInstaller.choices(bundled: installed == .full), id: \.self) { item in Button(item.title.ui) { self.way = item; failure = nil } }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(way.title.ui).foregroundStyle(.primary)
+                                    if way == suggested { Text("Picked for you").font(.caption).foregroundStyle(.secondary) }
+                                }
+                                Spacer(minLength: 8)
+                                Text("Change")
+                            }.contentShape(Rectangle())
+                        }
+                    } else {
+                        ForEach(StrataInstaller.choices(bundled: installed == .full), id: \.self) { item in choice(item.title, note: nil, on: false) { way = item; failure = nil } }
+                    }
                 }
                 if way == .bariStore {
                     Section("In BariStore") {
@@ -167,7 +216,7 @@ struct StrataUpdateView: View {
                 }
                 Section {
                     Button { start() } label: {
-                        HStack { Spacer(); if working { ProgressView() } else { Text(way == .file ? "Download" : "Install").font(.headline) }; Spacer() }
+                        HStack { Spacer(); if working { ProgressView() } else { Text(way == .file ? "Download" : "Update now").font(.headline) }; Spacer() }
                     }.disabled(way == nil || working || update.found == nil)
                     if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
                 } footer: { Text(way == .file ? "Install it over your Omni. Don’t delete Omni first." : (StrataVPN.automatic || StrataVPN.connected ? "Omni takes care of the VPN." : "Switch the VPN on first: Settings › Refresh.") + " Your games stay.") }
@@ -211,19 +260,17 @@ struct StrataUpdateSection: View {
     @Binding var showing: Bool
     var body: some View {
         Section("Updates") {
-            Toggle("Check daily", isOn: $on)
+            Toggle("Check automatically", isOn: $on)
             StrataNotedToggle(title: "Beta updates", note: beta ? "On: releases and betas" : "Off: releases only", isOn: Binding(get: { beta }, set: { beta = $0; checked = false; update.startOver() }))
                 .disabled(update.busy)
-            if let found = update.found {
-                Button("Update to " + found.title) { showing = true }
-            } else {
-                Button { Task { await update.check(); checked = true } } label: {
-                    HStack {
-                        Text("Check now"); Spacer(minLength: 8)
-                        if update.busy { ProgressView() } else { Text(update.note ?? (checked ? "Up to date" : "")).foregroundStyle(.secondary) }
-                    }
-                }.disabled(update.busy)
-            }
+            if let found = update.found { Button("Update to " + found.title) { showing = true } }
+            Button { Task { await update.check(); checked = true } } label: {
+                HStack {
+                    Text("Check now"); Spacer(minLength: 8)
+                    if update.busy { ProgressView() } else { Text((update.note ?? (checked && update.found == nil ? "Up to date" : "")).ui).foregroundStyle(.secondary) }
+                }
+            }.disabled(update.busy)
+            if update.betaWaits { Text("A newer beta is out. Turn on Beta updates to get it.").font(.footnote).foregroundStyle(.secondary) }
         }
     }
 }

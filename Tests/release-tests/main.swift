@@ -45,3 +45,9 @@ precondition(ran(StrataBariStore.install(ipa)) == "baristore open ipa '\(ipa.abs
 precondition(StrataBariStore.refresh?.scheme == "ashell")
 precondition(StrataInstaller.choices(bundled: true) == [.builtIn, .bariStore, .file])
 print("PASS: BariStore links.")
+
+// The notes, as the update window shows them.
+precondition(StrataRelease.lines("## New\r\n\r\n- **One:** text\nplain") == ["New", "• **One:** text", "plain"])
+let noted = Data(#"{"name":"Omni 9.0","html_url":"https://github.com/HKL95/Omni/releases/tag/v9.0","draft":false,"prerelease":false,"body":"- a","assets":[{"name":"Omni.ipa","size":1,"browser_download_url":"https://github.com/HKL95/Omni/releases/download/v9.0/Omni.ipa"}]}"#.utf8)
+precondition(StrataRelease.newest(noted, beta: false)?.notes == "- a")
+print("PASS: release notes.")

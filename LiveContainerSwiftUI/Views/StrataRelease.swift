@@ -14,6 +14,19 @@ struct StrataRelease: Equatable {
     var title: String
     var page: URL
     var files: [Edition: File]
+    /// What the release page says about it.
+    var notes = ""
+
+    /// The notes line by line, ready to show: list marks become dots, empty lines and headings' marks go.
+    static func lines(_ notes: String) -> [String] {
+        notes.split(whereSeparator: \.isNewline).compactMap { raw in
+            var line = raw.trimmingCharacters(in: .whitespaces)
+            while line.hasPrefix("#") { line.removeFirst() }
+            line = line.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("- ") { line = "• " + line.dropFirst(2) }
+            return line.isEmpty ? nil : line
+        }
+    }
 
     /// "Omni 1.1 (r03)" is 1.1, third revision.
     static func number(_ title: String) -> [Int]? {
@@ -30,7 +43,7 @@ struct StrataRelease: Equatable {
         return now.lexicographicallyPrecedes(next)
     }
     private struct Asset: Decodable { let name: String; let size: Int64; let browser_download_url: URL }
-    private struct Found: Decodable { let name: String?; let html_url: URL; let draft: Bool; let prerelease: Bool; let assets: [Asset] }
+    private struct Found: Decodable { let name: String?; let html_url: URL; let draft: Bool; let prerelease: Bool; let assets: [Asset]; let body: String? }
     /// The highest version in an answer of either kind.
     static func newest(_ data: Data, beta: Bool) -> StrataRelease? {
         let decoder = JSONDecoder()
@@ -51,7 +64,7 @@ struct StrataRelease: Equatable {
             if let asset = found.assets.first(where: { $0.name == edition.fileName }), own(asset.browser_download_url) { files[edition] = File(address: asset.browser_download_url, bytes: asset.size) }
         }
         guard !files.isEmpty else { return nil }
-        title = name; page = found.html_url; self.files = files
+        title = name; page = found.html_url; self.files = files; notes = found.body ?? ""
     }
     /// SideStore and AltStore open this and ask before they install.
     func link(_ edition: Edition, _ scheme: String) -> URL? {

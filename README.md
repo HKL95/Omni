@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r06)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.2 (r08)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -19,15 +19,15 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | SideStore | Included in **Omni+SideStore.ipa** |
 | JIT | Built in; needs a pairing file and a VPN app (see below). StikDebug, StosDebug, SideStore and others can be used instead |
 | RAM tools | Included: requests Apple's increased memory limit, and supports games that borrow memory from helper processes. Live memory display |
-| Game Mode | Yes, on iOS 18 or later: iOS decides when to turn it on, for the whole of Omni (beta) |
+| Game Mode | Yes, on iOS 18 or later: iOS decides when to turn it on, for the whole of Omni |
 | VPN | Not built in, because a free Apple ID may not sign one. JIT and SideStore work with LocalDevVPN, the free WireGuard app, or others through a Shortcut |
 | Background running | Included: games stay open behind Omni, with an optional keep-alive |
-| Multitasking | Included, iOS 16.1 or later: games in windows, side by side, or in a corner while you use Omni, and one tap back to an open game (beta) |
+| Multitasking | Included, iOS 16.1 or later: games in windows, side by side, or in a corner while you use Omni, and one tap back to an open game |
 | Tweaks | Included: a global folder and one per app |
 | Backup | Included: saves, settings, pictures, music and controllers to iCloud Drive |
-| Frame generation | Included, up to 4×, for compatible Metal games (beta) |
-| Languages | English, Chinese (Simplified and Traditional), Japanese, Korean, Malay, Arabic, German, Spanish and French, chosen in Omni (beta) |
-| Updates | Included: checked daily, installed through SideStore or BariStore |
+| Frame generation | Included, up to 4×, for compatible Metal games |
+| Languages | English, Chinese (Simplified and Traditional), Japanese, Korean, Malay, Arabic, German, Spanish and French, chosen in Omni |
+| Updates | Included: checked each time you open Omni, installed through SideStore or BariStore |
 | Price, account, ads | Free and open source. No Omni account and no ads |
 
 ## Features
@@ -37,10 +37,10 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Six interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade. You can use one in portrait and another in landscape.
 - **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and 34 kinds of widgets, from 1×1 switches to Game Hub.
 - **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
-- **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (beta: solid, glass, metal, neon, carved or painted letters, with 11 fonts), and buttons and sizes you arrange on screen.
+- **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (solid, glass, metal, neon, carved or painted letters, with 11 fonts), and buttons and sizes you arrange on screen.
 - **My Interface:** build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
 - **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
-- **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. With a controller connected, games fill the TV at its shape too, by cable or AirPlay (beta).
+- **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. With a controller connected, games fill the TV at its shape too, by cable or AirPlay.
 
 ### Sound and music
 
@@ -52,8 +52,8 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Controller support** in the interfaces, menus and settings.
 - **On-screen controller** per game, with PlayStation, Xbox and Switch layouts, a full-size editor to arrange and try it, saved layouts, turbo, button combinations, sticks that start under your thumb, and your own button pictures.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
-- **Guide and Notes** over the game (beta): a walkthrough, map or video beside what you play, remembered for each game.
-- **Windows** (beta): move, resize and split games, and switch between open ones. The on-screen controller follows the window's size and sits below the game in a tall window.
+- **Guide and Notes** over the game: a walkthrough, map or video beside what you play, remembered for each game.
+- **Windows**: move, resize and split games, and switch between open ones. The on-screen controller follows the window's size and sits below the game in a tall window.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
 - **More than sideloaded apps:** add web games and shortcuts to games already installed on the iPhone.
@@ -69,11 +69,11 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 
 - **JIT** per game, with a choice of JIT enablers and scripts.
 - **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
-- **Game Mode** (beta): iOS cuts background activity and speeds up Bluetooth controllers while you play.
-- **Performance page for each game** (beta): switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
-- **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games (beta).
-- **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it. It can also be handed to [BariStore](https://github.com/barismd/BariStore) (beta).
-- **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose. Tiles show what matters, such as the time since the last backup (beta).
+- **Game Mode**: iOS cuts background activity and speeds up Bluetooth controllers while you play.
+- **Performance page for each game**: switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
+- **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games.
+- **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it. It can also be handed to [BariStore](https://github.com/barismd/BariStore).
+- **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose. Tiles show what matters, such as the time since the last backup.
 
 ### From LiveContainer
 
@@ -93,7 +93,7 @@ You need an iPhone or iPad on iOS 15 or later and a way to sign the app, such as
 2. Under **Assets**, download **Omni+SideStore.ipa**.
 3. Install the IPA with SideStore. When updating by hand, install over the current app and **keep the app extensions**. SideStore asks about them; “Use Main Profile” is LiveContainer’s advice.
 
-Later versions can be installed from Settings › About › **Check now**. Omni picks the matching file and shows what to answer when SideStore asks.
+Later versions are offered when you open Omni, or from Settings › About › **Check now**. A window shows what is new and who installs it; nothing starts until you tap **Update now**.
 
 > [!IMPORTANT]
 > Never delete the old app to update. Deleting it deletes your games and their saves.

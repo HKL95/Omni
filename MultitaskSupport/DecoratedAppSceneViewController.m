@@ -8,7 +8,9 @@
 #import "../LiveContainer/Localization.h"
 #import "utils.h"
 
-@interface DecoratedAppSceneViewController()
+@interface DecoratedAppSceneViewController() <UIGestureRecognizerDelegate>
+/// Where the finger was when a window began to move.
+@property(nonatomic) CGPoint moveStart;
 @property(nonatomic) NSArray* activatedVerticalConstraints;
 @property(nonatomic) NSString* dataUUID;
 @property(nonatomic) int pid;
@@ -369,8 +371,11 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     self.view.center = CGPointMake(self.view.center.x + point.x, self.view.center.y + point.y);
     if (sender.state != UIGestureRecognizerStateEnded && sender.state != UIGestureRecognizerStateCancelled) return;
     CGPoint end = CGPointMake(self.view.center.x + speed.x * 0.12, self.view.center.y + speed.y * 0.12);
-    // Thrown off the side: put away, like Picture in Picture.
-    if (end.x < 0 || end.x > host.bounds.size.width) { [self minimizeWindow]; return; }
+    // Thrown off the side: put away, like Picture in Picture. A small quick move near the edge only moves it.
+    CGFloat width = host.bounds.size.width, x = self.view.center.x;
+    BOOL off = x < 0 || x > width;
+    BOOL thrown = fabs(speed.x) > 900 && fabs(speed.x) > fabs(speed.y) * 1.5 && (end.x < 0 || end.x > width);
+    if (sender.state == UIGestureRecognizerStateEnded && (off || thrown)) { [self minimizeWindow]; return; }
     self.cornerCenter = end;
     [UIView animateWithDuration:0.38 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self placeCorner]; } completion:nil];
 }
@@ -669,6 +674,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     UIPanGestureRecognizer *moveGesture = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(moveWindow:)];
     moveGesture.minimumNumberOfTouches = 1;
     moveGesture.maximumNumberOfTouches = 1;
+    moveGesture.delegate = self;
     [self.navigationBar addGestureRecognizer:moveGesture];
     UITapGestureRecognizer *frontGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(bringToFront)];
     frontGesture.cancelsTouchesInView = NO;
@@ -677,6 +683,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     UITapGestureRecognizer *fullGesture = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(maximizeWindow)];
     fullGesture.numberOfTapsRequired = 2;
     fullGesture.delaysTouchesEnded = NO;
+    fullGesture.delegate = self;
     [self.navigationBar addGestureRecognizer:fullGesture];
 
     // Resize handle (idea stolen from Notes debugging window)
@@ -1053,8 +1060,19 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     }];
 }
 
+/// A finger on close, full screen or put away means that button, not a drag or a double tap on the bar.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+    for (UIView *view = touch.view; view && view != self.navigationBar; view = view.superview) {
+        if ([view isKindOfClass:UIControl.class] && [NSStringFromClass(view.class) containsString:@"Button"]) return NO;
+    }
+    return YES;
+}
 - (void)moveWindow:(UIPanGestureRecognizer*)sender {
-    if (sender.state == UIGestureRecognizerStateBegan) { [self bringToFront]; [self updateOriginalFrame]; self.placeBeforeMove = self.originalFrame; self.snapZone = -1; }
+    if (sender.state == UIGestureRecognizerStateBegan) {
+        [self bringToFront]; [self updateOriginalFrame]; self.placeBeforeMove = self.originalFrame; self.snapZone = -1;
+        CGPoint at = [sender locationInView:self.view.superview], moved = [sender translationInView:self.view.superview];
+        self.moveStart = CGPointMake(at.x - moved.x, at.y - moved.y);
+    }
     if(_isMaximized) return;
     
     CGPoint point = [sender translationInView:self.view.superview];
@@ -1073,7 +1091,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         if (!CGRectEqualToRect(kept, self.view.frame)) {
             [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ self.view.frame = kept; } completion:^(BOOL done) { [self updateOriginalFrame]; [self savePlace]; }];
         } else { [self updateOriginalFrame]; [self savePlace]; }
-    } else [self hintAt:[StrataWindowPlace zoneFor:[sender locationInView:self.view.superview] in:[self strataRoom]]];
+    } else [self hintAt:[StrataWindowPlace zoneFor:[sender locationInView:self.view.superview] from:self.moveStart in:[self strataRoom]]];
     [self updateOriginalFrame];
 }
 /// Shows where the window would go if it were let go here.
