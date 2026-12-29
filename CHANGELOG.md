@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.3 (r01) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Floating controller:** a water drop opens one on-screen controller for whichever game window is in front, with shortcuts to the other open games. Turn it on in Settings › Windows & Guide. For games that support controllers.
+- **Window bar:** thin, without the game's name, with small buttons.
+- **Turning the iPhone:** a window stays on the same spot of the screen at the same size; the game inside turns.
+- **Performance icons:** each game shows its own again when you move between games.
+
 ## 1.2 (r08)
 
 The official 1.2.

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// What is on for one game, in one place: the Performance page, the icons beside its facts and the launch read it here.
@@ -124,9 +125,12 @@ struct StrataPerformanceView: View {
 struct StrataPerformanceIcons: View {
     @ObservedObject var app: LCAppModel
     @AppStorage(StrataPerformance.framesKey, store: LCUtils.appGroupUserDefault) private var frames = "{}"
-    @State private var on: [StrataPerformance.Kind] = []
+    @State private var changes = 0
     var body: some View {
-        HStack(spacing: 7) {
+        // Read for the game shown now, every time. A kept copy showed the icons of the game selected before.
+        _ = (frames, changes)
+        let on = StrataPerformance.supports(app) ? StrataPerformance.Kind.allCases.filter { StrataPerformance.isOn($0, app) } : []
+        return HStack(spacing: 7) {
             ForEach(on) { kind in
                 Image(systemName: kind.symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(kind.tint).accessibilityLabel(kind.title.ui)
             }
@@ -134,15 +138,6 @@ struct StrataPerformanceIcons: View {
         .padding(.horizontal, on.isEmpty ? 0 : 8).frame(height: 22)
         .background(Color.black.opacity(on.isEmpty ? 0 : 0.3), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(on.isEmpty ? 0 : 0.14), lineWidth: 0.5))
-        .onAppear(perform: read)
-        .onChange(of: frames) { _ in read() }
-        .onChange(of: liveBoardAppKey(app)) { _ in read() }
-        .onReceive(app.objectWillChange) { _ in later() }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: LCUtils.appGroupUserDefault)) { _ in later() }
-    }
-    private func later() { DispatchQueue.main.async { read() } }
-    private func read() {
-        let next = StrataPerformance.supports(app) ? StrataPerformance.Kind.allCases.filter { StrataPerformance.isOn($0, app) } : []
-        if next != on { on = next }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: LCUtils.appGroupUserDefault).receive(on: DispatchQueue.main)) { _ in changes &+= 1 }
     }
 }

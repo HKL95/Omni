@@ -9,6 +9,8 @@ struct StrataPadPartView: View {
     var chosen = false
     /// Pressed, while trying it out.
     var lit = false
+    /// How far a stick's top stands from the middle.
+    var push = CGSize.zero
     private var isStick: Bool { part == .leftStick || part == .rightStick }
     private var size: CGSize { CGSize(width: part.size.width * scale, height: part.size.height * scale) }
     private var tint: Color {
@@ -31,9 +33,9 @@ struct StrataPadPartView: View {
         let text = layout.face(part)
         if let picture {
             let side = isStick ? size.width * 0.44 : size.width, tall = isStick ? side : size.height
-            Image(uiImage: picture).resizable().scaledToFill().frame(width: side, height: tall).clipShape(Capsule())
+            Image(uiImage: picture).resizable().scaledToFill().frame(width: side, height: tall).clipShape(Capsule()).offset(push)
         } else if isStick {
-            Circle().fill(Color.white.opacity(0.7)).frame(width: size.width * 0.44, height: size.width * 0.44)
+            Circle().fill(Color.white.opacity(0.7)).frame(width: size.width * 0.44, height: size.width * 0.44).offset(push)
         } else if text.hasPrefix("#") {
             let edge = StrataPadLayout.faces.contains(part) ? size.width * 0.27 : 8
             Image(systemName: String(text.dropFirst())).resizable().scaledToFit().font(.body.weight(.bold)).foregroundStyle(tint).padding(edge)

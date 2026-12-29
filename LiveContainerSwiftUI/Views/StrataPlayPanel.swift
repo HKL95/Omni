@@ -22,6 +22,7 @@ struct StrataPlayScreenBars: ViewModifier {
 
 /// StrataPlaces, for the window code.
 @objc final class StrataWindowPlace: NSObject {
+    @objc(turn:from:to:screen:) static func turn(_ rect: CGRect, from: Int, to: Int, screen: CGSize) -> CGRect { StrataPlaces.turn(rect, from: from, to: to, screen: screen) }
     @objc(zoneFor:from:in:) static func zone(_ point: CGPoint, from start: CGPoint, in room: CGRect) -> Int { StrataPlaces.zone(point, in: room, from: start) }
     @objc(cornerFor:near:in:) static func corner(_ size: CGSize, near point: CGPoint, room: CGRect) -> CGRect { StrataPlaces.corner(size, near: point, in: room) }
 }

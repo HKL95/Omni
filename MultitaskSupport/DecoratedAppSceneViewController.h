@@ -5,8 +5,8 @@ API_AVAILABLE(ios(16.0))
 @interface DecoratedAppSceneViewController : UIViewController<AppSceneViewControllerDelegate>
 @property(nonatomic) AppSceneViewController* appSceneVC;
 @property(nonatomic) UIStackView *view;
-@property(nonatomic) UINavigationBar *navigationBar;
-@property(nonatomic) UINavigationItem *navigationItem;
+/// The thin bar above (or below) a window.
+@property(nonatomic) UIView *navigationBar;
 @property(nonatomic) UIView *resizeHandle;
 @property(nonatomic) UIView* contentView;
 
@@ -49,6 +49,7 @@ API_AVAILABLE(ios(16.0))
 - (void)shareScreen;
 - (void)togglePiP;
 - (void)hostResized;
+- (void)placeAfterTurn;
 - (void)refreshHandle;
 - (void)closeWindow;
 - (void)minimizeWindow;

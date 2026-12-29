@@ -1,9 +1,11 @@
 #import "StrataTouchPad.h"
 #import "StrataPadFit.h"
+#import "StrataSharedPad.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
+#import <unistd.h>
 
 // The controller is an ordinary snapshot made by GameController (iOS 13 and later), whose values may be set from here.
 // The game finds it where it looks for controllers. The framework is loaded only when a game's controller is turned on.
@@ -32,6 +34,8 @@
 
 static id<StrataTouchController> StrataPadController;
 static BOOL StrataPadConnected, StrataPadMaking;
+/// Omni's floating controller plays this game. It goes before the game's own on-screen controller, which steps aside.
+static BOOL StrataSharedOn;
 /// Whether setting a value already calls the game's handlers: a button's own, and the whole gamepad's. Asked once, of a
 /// controller nobody else sees. Many games, NX2Apple's among them, listen only to the gamepad's.
 static BOOL StrataPadCallsKeys, StrataPadCallsGamepad;
@@ -106,6 +110,72 @@ static void StrataNamePad(id pad) {
     if (category && !StrataRealCategory) { StrataRealCategory = method_getImplementation(category); method_setImplementation(category, (IMP)StrataCategory); }
     Method vendor = class_getInstanceMethod(object_getClass(pad), NSSelectorFromString(@"vendorName"));
     if (vendor && !StrataRealVendor) { StrataRealVendor = method_getImplementation(vendor); method_setImplementation(vendor, (IMP)StrataVendor); }
+}
+
+static id<StrataTouchKey> StrataKeyNamed(NSString *name) {
+    static NSDictionary *names; static dispatch_once_t once;
+    dispatch_once(&once, ^{ names = @{@"a": @"buttonA", @"b": @"buttonB", @"x": @"buttonX", @"y": @"buttonY", @"l1": @"leftShoulder", @"r1": @"rightShoulder", @"l2": @"leftTrigger", @"r2": @"rightTrigger",
+                                      @"l3": @"leftThumbstickButton", @"r3": @"rightThumbstickButton", @"menu": @"buttonMenu", @"options": @"buttonOptions"}; });
+    // On a Nintendo controller the right button is A and the top one is X, and iOS names them by their letters.
+    if ([StrataPadCategory isEqualToString:@"Switch Pro Controller"]) name = @{@"a": @"b", @"b": @"a", @"x": @"y", @"y": @"x"}[name] ?: name;
+    id pad = (id)StrataPadController.extendedGamepad;
+    return names[name] && [pad respondsToSelector:NSSelectorFromString(names[name])] ? [pad valueForKey:names[name]] : nil;
+}
+/// Tells those who listen to the whole gamepad, in its older and its newer form.
+static void StrataChanged(id element) {
+    id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
+    if (StrataPadCallsGamepad || !pad) return;
+    if (pad.valueChangedHandler) pad.valueChangedHandler(pad, element);
+    SEL newer = NSSelectorFromString(@"valueDidChangeHandler");
+    if (![(id)pad respondsToSelector:newer]) return;
+    void (^handler)(id, id) = ((id (*)(id, SEL))[(id)pad methodForSelector:newer])(pad, newer);
+    if (handler) handler(pad, element);
+}
+static void StrataSendKey(id<StrataTouchKey> key, BOOL down) {
+    if (!key) return;
+    float value = down ? 1 : 0;
+    [key setValue:value];
+    if (!StrataPadCallsKeys) {
+        if (key.valueChangedHandler) key.valueChangedHandler(key, value, down);
+        if (key.pressedChangedHandler) key.pressedChangedHandler(key, value, down);
+    }
+    id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
+    StrataChanged(key);
+    if (down && key == pad.buttonMenu && [(id)StrataPadController respondsToSelector:@selector(controllerPausedHandler)] && StrataPadController.controllerPausedHandler)
+        StrataPadController.controllerPausedHandler(StrataPadController);
+}
+/// A stick or the D-pad. `way` is -1 to 1 both ways, up is negative.
+static void StrataSendWay(id<StrataTouchDirection> direction, CGPoint way) {
+    if (!direction) return;
+    NSArray<id<StrataTouchKey>> *keys = @[direction.up, direction.down, direction.left, direction.right];
+    BOOL before[4]; for (int i = 0; i < 4; i++) before[i] = keys[i].isPressed;
+    [direction setValueForXAxis:way.x yAxis:-way.y];
+    if (StrataPadCallsKeys) { StrataChanged(direction); return; }
+    if (direction.valueChangedHandler) direction.valueChangedHandler(direction, way.x, -way.y);
+    float values[4] = {MAX(0, -way.y), MAX(0, way.y), MAX(0, -way.x), MAX(0, way.x)};
+    for (int i = 0; i < 4; i++) {
+        BOOL now = keys[i].isPressed;
+        if (keys[i].valueChangedHandler) keys[i].valueChangedHandler(keys[i], values[i], now);
+        if (now != before[i] && keys[i].pressedChangedHandler) keys[i].pressedChangedHandler(keys[i], values[i], now);
+    }
+    StrataChanged(direction);
+}
+/// Asked once, of a controller nobody else sees.
+static void StrataAskHandlers(void) {
+    static BOOL asked;
+    if (asked) return;
+    asked = YES;
+    id<StrataTouchController> other = [(Class<StrataTouchController>)NSClassFromString(@"GCController") controllerWithExtendedGamepad];
+    id<StrataTouchKey> key = other.extendedGamepad.buttonA;
+    key.valueChangedHandler = ^(id button, float value, BOOL pressed) { StrataPadCallsKeys = YES; };
+    other.extendedGamepad.valueChangedHandler = ^(id pad, id element) { StrataPadCallsGamepad = YES; };
+    [key setValue:1];
+    // Answers come through a queue, so it is kept a moment.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [other self]; });
+}
+static void StrataTellPad(NSString *name) {
+    id pad = StrataMakePad();
+    if (pad && (StrataPadConnected || [name containsString:@"Disconnect"])) [NSNotificationCenter.defaultCenter postNotificationName:name object:pad];
 }
 
 typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, StrataPartDpad };
@@ -478,15 +548,7 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 }
 
 // MARK: Sending
-- (id<StrataTouchKey>)real:(NSString *)name {
-    static NSDictionary *names; static dispatch_once_t once;
-    dispatch_once(&once, ^{ names = @{@"a": @"buttonA", @"b": @"buttonB", @"x": @"buttonX", @"y": @"buttonY", @"l1": @"leftShoulder", @"r1": @"rightShoulder", @"l2": @"leftTrigger", @"r2": @"rightTrigger",
-                                      @"l3": @"leftThumbstickButton", @"r3": @"rightThumbstickButton", @"menu": @"buttonMenu", @"options": @"buttonOptions"}; });
-    // On a Nintendo controller the right button is A and the top one is X, and iOS names them by their letters.
-    if ([StrataPadCategory isEqualToString:@"Switch Pro Controller"]) name = @{@"a": @"b", @"b": @"a", @"x": @"y", @"y": @"x"}[name] ?: name;
-    id pad = (id)StrataPadController.extendedGamepad;
-    return names[name] && [pad respondsToSelector:NSSelectorFromString(names[name])] ? [pad valueForKey:names[name]] : nil;
-}
+- (id<StrataTouchKey>)real:(NSString *)name { return StrataKeyNamed(name); }
 /// What a button presses: its own or another's, and maybe a second one.
 - (NSArray *)keys:(NSString *)name {
     NSMutableArray *keys = [NSMutableArray array];
@@ -535,26 +597,7 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 - (void)send:(id<StrataTouchKey>)key down:(BOOL)down from:(NSString *)name {
     // Two buttons may send the same one.
     for (NSString *other in self.sent) if (!down && ![other isEqualToString:name] && [self.sent[other] boolValue] && self.parts[other].kind == StrataPartButton && [[self keys:other] indexOfObjectIdenticalTo:key] != NSNotFound) return;
-    float value = down ? 1 : 0;
-    [key setValue:value];
-    if (!StrataPadCallsKeys) {
-        if (key.valueChangedHandler) key.valueChangedHandler(key, value, down);
-        if (key.pressedChangedHandler) key.pressedChangedHandler(key, value, down);
-    }
-    id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
-    [self changed:key];
-    if (down && key == pad.buttonMenu && [(id)StrataPadController respondsToSelector:@selector(controllerPausedHandler)] && StrataPadController.controllerPausedHandler)
-        StrataPadController.controllerPausedHandler(StrataPadController);
-}
-/// Tells those who listen to the whole gamepad, in its older and its newer form.
-- (void)changed:(id)element {
-    id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
-    if (StrataPadCallsGamepad || !pad) return;
-    if (pad.valueChangedHandler) pad.valueChangedHandler(pad, element);
-    SEL newer = NSSelectorFromString(@"valueDidChangeHandler");
-    if (![(id)pad respondsToSelector:newer]) return;
-    void (^handler)(id, id) = ((id (*)(id, SEL))[(id)pad methodForSelector:newer])(pad, newer);
-    if (handler) handler(pad, element);
+    StrataSendKey(key, down);
 }
 /// `way` is -1 to 1 both ways, up is negative.
 - (void)aim:(NSString *)name way:(CGPoint)way {
@@ -563,19 +606,7 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     part.lit = way.x != 0 || way.y != 0;
     id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
     id<StrataTouchDirection> direction = [name isEqualToString:@"dpad"] ? pad.dpad : [name isEqualToString:@"leftStick"] ? pad.leftThumbstick : pad.rightThumbstick;
-    if (!direction) return;
-    NSArray<id<StrataTouchKey>> *keys = @[direction.up, direction.down, direction.left, direction.right];
-    BOOL before[4]; for (int i = 0; i < 4; i++) before[i] = keys[i].isPressed;
-    [direction setValueForXAxis:way.x yAxis:-way.y];
-    if (StrataPadCallsKeys) { [self changed:direction]; return; }
-    if (direction.valueChangedHandler) direction.valueChangedHandler(direction, way.x, -way.y);
-    float values[4] = {MAX(0, -way.y), MAX(0, way.y), MAX(0, -way.x), MAX(0, way.x)};
-    for (int i = 0; i < 4; i++) {
-        BOOL now = keys[i].isPressed;
-        if (keys[i].valueChangedHandler) keys[i].valueChangedHandler(keys[i], values[i], now);
-        if (now != before[i] && keys[i].pressedChangedHandler) keys[i].pressedChangedHandler(keys[i], values[i], now);
-    }
-    [self changed:direction];
+    StrataSendWay(direction, way);
 }
 - (void)releaseAll {
     [self.holding removeAllObjects];
@@ -873,28 +904,21 @@ static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFProperty
     [self.view rest];
     if (!self.announced) { self.announced = YES; [self tell:@"GCControllerDidConnectNotification"]; [self tell:@"GCControllerDidBecomeCurrentNotification"]; }
 }
-- (void)tell:(NSString *)name {
-    id pad = StrataMakePad();
-    if (pad && (StrataPadConnected || [name containsString:@"Disconnect"])) [NSNotificationCenter.defaultCenter postNotificationName:name object:pad];
-}
+- (void)tell:(NSString *)name { StrataTellPad(name); }
 - (void)controllersChanged {
-    BOOL wanted = [self.view yes:@"on" other:NO] && StrataPhysicalControllers().count == 0;
+    BOOL free = StrataPhysicalControllers().count == 0;
+    BOOL own = [self.view yes:@"on" other:NO] && free, shown = own && !StrataSharedOn;
+    BOOL wanted = own || (StrataSharedOn && free);
+    if (self.view.hidden == shown) {
+        if (!shown) [self.view releaseAll];
+        self.view.hidden = !shown; [self.view measure]; [self.view placeGame]; [self.view setNeedsLayout];
+    }
     if (wanted == StrataPadConnected) return;
-    if (!wanted) [self.view releaseAll];
-    StrataPadConnected = wanted; self.view.hidden = !wanted; [self.view measure]; [self.view placeGame]; [self.view setNeedsLayout];
+    StrataPadConnected = wanted;
     if (self.announced) [self tell:wanted ? @"GCControllerDidConnectNotification" : @"GCControllerDidDisconnectNotification"];
 }
-- (void)askHandlers {
-    id<StrataTouchController> other = [(Class<StrataTouchController>)NSClassFromString(@"GCController") controllerWithExtendedGamepad];
-    id<StrataTouchKey> key = other.extendedGamepad.buttonA;
-    key.valueChangedHandler = ^(id button, float value, BOOL pressed) { StrataPadCallsKeys = YES; };
-    other.extendedGamepad.valueChangedHandler = ^(id pad, id element) { StrataPadCallsGamepad = YES; };
-    [key setValue:1];
-    // Answers come through a queue, so it is kept a moment.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [other self]; });
-}
 - (void)start {
-    [self askHandlers];
+    StrataAskHandlers();
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     __weak typeof(self) weakSelf = self;
     for (NSString *name in @[@"GCControllerDidConnectNotification", @"GCControllerDidDisconnectNotification"])
@@ -908,6 +932,8 @@ static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFProperty
     timer.tolerance = 0.3;
 }
 @end
+
+static StrataTouchPadHost *StrataOwnPad;
 
 void StrataStartTouchPad(NSString *group, NSString *key) {
     if (!group || !key) return;
@@ -929,10 +955,90 @@ void StrataStartTouchPad(NSString *group, NSString *key) {
     StrataPadConnected = YES;
     StrataHook();
     if ([settings[@"style"] isKindOfClass:NSString.class] && (!settings[@"tell"] || [settings[@"tell"] boolValue])) StrataName(settings[@"style"]);
-    static StrataTouchPadHost *host;
     dispatch_async(dispatch_get_main_queue(), ^{
-        host = [StrataTouchPadHost new];
-        host.view = [[StrataTouchPadView alloc] initWithFile:file settings:settings];
-        [host start];
+        StrataOwnPad = [StrataTouchPadHost new];
+        StrataOwnPad.view = [[StrataTouchPadView alloc] initWithFile:file settings:settings];
+        [StrataOwnPad start];
     });
+}
+
+// MARK: - The floating controller
+
+static NSString *StrataSharedFile;
+static void *StrataSharedMap;
+static uint32_t StrataSharedSeen;
+static StrataSharedInput StrataSharedLast;
+static BOOL StrataSharedAnnounced;
+
+static BOOL StrataLoadPads(void) {
+    if (!dlopen("/System/Library/Frameworks/GameController.framework/GameController", RTLD_LAZY)) return NO;
+    Class pads = NSClassFromString(@"GCController");
+    if (!class_getClassMethod(pads, @selector(controllers)) || ![pads respondsToSelector:@selector(controllerWithExtendedGamepad)]) return NO;
+    StrataHook();
+    return YES;
+}
+/// Shows or takes away the controller the game sees.
+static void StrataSharedConnect(BOOL on) {
+    if (on == StrataSharedOn) return;
+    if (on && !StrataLoadPads()) return;
+    StrataSharedOn = on;
+    if (on) StrataAskHandlers();
+    // With its own on-screen controller, that one's keeper sorts out what is shown.
+    if (StrataOwnPad) { [StrataOwnPad controllersChanged]; return; }
+    BOOL wanted = on && StrataPhysicalControllers().count == 0;
+    if (wanted == StrataPadConnected) return;
+    StrataPadConnected = wanted;
+    if (!StrataSharedAnnounced && !wanted) return;
+    StrataSharedAnnounced = YES;
+    StrataTellPad(wanted ? @"GCControllerDidConnectNotification" : @"GCControllerDidDisconnectNotification");
+    if (wanted) StrataTellPad(@"GCControllerDidBecomeCurrentNotification");
+}
+/// Sends what changed since the last state.
+static void StrataSharedApply(StrataSharedInput next) {
+    if (!StrataPadController || !StrataPadConnected) { StrataSharedLast = next; return; }
+    static NSArray *names; static dispatch_once_t once;
+    // In the order of the bits.
+    dispatch_once(&once, ^{ names = @[@"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"]; });
+    uint32_t changed = next.buttons ^ StrataSharedLast.buttons;
+    for (NSUInteger i = 0; i < names.count; i++)
+        if (changed & (1u << i)) StrataSendKey(StrataKeyNamed(names[i]), (next.buttons & (1u << i)) != 0);
+    id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
+    if (changed & (0xFu << StrataSharedUp)) {
+        CGFloat x = ((next.buttons >> StrataSharedRight) & 1) - (CGFloat)((next.buttons >> StrataSharedLeft) & 1);
+        CGFloat y = ((next.buttons >> StrataSharedDown) & 1) - (CGFloat)((next.buttons >> StrataSharedUp) & 1);
+        StrataSendWay(pad.dpad, CGPointMake(x, y));
+    }
+    if (next.lx != StrataSharedLast.lx || next.ly != StrataSharedLast.ly) StrataSendWay(pad.leftThumbstick, CGPointMake(next.lx / 127.0, next.ly / 127.0));
+    if (next.rx != StrataSharedLast.rx || next.ry != StrataSharedLast.ry) StrataSendWay(pad.rightThumbstick, CGPointMake(next.rx / 127.0, next.ry / 127.0));
+    StrataSharedLast = next;
+}
+static void StrataSharedRead(void) {
+    if (!StrataSharedMap) {
+        StrataSharedMap = StrataSharedPadMap(StrataSharedFile.fileSystemRepresentation, false);
+        if (!StrataSharedMap) return;
+    }
+    StrataSharedInput next;
+    while (StrataSharedPadNext(StrataSharedMap, &StrataSharedSeen, &next)) {
+        BOOL active = (next.buttons & StrataSharedActive) != 0;
+        if (active) StrataSharedConnect(YES);
+        StrataSharedApply(active ? next : (StrataSharedInput){0});
+        if (!active) StrataSharedConnect(NO);
+    }
+}
+static void StrataSharedHeard(CFNotificationCenterRef center, void *observer, CFNotificationName name, const void *object, CFDictionaryRef info) { StrataSharedRead(); }
+
+void StrataStartSharedPad(NSString *group) {
+    NSURL *root = group ? [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group] : nil;
+    if (!root) return;
+    StrataSharedFile = [root URLByAppendingPathComponent:[NSString stringWithFormat:@"Library/StrataShared/pad-%d", getpid()]].path;
+    // Only listens. The game is told of a controller when the floating one first speaks to it.
+    char signal[64]; StrataSharedSignal(signal, sizeof signal, getpid());
+    NSString *name = @(signal);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, StrataSharedHeard, (__bridge CFStringRef)name, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    // Many games look for a controller only once, when they start. If the floating one is open now, it is there for that look.
+    NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:group];
+    if ([shared boolForKey:@"StrataSharedPad"] && [shared boolForKey:@"StrataSharedPadOpen"] && StrataLoadPads()) {
+        StrataSharedOn = YES; StrataPadConnected = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{ StrataAskHandlers(); StrataSharedAnnounced = YES; StrataTellPad(@"GCControllerDidConnectNotification"); });
+    }
 }

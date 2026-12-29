@@ -134,7 +134,11 @@ struct StrataLook: Codable, Equatable {
     /// Light versions of an effect's colours, for text that should belong to it.
     static func tint(_ colors: [SIMD3<Float>]?) -> [Color]? {
         guard let colors, colors.count == 3 else { return nil }
-        return [colors[2] * 0.35 + 0.65, colors[2] * 0.75 + 0.25].map { Color(red: Double($0.x), green: Double($0.y), blue: Double($0.z)) }
+        // Typed step by step: some Xcodes give up working it out in one line.
+        let base: SIMD3<Float> = colors[2]
+        let soft: SIMD3<Float> = base * Float(0.35) + SIMD3<Float>(repeating: 0.65)
+        let strong: SIMD3<Float> = base * Float(0.75) + SIMD3<Float>(repeating: 0.25)
+        return [soft, strong].map { (c: SIMD3<Float>) -> Color in Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z)) }
     }
     /// The colour of light for the name: the effect's own, or the game's when its picture is showing.
     static func nameTint(_ look: StrataLook, app: LCAppModel?, store: LiveBoardArtworkStore) -> [Color]? {
