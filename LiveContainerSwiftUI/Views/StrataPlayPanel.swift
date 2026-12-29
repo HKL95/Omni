@@ -224,7 +224,7 @@ struct StrataPlayScreenBars: ViewModifier {
         look.imagePlacement = .top; look.imagePadding = 6
         look.baseForegroundColor = tool.red ? .systemRed : .white
         look.contentInsets = .zero
-        look.attributedTitle = AttributedString(tool.title, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 11, weight: .medium)]))
+        look.attributedTitle = AttributedString(tool.title.ui, attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 11, weight: .medium)]))
         let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in
             // Close asks once more in its own place.
             if !tool.red { self?.closeControls() }
@@ -345,7 +345,7 @@ final class StrataGuidePanel: UIView, WKNavigationDelegate, WKUIDelegate, UIText
         let find = icon("sparkle.magnifyingglass", "Find for this game") {}
         find.showsMenuAsPrimaryAction = true
         find.menu = UIMenu(children: [("Walkthrough", "map", "walkthrough", false), ("Videos", "play.rectangle", "guide", true), ("Map", "mappin.and.ellipse", "interactive map", false), ("Tips", "lightbulb", "tips", false)].map { (title: String, symbol: String, word: String, videos: Bool) in
-            UIAction(title: title, image: UIImage(systemName: symbol)) { [weak self] _ in self?.find(word, videos: videos) }
+            UIAction(title: title.ui, image: UIImage(systemName: symbol)) { [weak self] _ in self?.find(word, videos: videos) }
         })
         webTools = UIStackView(arrangedSubviews: [icon("chevron.left", "Back") { [weak self] in self?.web?.goBack() }, field, find])
         webTools.spacing = 2; webTools.alignment = .center

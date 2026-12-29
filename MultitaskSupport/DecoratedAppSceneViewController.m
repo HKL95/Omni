@@ -89,7 +89,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     if (!fullScreen && _isMaximized && [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMaxOneAppOnStage"]) [MultitaskDockManager.shared minimizeAllWindowsWithExcept:self];
     
     NSArray *menuItems = @[
-        [UIAction actionWithTitle:@"Shrink to corner" image:[UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left"] identifier:nil handler:^(UIAction * _Nonnull action) { [self shrinkToCorner]; }],
+        [UIAction actionWithTitle:@"Shrink to corner".loc image:[UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left"] identifier:nil handler:^(UIAction * _Nonnull action) { [self shrinkToCorner]; }],
         [UIAction actionWithTitle:@"lc.multitask.enablePip".loc image:[UIImage systemImageNamed:@"pip.enter"] identifier:nil handler:^(UIAction * _Nonnull action) { [self togglePiP]; }],
         [UICustomViewMenuElement elementWithViewProvider:^UIView *(UICustomViewMenuElement *element) {
             return [self scaleSliderViewWithTitle:@"lc.multitask.scale".loc min:0.5 max:2.0 value:self.scaleRatio stepInterval:0.01];
@@ -157,11 +157,11 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     BOOL wide = room.size.width > room.size.height;
     __weak typeof(self) weakSelf = self;
     NSMutableArray *items = [NSMutableArray arrayWithArray:@[
-        [UIAction actionWithTitle:wide ? @"Left half" : @"Top half" image:[UIImage systemImageNamed:wide ? @"rectangle.lefthalf.filled" : @"rectangle.tophalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:0]; }],
-        [UIAction actionWithTitle:wide ? @"Right half" : @"Bottom half" image:[UIImage systemImageNamed:wide ? @"rectangle.righthalf.filled" : @"rectangle.bottomhalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:1]; }],
+        [UIAction actionWithTitle:(wide ? @"Left half" : @"Top half").loc image:[UIImage systemImageNamed:wide ? @"rectangle.lefthalf.filled" : @"rectangle.tophalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:0]; }],
+        [UIAction actionWithTitle:(wide ? @"Right half" : @"Bottom half").loc image:[UIImage systemImageNamed:wide ? @"rectangle.righthalf.filled" : @"rectangle.bottomhalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:1]; }],
     ]];
     if (self.canShareScreen) {
-        [items addObject:[UIAction actionWithTitle:@"Share the screen" image:[UIImage systemImageNamed:wide ? @"rectangle.split.2x1" : @"rectangle.split.1x2"] identifier:nil handler:^(UIAction *action) { [weakSelf shareScreen]; }]];
+        [items addObject:[UIAction actionWithTitle:@"Share the screen".loc image:[UIImage systemImageNamed:wide ? @"rectangle.split.2x1" : @"rectangle.split.1x2"] identifier:nil handler:^(UIAction *action) { [weakSelf shareScreen]; }]];
     }
     for (NSString *name in MultitaskDockManager.shared.otherGames) {
         // "id|name"
@@ -338,7 +338,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     cover.backgroundColor = [UIColor colorWithWhite:0 alpha:0.001];
     cover.isAccessibilityElement = YES;
     cover.accessibilityTraits = UIAccessibilityTraitButton;
-    cover.accessibilityLabel = [NSString stringWithFormat:@"Back to %@", self.title ?: @"the game"];
+    cover.accessibilityLabel = [NSString stringWithFormat:@"Back to %@".loc, self.title ?: @"the game".loc];
     [cover addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(leaveCorner)]];
     [cover addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(moveCorner:)]];
     [self.view addSubview:cover];

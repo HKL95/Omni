@@ -37573,6 +37573,23 @@
         }
       }
     },
+    "Bottom half" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下半部分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下半部分"
+          }
+        }
+      }
+    },
     "Box art" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47025,6 +47042,23 @@
         }
       }
     },
+    "Left half" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左半边"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左半邊"
+          }
+        }
+      }
+    },
     "Left page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -54607,6 +54641,23 @@
         }
       }
     },
+    "Right half" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右半边"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右半邊"
+          }
+        }
+      }
+    },
     "Right stick" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56439,6 +56490,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已顯示 · %lld / %lld"
+          }
+        }
+      }
+    },
+    "Shrink to corner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缩到角落"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縮到角落"
           }
         }
       }
@@ -60285,6 +60353,23 @@
         }
       }
     },
+    "Top half" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上半部分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上半部分"
+          }
+        }
+      }
+    },
     "Total" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63137,6 +63222,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在外接顯示器上顯示"
+          }
+        }
+      }
+    },
+    "the game" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遊戲"
           }
         }
       }
