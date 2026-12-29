@@ -4,6 +4,7 @@ let language = StrataLanguage(table: [
     "Backed up": "已备份", "%lld games": "%lld 个游戏", "%@ games": "%@ 个游戏", "Settings": "设置", "Just now": "刚刚",
     "Removed %@ from %@": "已从资料库移除 %@（%@）", "Open %@": "打开 %@", "%lld%% done": "已完成 %lld%%",
     "Free space: %@. %@ needed.": "可用空间：%@。需要 %@。", "No games": "没有游戏", "lc.own %@": "不用",
+    "%lld h": "%lld 小时", "%lld h ago": "%lld 小时前", "%@ on": "%@ 开",
 ])
 func check(_ text: String, _ expected: String, line: Int = #line) {
     let got = language.translate(text)
@@ -15,12 +16,14 @@ check("Backed up · 3 games", "已备份 · 3 个游戏")
 check("Backed up · Hades", "已备份 · Hades")
 check("Backed up\nJust now", "已备份\n刚刚")
 check("Backed up\nJust now · 12 games", "已备份\n刚刚 · 12 个游戏")
+check("3 h ago", "3 小时前")
+check("Backed up · 3 h", "已备份 · 3 小时")
 check("40% done", "已完成 40%")
 check("Free space: 3 GB. 5 GB needed.", "可用空间：3 GB。需要 5 GB。")
 check("Open Settings", "打开 设置")
 check("Removed Hades from Tools", "已从资料库移除 Hades（Tools）")
 // Names and anything unknown stay exactly as they are.
-for text in ["Hades", "Papers, Please", "Settings, please", "设置", "12:30", "", "lc.own thing", "games", " games"] { check(text, text) }
+for text in ["Hades", "Carry on", "Mode 7 h", "Papers, Please", "Settings, please", "设置", "12:30", "", "lc.own thing", "games", " games"] { check(text, text) }
 precondition(StrataLanguage.translate("Settings") == "Settings", "English stays English")
 precondition(StrataLanguage.match("ab", ["ab", "b"]) == nil)
 
