@@ -18,7 +18,7 @@
 
 @interface AppSceneViewController()
 @property int resizeDebounceToken;
-@property(nonatomic) BOOL strataResting;
+@property(nonatomic, readwrite) BOOL strataResting;
 @property(nonatomic) NSString *strataJITToken;
 @property(nonatomic) NSURL *strataJITRecordURL;
 @property CFTimeInterval lastResizeRequestTime;

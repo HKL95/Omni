@@ -938,7 +938,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         settings.userInterfaceStyle = baseSettings.userInterfaceStyle;
         settings.interfaceOrientation = baseSettings.interfaceOrientation;
         settings.deviceOrientation = baseSettings.deviceOrientation;
-        settings.foreground = YES;
+        settings.foreground = !self.appSceneVC.strataResting;
         
         if(self.isMaximized) {
             [self updateMaximizedFrameWithSettings:settings];

@@ -471,8 +471,8 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     // Over the controller when it has its own place, else over the game.
     self.handle.frame = CGRectMake(CGRectGetMidX(room) - 22, fit.apart ? top + fit.gameHeight + 4 : top, 44, 26);
     self.handle.hidden = self.editing;
-    CGSize fit = [self.tools systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
-    self.bar.bounds = CGRectMake(0, 0, MIN(room.size.width - 16, fit.width + 20), 48);
+    CGSize wanted = [self.tools systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+    self.bar.bounds = CGRectMake(0, 0, MIN(room.size.width - 16, wanted.width + 20), 48);
     self.bar.center = CGPointMake(CGRectGetMidX(room), room.size.width > room.size.height ? CGRectGetMidY(room) : top + 60);
     self.tools.frame = CGRectInset(self.bar.bounds, 10, 2);
 }

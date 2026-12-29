@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.1 (r10), and the 1.2 (r05) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.1 (r10), and the 1.2 (r06) beta where noted. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -100,6 +100,7 @@ Settings › **Return to Omni** has every choice.
 | Controller, held for a second | Menu + Options | L1 + R1 + Menu, off |
 
 - With **Keep games open** on, the game waits behind Omni and continues where you left it.
+- **Pause games you leave** (beta, off at first) stops a game while it waits, so the one you play runs faster. Music or a download in the paused game stops too.
 - Games that run inside Omni itself, such as those using HostJIT, Helper Process Support or Classic Mode, **close** when you return and lose unsaved progress. Omni asks you to do it twice first.
 - iOS may use the Home button for something else. Change that in iPhone Settings › General › Game Controller, or hold the button combination.
 - A new touch gesture applies the next time a game opens.
@@ -119,12 +120,13 @@ Settings › **Windows & Guide** › Open games: **Full screen** or **In a windo
 | Corner | The game keeps running in a corner while you use Omni. Tap it to return, or throw it off the side to put it away |
 | Window | A smaller window with a bar |
 | Split | Shares the screen with another open game, also one that was put away |
+| Next game | Straight to another open game (beta) |
 | Omni | Puts the game away; it stays open. Its icon with a green dot, beside the buttons on the home page, brings it back |
 | Close | Closes the game |
 
 Corner, Window and Split are for games opened with **In a window**, or when games stay open behind Omni; a game with built-in JIT has the others. Drag the guide by its top, resize it by its corner, and use the half circle to see through it.
 
-In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and the corner to resize it. Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
+In a small window, tap the name to give it half the screen, share the screen or use picture in picture. Drag the bar to move it and either lower corner to resize it; the game takes its new size when you let go. The menu under the name also lists your other open games (beta). Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
 
 ## Controller
 
@@ -163,13 +165,13 @@ Game Design › **Controller** puts a controller on the screen of that one game.
 - **Arrange & try** opens it at full size. Drag a button, or tap it for its size, its exact place, **Mirror**, and **Icon & job**. **Try** lets you press the buttons and shows what each does. Buttons that overlap are marked orange. Drag the panel by its handle if it is in the way. Turn the iPhone for the other orientation, which is remembered separately.
 - **Groups** moves and resizes A, B, X and Y as one, and the shoulder buttons of each side. **Align** puts the four in an even diamond.
 - **Layout:** PlayStation, Xbox or Switch, sized for your screen and clear of the camera. **My layouts** saves yours, or copies one from another game. The one with a ★ is used when you first set up another game.
-- **Look:** Xbox, PlayStation or Nintendo buttons, the D-pad's shape, opacity, and **Fade while not used**. With **Game shows these too**, games that follow the controller's type show the same signs.
+- **Look:** Xbox, PlayStation or Nintendo buttons, the D-pad's shape, opacity, **Fade while not used**, and **Below the game** (beta): in a tall window the game is on top and the controller under it. With **Game shows these too**, games that follow the controller's type show the same signs.
 - **Feel:** a stick that starts under your thumb, its speed and dead zone, the D-pad with or without diagonals, vibration and turbo speed.
 - **Each button:** show or hide it, give it an icon, letters or your own picture, another job, a second button it presses at the same time, turbo, or staying down until the next tap.
 
 A game that is still open takes over the changes when you return to it. Turning the controller on, or **Game shows these too**, needs the game to be reopened.
 
-It steps aside while a real controller is connected.
+Its buttons follow the size of the game's window (beta). It steps aside while a real controller is connected.
 
 It works in games that support controllers. Touch buttons a game draws itself can't be moved, but many games hide them once a controller is there.
 

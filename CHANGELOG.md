@@ -1,5 +1,15 @@
 # What's new in Omni
 
+## 1.2 (r06) Beta
+
+A test version. 1.1 (r10) stays the normal release.
+
+- **On-screen controller fits the window:** its buttons grow and shrink with the game's window. In a tall window or held upright, the game is on top and the controller below it. Games that only know portrait keep the whole window. To switch it off: Game Design › Controller › Look › Below the game.
+- **Smoother resizing:** the picture follows your finger and the game takes its new size once, when you let go. Both lower corners can be pulled.
+- **Moving:** a window you throw glides on a little and stops inside the screen.
+- **Switching games:** a window's menu lists your other open games, and the handle of a full-screen game has **Next game**.
+- **Less load:** Omni's moving backgrounds and videos stand still behind an open window. New switch, off at first: Settings › Return to Omni › **Pause games you leave**.
+
 ## 1.2 (r05) Beta
 
 A test version. 1.1 (r10) stays the normal release.

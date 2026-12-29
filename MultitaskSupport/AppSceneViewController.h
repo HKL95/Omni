@@ -41,6 +41,7 @@ API_AVAILABLE(ios(16.0))
 - (void)appTerminationCleanUp;
 - (void)terminate;
 /// Like an app in the background: it stops drawing until it is woken.
+@property(nonatomic, readonly) BOOL strataResting;
 - (void)setResting:(BOOL)resting;
 - (void)openURLScheme:(NSString *)urlString;
 - (void)handleStatusBarTapAction:(UIAction *)action;

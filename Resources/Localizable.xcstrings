@@ -37369,6 +37369,23 @@
         }
       }
     },
+    "Below the game" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放在游戏下方"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放在遊戲下方"
+          }
+        }
+      }
+    },
     "Benchmark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -42516,6 +42533,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同人圖"
+          }
+        }
+      }
+    },
+    "Faster when several games are open · beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时打开多个游戏时更流畅 · 测试版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時開啟多個遊戲時更流暢 · 測試版"
           }
         }
       }
@@ -48657,6 +48691,23 @@
         }
       }
     },
+    "Needs JIT. Prepare the device in JIT setup first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 JIT。请先在“JIT 设置”中准备设备。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 JIT。請先在“JIT 設定”中準備裝置。"
+          }
+        }
+      }
+    },
     "Needs Launch with JIT. Prepare the device in JIT setup first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48857,6 +48908,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近新增"
+          }
+        }
+      }
+    },
+    "Next game" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一个游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一個遊戲"
           }
         }
       }
@@ -51679,6 +51747,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上圖片、GIF 或影片連結"
+          }
+        }
+      }
+    },
+    "Pause games you leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停离开的游戏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫停離開的遊戲"
           }
         }
       }
@@ -55878,6 +55963,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享內容包含佈局和文字，不含遊戲或圖片。"
+          }
+        }
+      }
+    },
+    "Share the screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享屏幕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享螢幕"
           }
         }
       }
@@ -60370,6 +60472,23 @@
         }
       }
     },
+    "Turn it on per game, prepare the device in JIT setup, then turn on JIT." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为每个游戏单独开启，在“JIT 设置”中准备设备，然后开启 JIT。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為每個遊戲單獨開啟，在“JIT 設定”中準備裝置，然後開啟 JIT。"
+          }
+        }
+      }
+    },
     "Turn it on per game, prepare the device in JIT setup, then turn on Launch with JIT." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -61543,6 +61662,23 @@
         }
       }
     },
+    "When the screen or window is tall" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当屏幕或窗口较高时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當螢幕或視窗較高時"
+          }
+        }
+      }
+    },
     "When you open Omni" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -61811,6 +61947,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用作 %@"
+          }
+        }
+      }
+    },
+    "Works only with JIT on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅在开启 JIT 时有效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅在開啟 JIT 時有效。"
           }
         }
       }

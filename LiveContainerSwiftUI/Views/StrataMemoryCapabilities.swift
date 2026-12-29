@@ -194,7 +194,7 @@ struct StrataMemorySettings: View {
                     Text("Choose only your own SideStore IDs. One shared ID goes in both.").font(.footnote).foregroundStyle(.secondary)
                     Button("Apply extra memory to selected registrations") { capability.apply() }.disabled(!capability.canApply)
                     Button("Apply RAM bypass (experimental)") { capability.apply(bypass: true) }.disabled(!capability.canApply)
-                    Text("Works only with Launch with JIT on.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Works only with JIT on.").font(.footnote).foregroundStyle(.secondary)
                     Button("Sign out") { capability.signOut() }
                 }
                 if capability.busy { ProgressView("Working…"); Button("Cancel") { capability.cancel() } }
