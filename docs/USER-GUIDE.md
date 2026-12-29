@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.2 (r08). To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.2 (r09). To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 

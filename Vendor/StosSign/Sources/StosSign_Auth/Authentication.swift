@@ -37,6 +37,7 @@ public final class Authentication {
             "pbe": false,
             "prkgen": true,
             "svct": "iCloud",
+            "capp": "Xcode",
             "loc": Locale.current.identifier,
             "X-Apple-Locale": Locale.current.identifier,
             "X-Apple-I-MD": anisetteData.oneTimePassword,
@@ -248,11 +249,16 @@ public final class Authentication {
             "Request": requestParameters
         ]
         
-        var httpHeaders = [
+        // Apple answers a password exchange that does not name its app with -20970,
+        // and answers "<macOS;" with HTTP 503.
+        let httpHeaders = [
             "Content-Type": "text/x-xml-plist",
-            "X-MMe-Client-Info": anisetteData.deviceDescription,
+            "X-MMe-Client-Info": anisetteData.deviceDescription.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;"),
             "Accept": "*/*",
             "User-Agent": "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.dt.Xcode/26.0)",
+            "X-Apple-Client-App-Name": "Xcode",
+            "X-Apple-I-Client-Bundle-Id": "com.apple.dt.Xcode",
+            "X-Xcode-Version": "27.0 (27A5218g)",
             "Connection": "close"
         ]
         

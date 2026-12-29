@@ -3,8 +3,8 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     static let marketing = "1.2"
-    static let revision = "r08"
-    static let channel = "Beta"
+    static let revision = "r09"
+    static let channel = "Release"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
 }
