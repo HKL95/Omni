@@ -3,7 +3,7 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     static let marketing = "1.2"
-    static let revision = "r03"
+    static let revision = "r04"
     static let channel = "Beta"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
@@ -117,7 +117,7 @@ struct StrataSettingsApp: View {
     private var matches: [Entry] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return entries }
-        return entries.filter { $0.title.localizedCaseInsensitiveContains(text) || $0.keywords.localizedCaseInsensitiveContains(text) || $0.section.localizedCaseInsensitiveContains(text) }
+        return entries.filter { $0.title.localizedCaseInsensitiveContains(text) || $0.title.ui.localizedCaseInsensitiveContains(text) || $0.section.ui.localizedCaseInsensitiveContains(text) || $0.keywords.localizedCaseInsensitiveContains(text) || $0.section.localizedCaseInsensitiveContains(text) }
     }
 
     @State private var path: [String] = []
@@ -143,7 +143,7 @@ struct StrataSettingsApp: View {
                     (StrataAppIcon.image ?? StrataSettingsIcon.image).resizable().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(StrataName.shown(homeName)).font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(StrataVersion.full).font(.subheadline).foregroundStyle(.secondary)
+                        Text(verbatim: StrataVersion.full).font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("settings.version")
                     }
                 }.padding(.vertical, 4)
@@ -188,7 +188,7 @@ struct StrataSettingsApp: View {
     @ViewBuilder private func destination(_ id: String) -> some View {
         if id == "quick" { quick(editing: true) }
         else if let entry = entries.first(where: { $0.id == id }) {
-            entry.destination().navigationTitle(entry.title)
+            entry.destination().navigationTitle(entry.title.ui)
                 // Opened straight from an interface's button, so it also closes from here.
                 .toolbar { ToolbarItem(placement: .confirmationAction) { if start == id, path.count == 1, StrataDockButton(rawValue: id)?.page != nil { Button("Done") { close() } } } }
         }
@@ -213,7 +213,7 @@ struct StrataSettingsApp: View {
             } else if #available(iOS 16.0, *) {
                 actionRow(entry.title, symbol: entry.symbol, tint: entry.tint, id: "settings.row." + id, chevron: true, note: note(id)) { open(id) }
             } else {
-                NavigationLink { entry.destination().navigationTitle(entry.title) } label: { row(entry.title, symbol: entry.symbol, tint: entry.tint) }
+                NavigationLink { entry.destination().navigationTitle(entry.title.ui) } label: { row(entry.title, symbol: entry.symbol, tint: entry.tint) }
                     .accessibilityIdentifier("settings.row." + id)
             }
         }

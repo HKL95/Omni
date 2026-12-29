@@ -24,7 +24,7 @@ struct LCSelectContainerView : View{
             List(selection: $multiSelection) {
                 ForEach(unusedContainers, id: \.folderName) { container in
                     VStack(alignment: .leading) {
-                        Text(container.name)
+                        Text(verbatim: container.name)
                         Text("\(container.folderName) - \(container.appIdentifier ?? "lc.container.selectUnused.unknownApp".loc)")
                             .font(.footnote)
                             .foregroundStyle(.gray)

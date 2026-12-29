@@ -3,6 +3,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 #import <objc/runtime.h>
 #import <atomic>
+#import <os/lock.h>
 #import <TargetConditionals.h>
 #import "../Vendor/MetalFG/Headers/MetalFGWarper.h"
 
@@ -34,21 +35,35 @@ static IMP originalFor(id obj, SEL sel) {
 static StrataFGEngine *engine;
 static void installPresentHooks(Class cls);
 
+// Omni's own output, attached on top of the game's layer (from MetalFG v3.0.0). In-between and real frames are shown
+// in it, so the game keeps all of its three drawables. The class name keeps other hooks away from it.
+@interface StrataFGOverlayMetalLayer : CAMetalLayer
+@end
+@implementation StrataFGOverlayMetalLayer
+- (id<CAAction>)actionForKey:(NSString *)event { return (id<CAAction>)NSNull.null; }
+@end
+
 @interface StrataFGEngine : NSObject {
     dispatch_queue_t _queue;
-    dispatch_semaphore_t _gate;
+    os_unfair_lock _lock;        // guards the four below
     MetalFGWarper *_warper;
     __weak CAMetalLayer *_layer;
-    BOOL _benchmark;
-    NSInteger _multiplier;   // requested 2, 3 or 4
-    NSInteger _effective;    // after the display cap
-    std::atomic<bool> _metalReady;
-    std::atomic<bool> _disabled;
-    double _interval, _lastNative, _started;
+    StrataFGOverlayMetalLayer *_output;
+    __weak CAMetalLayer *_outputHost;
+    std::atomic<bool> _attaching, _covering;   // covering: our layer shows something, the game's own frames are hidden under it
+    BOOL _benchmark, _showsRate;
+    NSInteger _multiplier;       // requested 2, 3 or 4
+    std::atomic<int> _effective; // after the display cap; below 2 the game's own frames are shown
+    std::atomic<int> _waiting;   // finished frames that are not shown yet
+    std::atomic<bool> _metalReady, _disabled, _background, _benchmarking;
+    std::atomic<int> _errors;
+    std::atomic<double> _pausedUntil;
+    double _interval, _lastNative, _started;   // interval and lastNative: only where the game presents
     std::atomic<uint64_t> _native, _generated, _presented, _fallback;
     UILabel *_hud;
     NSURL *_report;
-    NSInteger _displayMax;
+    std::atomic<int> _displayMax;
+    std::atomic<bool> _hot;
     NSMapTable<CAMetalLayer *, NSDictionary *> *_surfaceFailures;
 }
 @property (atomic, copy) NSString *status;
@@ -67,43 +82,80 @@ static void installPresentHooks(Class cls);
 - (instancetype)initWithConfig:(NSDictionary *)config report:(NSURL *)report {
     if ((self = [super init])) {
         _benchmark = [config[@"mode"] isEqual:@"benchmark"];
+        _showsRate = [config[@"hud"] isEqual:@"1"] || _benchmark;
         _multiplier = [config[@"mode"] isEqual:@"4x"] ? 4 : [config[@"mode"] isEqual:@"3x"] ? 3 : 2;
-        _effective = _multiplier;
-        _queue = dispatch_queue_create("Strata.FrameGeneration", DISPATCH_QUEUE_SERIAL);
-        _gate = dispatch_semaphore_create(1); _interval = 1.0 / 60; _started = CACurrentMediaTime();
+        _effective = 1; _lock = OS_UNFAIR_LOCK_INIT;
+        _queue = dispatch_queue_create("Strata.FrameGeneration", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+        _interval = 1.0 / 60; _started = CACurrentMediaTime();
         _surfaceFailures = [NSMapTable weakToStrongObjectsMapTable];
         _report = report; self.status = @"Waiting for a compatible Metal surface";
-        _displayMax = MAX(1, UIScreen.mainScreen.maximumFramesPerSecond);
+        [self readDisplay];
         __weak StrataFGEngine *weak = self;
         dispatch_async(dispatch_get_main_queue(), ^{
             [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) { [weak report]; }];
         });
+        // iOS refuses graphics work from an app in the background; that is no fault of the game.
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        for (NSString *name in @[UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification, UIApplicationDidBecomeActiveNotification]) {
+            BOOL leaving = [name isEqual:UIApplicationDidEnterBackgroundNotification];
+            [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
+                StrataFGEngine *me = weak; if (!me) return;
+                me->_background = leaving;
+                os_unfair_lock_lock(&me->_lock); MetalFGWarper *warper = me->_warper; os_unfair_lock_unlock(&me->_lock);
+                [warper resetFrameHistory];
+            }];
+        }
     }
     return self;
 }
+// Low Power Mode holds the screen at 60 Hz, which UIScreen doesn't say.
+- (void)readDisplay {
+    NSProcessInfo *info = NSProcessInfo.processInfo;
+    NSInteger most = MAX(1, UIScreen.mainScreen.maximumFramesPerSecond);
+    _displayMax = (int)(info.lowPowerModeEnabled ? MIN(60, most) : most);
+    _hot = info.thermalState == NSProcessInfoThermalStateCritical;
+}
 - (void)prepare:(CAMetalLayer *)layer {
     if (_disabled || !layer.device || layer.drawableSize.width < 250 || layer.drawableSize.height < 150) return;
-    if (dispatch_semaphore_wait(_gate, DISPATCH_TIME_NOW)) return;
+    os_unfair_lock_lock(&_lock);
+    MetalFGWarper *warper = _warper; CAMetalLayer *current = _layer;
+    os_unfair_lock_unlock(&_lock);
+    if (warper && warper.device == layer.device && warper.pixelFormat == layer.pixelFormat) {
+        if (current == layer) return;
+        // A game with several surfaces: the largest one is the game, and the same pipeline serves all.
+        CGSize now = current.drawableSize, next = layer.drawableSize;
+        if (current && now.width * now.height >= next.width * next.height && CACurrentMediaTime() - _lastNative < 1) return;
+        os_unfair_lock_lock(&_lock); _layer = layer; os_unfair_lock_unlock(&_lock);
+        [warper resetFrameHistory];
+        return;
+    }
+    if (current && current != layer && CACurrentMediaTime() - _lastNative < 1) return;
     NSString *signature = [NSString stringWithFormat:@"%lu:%.0fx%.0f:%p", (unsigned long)layer.pixelFormat, layer.drawableSize.width, layer.drawableSize.height, layer.device];
-    NSDictionary *previous = [_surfaceFailures objectForKey:layer];
+    NSDictionary *previous; @synchronized(_surfaceFailures) { previous = [_surfaceFailures objectForKey:layer]; }
     if (![previous[@"surfaceSignature"] isEqual:signature]) previous = nil;
     NSInteger attempts = [previous[@"attempts"] integerValue];
-    if (attempts >= 3 || [previous[@"retryAfter"] doubleValue] > CACurrentMediaTime()) { dispatch_semaphore_signal(_gate); return; }
+    if (attempts >= 3 || [previous[@"retryAfter"] doubleValue] > CACurrentMediaTime()) return;
     NSString *stage = @"initializing optical-flow shaders";
     @try {
-        if (!_warper || _layer != layer || _warper.pixelFormat != layer.pixelFormat) {
-            MetalFGWarper *candidate = [[MetalFGWarper alloc] initWithDevice:layer.device pixelFormat:layer.pixelFormat];
-            if (!candidate.isReady) @throw [NSException exceptionWithName:@"StrataShaderInitialization" reason:@"Metal did not create a ready optical-flow pipeline" userInfo:nil];
-            stage = @"configuring optical-flow parameters";
-            candidate.motionScale = 0.5; candidate.disocclusionThreshold = 0.18; candidate.uiSensitivity = 0.035; candidate.motionDeadzone = 0.0003; candidate.benchmarkOnly = _benchmark;
-            _warper = candidate; _layer = layer; _metalReady = true;
-            [_surfaceFailures removeObjectForKey:layer];
-            if (sourceRequest > 0) dispatch_async(dispatch_get_main_queue(), ^{
-                NSArray *links; @synchronized(gameDisplayLinks) { links = gameDisplayLinks.allObjects; }
-                for (CADisplayLink *link in links) link.preferredFramesPerSecond = sourceRequest;
-            });
-            self.status = _benchmark ? @"Uncapped offscreen 2× benchmark" : [NSString stringWithFormat:@"%ld× interpolation active", (long)_multiplier];
-        }
+        MetalFGWarper *candidate = [[MetalFGWarper alloc] initWithDevice:layer.device pixelFormat:layer.pixelFormat];
+        if (!candidate.isReady) @throw [NSException exceptionWithName:@"StrataShaderInitialization" reason:@"Metal did not create a ready optical-flow pipeline" userInfo:nil];
+        stage = @"configuring optical-flow parameters";
+        candidate.motionScale = 0.5; candidate.disocclusionThreshold = 0.18; candidate.uiSensitivity = 0.035; candidate.motionDeadzone = 0.0003; candidate.benchmarkOnly = _benchmark;
+        __weak StrataFGEngine *weak = self;
+        candidate.frameCompleted = ^(BOOL made, BOOL success) {
+            StrataFGEngine *me = weak; if (!me) return;
+            if (made && success) me->_generated.fetch_add(1);
+            if (success) me->_errors = 0; else [me failed:@"Generation GPU error"];
+            me->_benchmarking = false;
+        };
+        os_unfair_lock_lock(&_lock); _warper = candidate; _layer = layer; os_unfair_lock_unlock(&_lock);
+        _metalReady = true; _benchmarking = false;
+        @synchronized(_surfaceFailures) { [_surfaceFailures removeObjectForKey:layer]; }
+        if (sourceRequest > 0) dispatch_async(dispatch_get_main_queue(), ^{
+            NSArray *links; @synchronized(gameDisplayLinks) { links = gameDisplayLinks.allObjects; }
+            for (CADisplayLink *link in links) link.preferredFramesPerSecond = sourceRequest;
+        });
+        self.status = _benchmark ? @"Uncapped offscreen 2× benchmark" : @"Ready";
     } @catch (NSException *exception) {
         NSString *reason = exception.reason ?: @"No reason supplied";
         if (reason.length > 768) reason = [reason substringToIndex:768];
@@ -112,13 +164,22 @@ static void installPresentHooks(Class cls);
             @"width":@(layer.drawableSize.width), @"height":@(layer.drawableSize.height),
             @"surfaceSignature":signature, @"attempts":@(attempts + 1), @"retryAfter":@(CACurrentMediaTime() + 5),
             @"sampledAt":@(NSDate.date.timeIntervalSince1970)};
-        [_surfaceFailures setObject:failure forKey:layer]; self.surfaceError = failure;
+        @synchronized(_surfaceFailures) { [_surfaceFailures setObject:failure forKey:layer]; }
+        self.surfaceError = failure;
         self.status = [NSString stringWithFormat:@"Metal setup failed (%ld/3): %@ — %@. Native rendering retained; other surfaces can still initialize.", (long)(attempts + 1), exception.name, reason];
         NSLog(@"[StrataFG] Surface error: %@", failure);
     }
-    dispatch_semaphore_signal(_gate);
 }
 - (BOOL)hasMetal { return _metalReady.load() && !_disabled.load(); }
+// One bad frame doesn't end it: the game's own frames are shown for a moment, then it starts again.
+- (void)failed:(NSString *)reason {
+    if (_background) return;
+    int count = _errors.fetch_add(1) + 1;
+    _pausedUntil = CACurrentMediaTime() + 3;
+    if (count >= 4) { _disabled = true; self.status = [reason stringByAppendingString:@"; native rendering retained"]; }
+    else self.status = [reason stringByAppendingString:@"; trying again"];
+    [self detach];
+}
 - (void)observePresented:(id<CAMetalDrawable>)drawable {
 #if !TARGET_OS_SIMULATOR
     if ([drawable respondsToSelector:@selector(addPresentedHandler:)]) {
@@ -126,104 +187,192 @@ static void installPresentHooks(Class cls);
     }
 #endif
 }
+
+// MARK: The output on top of the game
+- (void)detach {
+    os_unfair_lock_lock(&_lock);
+    StrataFGOverlayMetalLayer *layer = _output; _output = nil; _outputHost = nil;
+    MetalFGWarper *warper = _warper;
+    os_unfair_lock_unlock(&_lock);
+    [warper resetFrameHistory];
+    if (!layer) { _covering = false; return; }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        [layer removeFromSuperlayer];
+        [CATransaction commit];
+        os_unfair_lock_lock(&self->_lock); BOOL none = self->_output == nil; os_unfair_lock_unlock(&self->_lock);
+        if (none) self->_covering = false;
+    });
+}
+// On the queue. nil while it is being attached; the game's own frame is shown then.
+- (CAMetalLayer *)outputFor:(CAMetalLayer *)game source:(id<MTLTexture>)source {
+    os_unfair_lock_lock(&_lock);
+    StrataFGOverlayMetalLayer *layer = _output; CAMetalLayer *host = _outputHost;
+    os_unfair_lock_unlock(&_lock);
+    CGSize size = CGSizeMake(source.width, source.height);
+    if (layer && host == game && layer.pixelFormat == source.pixelFormat) {
+        if (!CGSizeEqualToSize(layer.drawableSize, size)) layer.drawableSize = size;
+        if (!CGRectEqualToRect(layer.frame, game.bounds) || layer.contentsScale != game.contentsScale) dispatch_async(dispatch_get_main_queue(), ^{
+            [CATransaction begin]; [CATransaction setDisableActions:YES];
+            layer.frame = game.bounds; layer.contentsScale = game.contentsScale; layer.contentsGravity = game.contentsGravity;
+            [CATransaction commit];
+        });
+        return layer;
+    }
+    if (layer) [self detach];
+    if (_attaching.exchange(true)) return nil;
+    MTLPixelFormat format = source.pixelFormat;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        StrataFGOverlayMetalLayer *made = [StrataFGOverlayMetalLayer layer];
+        [CATransaction begin]; [CATransaction setDisableActions:YES];
+        made.device = game.device; made.pixelFormat = format; made.framebufferOnly = NO;
+        made.maximumDrawableCount = 3; made.allowsNextDrawableTimeout = YES;
+        made.colorspace = game.colorspace;
+        if (@available(iOS 16.0, *)) made.wantsExtendedDynamicRangeContent = game.wantsExtendedDynamicRangeContent;
+        made.opaque = game.opaque; made.contentsScale = game.contentsScale; made.contentsGravity = game.contentsGravity;
+        made.frame = game.bounds; made.drawableSize = size;
+        // Empty until its first frame, so the game stays visible meanwhile.
+        // At the bottom, so buttons and text fields that the game keeps in the same view stay above it.
+        [game insertSublayer:made atIndex:0];
+        [CATransaction commit];
+        os_unfair_lock_lock(&self->_lock); self->_output = made; self->_outputHost = game; os_unfair_lock_unlock(&self->_lock);
+        self->_attaching = false;
+    });
+    return nil;
+}
+
+// MARK: Frames
+// How many frames to show for each real one. The rate is smoothed, so one slow frame doesn't change it.
+- (int)effectiveNow {
+    double now = CACurrentMediaTime(), dt = now - _lastNative;
+    BOOL first = _lastNative == 0; _lastNative = now;
+    if (!first && dt > 0.125) {
+        os_unfair_lock_lock(&_lock); MetalFGWarper *warper = _warper; os_unfair_lock_unlock(&_lock);
+        dispatch_async(_queue, ^{ [warper resetFrameHistory]; });   // a pause or a loading screen: nothing in between to show
+    } else if (!first && dt > 0.003) {
+        double weight = dt > MAX(2.5 * _interval, _interval + 0.025) ? 0.04 : 0.15;
+        _interval = _interval * (1 - weight) + dt * weight;
+    }
+    if (_benchmark) return 2;
+    // Never more than the screen can show between two real frames. A little slack once it runs, so it doesn't flicker on and off.
+    double room = _interval * _displayMax.load();
+    int fit = (int)floor(room + (_effective.load() >= 2 ? 0.25 : 0.12));
+    return MIN((int)_multiplier, fit);
+}
 - (BOOL)intercept:(id<CAMetalDrawable>)drawable command:(id<MTLCommandBuffer>)buffer { return [self intercept:drawable command:buffer committed:NO]; }
 - (BOOL)intercept:(id<CAMetalDrawable>)drawable command:(id<MTLCommandBuffer>)buffer committed:(BOOL)committed {
-    NSString *skip = _disabled ? @"engine stopped after an error" : !_warper.isReady ? @"optical-flow pipeline not ready"
-        : drawable.layer != _layer ? @"frame from a different Metal layer" : drawable.texture.framebufferOnly ? @"write-only (framebufferOnly) surface"
+    os_unfair_lock_lock(&_lock);
+    MetalFGWarper *warper = _warper; CAMetalLayer *layer = _layer;
+    os_unfair_lock_unlock(&_lock);
+    NSString *skip = _disabled ? @"engine stopped after an error" : _background ? @"in the background" : !warper.isReady ? @"optical-flow pipeline not ready"
+        : drawable.layer != layer ? @"frame from a different Metal layer" : drawable.texture.framebufferOnly ? @"write-only (framebufferOnly) surface"
+        : drawable.texture.pixelFormat != warper.pixelFormat ? @"the surface changed its format"
         : [buffer.label hasPrefix:@"com.metalfg."] ? @"internal frame" : nil;
-    if (skip) { self.skipReason = skip; return NO; }
-    self.skipReason = nil;
-    [self observePresented:drawable];
-    if (dispatch_semaphore_wait(_gate, DISPATCH_TIME_NOW)) {
-        StrataOnCompleted(buffer, committed, ^(id<MTLCommandBuffer> cb) { if (cb.status == MTLCommandBufferStatusCompleted) self->_native.fetch_add(1); });
-        _fallback.fetch_add(1); return NO;
+    if (skip) {
+        // Ours must not stay on top of frames the game now shows itself.
+        os_unfair_lock_lock(&_lock); BOOL covered = _output && drawable.layer == _outputHost; os_unfair_lock_unlock(&_lock);
+        if (covered && !_background) [self detach];
+        self.skipReason = skip; return NO;
     }
-    StrataOnCompleted(buffer, committed, ^(id<MTLCommandBuffer> cb) {
-        if (cb.status != MTLCommandBufferStatusCompleted) { dispatch_semaphore_signal(self->_gate); return; }
-        self->_native.fetch_add(1);
-        dispatch_async(self->_queue, ^{
-            @autoreleasepool {
-                double now = CACurrentMediaTime(), dt = now - self->_lastNative;
-                if (dt > 0.003 && dt < 0.25) self->_interval = self->_lastNative > 0 ? dt : self->_interval;
-                self->_lastNative = now;
-                // Display cap: never generate more frames than the screen can show between two real frames.
-                NSInteger fit = (NSInteger)floor(self->_interval * self->_displayMax + 0.15);
-                NSInteger effective = self->_benchmark ? 2 : MIN(self->_multiplier, fit);
-                if (!self->_benchmark && effective < 2) {
-                    self.status = @"Native cadence already near display limit; interpolation bypassed";
-                    StrataPresentDirect(drawable); self->_fallback.fetch_add(1); dispatch_semaphore_signal(self->_gate); return;
-                }
-                self->_effective = effective;
-                self.status = self->_benchmark ? @"Uncapped offscreen 2× benchmark"
-                    : effective < self->_multiplier ? [NSString stringWithFormat:@"%ld× (capped from %ld× by the %ld Hz display)", (long)effective, (long)self->_multiplier, (long)self->_displayMax]
-                    : [NSString stringWithFormat:@"%ld× interpolation active", (long)effective];
-                // First in-between frame at 1/N; the rest follow at 2/N .. (N-1)/N.
-                self->_warper.interpolationPhase = 1.0f / (float)effective;
-                self->_warper.presentationDuration = self->_benchmark ? 0 : MAX(1.0 / self->_displayMax, self->_interval / effective);
-                __weak StrataFGEngine *weak = self;
-                self->_warper.frameCompleted = ^(BOOL made, BOOL success) {
-                    StrataFGEngine *owner = weak; if (!owner) return;
-                    // Keep the source drawable alive until the GPU has finished reading it.
-                    (void)drawable.texture;
-                    if (made && success) owner->_generated.fetch_add(1);
-                    dispatch_async(owner->_queue, ^{
-                        if (!success) { owner->_disabled = YES; owner.status = @"Generation GPU error; native rendering retained"; }
-                        if (owner->_benchmark || !made || !success) { dispatch_semaphore_signal(owner->_gate); return; }
-                        NSInteger count = owner->_effective;
-                        double delay = MAX(1.0 / owner->_displayMax, owner->_interval / count);
-                        // Present the remaining in-between frames (3x/4x), evenly spaced, then the real frame.
-                        __block void (^step)(NSInteger);
-                        void (^stepBlock)(NSInteger) = ^(NSInteger index) {
-                            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), owner->_queue, ^{
-                                internalDrawable = true;
-                                id<CAMetalDrawable> next = [owner->_layer nextDrawable];
-                                internalDrawable = false;
-                                if (index < count) {
-                                    if (next) { [owner observePresented:next]; if ([owner->_warper renderInterpolatedPhase:(float)index / (float)count toDrawable:next]) owner->_generated.fetch_add(1); }
-                                    step(index + 1);
-                                } else {
-                                    if (next) { [owner observePresented:next]; [owner->_warper presentCachedNativeFrameToDrawable:next]; }
-                                    step = nil;
-                                    dispatch_semaphore_signal(owner->_gate);
-                                }
-                            });
-                        };
-                        step = stepBlock;
-                        step(2);
-                    });
-                };
-                @try {
-                    [self->_warper processAndInterpolateNativeDrawable:drawable];
-                    if (!self->_warper.lastFrameSubmitted) {
-                        self->_disabled = YES; self.status = @"Generation allocation failed; native rendering retained";
-                        if (!self->_benchmark) StrataPresentDirect(drawable);
-                        dispatch_semaphore_signal(self->_gate);
-                    }
-                } @catch (NSException *exception) {
-                    self->_disabled = YES; self.status = @"Generation error; native rendering retained";
-                    if (!self->_benchmark) StrataPresentDirect(drawable);
-                    dispatch_semaphore_signal(self->_gate);
-                }
-            }
+    int effective = [self effectiveNow];
+    NSString *pause = _hot ? @"Paused while the iPhone is too hot" : CACurrentMediaTime() < _pausedUntil.load() ? self.status
+        : effective < 2 ? @"Native cadence already near display limit; interpolation bypassed" : nil;
+    self.skipReason = nil;
+    if (_benchmark || pause) {
+        [self observePresented:drawable];
+        if (pause) { self.status = pause; _effective = 1; if (_covering) [self detach]; }
+        // In benchmark mode the real native frame presents normally; only GPU generation is offscreen.
+        BOOL measure = !pause && !_benchmarking.exchange(true);
+        StrataOnCompleted(buffer, committed, ^(id<MTLCommandBuffer> cb) {
+            if (cb.status != MTLCommandBufferStatusCompleted) { if (measure) self->_benchmarking = false; return; }
+            self->_native.fetch_add(1);
+            if (measure) dispatch_async(self->_queue, ^{ @autoreleasepool {
+                warper.sourceOwner = drawable;
+                [warper processSourceTexture:drawable.texture outputDrawable:nil];
+                warper.sourceOwner = nil;
+                if (!warper.lastFrameSubmitted) self->_benchmarking = false;
+            } });
         });
+        return NO;
+    }
+    _effective = effective;
+    self.status = effective < _multiplier ? [NSString stringWithFormat:@"%d× (capped from %ld× by the %d Hz display)", effective, (long)_multiplier, _displayMax.load()]
+        : [NSString stringWithFormat:@"%d× interpolation active", effective];
+    // Whole refreshes, a touch less: asking for slightly more than one would cost a second one.
+    double most = _displayMax.load(), refreshes = MAX(1.0, floor(_interval / effective * most + 0.25));
+    CFTimeInterval hold = refreshes / most - 0.0005;
+    StrataOnCompleted(buffer, committed, ^(id<MTLCommandBuffer> cb) {
+        BOOL drawn = cb.status == MTLCommandBufferStatusCompleted;
+        if (!drawn) return;
+        self->_native.fetch_add(1); self->_waiting.fetch_add(1);
+        dispatch_async(self->_queue, ^{ @autoreleasepool {
+            int behind = self->_waiting.fetch_sub(1) - 1;
+            [self show:drawable warper:warper count:effective hold:hold behind:behind];
+        } });
     });
-    // In benchmark mode the real native frame presents normally; only GPU generation is offscreen.
-    return !_benchmark;
+    return YES;
+}
+// On the queue, once the game's frame is finished. Every frame goes straight into our output's own line of drawables,
+// and iOS keeps each one on screen for its share of the time.
+- (void)show:(id<CAMetalDrawable>)drawable warper:(MetalFGWarper *)warper count:(int)count hold:(CFTimeInterval)hold behind:(int)behind {
+    id<MTLTexture> source = drawable.texture;
+    BOOL stopped = _background || _disabled || CACurrentMediaTime() < _pausedUntil.load();
+    CAMetalLayer *output = stopped ? nil : [self outputFor:drawable.layer source:source];
+    if (!output) {
+        if (_background) return;
+        [self observePresented:drawable];
+        StrataPresentDirect(drawable); _fallback.fetch_add(1);
+        return;
+    }
+    // Two or more frames behind: leave this one out rather than add delay.
+    if (behind > 1) { _fallback.fetch_add(1); return; }
+    @try {
+        id<CAMetalDrawable> next = [self nextFrom:output];
+        if (!next) { _fallback.fetch_add(1); return; }
+        warper.interpolationPhase = 1.0f / (float)count;
+        warper.presentationDuration = hold;
+        warper.sourceOwner = drawable;   // the game gets its drawable back only after the GPU has read it
+        [self observePresented:next];
+        BOOL between = [warper processSourceTexture:source outputDrawable:next];
+        warper.sourceOwner = nil;
+        if (!warper.lastFrameSubmitted) { [self failed:@"Generation allocation failed"]; return; }
+        _covering = true;
+        if (!between) return;   // the first frame, shown as it is
+        for (int index = 2; index <= count; index++) {
+            if (_waiting.load() > 0) { _fallback.fetch_add(1); return; }   // the next frame is already here: go on to it
+            next = [self nextFrom:output];
+            if (!next) return;
+            [self observePresented:next];
+            if (index == count) [warper presentCachedNativeFrameToDrawable:next];
+            else if ([warper renderInterpolatedPhase:(float)index / (float)count toDrawable:next]) _generated.fetch_add(1);
+        }
+    } @catch (NSException *exception) {
+        NSLog(@"[StrataFG] %@", exception);
+        [self failed:@"Generation error"];
+    }
+}
+- (id<CAMetalDrawable>)nextFrom:(CAMetalLayer *)layer {
+    internalDrawable = true;
+    id<CAMetalDrawable> next = [layer nextDrawable];
+    internalDrawable = false;
+    return next;
 }
 - (void)report {
+    [self readDisplay];
     double elapsed = MAX(0.001, CACurrentMediaTime() - _started);
     double native = _native.exchange(0) / elapsed, generated = _generated.exchange(0) / elapsed, shown = _presented.exchange(0) / elapsed;
+    int effective = _benchmark ? 2 : _effective.load(), most = _displayMax.load();
     _started = CACurrentMediaTime();
-    NSDictionary *data = @{@"schema":@1, @"pid":@(getpid()), @"sampledAt":@(NSDate.date.timeIntervalSince1970), @"nativeGPUFPS":@(native), @"generatedGPUFPS":@(generated), @"computedFPS":@(native + generated), @"presentedFPS":@(shown), @"displayMaximumHz":@(_displayMax), @"benchmark":@(_benchmark), @"status":self.status ?: @"Starting", @"skipReason":self.skipReason ?: @"", @"fallbackFrames":@(_fallback.load()), @"surfaceError":self.surfaceError ?: @{}, @"revision":@57, @"multiplier":@(_multiplier), @"effectiveMultiplier":@(_effective)};
+    NSDictionary *data = @{@"schema":@1, @"pid":@(getpid()), @"sampledAt":@(NSDate.date.timeIntervalSince1970), @"nativeGPUFPS":@(native), @"generatedGPUFPS":@(generated), @"computedFPS":@(native + generated), @"presentedFPS":@(shown), @"displayMaximumHz":@(most), @"benchmark":@(_benchmark), @"status":self.status ?: @"Starting", @"skipReason":self.skipReason ?: @"", @"fallbackFrames":@(_fallback.load()), @"surfaceError":self.surfaceError ?: @{}, @"revision":@58, @"multiplier":@(_multiplier), @"effectiveMultiplier":@(effective)};
     NSData *json = [NSJSONSerialization dataWithJSONObject:data options:NSJSONWritingPrettyPrinted error:nil];
     [json writeToURL:_report options:NSDataWritingAtomic error:nil];
+    if (!_showsRate || !_metalReady) return;
     UIWindow *window = nil;
     for (UIWindowScene *scene in UIApplication.sharedApplication.connectedScenes) if ([scene isKindOfClass:UIWindowScene.class]) for (UIWindow *candidate in scene.windows) if (candidate.isKeyWindow) window = candidate;
-    if (window && _warper.isReady) {
-        if (!_hud) { _hud = [[UILabel alloc] initWithFrame:CGRectMake(12, 54, 330, 66)]; _hud.numberOfLines = 3; _hud.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightMedium]; _hud.textColor = UIColor.whiteColor; _hud.backgroundColor = [UIColor.blackColor colorWithAlphaComponent:0.7]; _hud.layer.cornerRadius = 10; _hud.clipsToBounds = YES; _hud.userInteractionEnabled = NO; }
-        if (_hud.superview != window) [window addSubview:_hud];
-        _hud.text = [NSString stringWithFormat:@" FG %ld× %@ | GPU %.0f + %.0f = %.0f\n Presented %.0f / %ld Hz\n %@", (long)(_benchmark ? 2 : _effective), _benchmark ? @"BENCH" : @"", native, generated, native + generated, shown, (long)_displayMax, self.skipReason ? [@"Skipped: " stringByAppendingString:self.skipReason] : (self.status ?: @"Starting")];
-    }
+    if (!window) return;
+    if (!_hud) { _hud = [[UILabel alloc] initWithFrame:CGRectMake(12, 54, 330, 66)]; _hud.numberOfLines = 3; _hud.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightMedium]; _hud.textColor = UIColor.whiteColor; _hud.backgroundColor = [UIColor.blackColor colorWithAlphaComponent:0.7]; _hud.layer.cornerRadius = 10; _hud.clipsToBounds = YES; _hud.userInteractionEnabled = NO; }
+    if (_hud.superview != window) [window addSubview:_hud];
+    _hud.text = [NSString stringWithFormat:@" FG %d× %@ | GPU %.0f + %.0f = %.0f\n Presented %.0f / %d Hz\n %@", effective, _benchmark ? @"BENCH" : @"", native, generated, native + generated, shown, most, self.skipReason ? [@"Skipped: " stringByAppendingString:self.skipReason] : (self.status ?: @"Starting")];
 }
 @end
 

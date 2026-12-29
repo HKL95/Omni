@@ -73,7 +73,7 @@ import SwiftUI
     /// A new design from a ready-made one. The interfaces in use stay until the person says where to use it.
     private func create(_ template: StrataOwnDesign) -> some View {
         Button { editing = own.fresh(template) } label: { caption(template.name, chosen: false) { StrataOwnPicture(design: template, wide: true, apps: apps) } }
-            .buttonStyle(.strataPlain).disabled(own.full).accessibilityLabel("Create from " + template.name).accessibilityIdentifier("interface.create." + template.name)
+            .buttonStyle(.strataPlain).disabled(own.full).accessibilityLabel(("Create from " + template.name).ui).accessibilityIdentifier("interface.create." + template.name)
     }
     private func ownTile(_ design: StrataOwnDesign, wide: Bool) -> some View {
         let chosen = (wide ? sideways : upright) == LiveBoardMode.mine.rawValue && own.current(wide).id == design.id
@@ -155,7 +155,7 @@ import SwiftUI
             caption(item.title, chosen: chosen) { StrataInterfacePicture(mode: item, wide: wide, apps: apps) }
         }
         .buttonStyle(.strataPlain)
-        .accessibilityLabel(item.title + (wide ? ", landscape" : ", portrait")).accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityLabel((item.title + (wide ? ", landscape" : ", portrait")).ui).accessibilityAddTraits(chosen ? .isSelected : [])
         .accessibilityIdentifier("interface." + (wide ? "landscape." : "portrait.") + item.rawValue)
     }
     private var stay: some View {
@@ -357,7 +357,7 @@ struct StrataShownInterfaces: View {
         } else if let design = own.first(where: { StrataInterfaceOrder.own($0.id) == id }) {
             HStack(spacing: 12) {
                 StrataOwnPicture(design: design, wide: true, apps: apps).frame(width: 64).clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                Text(design.name).lineLimit(1)
+                Text(verbatim: design.name).lineLimit(1)
             }
         }
     }

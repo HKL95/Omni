@@ -177,7 +177,7 @@ struct StrataPlaytimeView: View {
         HStack(spacing: 12) {
             LiveBoardIconImage(app: row.app, dark: false).frame(width: 40, height: 40).strataIcon(radius: 9, size: 40)
             VStack(alignment: .leading, spacing: 1) {
-                Text(names.name(row.app)).lineLimit(1)
+                Text(verbatim: names.name(row.app)).lineLimit(1)
                 Text(Date(timeIntervalSince1970: row.last), style: .date).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
@@ -216,7 +216,7 @@ struct StrataPlaytimeWidget: View {
         ForEach(top, id: \.key) { item in
             HStack(spacing: 9) {
                 LiveBoardIconImage(app: item.app, dark: context.dark).frame(width: 30, height: 30).strataIcon(radius: 7, size: 30)
-                if !small { Text(names.name(item.app)).font(.system(size: 14, weight: .medium)).lineLimit(1) }
+                if !small { Text(verbatim: names.name(item.app)).font(.system(size: 14, weight: .medium)).lineLimit(1) }
                 Spacer(minLength: 0)
                 Text(StrataPlaytimeLog.text(item.seconds)).font(.system(size: 13, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
             }

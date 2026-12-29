@@ -677,7 +677,7 @@ struct LiveBoardHomeScreen: View {
                                          design: { searching = false; gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
                                          category: { searching = false; gameSheet = StrataGameSheet(app: app, page: .category) }, settings: { searching = false; manage(app) })
         ForEach(items) { item in
-            Button(item.title, systemImage: item.symbol, action: item.action).disabled(item.id == "Launch" && (app.isAppRunning || app.isSigningInProgress))
+            Button(item.title.ui, systemImage: item.symbol, action: item.action).disabled(item.id == "Launch" && (app.isAppRunning || app.isSigningInProgress))
         }
         Divider()
         Button("Edit Home Screen", systemImage: "square.grid.3x3") { searching = false; expandedCategory = nil; page = min(max(1, page), layout.pages.count); startEditing() }
@@ -788,7 +788,7 @@ struct LiveBoardHomeScreen: View {
                 .padding(6).frame(width: size, height: size)
                 // Stays still while editing: its glass flickers when it is turned, like that of widgets.
                 .liveBoardGlass(radius: size * 0.23)
-                if showLabel { Text(folder.name).font(.system(size: 12)).lineLimit(1).shadow(color: .black.opacity(0.8), radius: 2, y: 1).frame(width: 80) }
+                if showLabel { Text(verbatim: folder.name).font(.system(size: 12)).lineLimit(1).shadow(color: .black.opacity(0.8), radius: 2, y: 1).frame(width: 80) }
             }
         }.buttonStyle(.plain)
         .strataLift(itemLift)
@@ -815,7 +815,7 @@ struct LiveBoardHomeScreen: View {
                     }
                 }
             VStack(spacing: 28) {
-                Button { renameKey = folder.id; renameValue = folder.name } label: { Text(folder.name).font(.system(size: 30, weight: .semibold)) }.buttonStyle(.plain)
+                Button { renameKey = folder.id; renameValue = folder.name } label: { Text(verbatim: folder.name).font(.system(size: 30, weight: .semibold)) }.buttonStyle(.plain)
                 TabView(selection: $folderPage) {
                     ForEach(0..<max(1, (folder.apps.count + 8) / 9), id: \.self) { p in
                         VStack(spacing: 0) {
@@ -910,7 +910,7 @@ struct LiveBoardHomeScreen: View {
             .init(id: "runtimes", title: "Runtime Manager", detail: "Guests · Files · Backups · Signing", symbol: "shippingbox.fill", action: { runtimeSetup = true }),
             .init(id: "interface", title: "Interface", detail: "iOS Home Screen", symbol: "square.grid.3x3.fill", action: openInterface),
             .init(id: "refresh", title: "Automatic refresh", detail: toolsRefresh.enabled ? "With \(toolsRefresh.daysLeft) days left" : "Off", symbol: "arrow.triangle.2.circlepath", action: { refreshSetup = true }),
-            .init(id: "framegen", title: "Frame Generation", detail: "2× Metal · experimental", symbol: "square.3.layers.3d", action: { frameGenApp = nil; frameGenSetup = true }),
+            .init(id: "framegen", title: "Frame Generation", detail: "Up to 4× · beta", symbol: "square.3.layers.3d", action: { frameGenApp = nil; frameGenSetup = true }),
             .init(id: "sources", title: "lc.tabView.sources".loc, detail: secondaryInstance ? "Manage in primary instance" : "Discover & install", symbol: "books.vertical", disabled: secondaryInstance, action: { openTab(.sources) }),
             .init(id: "tweaks", title: "lc.tabView.tweaks".loc, detail: secondaryInstance ? "Manage in primary instance" : "App extensions", symbol: "wrench.and.screwdriver", disabled: secondaryInstance, action: { openTab(.tweaks) }),
             .init(id: "together", title: "Play Together", detail: "Nearby iPhones", symbol: "person.2.fill", action: { openSettings("together") }),
@@ -1068,7 +1068,7 @@ struct LiveBoardHomeScreen: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("ON NOW").font(.caption2.weight(.bold)).tracking(0.8).foregroundStyle(.secondary)
-                    Text(wallpaperName).font(.title3.weight(.semibold)).lineLimit(2)
+                    Text(verbatim: wallpaperName).font(.title3.weight(.semibold)).lineLimit(2)
                 }
                 Menu {
                     Button("Photo or Video", systemImage: "photo.on.rectangle") { choosingWallpaper = true }
@@ -1252,7 +1252,7 @@ struct LiveBoardHomeScreen: View {
         return VStack(spacing: 7) {
             ZStack {
                 Button { openCategory(name) } label: { Color.clear.frame(width: side, height: side).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).accessibilityLabel("Open " + name).accessibilityIdentifier("home.category." + name)
+                    .buttonStyle(.plain).accessibilityLabel(("Open " + name).ui).accessibilityIdentifier("home.category." + name)
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
                         libraryLargeIcon(members.first, size: icon)
@@ -1275,12 +1275,12 @@ struct LiveBoardHomeScreen: View {
                                     }
                                 }
                             }.frame(width: icon, height: icon).contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityLabel("Show all " + name).accessibilityIdentifier("home.category.expand." + name)
+                        }.buttonStyle(.plain).accessibilityLabel(("Show all " + name).ui).accessibilityIdentifier("home.category.expand." + name)
                     }
                 }.padding(12).allowsHitTesting(true)
             }.frame(width: side, height: side).liveBoardGlass(radius: 28, interactive: false)
             Button { openCategory(name) } label: { Text(name).font(.system(size: 13)).lineLimit(2).multilineTextAlignment(.center).frame(width: side, height: 32, alignment: .top) }
-                .buttonStyle(.plain).accessibilityLabel("Expand " + name)
+                .buttonStyle(.plain).accessibilityLabel(("Expand " + name).ui)
         }.frame(width: side, height: side + 39)
     }
     @ViewBuilder private func libraryLargeIcon(_ app: LCAppModel?, size: CGFloat) -> some View {
@@ -1445,7 +1445,7 @@ private struct LiveBoardHomeIcon: View {
         }
         .buttonStyle(LiveBoardHomePressStyle(reduceMotion: reduceMotion, pressed: pressed))
         .disabled(!editing && (app.isAppRunning || app.isSigningInProgress))
-        .accessibilityLabel(title)
+        .accessibilityLabel(title.ui)
         .accessibilityHint(editing ? "Tap to select, drag to rearrange" : "Launch app. Touch and hold for more actions.")
 
     }

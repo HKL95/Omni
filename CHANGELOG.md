@@ -1,5 +1,16 @@
 # What's new in Omni
 
+## 1.2 (r04) Beta
+
+A test version. 1.1 (r10) stays the normal release.
+
+- **中文:** Omni is now in Chinese, Simplified and Traditional. It follows the iPhone's language; to choose only for Omni, open iOS Settings › Apps › Omni › Language.
+- **Frame Generation, rebuilt:** up to 4× instead of 2×, with steadier timing. It follows the game's speed, never goes past what the screen can show, and turns itself off if a game can't use it. Still off until you choose it, and it can't work in every Metal game.
+- **Fewer "Open in…" questions:** YouTube, YouTube Music, Spotify, Instagram, Netflix, Discord, TikTok, X, Reddit, Facebook, Twitch, Telegram and Steam now open through their web address, which iOS doesn't ask about.
+- **Game Mode only for games:** iOS switches Game Mode for the whole of Omni, not for each app in it. With a second copy of Omni installed, Tools can open there and stay out of it: Settings › Advanced › Multiple LiveContainers.
+
+Not possible on iOS: Game Mode for each app inside Omni, no question at all for apps without a web address, and extensions (widgets, keyboards, share buttons) of apps inside Omni. iOS accepts only the extensions of an installed app.
+
 ## 1.2 (r03) Beta
 
 A test version. 1.1 (r10) stays the normal release.

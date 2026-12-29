@@ -203,7 +203,7 @@ struct StrataHomeNameEditor: View {
                 }.frame(width: 132, height: 82).clipShape(shape).overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
                 Text(style.title).font(.caption.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? Color.primary : Color.secondary)
             }.contentShape(Rectangle())
-        }.buttonStyle(.strataPlain).accessibilityLabel(style.title).accessibilityAddTraits(chosen ? .isSelected : [])
+        }.buttonStyle(.strataPlain).accessibilityLabel(style.title.ui).accessibilityAddTraits(chosen ? .isSelected : [])
     }
     private var letters: some View {
         Section("Letters") {
@@ -226,7 +226,7 @@ struct StrataHomeNameEditor: View {
         }
     }
     private func slider(_ title: String, _ path: WritableKeyPath<StrataHomeName, Double>, _ range: ClosedRange<Double>) -> some View {
-        HStack(spacing: 14) { Text(title).frame(width: 74, alignment: .leading); Slider(value: binding(path), in: range).accessibilityLabel(title) }
+        HStack(spacing: 14) { Text(title).frame(width: 74, alignment: .leading); Slider(value: binding(path), in: range).accessibilityLabel(title.ui) }
     }
     private func fontTile(_ font: StrataHomeName.Font) -> some View {
         var sample = name; sample.font = font
@@ -475,7 +475,7 @@ struct StrataCustomizePageView: View {
         }
     }
     private func form<Rows: View>(@ViewBuilder rows: () -> Rows) -> some View {
-        Form { rows() }.navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
+        Form { rows() }.navigationTitle(page.title.ui).navigationBarTitleDisplayMode(.inline)
     }
     @ViewBuilder private var iconRows: some View {
         // Only Cinematic and Big Picture turn the icons at the sides.
@@ -585,7 +585,7 @@ struct StrataMenuPanel: View {
                 } label: { Label(item.title, systemImage: item.symbol).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading).contentShape(Rectangle()) }
                     .buttonStyle(.strataPlain)
             }
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(title.ui).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .navigationViewStyle(.stack)

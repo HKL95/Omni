@@ -127,7 +127,7 @@ struct StrataWidgetChooser: View {
             }
             Section { Button(action) { done(widget) }.font(.headline).frame(maxWidth: .infinity).accessibilityIdentifier("home.widget.done") }
         }
-        .navigationTitle(widget.kind.title).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(widget.kind.title.ui).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(action == "Add Widget" ? "Add" : "Done") { done(widget) } } }
     }
     private var text: Binding<String> { Binding(get: { widget.option ?? "" }, set: { widget.option = $0.isEmpty ? nil : String($0.prefix(240)) }) }
@@ -195,7 +195,7 @@ struct StrataWidgetChooser: View {
         return Button { widget.tint = palette.rawValue } label: {
             Circle().fill(LinearGradient(colors: [colors[2], colors[1], colors[0]], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 34, height: 34).overlay(Circle().strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
-        }.buttonStyle(.plain).accessibilityLabel(palette.title).accessibilityAddTraits(chosen ? .isSelected : [])
+        }.buttonStyle(.plain).accessibilityLabel(palette.title.ui).accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
@@ -247,7 +247,7 @@ struct StrataHomeAppsSheet: View {
         Button { withAnimation { set(app, !onHome) } } label: {
             HStack(spacing: 12) {
                 LiveBoardIconImage(app: app, dark: dark).frame(width: 40, height: 40).strataIcon(radius: 9, size: 40)
-                Text(names.name(app)).foregroundStyle(.primary).lineLimit(1)
+                Text(verbatim: names.name(app)).foregroundStyle(.primary).lineLimit(1)
                 Spacer(minLength: 8)
                 Image(systemName: onHome ? "minus.circle.fill" : "plus.circle.fill").font(.title3).foregroundStyle(onHome ? Color.red : Color.green)
             }.contentShape(Rectangle())

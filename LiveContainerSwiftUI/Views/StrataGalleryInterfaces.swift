@@ -126,7 +126,7 @@ struct StrataGalleryScreen: View {
             .accessibilityAddTraits(key == selectedKey ? .isSelected : [])
             .strataReorderable(key, all: apps, lift: StrataLiftShape(size: side, radius: icons.style.radius(radius, size: side)))
             .contextMenu {
-                ForEach(actions(app)) { item in Button(item.title, systemImage: item.symbol, action: item.action) }
+                ForEach(actions(app)) { item in Button(item.title.ui, systemImage: item.symbol, action: item.action) }
             }
     }
     private func categoryTabs(selectedStyle: Bool = false) -> some View {
@@ -155,7 +155,7 @@ struct StrataGalleryScreen: View {
                     StrataLayoutMenu(chooseInterface: { controller.stop(); openInterface() }, addGame: { controller.stop(); addingGame = true }, jitSetup: { controller.stop(); jitSetup = true },
                                      categories: { controller.stop(); editingLibrary = true }, customize: { controller.stop(); customizing = true }) { icon(button) }
                 } else {
-                    Button { press(button) } label: { icon(button) }.accessibilityLabel(button.title)
+                    Button { press(button) } label: { icon(button) }.accessibilityLabel(button.title.ui)
                 }
             }
     }
@@ -250,7 +250,7 @@ struct StrataGalleryScreen: View {
     }
     private func headerTitle(_ app: LCAppModel) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(customization.name(app)).font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("gallery.selected.title")
+            Text(verbatim: customization.name(app)).font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("gallery.selected.title")
             Text("\(selectedIndex + 1) of \(filtered.count)").font(.caption).foregroundStyle(.white.opacity(0.6)).fixedSize()
         }
     }
@@ -403,7 +403,7 @@ struct StrataGalleryScreen: View {
         case .picture: if let app = selected { let width = max(24, min(size.width, size.height)); tileImage(app, side: width, radius: width * 0.18).shadow(color: .black.opacity(0.4), radius: 16, y: 6) }
         case .title:
             if let app = selected {
-                Text(customization.name(app)).font(.system(size: min(64, max(14, size.height * (size.height > 90 ? 0.42 : 0.72))), weight: .bold)).lineLimit(size.height > 90 ? 2 : 1).minimumScaleFactor(0.4)
+                Text(verbatim: customization.name(app)).font(.system(size: min(64, max(14, size.height * (size.height > 90 ? 0.42 : 0.72))), weight: .bold)).lineLimit(size.height > 90 ? 2 : 1).minimumScaleFactor(0.4)
                     .multilineTextAlignment(block.align == .center ? .center : block.align == .right ? .trailing : .leading)
                     .shadow(color: .black.opacity(0.5), radius: 10).accessibilityIdentifier("gallery.selected.title")
             }
@@ -502,7 +502,7 @@ struct StrataGalleryScreen: View {
                 HStack(spacing: 12) {
                     LiveBoardIconImage(app: app, dark: false).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading) {
-                        Text(customization.name(app)).font(.headline).lineLimit(1)
+                        Text(verbatim: customization.name(app)).font(.headline).lineLimit(1)
                         Text(categoryName(app) + (app.appInfo.version().map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }

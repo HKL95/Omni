@@ -167,10 +167,10 @@ struct StrataOwnHandle: View {
                 if chosen {
                     Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13 / scale, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 30 / scale, height: 30 / scale).background(Circle().fill(.blue)).padding(8 / scale).contentShape(Rectangle())
-                        .gesture(drag(resizing: true)).offset(x: 16 / scale, y: 16 / scale).accessibilityLabel("Resize " + block.kind.title)
+                        .gesture(drag(resizing: true)).offset(x: 16 / scale, y: 16 / scale).accessibilityLabel(("Resize " + block.kind.title).ui)
                 }
             }
-            .accessibilityElement(children: .contain).accessibilityLabel(block.kind.title)
+            .accessibilityElement(children: .contain).accessibilityLabel(block.kind.title.ui)
     }
     private func drag(resizing: Bool) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
@@ -258,7 +258,7 @@ struct StrataOwnTools: View {
                 Image(systemName: kind.symbol).font(.system(size: 17)).frame(height: 20)
                 Text(kind.title).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
             }.frame(maxWidth: .infinity, minHeight: 54).background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
-        }.accessibilityLabel("Add " + kind.title).accessibilityIdentifier("own.add." + kind.rawValue)
+        }.accessibilityLabel(("Add " + kind.title).ui).accessibilityIdentifier("own.add." + kind.rawValue)
     }
     @ViewBuilder private func choices(_ block: StrataOwnDesign.Block) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -350,7 +350,7 @@ struct StrataOwnSection: View {
                 StrataPageLink { StrataOwnPage(id: design.id, apps: apps) } label: { row(design) }
             }
             Menu {
-                ForEach(StrataOwnDesign.templates, id: \.name) { template in Button(template.name) { editing = all.fresh(template) } }
+                ForEach(StrataOwnDesign.templates, id: \.name) { template in Button(template.name.ui) { editing = all.fresh(template) } }
             } label: { Label("New", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                 .disabled(all.full).accessibilityIdentifier("own.new")
                 .modifier(StrataOwnEditing(design: $editing, apps: apps))
@@ -366,7 +366,7 @@ struct StrataOwnSection: View {
         HStack(spacing: 12) {
             StrataOwnPicture(design: design, wide: true, apps: apps).frame(width: 96)
             VStack(alignment: .leading, spacing: 2) {
-                Text(design.name).lineLimit(1)
+                Text(verbatim: design.name).lineLimit(1)
                 if let use = StrataInterfaceSplit.where(design.id) { Text(use).font(.caption).foregroundStyle(.secondary) }
             }
         }

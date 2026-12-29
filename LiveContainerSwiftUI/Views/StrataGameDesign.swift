@@ -233,7 +233,7 @@ private struct StrataDesignPreview: View {
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 5) {
                     StrataSlotThumbnail(app: app, slot: .icon, artwork: artwork).frame(width: tall ? 36 : 50, height: tall ? 36 : 50)
-                    if !tall { Text(customization.name(app)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6) }
+                    if !tall { Text(verbatim: customization.name(app)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6) }
                     Text(tall ? "PORTRAIT" : "LANDSCAPE").font(.system(size: 7, weight: .bold)).tracking(0.8).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.6)
                 }.shadow(color: .black.opacity(0.5), radius: 5).padding(tall ? 8 : 12)
             }
@@ -338,7 +338,7 @@ private struct StrataArtSlotView: View {
             }.padding(18).frame(maxWidth: 560).frame(maxWidth: .infinity)
         }
         .background(Color(white: 0.07).ignoresSafeArea())
-        .navigationTitle(slot.title)
+        .navigationTitle(slot.title.ui)
         .sheet(isPresented: $picking, onDismiss: { cropping = picked; picked = nil }) {
             StrataArtworkPicker { image, motion, error in
                 if let motion { picked = .file(motion) } else if let image { picked = .photo(image) } else { failure = error }

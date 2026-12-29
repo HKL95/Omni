@@ -169,10 +169,10 @@ struct StrataQuickSettings: View {
     @ViewBuilder private func liveCell(_ tile: StrataQuickTile, _ item: StrataQuickItem) -> some View {
         switch item.kind {
         case .page(let action): tapTile(tile, item, action: action).accessibilityIdentifier("settings.tile." + item.id)
-        case .toggle(let value): tapTile(tile, item) { value.wrappedValue.toggle() }.accessibilityLabel(item.title).accessibilityValue(item.detail)
+        case .toggle(let value): tapTile(tile, item) { value.wrappedValue.toggle() }.accessibilityLabel(item.title.ui).accessibilityValue(item.detail.ui)
         case .widget(let kind, let action):
             // The interfaces are buttons themselves; the other live tiles open their page.
-            if kind == .interface { face(tile, item) } else { tapTile(tile, item, action: action).accessibilityLabel(item.title) }
+            if kind == .interface { face(tile, item) } else { tapTile(tile, item, action: action).accessibilityLabel(item.title.ui) }
         }
     }
     private func tapTile(_ tile: StrataQuickTile, _ item: StrataQuickItem, action: @escaping () -> Void) -> some View {
@@ -313,7 +313,7 @@ private struct StrataQuickTileEditor: View {
     var body: some View {
         NavigationView {
             form
-                .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(item.title.ui).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .navigationViewStyle(.stack)
@@ -357,7 +357,7 @@ private struct StrataQuickCatalogue: View {
         NavigationView {
             List {
                 ForEach(["Switches", "Actions", "Live", "Open a page"], id: \.self) { group in
-                    Section(group) { ForEach(items.filter { $0.group == group }) { item in row(item) } }
+                    Section(group.ui) { ForEach(items.filter { $0.group == group }) { item in row(item) } }
                 }
             }
             .navigationTitle("Add Tile").navigationBarTitleDisplayMode(.inline)

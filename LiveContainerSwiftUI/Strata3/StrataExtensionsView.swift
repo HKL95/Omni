@@ -20,7 +20,7 @@ struct StrataExtensionsView: View {
                 Text("For viewing only; iOS doesn’t run them.").font(.footnote).foregroundStyle(.secondary)
                 if loading { ProgressView() }
                 ForEach(rows) { row in
-                    VStack(alignment: .leading, spacing: 5) { Text(row.name); Text(row.app).font(.caption); Text(row.point).font(.caption2).foregroundStyle(.secondary) }
+                    VStack(alignment: .leading, spacing: 5) { Text(verbatim: row.name); Text(verbatim: row.app).font(.caption); Text(row.point).font(.caption2).foregroundStyle(.secondary) }
                 }
                 if !loading && rows.isEmpty { Text("No embedded extensions found in the visible, unlocked apps.").foregroundStyle(.secondary) }
             }

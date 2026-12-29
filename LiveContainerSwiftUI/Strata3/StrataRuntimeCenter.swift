@@ -36,7 +36,7 @@ struct StrataRuntimeCenter: View {
             Section("Guests · Files & Backups") {
                 ForEach(guests, id: \.self) { app in
                     NavigationLink { StrataGuestDetail(app: app, launch: launch, manage: manage) } label: {
-                        HStack { Image(uiImage: app.appInfo.iconIsDarkIcon(false) ?? UIImage()).resizable().scaledToFill().frame(width: 38, height: 38).clipShape(RoundedRectangle(cornerRadius: 9)); VStack(alignment: .leading) { Text(app.displayName); Text(app.bundleIdentifier).font(.caption).foregroundStyle(.secondary).lineLimit(1) } }
+                        HStack { Image(uiImage: app.appInfo.iconIsDarkIcon(false) ?? UIImage()).resizable().scaledToFill().frame(width: 38, height: 38).clipShape(RoundedRectangle(cornerRadius: 9)); VStack(alignment: .leading) { Text(verbatim: app.displayName); Text(app.bundleIdentifier).font(.caption).foregroundStyle(.secondary).lineLimit(1) } }
                     }
                 }
                 if guests.isEmpty { Text("Installed guest apps will appear here.").foregroundStyle(.secondary) }
@@ -129,7 +129,7 @@ struct StrataContainerManager: View {
                 Text("Saved in Files › Omni › Strata3 › Backups").font(.caption).foregroundStyle(.secondary)
                 ForEach(backups, id: \.self) { url in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(url.lastPathComponent).font(.caption)
+                        Text(verbatim: url.lastPathComponent).font(.caption)
                         HStack { ShareLink("Export", item: url); Spacer(); Button("Restore…") { restoreURL = url; confirming = true }.disabled(busy || inUse) }
                     }
                 }

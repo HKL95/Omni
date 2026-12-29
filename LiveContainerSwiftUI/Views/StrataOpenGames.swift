@@ -44,7 +44,7 @@ private struct StrataOpenGamesRow: View {
         HStack(spacing: max(6, side * 0.24)) {
             ForEach(games, id: \.appUUID) { game in
                 Button { _ = manager.bringMultitaskViewToFront(uuid: game.appUUID) } label: { icon(game) }
-                    .buttonStyle(.strataPlain).accessibilityLabel("Back to " + game.appName).accessibilityIdentifier("open." + game.appUUID)
+                    .buttonStyle(.strataPlain).accessibilityLabel(("Back to " + game.appName).ui).accessibilityIdentifier("open." + game.appUUID)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }.animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: games.map(\.appUUID))

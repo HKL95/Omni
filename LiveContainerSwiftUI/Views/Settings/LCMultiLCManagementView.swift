@@ -67,6 +67,7 @@ struct InstallAnotherLCButton : View {
 struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
     @AppStorage("LCMultiAllowGameCategory") var useGameCategory = false
     @AppStorage("LCMultiAllowGameMode") var allowGameMode = false
+    @AppStorage("StrataToolsInCopy", store: LCUtils.appGroupUserDefault) var toolsInCopy = false
     @State var errorShow = false
     @State var errorInfo = ""
     @State var successShow = false
@@ -108,8 +109,11 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
                 Toggle(isOn: $allowGameMode) {
                     Text("lc.settings.multiLCInstall.allowGameMode".loc)
                 }
+                Toggle("Open Tools in the copy", isOn: $toolsInCopy)
             } header: {
                 Text("lc.common.miscellaneous".loc)
+            } footer: {
+                StrataHint("Keeps Game Mode for games. For shared apps in the Tools category, with a copy installed without Game Mode.")
             }
         }
         .environment(\.editMode, .constant(.active))

@@ -242,7 +242,7 @@ struct StrataPlayTogetherView: View {
         return Button { if asked { room.cancelInvite() } else { room.invite(person, game) } } label: {
             HStack(spacing: 12) {
                 if let app = app(game) { LiveBoardIconImage(app: app, dark: false).frame(width: 34, height: 34).strataIcon(radius: 8, size: 34) }
-                Text(game.name).foregroundStyle(.primary).lineLimit(1)
+                Text(verbatim: game.name).foregroundStyle(.primary).lineLimit(1)
                 Spacer(minLength: 8)
                 if asked { ProgressView() } else { Text("Invite").foregroundStyle(.blue) }
             }.contentShape(Rectangle())

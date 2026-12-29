@@ -1,8 +1,8 @@
 # move lc to working folder
 mv "$archive_path.xcarchive/Products/Applications" Payload
 
-# frame generation library, part of the 4.0 release
-python3 .github/add_framegen.py Payload/LiveContainer.app || exit 1
+# frame generation library; the Xcode project doesn't build it
+sh .github/build_framegen.sh Payload/LiveContainer.app || exit 1
 
 # mark the binaries as built for the SDK the 4.0 release used; iOS decides from this how apps get an external display
 python3 .github/stamp_sdk.py Payload/LiveContainer.app 27.2 || exit 1

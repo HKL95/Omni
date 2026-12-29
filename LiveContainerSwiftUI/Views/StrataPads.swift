@@ -194,7 +194,7 @@ struct StrataPadView: View {
                 StrataPadPicture(layout: sample, pictures: [:]).background(Color(white: 0.1), in: shape).overlay(shape.strokeBorder(on ? Color.blue : .white.opacity(0.12), lineWidth: on ? 2 : 1))
                 Text(style == .nintendo ? "Switch" : style.title).font(.caption.weight(on ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
             }.contentShape(Rectangle())
-        }.buttonStyle(.strataPlain).accessibilityLabel(style.title + " layout")
+        }.buttonStyle(.strataPlain).accessibilityLabel((style.title + " layout").ui)
     }
     private var partList: some View {
         Form {
@@ -317,6 +317,6 @@ struct StrataPadSavedPage: View {
         }.buttonStyle(.strataPlain)
     }
     private func icon(_ symbol: String, _ label: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).foregroundStyle(tint).frame(width: 32, height: 36).contentShape(Rectangle()) }.buttonStyle(.strataPlain).accessibilityLabel(label)
+        Button(action: action) { Image(systemName: symbol).foregroundStyle(tint).frame(width: 32, height: 36).contentShape(Rectangle()) }.buttonStyle(.strataPlain).accessibilityLabel(label.ui)
     }
 }

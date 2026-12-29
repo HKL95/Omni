@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r03)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.1 (r10)</b> · beta <b>1.2 (r04)</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -19,13 +19,14 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 | SideStore | Included in **Omni+SideStore.ipa** |
 | JIT | Built in; needs a pairing file and a VPN app (see below). StikDebug, StosDebug, SideStore and others can be used instead |
 | RAM tools | Included: requests Apple's increased memory limit, and supports games that borrow memory from helper processes. Live memory display |
-| Game Mode | Yes, on iOS 18 or later: iOS decides when to turn it on for Omni and the games in it (beta) |
+| Game Mode | Yes, on iOS 18 or later: iOS decides when to turn it on, for the whole of Omni (beta) |
 | VPN | Not built in, because a free Apple ID may not sign one. JIT and SideStore work with LocalDevVPN, the free WireGuard app, or others through a Shortcut |
 | Background running | Included: games stay open behind Omni, with an optional keep-alive |
 | Multitasking | Included, iOS 16.1 or later: games in windows, side by side, or in a corner while you use Omni, and one tap back to an open game (beta) |
 | Tweaks | Included: a global folder and one per app |
 | Backup | Included: saves, settings, pictures, music and controllers to iCloud Drive |
-| Frame generation | Included, experimental, for compatible Metal games |
+| Frame generation | Included, up to 4×, for compatible Metal games (beta) |
+| Languages | English and Chinese, Simplified and Traditional (beta) |
 | Updates | Included: checked daily, installed through SideStore |
 | Price, account, ads | Free and open source. No Omni account and no ads |
 
@@ -68,7 +69,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **JIT** per game, with a choice of JIT enablers and scripts.
 - **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
 - **Game Mode** (beta): iOS cuts background activity and speeds up Bluetooth controllers while you play.
-- **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** at 2× to 4×, which is experimental.
+- **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games (beta).
 - **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it.
 - **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose. Tiles show what matters, such as the time since the last backup (beta).
 
@@ -101,6 +102,7 @@ For a build newer than the release, see [Building](docs/BUILDING.md).
 
 - Omni isn't an App Store app. With a free Apple ID it has to be refreshed every 7 days, which the included SideStore can do.
 - Music from Apple and Deezer is a 30-second preview and needs no account. An Apple Music subscription is optional, and only for playlists on iOS Home.
+- iOS sets some limits that Omni can't lift: Game Mode covers all of Omni, not one app in it; iOS may ask before Omni opens another app; and extensions of apps inside Omni, such as widgets and keyboards, can't be used.
 - Some games need JIT, and iOS decides how much memory each game gets. Omni can request more, not guarantee it.
 - iOS may keep the controller's Home button for itself. There is a button combination as a backup.
 - You will still see the names Strata and LiveContainer in the source code, the Files app and some settings. They are kept on purpose, because renaming them would lose your existing games and settings. See [Building](docs/BUILDING.md#names-that-stay).

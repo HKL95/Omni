@@ -277,14 +277,14 @@ private final class StrataRemoteController: UIViewController {
         view.addGestureRecognizer(hold)
 
         let hint = UILabel()
-        hint.text = "Showing on external display\nSwipe to move · Tap to open · Hold for options · Two-finger tap to go back"
+        hint.text = "Showing on external display\nSwipe to move · Tap to open · Hold for options · Two-finger tap to go back".ui
         hint.numberOfLines = 0
         hint.textAlignment = .center
         hint.textColor = UIColor(white: 0.3, alpha: 1)
         hint.font = .preferredFont(forTextStyle: .footnote)
 
         let show = UIButton(type: .system)
-        show.setTitle("Show on iPhone", for: .normal)
+        show.setTitle("Show on iPhone".ui, for: .normal)
         show.tintColor = UIColor(white: 0.4, alpha: 1)
         show.addTarget(self, action: #selector(showOnPhone), for: .touchUpInside)
 

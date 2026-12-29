@@ -43,7 +43,7 @@ This installs `ldid` with Homebrew, uses `wget`, and downloads SideStore. It lea
 ## What the scripts do
 
 - `Scripts/fetch-bundled-dependencies.py` downloads two pinned files from a Strata release and checks them.
-- `.github/add_framegen.py` adds the frame generation library from the Strata 4.0 release.
+- `.github/build_framegen.sh` builds the frame generation library from `FrameGeneration/` and `Vendor/MetalFG/`.
 - `.github/stamp_sdk.py` marks Omni's own binaries as built for SDK 27.2, as Strata 4.0 was. iOS uses this to decide how apps get an external display.
 - `.github/build_github.sh` packages the IPAs and adds SideStore.
 

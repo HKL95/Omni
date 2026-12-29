@@ -308,7 +308,7 @@ struct StrataPadEditor: View {
             guard let place = layout.places(wide)[part] else { return }
             change { layout.move(part, x: place.x + x / Double(size.width), y: place.y + y / Double(size.height), wide: wide, room: (width: Double(size.width), height: Double(size.height))) }
         } label: { Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 30).contentShape(Rectangle()) }
-            .buttonStyle(.strataPlain).accessibilityLabel(label)
+            .buttonStyle(.strataPlain).accessibilityLabel(label.ui)
     }
     private func tool(_ symbol: String, _ label: String, on: Bool = false, off: Bool = false, tint: Color = .white, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -318,7 +318,7 @@ struct StrataPadEditor: View {
             }
             .foregroundStyle(tint).frame(maxWidth: .infinity).frame(height: 42)
             .background(Color.white.opacity(on ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous)).contentShape(Rectangle())
-        }.buttonStyle(.strataPlain).disabled(off).opacity(off ? 0.35 : 1).accessibilityLabel(label)
+        }.buttonStyle(.strataPlain).disabled(off).opacity(off ? 0.35 : 1).accessibilityLabel(label.ui)
     }
 }
 

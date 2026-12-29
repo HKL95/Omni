@@ -257,7 +257,7 @@ struct LCInstalledAppsSection: View {
                     .frame(width: 28, height: 28)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(appItem.appModel.displayName)
+                    Text(verbatim: appItem.appModel.displayName)
                         .lineLimit(1)
                         .truncationMode(.tail)
 
@@ -296,7 +296,7 @@ private struct LCAppStorageSummaryHeaderView: View {
                 .frame(width: iconSize, height: iconSize)
 
             VStack(alignment: .leading) {
-                Text(appItem.appModel.displayName)
+                Text(verbatim: appItem.appModel.displayName)
                     .font(.headline)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -375,7 +375,7 @@ private struct LCAppStorageDetailView: View {
 
 private func appContainerRow(_ container: LCAppStorageContainerItem) -> some View {
     HStack(spacing: 12) {
-        Text(container.name)
+        Text(verbatim: container.name)
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.tail)

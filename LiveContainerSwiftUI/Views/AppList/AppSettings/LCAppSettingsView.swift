@@ -210,7 +210,7 @@ struct LCAppSettingsView: View {
                     Picker(selection: $model.uiSelected32BitEmulator) {
                         ForEach(sharedModel.arm32EmuApps, id: \.self) { app in
                             Text("lc.common.default".loc).tag("")
-                            Text(app.appInfo.displayName()).tag(app.appInfo.relativeBundlePath!)
+                            Text(verbatim: app.appInfo.displayName()).tag(app.appInfo.relativeBundlePath!)
                         }
                     } label: {
                         Text("lc.appSettings.selected32BitEmulator".loc)
