@@ -43,3 +43,19 @@ enum StrataRefreshPolicy {
         return hours == 1 ? "1 hour left" : "\(hours) hours left"
     }
 }
+
+/// Who refreshes and updates Omni. Automatic takes the SideStore that is there, else BariStore.
+enum StrataRefresher: String, CaseIterable {
+    case automatic, sideStore, bariStore
+    var title: String {
+        switch self {
+        case .automatic: return "Automatic"
+        case .sideStore: return "SideStore"
+        case .bariStore: return "BariStore"
+        }
+    }
+    static func resolve(chosen: String?, bundled: Bool, sideStoreApp: Bool) -> StrataRefresher {
+        if let own = chosen.flatMap({ StrataRefresher(rawValue: $0) }), own != .automatic { return own }
+        return bundled || sideStoreApp ? .sideStore : .bariStore
+    }
+}

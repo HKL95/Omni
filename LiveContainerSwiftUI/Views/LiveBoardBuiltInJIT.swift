@@ -8,6 +8,12 @@ enum LiveBoardBuiltInJIT {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("StrataJIT/pairingFile.plist")
     }
+    /// SideStore keeps the same kind of file in its own folder inside Omni; BariStore puts it there when it installs Omni.
+    static var sideStorePairing: URL? {
+        let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("SideStore/Documents")
+        return ["PairingFile_RemoteRP.plist", "ALTPairingFile.mobiledevicepairing"].map { folder.appendingPathComponent($0) }
+            .first { url in (try? Data(contentsOf: url)).map { (try? StrataPairingRecord.validate($0)) != nil } ?? false }
+    }
     static func importPairing(_ url: URL) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }

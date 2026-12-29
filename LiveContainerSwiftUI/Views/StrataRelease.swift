@@ -60,20 +60,31 @@ struct StrataRelease: Equatable {
     }
 }
 
+/// BariStore is a command in the a-Shell app, and a-Shell runs what follows "ashell://".
+enum StrataBariStore {
+    static func link(_ command: String) -> URL? {
+        command.addingPercentEncoding(withAllowedCharacters: .alphanumerics).flatMap { URL(string: "ashell://" + $0) }
+    }
+    static var refresh: URL? { link("baristore refresh") }
+    /// BariStore shows the file and asks before it installs.
+    static func install(_ address: URL) -> URL? { link("baristore open ipa '" + address.absoluteString + "'") }
+}
+
 /// Who installs the update.
 enum StrataInstaller: String, CaseIterable {
-    case builtIn, sideStore, altStore, file
+    case builtIn, sideStore, altStore, bariStore, file
     var title: String {
         switch self {
         case .builtIn: return "Built-in SideStore"
         case .sideStore: return "SideStore app"
         case .altStore: return "AltStore"
+        case .bariStore: return "BariStore"
         case .file: return "Download the file"
         }
     }
     enum Store { case sideStore, altStore, unknown }
     /// With SideStore inside, Omni itself answers SideStore's links, so a separate SideStore can't be reached by one.
-    static func choices(bundled: Bool) -> [StrataInstaller] { bundled ? [.builtIn, .file] : [.sideStore, .altStore, .file] }
+    static func choices(bundled: Bool) -> [StrataInstaller] { bundled ? [.builtIn, .bariStore, .file] : [.sideStore, .altStore, .bariStore, .file] }
     /// Nil when it can't be told, so the person is asked. `reachable` is whether a SideStore app is on this iPhone.
     static func known(bundled: Bool, store: Store, reachable: Bool, chosen: String?) -> StrataInstaller? {
         if let own = chosen.flatMap({ StrataInstaller(rawValue: $0) }), choices(bundled: bundled).contains(own) { return own }

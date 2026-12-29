@@ -50,7 +50,12 @@ import SwiftUI
         default: store = .unknown
         }
         let reachable = URL(string: "sidestore://").map { UIApplication.shared.canOpenURL($0) } ?? false
-        return StrataInstaller.known(bundled: UserDefaults.sideStoreExist(), store: store, reachable: reachable, chosen: LCUtils.appGroupUserDefault.string(forKey: wayKey))
+        // What was picked in Settings › Refresh comes first.
+        switch StrataRefresher(rawValue: LCUtils.appGroupUserDefault.string(forKey: StrataAutoRefresh.withKey) ?? "") {
+        case .bariStore: return .bariStore
+        case .sideStore: return UserDefaults.sideStoreExist() ? .builtIn : .sideStore
+        default: return StrataInstaller.known(bundled: UserDefaults.sideStoreExist(), store: store, reachable: reachable, chosen: LCUtils.appGroupUserDefault.string(forKey: wayKey))
+        }
     }
     static var extensions: StrataExtensions {
         let part = Bundle.main.builtInPlugInsURL?.appendingPathComponent("LiveProcess.appex")
@@ -86,6 +91,10 @@ import SwiftUI
             await StrataVPN.ready()
             guard let link = found.link(edition, way == .altStore ? "altstore" : "sidestore") else { return "That file isn’t in this release." }
             guard await UIApplication.shared.open(link) else { return way.title + " didn’t open. Is it installed?" }
+        case .bariStore:
+            await StrataVPN.ready()
+            guard let link = StrataBariStore.install(file.address) else { return "That file isn’t in this release." }
+            guard await UIApplication.shared.open(link) else { return "BariStore didn’t open. Is a-Shell installed?" }
         case .file:
             guard await UIApplication.shared.open(file.address) else { return "Couldn’t open the download." }
         }
@@ -141,7 +150,14 @@ struct StrataUpdateView: View {
                 Section(way == nil ? "How do you install Omni?" : "Install with") {
                     ForEach(StrataInstaller.choices(bundled: installed == .full), id: \.self) { item in choice(item.title, note: nil, on: way == item) { way = item; failure = nil } }
                 }
-                if way != .file {
+                if way == .bariStore {
+                    Section("In BariStore") {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Choose Omni’s own App ID").font(.body.weight(.semibold))
+                            Text("It then installs over this one. Otherwise a second, empty Omni appears").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                } else if way != .file {
                     Section("When asked about app extensions") {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(way == .altStore ? "Keep App Extensions" : "Keep, " + extensions.answer).font(.body.weight(.semibold))

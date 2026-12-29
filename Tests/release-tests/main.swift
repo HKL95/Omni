@@ -36,3 +36,12 @@ func signed(_ id: String) -> Data { Data([0x30, 0x82]) + Data("<?xml version=\"1
 check(StrataExtensions.read(main: signed("A"), part: signed("A"), installed: true) == .mainProfile && StrataExtensions.read(main: signed("A"), part: signed("B"), installed: true) == .ownIDs, "main profile or own IDs")
 check(StrataExtensions.read(main: signed("A"), part: nil, installed: true) == .unknown && StrataExtensions.read(main: nil, part: nil, installed: false) == .missing && StrataExtensions.missing.answer == "Use Main Profile", "neither")
 print("PASS: release.")
+
+// BariStore: a-Shell decodes what follows the scheme once and runs it as a command.
+func ran(_ link: URL?) -> String { (link?.absoluteString ?? "").replacingOccurrences(of: "ashell://", with: "").removingPercentEncoding ?? "" }
+let ipa = URL(string: "https://github.com/HKL95/Omni/releases/download/v1.2-beta/Omni%2BSideStore.ipa")!
+precondition(ran(StrataBariStore.refresh) == "baristore refresh")
+precondition(ran(StrataBariStore.install(ipa)) == "baristore open ipa '\(ipa.absoluteString)'")
+precondition(StrataBariStore.refresh?.scheme == "ashell")
+precondition(StrataInstaller.choices(bundled: true) == [.builtIn, .bariStore, .file])
+print("PASS: BariStore links.")

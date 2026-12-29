@@ -53,6 +53,8 @@ struct StrataQuickSettings: View {
     @State private var dragged: String?
     @State private var chosen: StrataQuickTile?
     @State private var adding = false
+    @State private var updating = false
+    @ObservedObject private var update = StrataUpdate.shared
     private let unit: CGFloat = 76, gap: CGFloat = 10
 
     private var layout: StrataQuickLayout { StrataQuickLayout.decode(saved) }
@@ -72,6 +74,9 @@ struct StrataQuickSettings: View {
             StrataQuickItem(id: "do." + id, title: title, symbol: symbol, tint: tint, detail: detail, kind: .page(action), acts: true)
         }
         return [item("refresh", "Refresh Now", "arrow.triangle.2.circlepath", .cyan, refresh.busy ? "Refreshing…" : refresh.status) { if refresh.busy { open("refresh") } else { refresh.refreshNow() } },
+                item("update", "Update Omni", "square.and.arrow.down", .blue, update.busy ? "Checking…" : update.found?.title ?? "") {
+                    Task { await update.check(); if update.found != nil { updating = true } else { open("about") } }
+                },
                 item("vpn", "Connect VPN", "shield.fill", .green, vpn.text) { if vpn.state == .off, StrataVPN.automatic || StrataVPN.app == .localDevVPN { vpn.connect() } else { open("refresh") } },
                 item("interface", "Choose Interface", "square.grid.3x3.fill", .indigo, "", openInterface)]
     }
@@ -100,6 +105,7 @@ struct StrataQuickSettings: View {
         if editing { editor(all, map, tiles) } else {
             TimelineView(.everyMinute) { _ in grid(tiles, map) }
                 .task { await vpn.look(); if saves.ready, saves.rows.isEmpty { saves.show() } }
+                .sheet(isPresented: $updating) { StrataUpdateView(close: { updating = false }).strataControllerPanel(dismiss: { updating = false }) }
         }
     }
     private func editor(_ all: [StrataQuickItem], _ map: [String: StrataQuickItem], _ tiles: [StrataQuickTile]) -> some View {

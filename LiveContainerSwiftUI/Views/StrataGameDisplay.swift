@@ -9,7 +9,6 @@ import GameController
 @available(iOS 16.0, *)
 @MainActor @objc final class StrataGameDisplay: NSObject {
     @objc static let shared = StrataGameDisplay()
-    static let key = "StrataExternalGames"
     private weak var game: DecoratedAppSceneViewController?
     private var window: UIWindow?
     /// "Show on iPhone" was tapped in this game.
@@ -20,14 +19,13 @@ import GameController
     var wanted: DecoratedAppSceneViewController? {
         guard let front = MultitaskDockManager.shared.gameInFront, front !== onPhone, !front.isClosing, !front.isLeaving, !front.inCorner,
               !front.guestOrientationMask.intersection(.landscape).isEmpty,
-              LCUtils.appGroupUserDefault.object(forKey: Self.key) as? Bool ?? true,
               GCController.controllers().contains(where: { $0.extendedGamepad != nil }) else { return nil }
         return front
     }
     /// Takes the game back when it was left, or its controller is gone.
-    func check(enabled: Bool) {
+    func check() {
         guard showing else { return }
-        if !enabled || game == nil || wanted !== game { bringBack() }
+        if game == nil || wanted !== game { bringBack() }
     }
     func show(_ front: DecoratedAppSceneViewController, on scene: UIWindowScene) {
         let room = scene.coordinateSpace.bounds
