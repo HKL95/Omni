@@ -12,6 +12,13 @@ Features and fixes from [Strata 5.0](https://github.com/huzaifahshahid71-ops/Str
 - **Keep-alive:** media apps keep their Lock Screen controls.
 - **iOS 27 launch fix (beta):** for games that iOS 27 refuses to load. A game added before this needs to be installed over itself once.
 
+## 1.4 (r02) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Apple ID sign-in:** fixes error -20970 in Settings' own sign-in, after Apple changed its servers on 25 December.
+- **SideStore inside Omni+SideStore:** has the same sign-in fix.
+
 ## 1.4 (r01) Beta
 
 A test version. 1.2 (r08) stays the normal release.
