@@ -38,6 +38,7 @@ API_AVAILABLE(ios(16.0))
 - (CGAffineTransform)awayTransform;
 - (void)roundLikeIcon;
 - (void)dressWindow;
+- (void)showHeard:(BOOL)heard others:(BOOL)others;
 - (void)shrinkToCorner;
 - (void)stepBehind;
 /// The game fills a TV or monitor at its shape, and the iPhone goes black. NO if it can't.

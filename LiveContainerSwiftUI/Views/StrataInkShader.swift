@@ -245,20 +245,24 @@ enum StrataInkShader {
         float2 sun = normalize(float2(-0.55 + 0.35 * sin(k.look.z * 0.23), -0.83));
         float inset = k.light.w;
         float y = clamp((p.y - k.region.y - inset) / max(1.0, k.region.w - inset * 2.0), 0.0, 1.0);
-        float4 col;
-        float style = k.look.x;
-        if (style < 0.5) { col = ink_depth(k, p, y, sun ARG); }
-        else if (style < 1.5) { col = ink_glass(k, p, y, sun ARG); }
-        else if (style < 2.5) { col = ink_metal(k, p, y, sun ARG); }
-        else if (style < 3.5) { col = ink_light(k, p, y, sun ARG); }
-        else if (style < 4.5) { col = ink_carved(k, p, y, sun ARG); }
-        else { col = ink_painted(k, p, y, sun ARG); }
+        // One bit for each style: solid 1, glass 2, metal 4, neon 8, carved 16, painted 32. Any of them together.
+        int style = int(k.look.x + 0.5);
+        float4 col = float4(0.0, 0.0, 0.0, 0.0);
+        float faces = 0.0;
+        // Each surface gets an equal share of the letters. The solid block comes first, so the others lie on it.
+        if ((style & 1) != 0) { faces = 1.0; col = ink_depth(k, p, y, sun ARG); }
+        if ((style & 2) != 0) { faces += 1.0; col = ink_over(col, ink_glass(k, p, y, sun ARG) / faces); }
+        if ((style & 4) != 0) { faces += 1.0; col = ink_over(col, ink_metal(k, p, y, sun ARG) / faces); }
+        if ((style & 16) != 0) { faces += 1.0; col = ink_over(col, ink_carved(k, p, y, sun ARG) / faces); }
+        if ((style & 32) != 0) { faces += 1.0; col = ink_over(col, ink_painted(k, p, y, sun ARG) / faces); }
+        // Neon tubes run over whatever the letters are made of.
+        if ((style & 8) != 0) { col = ink_over(col, ink_light(k, p, y, sun ARG)); }
         float x = (p.x - k.region.x) / k.region.z;
         // A quiet band of light, now and then.
         float at = (x + y * 0.12 - k.more.z) * 9.0;
         float band = exp(-at * at);
         float2 f = ink_field(k, p ARG);
-        col = col + float4(1.0, 0.98, 0.94, 0.0) * band * f.x * 0.30 * (style > 4.5 ? 0.2 : 1.0);
+        col = col + float4(1.0, 0.98, 0.94, 0.0) * band * f.x * 0.30 * (style == 32 ? 0.2 : 1.0);
         // It appears unevenly from one side, as if light found it.
         float come = ink_step(0.0, 0.34, k.more.y * 1.5 - x - (ink_cloud(p / unit * 2.2) - 0.5) * 0.35);
         col = col * come;

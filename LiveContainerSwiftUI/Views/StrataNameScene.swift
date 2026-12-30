@@ -7,6 +7,8 @@ extension StrataHomeName {
     /// What the name is made of. All but floating are one large title that belongs to the picture.
     enum Style: String, Codable, CaseIterable { case depth, glass, metal, light, carved, painted, floating
         var title: String { self == .light ? "Neon" : rawValue.capitalized }
+        /// The bit this style has in the drawing. Floating is drawn on its own.
+        var bit: Int { self == .floating ? 0 : 1 << (Self.allCases.firstIndex(of: self) ?? 0) }
         /// Stands in the scene, so whoever is in front of it hides a part. The others lie on the picture itself.
         var stands: Bool { self == .depth || self == .metal || self == .light }
         var note: String {
@@ -21,6 +23,26 @@ extension StrataHomeName {
             }
         }
     }
+    /// What is switched on, in the order they are listed. Never empty.
+    var on: [Style] {
+        let chosen = Style.allCases.filter { styles.contains($0) }
+        return chosen.isEmpty ? [style] : chosen
+    }
+    mutating func use(_ next: [Style]) {
+        styles = Style.allCases.filter { next.contains($0) }
+        // What an earlier version reads.
+        style = styles.first ?? style
+    }
+    /// Switches one on or off. The last one stays.
+    mutating func toggle(_ one: Style) {
+        let now = on
+        if !now.contains(one) { use(now + [one]) } else if now.count > 1 { use(now.filter { $0 != one }) }
+    }
+    var floats: Bool { on.contains(.floating) }
+    var titled: Bool { on != [.floating] }
+    /// The styles of the large title, as the drawing reads them.
+    var mask: Int { on.reduce(0) { $0 | $1.bit } }
+    var stands: Bool { on.contains { $0.stands } }
     /// Heavier than a label: this is set as a title.
     func display(_ size: CGFloat) -> UIFont {
         if let family = font.family, let named = UIFont(name: family, size: size) { return named }
@@ -128,11 +150,14 @@ struct StrataNameScene: View {
     /// Off in previews, where the launcher's own controls don't matter.
     var avoidsControls = true
     var body: some View {
-        if name.style == .floating { StrataAmbientName(name: name, tint: tint, playing: playing, avoidsControls: avoidsControls) }
-        else if !name.text.trimmingCharacters(in: .whitespaces).isEmpty {
-            GeometryReader { geometry in
-                StrataNameStage(name: name, tint: tint, picture: picture, pictureID: pictureID, shade: shade, playing: playing, avoidsControls: avoidsControls, size: geometry.size)
-            }.allowsHitTesting(false).accessibilityHidden(true)
+        // Both at once: the large title, and the names that float past it.
+        ZStack {
+            if name.floats { StrataAmbientName(name: name, tint: tint, playing: playing, avoidsControls: avoidsControls) }
+            if name.titled, !name.text.trimmingCharacters(in: .whitespaces).isEmpty {
+                GeometryReader { geometry in
+                    StrataNameStage(name: name, tint: tint, picture: picture, pictureID: pictureID, shade: shade, playing: playing, avoidsControls: avoidsControls, size: geometry.size)
+                }.allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
     }
 }
@@ -176,6 +201,7 @@ private struct StrataNameStage: View {
     }
     private func hide() async {
         guard shown != nil else { return }
+        StrataOccupied.title = nil
         withAnimation(.easeInOut(duration: 0.55)) { lit = false }
         await pause(0.6)
         guard !Task.isCancelled else { return }
@@ -187,12 +213,14 @@ private struct StrataNameStage: View {
         // The picture settles first.
         await pause(avoidsControls ? 0.9 : 0.15)
         var figure: UIImage?
-        if name.style.stands, let picture, !pictureID.isEmpty { figure = await StrataSubject.cut(picture, id: pictureID) }
+        if name.stands, let picture, !pictureID.isEmpty { figure = await StrataSubject.cut(picture, id: pictureID) }
         guard !Task.isCancelled else { return }
         let map = figure.map { StrataSubject.cover($0, in: size) } ?? [], blocks = name.blocks()
         while !Task.isCancelled {
             guard let next = compose(blocks, map, figure) else { await pause(1.5); continue }
             shown = next
+            // The floating names keep off the title.
+            if let view = probe.view { StrataOccupied.title = view.convert(next.rect, to: nil) }
             await pause(0.05)
             withAnimation(.easeOut(duration: 0.7)) { lit = true }
             await stayWhileFree(next)

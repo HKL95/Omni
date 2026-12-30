@@ -6,6 +6,7 @@
 //
 #import "DecoratedAppSceneViewController.h"
 #import "VirtualWindowsHostView.h"
+#import "LiveContainerSwiftUI-Swift.h"
 
 @implementation VirtualWindowsHostView
 - (instancetype)init {
@@ -25,7 +26,11 @@ static BOOL StrataIsCorner(UIView *view) {
     UIView *front = nil;
     for (UIView *other in self.subviews.reverseObjectEnumerator) if (other != view && !StrataIsCorner(other)) { front = other; break; }
     NSArray<UIView *> *all = self.subviews;
-    if (front && [all indexOfObject:view] < [all indexOfObject:front]) [self insertSubview:view aboveSubview:front];
+    if (front && [all indexOfObject:view] < [all indexOfObject:front]) {
+        [self insertSubview:view aboveSubview:front];
+        // The sound goes with the window in front.
+        if (@available(iOS 16.0, *)) [MultitaskDockManager.shared windowsChanged];
+    }
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
