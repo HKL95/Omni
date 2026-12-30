@@ -21,6 +21,10 @@ StosSign (https://github.com/stossy11/StosSign), f8075577623707bd7899a884f31f2c4
 Upstream: https://github.com/dnullptr/MetalFG
 Pinned revision: c6e5f49cb4eb1a466eca1c66e3bf200ebbdab9e9, with parts of v3.0.0 (see UPSTREAM.txt). MIT license, retained at Vendor/MetalFG/LICENSE. Strata adapts the warper and touch tracker; it does not load upstream jailbreak injection, synchronizer or UI. Port changes are documented in Vendor/MetalFG/UPSTREAM.txt and FrameGeneration/.
 
+## Strata 5.0
+
+Adapted from https://github.com/huzaifahshahid71-ops/Strata (5.0, by huzaifahshahid71-ops, AGPL-3.0, the same licence as Omni): the Cover Flow, Wheel and Theater interfaces (in StrataGalleryInterfaces.swift), on-device pairing (StrataPairingHost, StrataPairing.swift), the Recently deleted cleanup (StrataTrash.swift), finding external data folders again, per-copy Home Screen arrangement, the iOS 27 launch fix, and leaving media apps' audio sessions alone.
+
 ## ryC0
 
 Strata 4.0's app switcher was adapted from ryC0 (https://github.com/Sami-Wali/ryC0, AGPL-3.0). Omni 1.0 replaced the switcher, so none of that code remains, only its earlier versions in this repository's history.

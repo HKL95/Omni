@@ -49,9 +49,10 @@ struct LiveBoardJITSetup: View {
             if !session.message.isEmpty { Text(session.message).font(.footnote).textSelection(.enabled).accessibilityIdentifier("jit.status") }
         }
         Section {
+            if #available(iOS 27.0, *) { StrataPairingRows { hasPairing = true } }
             if let fromSideStore { Button("Use SideStore’s pairing file") { use(fromSideStore) } }
             Button(hasPairing ? "Replace pairing file" : "Import remote pairing file") { importing = true }
-        } header: { Text("Pairing file") } footer: { Text("On iOS 27, BariStore can make one on this iPhone, without a computer.") }
+        } header: { Text("Pairing file") } footer: { Text("On iOS 27, Omni can make one on this iPhone: Developer Mode must be on, and allow Local Network if asked.") }
         Section {
             DisclosureGroup("Advanced") {
                 TextField("Device IP (without /32)", text: $deviceAddress)

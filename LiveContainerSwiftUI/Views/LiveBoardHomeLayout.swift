@@ -122,6 +122,11 @@ struct LiveBoardHomeLayout: Codable, Equatable {
         init(from decoder: Decoder) throws { widget = try? Widget(from: decoder) }
     }
     static let capacity = 24
+    /// Copies of Omni share their settings but not their apps, so each one keeps its own arrangement. The first keeps the original name.
+    static func storageKey(scheme: String?) -> String {
+        guard let scheme = scheme?.lowercased(), !scheme.isEmpty, scheme != "livecontainer" else { return "LiveBoardHomeLayout" }
+        return "LiveBoardHomeLayout." + scheme
+    }
     var initialized = false
     var pages: [[String?]] = [Array(repeating: nil, count: capacity)]
     var dock: [String] = []
