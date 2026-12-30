@@ -81,6 +81,7 @@ struct StrataSettingsApp: View {
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
             Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Playing", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
             Entry(id: "windows", title: "Windows & Guide", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
+            Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
             Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView()) },
@@ -175,7 +176,7 @@ struct StrataSettingsApp: View {
         Section("Customize") { ForEach(StrataCustomizePage.allCases) { link($0.rawValue) }; link("categories"); if arranges { link("customize") } }
         Section("Apps") {
             actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }
-            link("iphone"); link("extensions"); link("sources"); link("tweaks")
+            link("iphone"); link("nxlanding"); link("extensions"); link("sources"); link("tweaks")
         }
         Section("Playing") { link("return"); link("windows"); link("saves"); link("playtime"); link("together") }
         Section("Performance") { link("jit"); link("memory"); link("framegen"); link("storage") }

@@ -262,6 +262,9 @@ class LCAppModel: ObservableObject, Hashable {
             uiSelectedContainer = uiContainers.first { $0.folderName == containerFolderName } ?? uiSelectedContainer
         }
         let currentDataFolder = containerFolderName ?? uiSelectedContainer?.folderName
+        // An NX2Apple game's preset goes into its env.txt before it starts, which skips its landing screen.
+        let target = uiContainers.first { $0.folderName == currentDataFolder } ?? uiSelectedContainer
+        if let target, let problem = StrataNXLanding.prepare(app: self, documents: target.containerURL.appendingPathComponent("Documents")) { throw problem }
         
         let classicMode = appInfo.defaultClassicMode
         let builtInJIT = LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType") == JITEnablerType.BuiltIn.rawValue && (forceJIT ?? (appInfo.isJITNeeded || appInfo.is32bit))
