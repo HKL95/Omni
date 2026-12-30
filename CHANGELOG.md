@@ -1,5 +1,12 @@
 # What's new in Omni
 
+## 1.4 (r04) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Controller from another phone (beta):** a second iPhone with Omni plays the game in front, over Wi-Fi, with a four-digit code. Windows & Guide.
+- **Attempt limit:** after five wrong codes, the game’s phone refuses new connections for five minutes.
+
 ## 1.4 (r03) Beta
 
 A test version. 1.2 (r08) stays the normal release.
@@ -14,7 +21,6 @@ Features and fixes from [Strata 5.0](https://github.com/huzaifahshahid71-ops/Str
 - **External data folders** that were inside Omni are found again after a reinstall.
 - **Second copy of Omni:** keeps its own iOS Home arrangement.
 - **Keep-alive:** media apps keep their Lock Screen controls.
-- **Controller from another phone (beta):** a second iPhone with Omni plays the game in front, over Wi-Fi, with a four-digit code. Windows & Guide.
 - **iOS 27 launch fix (beta):** for games that iOS 27 refuses to load. A game added before this needs to be installed over itself once.
 
 
