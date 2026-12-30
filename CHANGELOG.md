@@ -10,6 +10,7 @@ Features and fixes from [Strata 5.0](https://github.com/huzaifahshahid71-ops/Str
 - **External data folders** that were inside Omni are found again after a reinstall.
 - **Second copy of Omni:** keeps its own iOS Home arrangement.
 - **Keep-alive:** media apps keep their Lock Screen controls.
+- **Controller from another phone (beta):** a second iPhone with Omni plays the game in front, over Wi-Fi, with a four-digit code. Windows & Guide.
 - **iOS 27 launch fix (beta):** for games that iOS 27 refuses to load. A game added before this needs to be installed over itself once.
 
 ## 1.4 (r02) Beta

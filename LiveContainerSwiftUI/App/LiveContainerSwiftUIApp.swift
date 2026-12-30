@@ -9,7 +9,10 @@ import SwiftUI
 @main
 struct LiveContainerSwiftUIApp : SwiftUI.App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    init() { StrataLanguageChoice.apply() }
+    init() {
+        StrataLanguageChoice.apply()
+        if #available(iOS 16.0, *) { MainActor.assumeIsolatedCompat { StrataPadHost.shared.apply() } }
+    }
     
     @MainActor private static var libraryLoadStarted = false
     @MainActor static func loadLibrary() async {

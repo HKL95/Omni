@@ -15,6 +15,8 @@ import UIKit
     /// The games spoken to, by process number.
     private var files: [Int32: UnsafeMutableRawPointer] = [:]
     private var target: Int32 = 0
+    /// The game that another phone's controller plays (see remote(_:)).
+    private var remotePid: Int32 = 0
     /// The games told that the floating controller is open: each hides its own on-screen controller then.
     private var told: Set<Int32> = []
     private var cleared = false
@@ -22,7 +24,7 @@ import UIKit
 
     /// Called when games open or close. Looks on by itself from then on, until none is open.
     func update() {
-        guard !MultitaskDockManager.shared.apps.isEmpty else { stop(); return }
+        guard !MultitaskDockManager.shared.apps.isEmpty || StrataPadClient.shared.linked else { stop(); return }
         guard timer == nil else { return }
         watch()
         let timer = Timer(timeInterval: 0.2, repeats: true) { _ in MainActor.assumeIsolated { StrataFloatingPad.shared.look() } }
@@ -47,6 +49,15 @@ import UIKit
         let manager = MultitaskDockManager.shared
         // With a real controller in hand there is nothing to draw.
         let real = GCController.controllers().contains { !$0.isSnapshot && $0.vendorName != "Apple Touch Controller" }
+        // Another phone is playing on this one's host: its controller is shown here, with or without a game open here.
+        if StrataPadClient.shared.linked, !real, let window = manager.keyWindow {
+            let view = self.view ?? StrataFloatingPadView(owner: self)
+            self.view = view
+            if view.superview !== window { view.frame = window.bounds; window.addSubview(view) }
+            else if window.subviews.last !== view { window.bringSubviewToFront(view) }
+            view.show(games: [], front: "")
+            return
+        }
         guard Self.defaults.bool(forKey: Self.key), !real, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
               let window = manager.keyWindow else { hide(); return }
         let view = self.view ?? StrataFloatingPadView(owner: self)
@@ -92,6 +103,8 @@ import UIKit
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(String(cString: name) as CFString), nil, nil, true)
     }
     func send(_ state: StrataFloatingPadState) {
+        // Another phone's host plays the game instead of a game here.
+        if StrataPadClient.shared.linked { StrataPadClient.shared.send(state); return }
         guard target > 0 else { return }
         var state = state
         state.buttons |= StrataSharedActive
@@ -104,8 +117,27 @@ import UIKit
     }
     func opened(_ open: Bool) {
         Self.defaults.set(open, forKey: Self.openKey)
-        if open { send(.init()); tellOthers() } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
+        if open { send(.init()); if !StrataPadClient.shared.linked { tellOthers() } } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
     }
+    /// From another phone's controller (StrataPadLink.swift): plays the game in front here, or lets go when nil.
+    func remote(_ state: StrataFloatingPadState?) {
+        guard let state else {
+            if remotePid > 0 { push(remotePid, .init()) }
+            remotePid = 0
+            return
+        }
+        guard let front = MultitaskDockManager.shared.gameInFront, front.appSceneVC?.isAppRunning == true else { return }
+        let pid = front.appSceneVC.pid
+        if pid != remotePid {
+            if remotePid > 0 { push(remotePid, .init()) }
+            remotePid = pid
+        }
+        var next = state
+        next.buttons |= StrataSharedActive
+        push(pid, next)
+    }
+    /// The link to another phone came or went: this controller is shown or hidden to match.
+    func linkChanged() { update() }
     /// Every open game, not only the one in front, gives up its own controller while this one is open.
     private func tellOthers() {
         for app in MultitaskDockManager.shared.apps {
