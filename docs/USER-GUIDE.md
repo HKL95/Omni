@@ -136,10 +136,11 @@ Drag the bar to move the window and either lower corner to resize it; the game t
 
 | Tap | What it does |
 | --- | --- |
-| The drop | Shows or hides the controller |
+| The drop | Shows or hides the controller. While it shows, the games' own on-screen controllers are hidden |
 | A game window | That game now gets the controller |
-| Arrows or game icons at the top | The next, previous or chosen game comes to the front |
-| The four-way arrow at the top | Drag the buttons to where you want them, then tap the tick |
+| A game icon in the bar | That game comes to the front |
+| Drag the bar | Moves it |
+| The four-way arrow in the bar | Drag the buttons to where you want them, then tap the tick |
 
 It plays only games that support game controllers. It sends controller buttons, not keyboard keys, and hides while a real controller is connected. A game that looks for a controller only when it starts finds it if the drop's controller is already showing then.
 

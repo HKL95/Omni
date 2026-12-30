@@ -68,7 +68,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
 - **Guide and Notes** over the game: a walkthrough, map or video beside what you play, remembered for each game.
 - **Windows**: move, resize and split games, and switch between open ones; only the game in front is heard. The on-screen controller follows the window's size and sits below the game in a tall window.
-- **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, with one tap to the next game.
+- **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
 - **More than sideloaded apps:** add web games and shortcuts to games already installed on the iPhone.

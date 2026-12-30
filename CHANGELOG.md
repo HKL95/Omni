@@ -8,7 +8,7 @@ A test version. 1.2 (r08) stays the normal release.
 - **Games in windows follow your sound settings:** **All sounds** and **Sync with silent mode** now count for them too.
 - **One game is heard:** the one in front. Touch another window, or tap the new arrows on its bar, and the sound goes with it. Put them all away and Omni's own music returns.
 - **Window menu:** small, symbols and game icons only. The scale slider is gone.
-- **Floating controller:** its switch now says where to tap.
+- **Floating controller:** a clearer water drop that the game shows through. While its controller is open, the games' own on-screen controllers hide, and they return when you close it. The bar at the top is just the game icons and the arrange button, and can be dragged. Its switch now says where to tap.
 
 ## 1.3 (r01) Beta
 
