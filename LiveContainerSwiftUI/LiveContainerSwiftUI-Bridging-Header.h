@@ -17,5 +17,6 @@
 #include "../MultitaskSupport/VirtualWindowsHostView.h"
 #include "../LiveContainer/FoundationPrivate.h"
 #include "../LiveContainer/StrataSharedPad.h"
+#include "Utilities/StrataPairingHost.h"
 
 #endif /* LiveContainerSwiftUI_Bridging_Header_h_h */

@@ -14,7 +14,7 @@ import SwiftUI
     func name(_ app: LCAppModel) -> String {
         let key = liveBoardAppKey(app)
         if let name = names[key] { return name }
-        let encoded = defaults.string(forKey: "LiveBoardHomeLayout") ?? ""
+        let encoded = defaults.string(forKey: LiveBoardHomeLayout.storageKey(scheme: LCUtils.appUrlScheme())) ?? ""
         if encoded != cachedLegacy { cachedLegacy = encoded; legacyAliases = LiveBoardHomeLayout.decode(encoded).aliases }
         return legacyAliases[key] ?? app.displayName
     }
@@ -24,8 +24,8 @@ import SwiftUI
         map[key] = name.isEmpty ? nil : String(name.prefix(100))
         defaults.set(map, forKey: "StrataAppNames")
         // Clear a previous Home-only alias so resetting the name also restores the original.
-        var layout = LiveBoardHomeLayout.decode(defaults.string(forKey: "LiveBoardHomeLayout") ?? "")
-        if layout.aliases.removeValue(forKey: key) != nil { defaults.set(layout.encoded, forKey: "LiveBoardHomeLayout") }
+        var layout = LiveBoardHomeLayout.decode(defaults.string(forKey: LiveBoardHomeLayout.storageKey(scheme: LCUtils.appUrlScheme())) ?? "")
+        if layout.aliases.removeValue(forKey: key) != nil { defaults.set(layout.encoded, forKey: LiveBoardHomeLayout.storageKey(scheme: LCUtils.appUrlScheme())) }
         revision += 1
     }
     func image(_ app: LCAppModel) -> UIImage? {

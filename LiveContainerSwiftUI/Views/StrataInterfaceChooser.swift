@@ -251,6 +251,9 @@ struct StrataInterfacePicture: View {
         case .switchboard: return [Color(white: 0.27), Color(white: 0.16)]
         case .shelf: return [Color(red: 0.36, green: 0.16, blue: 0.52), Color(red: 0.07, green: 0.02, blue: 0.12)]
         case .arcade: return [Color(red: 0.08, green: 0.42, blue: 0.40), Color(red: 0.01, green: 0.09, blue: 0.11)]
+        case .coverFlow: return [Color(white: 0.16), Color(white: 0.02)]
+        case .wheel: return [Color(red: 0.55, green: 0.30, blue: 0.08), Color(red: 0.08, green: 0.04, blue: 0.02)]
+        case .theater: return [Color(red: 0.45, green: 0.08, blue: 0.14), Color(red: 0.07, green: 0.01, blue: 0.03)]
         case .mine: return [Color(red: 0.30, green: 0.22, blue: 0.62), Color(red: 0.05, green: 0.04, blue: 0.14)]
         }
     }
@@ -262,6 +265,9 @@ struct StrataInterfacePicture: View {
         case .switchboard: switchboard(size)
         case .shelf: grid(size, columns: wide ? 5 : 3, round: 0.12)
         case .arcade: grid(size, columns: wide ? 6 : 4, round: 0.26)
+        case .coverFlow: coverFlow(size)
+        case .wheel: wheel(size)
+        case .theater: theater(size)
         case .mine: StrataOwnPicture(design: StrataOwnEditor.all.current(wide), wide: wide, apps: apps)
         }
     }
@@ -310,6 +316,41 @@ struct StrataInterfacePicture: View {
                 .padding(.leading, unit * 0.1).frame(width: size.width, alignment: .leading)
             HStack(spacing: unit * 0.06) { ForEach(0..<5, id: \.self) { _ in Circle().fill(.white.opacity(0.3)).frame(width: unit * 0.1, height: unit * 0.1) } }
         }.frame(width: size.width, height: size.height).clipped()
+    }
+    private func coverFlow(_ size: CGSize) -> some View {
+        let side = min(size.width, size.height) * 0.44
+        return VStack(spacing: side * 0.2) {
+            ZStack {
+                ForEach([-2, 2, -1, 1, 0], id: \.self) { place in
+                    icon(place + 2, side, round: 0.08)
+                        .rotation3DEffect(.degrees(place == 0 ? 0 : place < 0 ? 55 : -55), axis: (x: 0, y: 1, z: 0))
+                        .scaleEffect(place == 0 ? 1.15 : 0.9)
+                        .offset(x: CGFloat(place) * side * 0.6)
+                }
+            }
+            bar(side * 1.2, side * 0.1)
+        }.frame(width: size.width, height: size.height).clipped()
+    }
+    private func wheel(_ size: CGSize) -> some View {
+        let unit = min(size.width, size.height), side = unit * 0.22
+        return ZStack {
+            ForEach(-2..<3, id: \.self) { place in
+                icon(place + 2, place == 0 ? side * 1.25 : side)
+                    .position(x: side * 1.4 - CGFloat(abs(place)) * side * 0.3, y: size.height / 2 + CGFloat(place) * side * 1.2)
+            }
+            VStack(alignment: .leading, spacing: unit * 0.05) { bar(unit * 0.5, unit * 0.08); bar(unit * 0.3, unit * 0.035, 0.45) }
+                .position(x: size.width * 0.66, y: size.height / 2)
+        }.frame(width: size.width, height: size.height).clipped()
+    }
+    private func theater(_ size: CGSize) -> some View {
+        let unit = min(size.width, size.height), side = unit * 0.26
+        return VStack(alignment: .leading, spacing: side * 0.2) {
+            bar(unit * 0.5, unit * 0.08).padding(.bottom, side * 0.2)
+            ForEach(0..<3, id: \.self) { row in
+                bar(unit * 0.2, unit * 0.03, 0.6)
+                HStack(spacing: side * 0.14) { ForEach(0..<6, id: \.self) { icon(row * 6 + $0, side, round: 0.08) } }.fixedSize()
+            }
+        }.padding(unit * 0.1).frame(width: size.width, height: size.height, alignment: .topLeading).clipped()
     }
     private func grid(_ size: CGSize, columns: Int, round: CGFloat) -> some View {
         let gap = size.width * 0.035, margin = size.width * 0.07

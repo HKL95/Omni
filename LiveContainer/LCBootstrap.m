@@ -43,7 +43,7 @@ bool sideStoreExist = false;
     return lcUserDefaults;
 }
 + (instancetype)lcSharedDefaults {
-    if(!lcUserDefaults) {
+    if(!lcSharedDefaults) {
         lcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName: [LCSharedUtils appGroupID]];
     }
     return lcSharedDefaults;
@@ -484,11 +484,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
                     // we will be killed by watchdog before timedout, so we set this error beforehand.
                     [lcUserDefaults setObject:@"Bookmark resolution timed out. Is the data storage offline?" forKey:@"error"];
                     NSError* err = nil;
-                    BOOL isStale = false;
-                    bookmarkURL = [NSURL URLByResolvingBookmarkData:bookmarkData options:0 relativeToURL:nil bookmarkDataIsStale:&isStale error:&err];
-                    bool access = [bookmarkURL startAccessingSecurityScopedResource];
-                    if(!bookmarkURL || !access) {
-                        return [@"Bookmark resolution failed or unable to access the container. You might need to readd the data storage. %@" stringByAppendingString:err.localizedDescription];
+                    bookmarkURL = [LCSharedUtils strataContainerURLForBookmark:bookmarkData documents:docPath error:&err];
+                    if(!bookmarkURL) {
+                        return [@"Omni can't open this app's external data folder. Check that the drive is connected, or add the folder again in App Settings. " stringByAppendingString:err.localizedDescription ?: @""];
                     }
                     [lcUserDefaults removeObjectForKey:@"error"];
                 }
@@ -785,6 +783,10 @@ static NSData *StrataSilentWAV(void) {
 static void StrataKeepAliveStart(void) {
     if (strataKeepAlivePlayer || ![lcSharedDefaults boolForKey:@"StrataKeepGuestAlive"]) return;
     AVAudioSession *session = AVAudioSession.sharedInstance;
+    // A media app with a playback session of its own already stays awake. Making that session mixable would
+    // take away its Lock Screen controls, so leave it alone. (From Strata 5.0.)
+    BOOL mixable = (session.categoryOptions & AVAudioSessionCategoryOptionMixWithOthers) != 0;
+    if (!mixable && ([session.category isEqualToString:AVAudioSessionCategoryPlayback] || [session.category isEqualToString:AVAudioSessionCategoryPlayAndRecord])) return;
     strataSavedCategory = session.category; strataSavedMode = session.mode; strataSavedOptions = session.categoryOptions;
     NSError *error = nil;
     if (![session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault options:AVAudioSessionCategoryOptionMixWithOthers error:&error] || ![session setActive:YES error:&error]) {

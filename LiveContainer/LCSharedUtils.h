@@ -9,6 +9,7 @@
 + (BOOL)strataStoreSigningIdentity:(NSData *)p12 password:(NSString *)password error:(NSError **)error;
 + (BOOL)strataRemoveSigningIdentityWithError:(NSError **)error;
 + (void)strataStopHostJIT;
++ (NSURL *)strataContainerURLForBookmark:(NSData *)bookmark documents:(NSString *)documents error:(NSError **)error;
 + (NSString *)strataAttachHostJIT:(NSDictionary *)request;
 + (void)strataReleaseGuestDataLease;
 + (NSString *)strataAcquireGuestDataLease:(NSString *)container;

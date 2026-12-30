@@ -19,6 +19,22 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 
 @implementation LCSharedUtils
 
+// From Strata 5.0: a data folder that was inside the app's own Documents is found again after a reinstall.
++ (NSURL *)strataContainerURLForBookmark:(NSData *)bookmark documents:(NSString *)documents error:(NSError **)error {
+    BOOL stale = NO;
+    NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark options:0 relativeToURL:nil bookmarkDataIsStale:&stale error:error];
+    if (url && [url startAccessingSecurityScopedResource]) return url;
+    NSFileManager *files = NSFileManager.defaultManager;
+    if (url && [files isWritableFileAtPath:url.path]) return url;
+    // Its path as it was, whose first part changes when the app is installed again.
+    NSString *path = url.path ?: [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:bookmark][NSURLPathKey];
+    NSRange inside = [path rangeOfString:@"/Documents/"];
+    if (inside.location == NSNotFound || ![path containsString:@"/Containers/Data/Application/"]) return nil;
+    NSString *own = [documents stringByAppendingPathComponent:[path substringFromIndex:NSMaxRange(inside)]];
+    // The description file proves that it is the same data folder and not another app's.
+    return [files fileExistsAtPath:[own stringByAppendingPathComponent:@"LCContainerInfo.plist"]] ? [NSURL fileURLWithPath:own isDirectory:YES] : nil;
+}
+
 + (void)strataStopHostJIT {
     if (strataHostHelper) { [strataHostHelper _kill:0]; strataHostHelper = nil; }
     NSUserDefaults *preferences = [[NSUserDefaults alloc] initWithSuiteName:self.appGroupID];

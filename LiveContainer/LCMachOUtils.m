@@ -167,6 +167,10 @@ int LCPatchExecSlice(const char *path, struct mach_header_64 *header, bool doInj
             if(loadCommandSegCount != get_chained_fixups_seg_count((void*)header, (struct linkedit_data_command *)command)) {
                 ans |= PATCH_EXEC_RESULT_SEG_COUNT_MISMATCH;
             }
+        } else if (command->cmd == LC_SYMTAB) {
+            // iOS 27 refuses a string table that isn't 8-byte aligned. (From Strata 5.0 / LiveContainer.)
+            struct symtab_command *symtab = (struct symtab_command *)command;
+            if (symtab->stroff & 7) ans |= PATCH_EXEC_RESULT_MISALIGNED_LINKEDIT_STRING_POOL;
         }
         
         command = (struct load_command *)((void *)command + command->cmdsize);
