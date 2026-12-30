@@ -8,8 +8,9 @@ Omni was previously called **Strata**. It is a modified version of [huzaifahshah
 
 Omni is a full game launcher and app container in one. It keeps what LiveContainer does (running apps without installing each one, JIT, tweaks, multitasking) and adds the console-style interfaces, game music, saves, backup and controller tools below.
 
-<p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's six interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade"></p>
+<p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade, with Cover Flow, Wheel and Theater (beta) also available"></p>
 <p align="center"><img src="screenshots/features.jpg" width="900" alt="Illustration of game music search, the on-screen controller, the iCloud Drive backup folders and the external display"></p>
+<p align="center"><img src="screenshots/windows-1-4.jpg" width="900" alt="Illustration of playing in windows: the icon bar, the water-drop controller, sound that follows the game in front, and extra memory in windows"></p>
 <p align="center"><sub>Illustrations drawn for this page with made-up games. They are not screenshots, and details differ in the app.</sub></p>
 
 ## Highlights
