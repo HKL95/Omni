@@ -6,6 +6,7 @@ A test version. 1.2 (r08) stays the normal release.
 
 - **Controller from another phone (beta):** a second iPhone with Omni plays the game in front, over Wi-Fi, with a four-digit code. Windows & Guide.
 - **Attempt limit:** after five wrong codes, the game’s phone refuses new connections for five minutes.
+- **NX2Apple games (beta):** Settings › **NX2Apple Games** sets each game’s own landing-screen choices, and Omni writes them into the game’s `Documents/env.txt` before it starts, so the landing screen is skipped. A game’s own settings come from its `dm/launcher.json`. Turn the landing screen back on with its switch. Omni keeps the old file in its own folder.
 
 ## 1.4 (r03) Beta
 

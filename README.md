@@ -70,6 +70,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Windows**: move, resize and split games, and switch between open ones; only the game in front is heard. The on-screen controller follows the window's size and sits below the game in a tall window.
 - **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it.
 - **Controller from another phone** (beta): with Omni on two iPhones on the same Wi-Fi, the floating controller on one plays the game in front on the other. Turn on Accept a controller under Windows & Guide on the game's phone, then enter its four-digit code on the controller's phone. Omni on the game's phone must stay open.
+- **NX2Apple games** (beta): games made by NX2Apple (nxnative) can skip their landing screen. Settings › NX2Apple Games sets each game’s choices, which Omni writes into the game’s own folder before it starts.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
 - **More than sideloaded apps:** add web games and shortcuts to games already installed on the iPhone.

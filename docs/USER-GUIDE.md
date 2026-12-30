@@ -230,6 +230,10 @@ Settings › **Storage** opens each game's page: romfs.img, shaders, pipelines, 
 
 Files you delete in the Files app from Omni's folder still take space. They show under **Recently deleted**, where **Delete for good** removes them.
 
+## NX2Apple games (beta)
+
+Games made by NX2Apple (nxnative) show a landing screen before each start. In Settings › **NX2Apple Games**, choose a game and its settings, then turn **Show the landing screen** off. Omni writes the settings into the game’s `Documents/env.txt` before it starts, so the game starts at once. Turn the switch on again to bring the landing screen back; Omni keeps the old file. Only games with a `dm/launcher.json` are listed.
+
 ## Playtime
 
 Omni counts how long each game is on screen. See it in Settings › **Playtime**, beside the game's name, in the Playtime widget, or sort games by **Most played**. Swipe a game to reset it. Games opened outside Omni, such as iPhone apps, can't be counted.
