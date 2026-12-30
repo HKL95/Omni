@@ -1,5 +1,6 @@
 #import "StrataGuestControls.h"
 #import "StrataTouchPad.h"
+#import "StrataGameSound.h"
 #import "LCSharedUtils.h"
 #import "utils.h"
 #import <UIKit/UIKit.h>
@@ -192,6 +193,8 @@ void StrataStartGuestControlsWithIdentity(NSString *group, NSString *appName, BO
     StrataStartTouchPad(group, key);
     // Only a game in its own process can be played from Omni.
     if (separateProcess) StrataStartSharedPad(group);
+    // A game in a window: Omni's sound settings, and quiet while another game is in front.
+    if (separateProcess && ![key isEqualToString:@"builtin:sidestore"]) StrataStartGameSound(group);
     static StrataGuestControls *controls;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (controls) return;

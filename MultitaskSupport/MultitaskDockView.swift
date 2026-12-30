@@ -678,6 +678,20 @@ class AppInfoProvider {
         // Two games over the whole screen change places by themselves.
         if let current, current.immersivePresented, next?.immersiveRequested != true { current.dismissImmersive(animated: false) { open() } } else { open() }
     }
+    /// The next open game, from a window's bar.
+    @objc(switchToNextFrom:) public func switchToNext(from current: DecoratedAppSceneViewController) {
+        if let next = next(after: current.gameUUID) { switchTo(next.appUUID, from: current) }
+    }
+    /// A game's icon, small, for a window's menu.
+    @objc(menuIconFor:) public func menuIcon(for uuid: String) -> UIImage? {
+        guard let icon = apps.first(where: { $0.appUUID == uuid })?.appInfo?.iconIsDarkIcon(LCUtils.appGroupUserDefault.bool(forKey: "darkModeIcon")) else { return nil }
+        let size = CGSize(width: 30, height: 30)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            UIBezierPath(roundedRect: rect, cornerRadius: 7).addClip()
+            icon.draw(in: rect)
+        }.withRenderingMode(.alwaysOriginal)
+    }
     /// The game after this one, for the handle.
     func next(after uuid: String?) -> DockAppModel? {
         let open = apps.filter { $0.view != nil }
@@ -775,6 +789,7 @@ class AppInfoProvider {
         } else {
             bringViewToFront(view, in: window)
             
+            windowsChanged()
             UIView.animate(withDuration: Constants.shortAnimationDuration1, animations: {
                 let scale = Constants.bringToFrontScale
                 view.transform = CGAffineTransform(scaleX: scale, y: scale)
@@ -1380,10 +1395,30 @@ extension MultitaskDockManager {
     /// The game an external display would show.
     var gameInFront: DecoratedAppSceneViewController? { frontApp()?.1 }
     @MainActor @objc public var windowInFront: Bool { LiveBoardControllerInput.windowOpen }
+    /// Only the game in front is heard: the full-screen one, else the front window, else one in a corner. A game in
+    /// Picture in Picture is also heard. Games that are put away or behind are quiet. See LiveContainer/StrataGameSound.m.
+    private func soundFollowsFront() {
+        let all = apps.compactMap { $0.view?._viewDelegate() as? DecoratedAppSceneViewController }
+        let visible = windowHostingView.subviews.compactMap { view -> DecoratedAppSceneViewController? in
+            guard !view.isHidden, let vc = view._viewDelegate() as? DecoratedAppSceneViewController, !vc.immersiveRequested, !vc.isClosing, !vc.isLeaving else { return nil }
+            return vc
+        }
+        let heard = presentedImmersiveApp()?.1 ?? visible.last(where: { !$0.inCorner }) ?? visible.last
+        let quiet = all.filter { $0 !== heard && !PiPManager.shared.isPiP(withDecoratedVC: $0) }.compactMap { vc -> Int? in
+            guard let pid = vc.appSceneVC?.pid, pid > 0 else { return nil }
+            return Int(pid)
+        }.sorted()
+        for vc in all { vc.showHeard(vc === heard && visible.count > 1, others: all.count > 1) }
+        let defaults = LCUtils.appGroupUserDefault
+        guard quiet != (defaults.array(forKey: "StrataQuietGames") as? [Int] ?? []) else { return }
+        defaults.set(quiet, forKey: "StrataQuietGames")
+        StrataSoundSettings.tellGames()
+    }
     /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
     @objc public func windowsChanged() {
         DispatchQueue.main.async {
             StrataFloatingPad.shared.update()
+            self.soundFollowsFront()
             let shown = self.apps.compactMap { app -> DecoratedAppSceneViewController? in
                 guard let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController else { return nil }
                 return !vc.immersiveRequested && !vc.view.isHidden && !vc.isClosing ? vc : nil

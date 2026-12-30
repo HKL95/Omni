@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.2 (r08) and the 1.3 (r01) beta. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.2 (r08) and the 1.4 (r01) beta. To install or update, follow the steps in the [README](../README.md#install).
 
 ## Add games
 
@@ -83,11 +83,11 @@ In Game Design › **Music**, type your own words under **Online** to search App
 These pages are at the top of **Settings**; Customize in the Layout menu opens the same ones.
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
-- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. It is one large title drawn into the picture: **Depth**, **Glass**, **Metal**, **Neon**, **Carved** or **Painted**. With a still game picture, Depth, Metal and Neon stand behind its figure (iOS 17 or later). **Floating** is the earlier look, with its own blend, angle and animation. Choose letters, size, colour and how often it appears.
+- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. It is one large title drawn into the picture: **Depth**, **Glass**, **Metal**, **Neon**, **Carved** and **Painted**, each switched on or off, or all together. With a still game picture, Depth, Metal and Neon stand behind its figure (iOS 17 or later). **Floating** adds several names that come and go, with their own blend, angle and animation. Choose letters, size, colour and how often it appears.
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
 - **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. An interface shows 5 at most, Cinematic and Big Picture 4.
 - **Interface:** the order of games and rotation.
-- **Sound:** **All sounds** is the main switch; off, Omni is silent. **Sync with silent mode** makes it quiet whenever your iPhone is. Below them are game music, navigation sounds and a volume for each. This never changes your games' sound.
+- **Sound:** **All sounds** is the main switch; off, Omni is silent. **Sync with silent mode** makes it quiet whenever your iPhone is. Below them are game music, navigation sounds and a volume for each. Games opened in windows follow **All sounds** and **Sync with silent mode** too; with the second one off they play even in silent mode. Other games keep their own sound behaviour.
 
 ## Return to Omni from a game
 
@@ -126,16 +126,21 @@ Settings › **Windows & Guide** › Open games: **Full screen** or **In a windo
 
 Corner, Window and Split are for games opened with **In a window**, or when games stay open behind Omni; a game with built-in JIT has the others. Drag the guide by its top, resize it by its corner, and use the half circle to see through it.
 
-A small window has a thin bar. Its **…** button gives the game half the screen, shares the screen, uses picture in picture or switches to another open game. Drag the bar to move the window and either lower corner to resize it; the game takes its new size when you let go. When you turn the iPhone, the window stays on the same spot of the screen at the same size, and the game inside turns (1.3 beta). Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
+A small window has a thin bar. Its **…** button opens a small menu of symbols: half the screen, share the screen, shrink to a corner, picture in picture, and the icons of your other open games. With another game open, the arrows beside it bring the next game to the front.
 
-**Floating controller** (1.3 beta): turn it on in Settings › Windows & Guide. While a game is open, a water drop floats at the edge; drag it anywhere.
+Only the game in front is heard (its window has a teal edge); touch another window to move the sound there. Games that are put away are quiet, and Omni's music returns when all are.
+
+Drag the bar to move the window and either lower corner to resize it; the game takes its new size when you let go. When you turn the iPhone, the window stays on the same spot of the screen at the same size, and the game inside turns (1.3 beta). Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
+
+**Floating controller** (1.3 beta): turn it on in Settings › Windows & Guide. While a game is open in a window, a water drop floats at the edge; drag it anywhere. Tap it to show the controller.
 
 | Tap | What it does |
 | --- | --- |
-| The drop | Shows or hides the controller |
+| The drop | Shows or hides the controller. While it shows, the games' own on-screen controllers are hidden |
 | A game window | That game now gets the controller |
-| Arrows or game icons at the top | The next, previous or chosen game comes to the front |
-| The four-way arrow at the top | Drag the buttons to where you want them, then tap the tick |
+| A game icon in the bar | That game comes to the front |
+| Drag the bar | Moves it |
+| The four-way arrow in the bar | Drag the buttons to where you want them, then tap the tick |
 
 It plays only games that support game controllers. It sends controller buttons, not keyboard keys, and hides while a real controller is connected. A game that looks for a controller only when it starts finds it if the drop's controller is already showing then.
 
