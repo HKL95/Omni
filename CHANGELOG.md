@@ -1,5 +1,12 @@
 # What's new in Omni
 
+## 1.4 (r03) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Window games:** the bar of other games' icons has a clear dark background instead of grey.
+- **Floating controller:** a one-time hint appears over the water drop.
+
 ## 1.4 (r02) Beta
 
 A test version. 1.2 (r08) stays the normal release.
