@@ -8,15 +8,16 @@ Omni was previously called **Strata**. It is a modified version of [huzaifahshah
 
 Omni is a full game launcher and app container in one. It keeps what LiveContainer does (running apps without installing each one, JIT, tweaks, multitasking) and adds the console-style interfaces, game music, saves, backup and controller tools below.
 
-<p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's six interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade"></p>
+<p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade, with Cover Flow, Wheel and Theater (beta) also available"></p>
 <p align="center"><img src="screenshots/features.jpg" width="900" alt="Illustration of game music search, the on-screen controller, the iCloud Drive backup folders and the external display"></p>
+<p align="center"><img src="screenshots/windows-1-4.jpg" width="900" alt="Illustration of playing in windows: the icon bar, the water-drop controller, sound that follows the game in front, and extra memory in windows"></p>
 <p align="center"><sub>Illustrations drawn for this page with made-up games. They are not screenshots, and details differ in the app.</sub></p>
 
 ## Highlights
 
 - 🎮 **Six console-style interfaces**, or one you build yourself
 - 🕹️ **On-screen controller** for any game that supports controllers, plus a **floating water-drop controller** for games in windows
-- 🪟 **Several games at once** in windows: one tap to switch, and the game in front is the one you hear
+- 🪟 **Several games at once** in windows: one tap to switch, a bar of game icons, and the game in front is the one you hear
 - 🎵 **Game music** that plays as you browse
 - ✨ **Home name** drawn into the picture, with styles you can combine
 - 📺 **TV and monitor** output at the screen's own shape
@@ -67,8 +68,8 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **On-screen controller** per game, with PlayStation, Xbox and Switch layouts, a full-size editor to arrange and try it, saved layouts, turbo, button combinations, sticks that start under your thumb, and your own button pictures.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
 - **Guide and Notes** over the game: a walkthrough, map or video beside what you play, remembered for each game.
-- **Windows**: move, resize and split games, and switch between open ones; only the game in front is heard. The on-screen controller follows the window's size and sits below the game in a tall window.
-- **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it.
+- **Windows**: move, resize and split games, and switch between open ones. A thin bar of game icons at the top switches games, and the arrange button is there too. Only the game in front is heard, and games in windows follow your sound settings. The on-screen controller follows the window's size and sits below the game in a tall window.
+- **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it. A one-time hint explains the water drop the first time it shows.
 - **Controller from another phone** (beta): with Omni on two iPhones on the same Wi-Fi, the floating controller on one plays the game in front on the other. Turn on Accept a controller under Windows & Guide on the game's phone, then enter its four-digit code on the controller's phone. Omni on the game's phone must stay open.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
@@ -87,6 +88,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
 - **Game Mode**: iOS cuts background activity and speeds up Bluetooth controllers while you play.
 - **Performance page for each game**: switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
+- **Extra memory** also works for games in windows.
 - **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games.
 - **Refresh:** days left on every interface, one button, and Auto Refresh when you open Omni or in the background when iOS allows it. It can also be handed to [BariStore](https://github.com/barismd/BariStore).
 - **Quick Settings** and searchable settings, with 1×1 switches, actions and live tiles in the size and colour you choose. Tiles show what matters, such as the time since the last backup.
@@ -121,6 +123,7 @@ For a build newer than the release, see [Building](docs/BUILDING.md).
 - Omni isn't an App Store app. With a free Apple ID it has to be refreshed every 7 days, which the included SideStore can do.
 - Music from Apple and Deezer is a 30-second preview and needs no account. An Apple Music subscription is optional, and only for playlists on iOS Home.
 - iOS sets some limits that Omni can't lift: Game Mode covers all of Omni, not one app in it; iOS may ask before Omni opens another app; and extensions of apps inside Omni, such as widgets and keyboards, can't be used.
+- **Apple ID sign-in** error -20970 is fixed in the 1.4 beta, after Apple changed its servers on 25 December.
 - Some games need JIT, and iOS decides how much memory each game gets. Omni can request more, not guarantee it.
 - iOS may keep the controller's Home button for itself. There is a button combination as a backup.
 - You will still see the names Strata and LiveContainer in the source code, the Files app and some settings. They are kept on purpose, because renaming them would lose your existing games and settings. See [Building](docs/BUILDING.md#names-that-stay).
