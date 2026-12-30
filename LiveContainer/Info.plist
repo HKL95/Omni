@@ -149,6 +149,7 @@
 		<string>_coap._udp</string>
 		<string>_wemo._tcp</string>
 		<string>_presence._tcp</string>
+		<string>_omnipad._tcp</string>
 		<string>_sip._tcp</string>
 		<string>_h323._tcp</string>
 		<string>_device-info._tcp</string>
