@@ -23,7 +23,7 @@ Pinned revision: c6e5f49cb4eb1a466eca1c66e3bf200ebbdab9e9, with parts of v3.0.0 
 
 ## Strata 5.0
 
-Adapted from https://github.com/huzaifahshahid71-ops/Strata (5.0, by huzaifahshahid71-ops, AGPL-3.0, the same licence as Omni): the Cover Flow, Wheel and Theater interfaces (in StrataGalleryInterfaces.swift), on-device pairing (StrataPairingHost, StrataPairing.swift), the Recently deleted cleanup (StrataTrash.swift), finding external data folders again, per-copy Home Screen arrangement, and leaving media apps' audio sessions alone.
+Adapted from https://github.com/huzaifahshahid71-ops/Strata (5.0, by huzaifahshahid71-ops, AGPL-3.0, the same licence as Omni): the Cover Flow, Wheel and Theater interfaces (in StrataGalleryInterfaces.swift), on-device pairing (StrataPairingHost, StrataPairing.swift), the Recently deleted cleanup (StrataTrash.swift), finding external data folders again, per-copy Home Screen arrangement, the iOS 27 launch fix, and leaving media apps' audio sessions alone.
 
 ## ryC0
 
