@@ -1,5 +1,11 @@
 # What's new in Omni
 
+## Unreleased
+
+- **Floating controller:** Guide and Notes sit beside the game icons. It hides while a game fills its window, where the handle has the same controls.
+- **Extra memory in windows:** a game with extra memory asks once whether to open in a window without it. Its setting stays on.
+- **Backup:** also keeps the controller and handle positions, the guide size, and the VPN and update choices.
+
 ## 1.4 (r01) Beta
 
 A test version. 1.2 (r08) stays the normal release.

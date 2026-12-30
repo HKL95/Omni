@@ -225,6 +225,7 @@ class LCAppModel: ObservableObject, Hashable {
     
     // You should let LCAppModel.runApp to decide whether to run in multitask mode, but you may override the multitask parameter if necessary
     func runApp(multitask: Bool? = nil, containerFolderName : String? = nil, bundleIdOverride : String? = nil, urlStr : String? = nil, forceJIT: Bool? = nil) async throws{
+        let leftOut = StrataPerformance.takeLeftOut(liveBoardAppKey(self))
         await MainActor.run { StrataExternalDisplay.shared.yieldToApp() }
         if let shortcut = appInfo as? StrataPhoneAppInfo {
             try await StrataPhoneApps.shared.open(shortcut.entryID)
@@ -273,7 +274,7 @@ class LCAppModel: ObservableObject, Hashable {
         // Seamless switching runs each game in its own process, full screen, so that switching brings its window to
         // the front instead of relaunching Omni. Some games have to run inside Omni itself.
         let path = StrataLaunchPath.choose(asked: multitask, builtInJIT: builtInJIT, hostJITChosen: hostOptions[hostKey] == true,
-            helpers: appInfo.helperProcessesSupport && !appInfo.is32bit, classic: classicMode != 0, windowed: shouldLaunchInMultitaskMode,
+            helpers: appInfo.helperProcessesSupport && !appInfo.is32bit && !leftOut, classic: classicMode != 0, windowed: shouldLaunchInMultitaskMode,
             staysOpen: LCUtils.appGroupUserDefault.object(forKey: "StrataSeamlessSwitching") as? Bool ?? true,
             sideStore: bundleIdOverride != nil || appInfo is BuiltInSideStoreAppInfo)
         let hostJIT = path.hostJIT, fullScreenJIT = path.fullJIT, seamless = path.seamless, multitask = path.ownProcess

@@ -48,6 +48,28 @@ import SwiftUI
         case .hud: return flags(hudKey)[liveBoardAppKey(app)] == true
         }
     }
+    /// Games whose next launch leaves Extra memory out, for that launch only. The saved setting stays on.
+    private static var leftOut: Set<String> = []
+    static func leaveOutOnce(_ app: LCAppModel) { leftOut.insert(liveBoardAppKey(app)) }
+    static func takeLeftOut(_ key: String) -> Bool { leftOut.remove(key) != nil }
+
+    enum MemoryChoice { case windowWithout, keepMemory }
+    /// Extra memory needs full screen, so a game that wants a window with it on would open full screen inside Omni.
+    /// Asks once; nil means cancel.
+    static func askMemoryChoice() async -> MemoryChoice? {
+        await withCheckedContinuation { continuation in
+            var top = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
+            while let presented = top?.presentedViewController { top = presented }
+            guard let presenter = top else { continuation.resume(returning: nil); return }
+            var answered = false
+            func answer(_ choice: MemoryChoice?) { if !answered { answered = true; continuation.resume(returning: choice) } }
+            let alert = UIAlertController(title: "Extra memory".ui, message: "Extra memory needs full screen, so this game can’t open in a window with it on. Open it in a window without Extra memory this time? The setting stays on.".ui, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Window without Extra memory".ui, style: .default) { _ in answer(.windowWithout) })
+            alert.addAction(UIAlertAction(title: "Full screen with Extra memory".ui, style: .default) { _ in answer(.keepMemory) })
+            alert.addAction(UIAlertAction(title: "Cancel".ui, style: .cancel) { _ in answer(nil) })
+            presenter.present(alert, animated: true)
+        }
+    }
     static func set(_ kind: Kind, _ on: Bool, _ app: LCAppModel) {
         let key = liveBoardAppKey(app)
         switch kind {

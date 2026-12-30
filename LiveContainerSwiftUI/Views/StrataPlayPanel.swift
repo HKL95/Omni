@@ -171,8 +171,8 @@ struct StrataPlayScreenBars: ViewModifier {
     private struct Tool { let title: String; let symbol: String; let red: Bool; let act: () -> Void }
     private var tools: [Tool] {
         guard let owner else { return [] }
-        var list = [Tool(title: "Guide", symbol: "book.fill", red: false) { [weak self] in self?.open(.guide) },
-                    Tool(title: "Notes", symbol: "square.and.pencil", red: false) { [weak self] in self?.open(.notes) }]
+        var list = [Tool(title: "Guide", symbol: "map.fill", red: false) { [weak self] in self?.open(.guide) },
+                    Tool(title: "Notes", symbol: "note.text", red: false) { [weak self] in self?.open(.notes) }]
         if !owner.immersivePresented {
             list.append(Tool(title: "Corner", symbol: "arrow.down.right.and.arrow.up.left", red: false) { [weak owner] in owner?.shrinkToCorner() })
             list.append(Tool(title: "Window", symbol: "macwindow", red: false) { [weak owner] in owner?.maximizeWindow() })

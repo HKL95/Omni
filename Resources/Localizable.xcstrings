@@ -1,6 +1,183 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Extra memory needs full screen, so this game can’t open in a window with it on. Open it in a window without Extra memory this time? The setting stays on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额外内存需要全屏，因此开启它时，这款游戏无法在窗口中打开。要本次改为不开启额外内存、在窗口中打开吗？设置会保持开启。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "額外記憶體需要全螢幕，因此開啟時這款遊戲無法在視窗中開啟。要本次改為不使用額外記憶體、在視窗中開啟嗎？設定會保持開啟。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張メモリは全画面表示が必要なため、オンのままではこのゲームをウインドウで開けません。今回だけ拡張メモリを使わずウインドウで開きますか？設定はオンのままです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가 메모리는 전체 화면이 필요해서 켜져 있으면 이 게임을 창에서 열 수 없습니다. 이번에만 추가 메모리 없이 창에서 열까요? 설정은 켜진 상태로 유지됩니다."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memori tambahan memerlukan skrin penuh, jadi permainan ini tidak boleh dibuka dalam tetingkap dengan ia dihidupkan. Buka dalam tetingkap tanpa Memori tambahan kali ini? Tetapan kekal dihidupkan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحتاج الذاكرة الإضافية إلى ملء الشاشة، لذلك لا يمكن فتح هذه اللعبة في نافذة وهي مفعّلة. هل تريد فتحها في نافذة بدون الذاكرة الإضافية هذه المرة؟ يبقى الإعداد مفعّلاً."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusätzlicher Speicher braucht Vollbild, daher lässt sich dieses Spiel bei aktivem Speicher nicht im Fenster öffnen. Diesmal im Fenster ohne zusätzlichen Speicher öffnen? Die Einstellung bleibt aktiv."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La memoria extra necesita pantalla completa, así que este juego no puede abrirse en ventana con ella activada. ¿Abrirlo en ventana sin memoria extra esta vez? El ajuste se mantiene activado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mémoire supplémentaire nécessite le plein écran, donc ce jeu ne peut pas s’ouvrir en fenêtre tant qu’elle est activée. L’ouvrir en fenêtre sans mémoire supplémentaire cette fois ? Le réglage reste activé."
+          }
+        }
+      }
+    },
+    "Window without Extra memory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "窗口，不开启额外内存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視窗，不使用額外記憶體"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張メモリなしでウインドウ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가 메모리 없이 창으로"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetingkap tanpa Memori tambahan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نافذة بدون الذاكرة الإضافية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenster ohne zusätzlichen Speicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ventana sin memoria extra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenêtre sans mémoire supplémentaire"
+          }
+        }
+      }
+    },
+    "Full screen with Extra memory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全屏，开启额外内存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全螢幕，使用額外記憶體"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張メモリありで全画面"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가 메모리 켜고 전체 화면"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrin penuh dengan Memori tambahan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملء الشاشة مع الذاكرة الإضافية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollbild mit zusätzlichem Speicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla completa con memoria extra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plein écran avec mémoire supplémentaire"
+          }
+        }
+      }
+    },
     "Tap the water drop over an open game · beta" : {
       "extractionState" : "manual",
       "localizations" : {

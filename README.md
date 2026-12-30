@@ -68,7 +68,8 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
 - **Guide and Notes** over the game: a walkthrough, map or video beside what you play, remembered for each game.
 - **Windows**: move, resize and split games, and switch between open ones; only the game in front is heard. The on-screen controller follows the window's size and sits below the game in a tall window.
-- **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it.
+- **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front, with Guide and Notes beside the game icons. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it. It steps aside while a game fills its window, where the small handle offers the same controls.
+- **Extra memory in windows**: a game with extra memory can't run in a window, so Omni asks once. Choose a window without it for that launch only; the game's setting stays on.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
 - **More than sideloaded apps:** add web games and shortcuts to games already installed on the iPhone.
@@ -77,7 +78,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 ### Saves, backup and storage
 
 - **Game Saves** to iCloud Drive after playing, with history, conflict checks and safety copies.
-- **Full backup** to the same folder, to move to a new iPhone: one folder per game with its saves, pictures, music and controller, and one for Omni itself.
+- **Full backup** to the same folder, to move to a new iPhone: one folder per game with its saves, pictures, music and controller, and one for Omni itself. It also keeps the home screen layout with its folders, your controller layouts, and where the controller, guide handle and windows sit, so a restore needs no setup.
 - **Storage:** see what each game takes and clear its shader cache.
 
 ### Performance and system

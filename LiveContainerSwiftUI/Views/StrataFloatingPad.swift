@@ -12,6 +12,8 @@ import UIKit
 
     private var timer: Timer?
     private var view: StrataFloatingPadView?
+    /// The guide or notes opened from the bar, over the windows.
+    private var openGuide: StrataGuidePanel?
     /// The games spoken to, by process number.
     private var files: [Int32: UnsafeMutableRawPointer] = [:]
     private var target: Int32 = 0
@@ -47,7 +49,9 @@ import UIKit
         let manager = MultitaskDockManager.shared
         // With a real controller in hand there is nothing to draw.
         let real = GCController.controllers().contains { !$0.isSnapshot && $0.vendorName != "Apple Touch Controller" }
-        guard Self.defaults.bool(forKey: Self.key), !real, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
+        // A game that fills its window has the handle instead, with the same controls, so the bubble steps aside.
+        let fills = manager.gameInFront.map { ($0.isMaximized || $0.immersivePresented) && StrataPlayHandle.isOn } ?? false
+        guard Self.defaults.bool(forKey: Self.key), !real, !fills, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
               let window = manager.keyWindow else { hide(); return }
         let view = self.view ?? StrataFloatingPadView(owner: self)
         self.view = view
@@ -64,6 +68,7 @@ import UIKit
         view.show(games: manager.apps.filter { $0.view != nil }, front: front.gameUUID ?? "")
     }
     private func hide() {
+        closeGuide()
         guard let view else { return }
         view.releaseAll()
         // Its games get their own controls back.
@@ -114,6 +119,27 @@ import UIKit
             told.insert(pid)
             release(pid, known: false)
         }
+    }
+    /// Guide or Notes for the game in front, the same panel the handle opens. Tapping the same page again closes it.
+    func guide(_ page: StrataGuidePanel.Page) {
+        let manager = MultitaskDockManager.shared
+        guard let window = manager.keyWindow, let front = manager.gameInFront else { return }
+        if let openGuide {
+            if openGuide.page == page { closeGuide() } else { openGuide.page = page }
+            return
+        }
+        let panel = StrataGuidePanel(game: front.title ?? "", key: manager.key(front.gameUUID ?? ""), page: page) { [weak self] in self?.closeGuide() }
+        window.addSubview(panel)
+        panel.settle(in: window.bounds.inset(by: window.safeAreaInsets).insetBy(dx: 8, dy: 8))
+        openGuide = panel
+        panel.alpha = 0; panel.transform = CGAffineTransform(translationX: 0, y: 24)
+        UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: .allowUserInteraction) { panel.alpha = panel.strength; panel.transform = .identity }
+    }
+    func closeGuide() {
+        guard let panel = openGuide else { return }
+        openGuide = nil
+        panel.finish()
+        UIView.animate(withDuration: 0.2, animations: { panel.alpha = 0 }) { _ in panel.removeFromSuperview() }
     }
     func go(to uuid: String) {
         let manager = MultitaskDockManager.shared
@@ -308,6 +334,8 @@ final class StrataFloatingPadView: UIView {
                 icon.heightAnchor.constraint(equalToConstant: 30).isActive = true
                 row.addArrangedSubview(icon)
             }
+            row.addArrangedSubview(button("map.fill", "Guide") { [weak self] in self?.owner.guide(.guide) })
+            row.addArrangedSubview(button("note.text", "Notes") { [weak self] in self?.owner.guide(.notes) })
             row.addArrangedSubview(button("arrow.up.and.down.and.arrow.left.and.right", "Arrange") { [weak self] in
                 guard let self else { return }
                 self.releaseAll(); self.look.arranging = true; self.refill()
