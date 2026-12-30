@@ -1,5 +1,12 @@
 # What's new in Omni
 
+## 1.4 (r04) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Controller from another phone (beta):** a second iPhone with Omni plays the game in front, over Wi-Fi, with a four-digit code. Windows & Guide.
+- **Attempt limit:** after five wrong codes, the game’s phone refuses new connections for five minutes.
+
 ## 1.4 (r03) Beta
 
 A test version. 1.2 (r08) stays the normal release.
