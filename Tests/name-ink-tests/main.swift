@@ -24,7 +24,8 @@ field.replace(region: area, mipmapLevel: 0, withBytes: (0..<width * height).flat
     let x = abs(Float(index % width) + 0.5 - 100), y = abs(Float(index / width) + 0.5 - 60), away = min(70 - x, 30 - y)
     return [away > 0 ? 32767 : 0, Int16(max(-1, min(1, away / unit)) * 32767)]
 }, bytesPerRow: width * 4)
-for style in 0..<6 {
+// Each style alone, pairs, and all of them together.
+for style in [1, 2, 4, 8, 16, 32, 3, 9, 36, 63] {
     let target = texture(.bgra8Unorm, [.renderTarget, .shaderRead]), pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = target; pass.colorAttachments[0].loadAction = .clear; pass.colorAttachments[0].storeAction = .store
     let buffer = device.makeCommandQueue()!.makeCommandBuffer()!, encoder = buffer.makeRenderCommandEncoder(descriptor: pass)!

@@ -3,6 +3,10 @@ import UniformTypeIdentifiers
 
 /// Sound style picker, plus one importable file per action for the custom style.
 struct StrataSoundSettings: View {
+    /// Games open in windows follow the switches too: see LiveContainer/StrataGameSound.m.
+    static func tellGames() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("com.strata.sound.changed" as CFString), nil, nil, true)
+    }
     @AppStorage(LiveBoardNavigationAudio.styleKey, store: LCUtils.appGroupUserDefault) private var style = LiveBoardNavigationAudio.Style.click.rawValue
     @StateObject private var audio = LiveBoardNavigationAudio()
     @State private var importing: LiveBoardNavigationAudio.Cue?
@@ -42,9 +46,9 @@ struct StrataSoundSwitches: View {
     @AppStorage(StrataAudio.silentKey, store: LCUtils.appGroupUserDefault) private var muted = false
     @AppStorage(StrataAudio.syncKey, store: LCUtils.appGroupUserDefault) private var syncs = false
     var body: some View {
-        StrataNotedToggle(title: "All sounds", note: muted ? "Off: Omni is silent" : "On: each sound follows its own switch", isOn: Binding(get: { !muted }, set: { muted = !$0; if muted { StrataGameSounds.shared.stop() } }))
+        StrataNotedToggle(title: "All sounds", note: muted ? "Off: Omni is silent" : "On: each sound follows its own switch", isOn: Binding(get: { !muted }, set: { muted = !$0; if muted { StrataGameSounds.shared.stop() }; StrataSoundSettings.tellGames() }))
             .accessibilityIdentifier("sound.mode")
-        StrataNotedToggle(title: "Sync with silent mode", note: syncs ? "On: silent when your iPhone is" : "Off: plays even in silent mode", isOn: Binding(get: { syncs }, set: { syncs = $0; if $0 { StrataGameSounds.shared.stop() }; StrataAudio.shared.syncChanged() }))
+        StrataNotedToggle(title: "Sync with silent mode", note: syncs ? "On: silent when your iPhone is" : "Off: plays even in silent mode", isOn: Binding(get: { syncs }, set: { syncs = $0; if $0 { StrataGameSounds.shared.stop() }; StrataAudio.shared.syncChanged(); StrataSoundSettings.tellGames() }))
             .disabled(muted).opacity(muted ? 0.45 : 1).accessibilityIdentifier("sound.sync")
     }
 }

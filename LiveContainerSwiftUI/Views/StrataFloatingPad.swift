@@ -15,6 +15,8 @@ import UIKit
     /// The games spoken to, by process number.
     private var files: [Int32: UnsafeMutableRawPointer] = [:]
     private var target: Int32 = 0
+    /// The games told that the floating controller is open: each hides its own on-screen controller then.
+    private var told: Set<Int32> = []
     private var cleared = false
     private var watching = false
 
@@ -32,7 +34,7 @@ import UIKit
         timer?.invalidate(); timer = nil
         hide()
         for map in files.values { StrataSharedPadUnmap(map) }
-        files = [:]
+        files = [:]; told = []
     }
     private func watch() {
         guard !watching else { return }
@@ -58,6 +60,7 @@ import UIKit
             target = pid
             if view.open { view.releaseAll(); send(view.state); view.point(out: front.view) }
         }
+        if view.open { tellOthers() }
         view.show(games: manager.apps.filter { $0.view != nil }, front: front.gameUUID ?? "")
     }
     private func hide() {
@@ -65,6 +68,7 @@ import UIKit
         view.releaseAll()
         // Its games get their own controls back.
         for pid in Array(files.keys) { push(pid, .init()) }
+        told = []
         view.removeFromSuperview()
         self.view = nil
         target = 0
@@ -94,13 +98,22 @@ import UIKit
         push(target, state)
     }
     /// Lets go of everything in a game that is left, which keeps its controller.
-    private func release(_ pid: Int32) {
-        guard pid > 0, files[pid] != nil else { return }
+    private func release(_ pid: Int32, known: Bool = true) {
+        guard pid > 0, !known || files[pid] != nil else { return }
         push(pid, .init(buttons: StrataSharedActive))
     }
     func opened(_ open: Bool) {
         Self.defaults.set(open, forKey: Self.openKey)
-        if open { send(.init()) } else { for pid in Array(files.keys) { push(pid, .init()) } }
+        if open { send(.init()); tellOthers() } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
+    }
+    /// Every open game, not only the one in front, gives up its own controller while this one is open.
+    private func tellOthers() {
+        for app in MultitaskDockManager.shared.apps {
+            guard let game = app.view?._viewDelegate() as? DecoratedAppSceneViewController, let pid = game.appSceneVC?.pid,
+                  pid > 0, pid != target, game.appSceneVC?.isAppRunning == true, !told.contains(pid) else { continue }
+            told.insert(pid)
+            release(pid, known: false)
+        }
     }
     func go(to uuid: String) {
         let manager = MultitaskDockManager.shared
@@ -168,9 +181,10 @@ final class StrataFloatingPadView: UIView {
         art.view.isUserInteractionEnabled = false
         art.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(art.view)
-        bar.layer.cornerRadius = 21; bar.layer.cornerCurve = .continuous; bar.clipsToBounds = true
+        bar.layer.cornerRadius = 20; bar.layer.cornerCurve = .continuous; bar.clipsToBounds = true
+        bar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(moveBar(_:))))
         StrataPlayHandle.solid(bar); bar.contentView.backgroundColor = StrataPlayHandle.trace
-        row.spacing = 4; row.alignment = .center
+        row.spacing = 8; row.alignment = .center
         bar.contentView.addSubview(row)
         addSubview(bar)
         drop.tapped = { [weak self] in self?.set(open: !(self?.open ?? false)) }
@@ -277,27 +291,23 @@ final class StrataFloatingPadView: UIView {
             })
             row.addArrangedSubview(button("checkmark", "Done") { [weak self] in self?.finishArranging() })
         } else {
-            let index = all.firstIndex { $0.appUUID == front } ?? 0
-            let ids = all.map(\.appUUID)
-            let step: (Int) -> Void = { [weak self] by in self?.owner.go(to: ids[(index + by + ids.count) % ids.count]) }
-            if all.count > 1 { row.addArrangedSubview(button("chevron.left", "Previous game") { step(-1) }) }
             let dark = LCUtils.appGroupUserDefault.bool(forKey: "darkModeIcon")
-            // The last five; the arrows reach the rest.
-            for game in all.suffix(5) {
+            // A tap on a game's icon makes it the one that is played.
+            for game in all.suffix(6) {
                 let icon = UIButton(type: .custom, primaryAction: UIAction { [weak self] _ in self?.owner.go(to: game.appUUID) })
                 icon.setImage(game.appInfo?.iconIsDarkIcon(dark) ?? UIImage(systemName: "gamecontroller.fill"), for: .normal)
                 icon.tintColor = .white
                 icon.imageView?.contentMode = .scaleAspectFit
                 icon.contentHorizontalAlignment = .fill; icon.contentVerticalAlignment = .fill
                 icon.layer.cornerRadius = 8; icon.layer.cornerCurve = .continuous; icon.clipsToBounds = true
-                icon.layer.borderWidth = game.appUUID == front ? 2 : 0; icon.layer.borderColor = UIColor.systemTeal.cgColor
-                icon.alpha = game.appUUID == front ? 1 : 0.55
+                icon.alpha = game.appUUID == front ? 1 : 0.45
+                icon.transform = game.appUUID == front ? .identity : CGAffineTransform(scaleX: 0.84, y: 0.84)
                 icon.accessibilityLabel = game.appName
-                icon.widthAnchor.constraint(equalToConstant: 32).isActive = true
-                icon.heightAnchor.constraint(equalToConstant: 32).isActive = true
+                if game.appUUID == front { icon.accessibilityTraits.insert(.selected) }
+                icon.widthAnchor.constraint(equalToConstant: 30).isActive = true
+                icon.heightAnchor.constraint(equalToConstant: 30).isActive = true
                 row.addArrangedSubview(icon)
             }
-            if all.count > 1 { row.addArrangedSubview(button("chevron.right", "Next game") { step(1) }) }
             row.addArrangedSubview(button("arrow.up.and.down.and.arrow.left.and.right", "Arrange") { [weak self] in
                 guard let self else { return }
                 self.releaseAll(); self.look.arranging = true; self.refill()
@@ -321,12 +331,27 @@ final class StrataFloatingPadView: UIView {
         button.heightAnchor.constraint(equalToConstant: 34).isActive = true
         return button
     }
-    /// At the top: below the camera held upright, and below Menu and Options on the side.
+    private var barKey: String { "StrataSharedPadBar" + (bounds.width > bounds.height ? "Wide" : "Tall") }
+    /// Where it was dragged to; else at the top, below the camera held upright, and below Menu and Options on the side.
     private func placeBar() {
         let fitted = row.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        bar.bounds = CGRect(x: 0, y: 0, width: fitted.width + 16, height: 42)
-        bar.center = CGPoint(x: bounds.midX, y: max(safeAreaInsets.top, 6) + (bounds.width > bounds.height ? 62 : 25))
-        row.frame = CGRect(x: 8, y: 4, width: fitted.width, height: 34)
+        bar.bounds = CGRect(x: 0, y: 0, width: fitted.width + 20, height: 40)
+        row.frame = CGRect(x: 10, y: 3, width: fitted.width, height: 34)
+        let saved = LCUtils.appGroupUserDefault.array(forKey: barKey) as? [Double]
+        let usual = CGPoint(x: bounds.midX, y: max(safeAreaInsets.top, 6) + (bounds.width > bounds.height ? 62 : 25))
+        bar.center = keptIn(saved.flatMap { $0.count == 2 ? CGPoint(x: $0[0] * bounds.width, y: $0[1] * bounds.height) : nil } ?? usual)
+    }
+    private func keptIn(_ point: CGPoint) -> CGPoint {
+        let halfWide = bar.bounds.width / 2 + 4, halfHigh = bar.bounds.height / 2 + 4
+        return CGPoint(x: min(max(point.x, halfWide), max(halfWide, bounds.width - halfWide)),
+                       y: min(max(point.y, safeAreaInsets.top + halfHigh), max(halfHigh, bounds.height - safeAreaInsets.bottom - halfHigh)))
+    }
+    @objc private func moveBar(_ pan: UIPanGestureRecognizer) {
+        let moved = pan.translation(in: self)
+        pan.setTranslation(.zero, in: self)
+        bar.center = keptIn(CGPoint(x: bar.center.x + moved.x, y: bar.center.y + moved.y))
+        guard pan.state == .ended, bounds.width > 1, bounds.height > 1 else { return }
+        LCUtils.appGroupUserDefault.set([Double(bar.center.x / bounds.width), Double(bar.center.y / bounds.height)], forKey: barKey)
     }
     /// A short glow around the window that now has the controller.
     func point(out window: UIView) {
@@ -418,14 +443,15 @@ final class StrataFloatingPadView: UIView {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchesEnded(touches, with: event) }
 }
 
-/// The floating icon: a drop of water that wobbles, bobs, and stretches when it is pulled. Core Animation moves it, so it costs next to nothing.
+/// The floating icon: a drop of clear water that wobbles, bobs, and stretches when it is pulled. The game shows through it.
+/// Core Animation moves it, so it costs next to nothing.
 @available(iOS 16.0, *)
 final class StrataWaterDrop: UIView {
     static let side: CGFloat = 54
     var tapped: () -> Void = {}
-    var active = false { didSet { icon.alpha = active ? 1 : 0.8; water.opacity = active ? 1 : 0.72 } }
-    private let body = UIView(), water = CAGradientLayer(), shape = CAShapeLayer(), rim = CAShapeLayer(), shine = CAShapeLayer()
-    private let icon = UIImageView(image: UIImage(systemName: "gamecontroller.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)))
+    var active = false { didSet { icon.alpha = active ? 1 : 0.75; body.alpha = active ? 1 : 0.9 } }
+    private let body = UIView(), water = CAGradientLayer(), shape = CAShapeLayer(), rim = CAGradientLayer(), rimLine = CAShapeLayer()
+    private let icon = UIImageView(image: UIImage(systemName: "gamecontroller.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)))
     private var screen = CGRect.zero, insets = UIEdgeInsets.zero, grab = CGPoint.zero
 
     init() {
@@ -435,24 +461,33 @@ final class StrataWaterDrop: UIView {
         StrataPlayHandle.solid(self)
         body.frame = bounds; body.isUserInteractionEnabled = false
         addSubview(body)
+        addShadow()
+        // Almost clear in the middle, thicker and darker towards the edge, as water lies on glass.
         water.frame = bounds
-        water.colors = [UIColor(red: 0.55, green: 0.95, blue: 1, alpha: 0.92).cgColor, UIColor(red: 0.12, green: 0.6, blue: 0.95, alpha: 0.85).cgColor, UIColor(red: 0.35, green: 0.3, blue: 0.85, alpha: 0.9).cgColor]
-        water.startPoint = CGPoint(x: 0.2, y: 0); water.endPoint = CGPoint(x: 0.8, y: 1)
+        water.type = .radial
+        water.colors = [Self.tint(0.85, 0.96, 1, 0.04), Self.tint(0.75, 0.92, 1, 0.08), Self.tint(0.35, 0.62, 0.8, 0.22), Self.tint(0.05, 0.22, 0.34, 0.42)]
+        water.locations = [0, 0.55, 0.82, 1]
+        water.startPoint = CGPoint(x: 0.46, y: 0.44); water.endPoint = CGPoint(x: 0.93, y: 0.91)
         water.mask = shape
         body.layer.addSublayer(water)
-        rim.fillColor = nil; rim.strokeColor = UIColor.white.withAlphaComponent(0.65).cgColor; rim.lineWidth = 1
+        // The light that goes through gathers at the far side.
+        glow(CGRect(x: 14, y: 30, width: 30, height: 18), 0.6)
+        // The edge catches light above and below, and is dark between.
+        rim.frame = bounds
+        rim.colors = [Self.tint(1, 1, 1, 0.95), Self.tint(0.1, 0.3, 0.45, 0.35), Self.tint(1, 1, 1, 0.75)]
+        rim.startPoint = CGPoint(x: 0.2, y: 0.05); rim.endPoint = CGPoint(x: 0.8, y: 0.95)
+        rimLine.fillColor = nil; rimLine.strokeColor = UIColor.black.cgColor; rimLine.lineWidth = 1.3
+        rim.mask = rimLine
         body.layer.addSublayer(rim)
-        shine.path = UIBezierPath(ovalIn: CGRect(x: 13, y: 9, width: 17, height: 9)).cgPath
-        shine.fillColor = UIColor.white.withAlphaComponent(0.65).cgColor
-        let glint = CAShapeLayer()
-        glint.path = UIBezierPath(ovalIn: CGRect(x: 37, y: 37, width: 5, height: 5)).cgPath
-        glint.fillColor = UIColor.white.withAlphaComponent(0.45).cgColor
-        body.layer.addSublayer(shine); body.layer.addSublayer(glint)
-        body.layer.shadowColor = UIColor(red: 0.1, green: 0.6, blue: 1, alpha: 1).cgColor
-        body.layer.shadowOpacity = 0.55; body.layer.shadowRadius = 9; body.layer.shadowOffset = CGSize(width: 0, height: 4)
-        icon.tintColor = .white; icon.center = CGPoint(x: bounds.midX, y: bounds.midY + 2)
+        // Highlights: a soft window of light, the sharp point in it, and a small answer opposite.
+        glow(CGRect(x: 9, y: 7, width: 24, height: 17), 0.75)
+        dot(CGRect(x: 15, y: 10, width: 10, height: 6), 0.95, turned: -0.55)
+        dot(CGRect(x: 12, y: 19, width: 3, height: 3), 0.8)
+        dot(CGRect(x: 37, y: 39, width: 4.5, height: 3), 0.55, turned: -0.7)
+        icon.tintColor = UIColor.white.withAlphaComponent(0.92); icon.center = CGPoint(x: bounds.midX, y: bounds.midY + 1)
+        icon.layer.shadowColor = UIColor.black.cgColor; icon.layer.shadowOpacity = 0.55; icon.layer.shadowRadius = 2; icon.layer.shadowOffset = CGSize(width: 0, height: 1)
         body.addSubview(icon)
-        shape.path = Self.blob(0); rim.path = shape.path
+        shape.path = Self.blob(0); rimLine.path = shape.path
         active = false
         isAccessibilityElement = true; accessibilityTraits = .button; accessibilityLabel = "Floating controller".ui
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
@@ -461,12 +496,47 @@ final class StrataWaterDrop: UIView {
     required init?(coder: NSCoder) { fatalError() }
     override func accessibilityActivate() -> Bool { tapped(); return true }
 
+    private static func tint(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, _ alpha: CGFloat) -> CGColor {
+        UIColor(red: red, green: green, blue: blue, alpha: alpha).cgColor
+    }
+    /// Cast on what lies under the drop, and only outside it, so the water stays clear.
+    private func addShadow() {
+        let shadow = CALayer()
+        shadow.frame = bounds
+        shadow.shadowPath = CGPath(ellipseIn: bounds.insetBy(dx: 6, dy: 6).offsetBy(dx: 1, dy: 2), transform: nil)
+        shadow.shadowColor = UIColor.black.cgColor; shadow.shadowOpacity = 0.45; shadow.shadowRadius = 5; shadow.shadowOffset = CGSize(width: 1, height: 3)
+        let outside = CGMutablePath()
+        outside.addRect(bounds.insetBy(dx: -20, dy: -20))
+        outside.addEllipse(in: bounds.insetBy(dx: 4, dy: 4))
+        let mask = CAShapeLayer()
+        mask.path = outside; mask.fillRule = .evenOdd
+        shadow.mask = mask
+        body.layer.addSublayer(shadow)
+    }
+    /// A patch of light that fades out to nothing.
+    private func glow(_ frame: CGRect, _ strength: CGFloat) {
+        let light = CAGradientLayer()
+        light.type = .radial
+        light.frame = frame
+        light.colors = [Self.tint(1, 1, 1, strength), Self.tint(1, 1, 1, strength * 0.35), Self.tint(1, 1, 1, 0)]
+        light.startPoint = CGPoint(x: 0.5, y: 0.5); light.endPoint = CGPoint(x: 1, y: 1)
+        body.layer.addSublayer(light)
+    }
+    private func dot(_ frame: CGRect, _ strength: CGFloat, turned: CGFloat = 0) {
+        let point = CAShapeLayer()
+        point.frame = frame
+        point.path = CGPath(ellipseIn: CGRect(origin: .zero, size: frame.size), transform: nil)
+        point.fillColor = Self.tint(1, 1, 1, strength)
+        point.setAffineTransform(CGAffineTransform(rotationAngle: turned))
+        body.layer.addSublayer(point)
+    }
+
     /// A round shape whose edge swells here and there; the same number of curves each time, so one flows into the next.
     private static func blob(_ phase: Double) -> CGPath {
         let count = 8, middle = Double(side) / 2, radius = middle - 4
         let points: [CGPoint] = (0..<count).map { index in
             let angle = Double(index) / Double(count) * 2 * .pi
-            let swell = radius * (1 + 0.055 * sin(angle * 2 + phase) + 0.035 * sin(angle * 3 - phase * 2))
+            let swell = radius * (1 + 0.03 * sin(angle * 2 + phase) + 0.018 * sin(angle * 3 - phase * 2))
             return CGPoint(x: middle + swell * cos(angle), y: middle + swell * sin(angle))
         }
         let path = CGMutablePath()
@@ -481,13 +551,13 @@ final class StrataWaterDrop: UIView {
     }
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        shape.removeAllAnimations(); rim.removeAllAnimations(); body.layer.removeAllAnimations()
+        shape.removeAllAnimations(); rimLine.removeAllAnimations(); body.layer.removeAllAnimations()
         guard window != nil, !UIAccessibility.isReduceMotionEnabled else { return }
         let wobble = CAKeyframeAnimation(keyPath: "path")
         wobble.values = (0...6).map { Self.blob(Double($0) / 6 * 2 * .pi) }
-        wobble.duration = 4.2; wobble.repeatCount = .infinity; wobble.calculationMode = .linear
+        wobble.duration = 5.5; wobble.repeatCount = .infinity; wobble.calculationMode = .linear
         wobble.isRemovedOnCompletion = false
-        shape.add(wobble, forKey: "wobble"); rim.add(wobble, forKey: "wobble")
+        shape.add(wobble, forKey: "wobble"); rimLine.add(wobble, forKey: "wobble")
         let bob = CABasicAnimation(keyPath: "transform.translation.y")
         bob.fromValue = -2.5; bob.toValue = 2.5; bob.duration = 1.9; bob.autoreverses = true; bob.repeatCount = .infinity
         bob.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)

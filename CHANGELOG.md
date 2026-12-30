@@ -1,11 +1,22 @@
 # What's new in Omni
 
-## 1.3 (r02) Beta
+## 1.4 (r02) Beta
 
 A test version. 1.2 (r08) stays the normal release.
 
 - **Apple ID sign-in:** fixes error -20970 in Settings' own sign-in, after Apple changed its servers on 25 December.
 - **SideStore inside Omni+SideStore:** has the same sign-in fix.
+- **Version label:** the app shows 1.4 again.
+
+## 1.4 (r01) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Home name styles work together:** switch on any of Depth, Glass, Metal, Neon, Carved, Painted and Floating, or all of them.
+- **Games in windows follow your sound settings:** **All sounds** and **Sync with silent mode** now count for them too.
+- **One game is heard:** the one in front. Touch another window, or tap the new arrows on its bar, and the sound goes with it. Put them all away and Omni's own music returns.
+- **Window menu:** small, symbols and game icons only. The scale slider is gone.
+- **Floating controller:** a clearer water drop that the game shows through. While its controller is open, the games' own on-screen controllers hide, and they return when you close it. The bar at the top is just the game icons and the arrange button, and can be dragged. Its switch now says where to tap.
 
 ## 1.3 (r01) Beta
 

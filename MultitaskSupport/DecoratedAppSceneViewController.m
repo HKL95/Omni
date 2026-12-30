@@ -46,6 +46,8 @@ static const CGFloat StrataBarHeight = 26;
 @property(nonatomic) UIButton *more;
 /// From the outer edge inwards: close, full size, put away.
 @property(nonatomic) NSArray<UIButton *> *buttons;
+/// Beside "more", while there is another game.
+@property(nonatomic) UIButton *next;
 @property(nonatomic) BOOL onLeft;
 @property(nonatomic) UIView *grip;
 @end
@@ -84,6 +86,7 @@ static const CGFloat StrataBarHeight = 26;
         button.frame = CGRectMake(self.onLeft ? edge + room * i : width - edge - room * (i + 1), 0, room, high);
     }];
     self.more.frame = CGRectMake(self.onLeft ? width - edge - room : edge, 0, room, high);
+    self.next.frame = CGRectMake(self.onLeft ? width - edge - room * 2 : edge + room, 0, room, high);
     self.grip.frame = CGRectMake((width - 34) / 2, (high - 4) / 2, 34, 4);
 }
 @end
@@ -143,22 +146,13 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     [MultitaskDockManager.shared addRunningApp:windowName appUUID:dataUUID view:self.view];
     if (!fullScreen && _isMaximized && [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMaxOneAppOnStage"]) [MultitaskDockManager.shared minimizeAllWindowsWithExcept:self];
     
-    NSArray *menuItems = @[
-        [UIAction actionWithTitle:@"Shrink to corner".loc image:[UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left"] identifier:nil handler:^(UIAction * _Nonnull action) { [self shrinkToCorner]; }],
-        [UIAction actionWithTitle:@"lc.multitask.enablePip".loc image:[UIImage systemImageNamed:@"pip.enter"] identifier:nil handler:^(UIAction * _Nonnull action) { [self togglePiP]; }],
-        [UICustomViewMenuElement elementWithViewProvider:^UIView *(UICustomViewMenuElement *element) {
-            return [self scaleSliderViewWithTitle:@"lc.multitask.scale".loc min:0.5 max:2.0 value:self.scaleRatio stepInterval:0.01];
-        }]
-    ];
-    
-
     __weak typeof(self) weakSelf = self;
     // Built each time it opens, for the places and the games there are then.
     UIDeferredMenuElement *now = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^done)(NSArray<UIMenuElement *> *)) {
         if (!weakSelf.appSceneVC.isAppRunning) {
             done(@[[UIMenu menuWithTitle:NSLocalizedString(@"lc.multitaskAppWindow.appTerminated", nil) children:@[]]]);
         } else {
-            done([[weakSelf placeItems] arrayByAddingObjectsFromArray:menuItems]);
+            done([weakSelf menuRows]);
         }
     }];
     UIButton *more = [StrataWindowBar button:@"ellipsis.circle.fill" color:UIColor.systemGrayColor label:@"More".loc];
@@ -174,6 +168,12 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 
     StrataWindowBar *bar = (StrataWindowBar *)self.navigationBar;
     [bar setButtons:@[closeButton, maximizeButton, minimizeButton] more:more];
+    // Shown while another game is open: one tap brings it to the front, with its sound.
+    UIButton *next = [StrataWindowBar button:@"arrow.left.arrow.right.circle.fill" color:UIColor.systemTealColor label:@"Next game".loc];
+    [next addTarget:self action:@selector(nextGame) forControlEvents:UIControlEventTouchUpInside];
+    next.hidden = YES;
+    bar.next = next;
+    [bar addSubview:next];
     // The resize handle would lie on the close button, so a bar at the bottom has its buttons on the left.
     bar.onLeft = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"];
 
@@ -197,26 +197,40 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     }
     return found;
 }
-- (NSArray<UIMenuElement *> *)placeItems {
+/// The window's menu: rows of symbols and game icons, no words to read through.
+- (NSArray<UIMenuElement *> *)menuRows {
     CGRect room = [self strataRoom];
     BOOL wide = room.size.width > room.size.height;
     __weak typeof(self) weakSelf = self;
-    NSMutableArray *items = [NSMutableArray arrayWithArray:@[
+    NSMutableArray *places = [NSMutableArray arrayWithArray:@[
         [UIAction actionWithTitle:(wide ? @"Left half" : @"Top half").loc image:[UIImage systemImageNamed:wide ? @"rectangle.lefthalf.filled" : @"rectangle.tophalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:0]; }],
         [UIAction actionWithTitle:(wide ? @"Right half" : @"Bottom half").loc image:[UIImage systemImageNamed:wide ? @"rectangle.righthalf.filled" : @"rectangle.bottomhalf.filled"] identifier:nil handler:^(UIAction *action) { [weakSelf placeInHalf:1]; }],
     ]];
     if (self.canShareScreen) {
-        [items addObject:[UIAction actionWithTitle:@"Share the screen".loc image:[UIImage systemImageNamed:wide ? @"rectangle.split.2x1" : @"rectangle.split.1x2"] identifier:nil handler:^(UIAction *action) { [weakSelf shareScreen]; }]];
+        [places addObject:[UIAction actionWithTitle:@"Share the screen".loc image:[UIImage systemImageNamed:wide ? @"rectangle.split.2x1" : @"rectangle.split.1x2"] identifier:nil handler:^(UIAction *action) { [weakSelf shareScreen]; }]];
     }
+    NSArray *away = @[
+        [UIAction actionWithTitle:@"Shrink to corner".loc image:[UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left"] identifier:nil handler:^(UIAction *action) { [weakSelf shrinkToCorner]; }],
+        [UIAction actionWithTitle:@"lc.multitask.enablePip".loc image:[UIImage systemImageNamed:@"pip.enter"] identifier:nil handler:^(UIAction *action) { [weakSelf togglePiP]; }],
+    ];
+    NSMutableArray *games = [NSMutableArray new];
     for (NSString *name in MultitaskDockManager.shared.otherGames) {
         // "id|name"
         NSRange mark = [name rangeOfString:@"|"];
         if (mark.location == NSNotFound) continue;
         NSString *uuid = [name substringToIndex:mark.location], *title = [name substringFromIndex:mark.location + 1];
         if ([uuid isEqualToString:self.dataUUID]) continue;
-        [items addObject:[UIAction actionWithTitle:title image:[UIImage systemImageNamed:@"gamecontroller.fill"] identifier:nil handler:^(UIAction *action) { [MultitaskDockManager.shared switchTo:uuid from:weakSelf]; }]];
+        UIImage *icon = [MultitaskDockManager.shared menuIconFor:uuid] ?: [UIImage systemImageNamed:@"gamecontroller.fill"];
+        [games addObject:[UIAction actionWithTitle:title image:icon identifier:nil handler:^(UIAction *action) { [MultitaskDockManager.shared switchTo:uuid from:weakSelf]; }]];
     }
-    return items;
+    NSMutableArray *rows = [NSMutableArray new];
+    for (NSArray *items in @[places, away, games]) {
+        if (!items.count) continue;
+        UIMenu *row = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:items];
+        if (@available(iOS 16.0, *)) row.preferredElementSize = UIMenuElementSizeSmall;
+        [rows addObject:row];
+    }
+    return rows;
 }
 /// The game to share the screen with: the next one on it, else the last one that was put away.
 - (DecoratedAppSceneViewController *)strataPartner {
@@ -601,6 +615,12 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     return frame;
 }
 - (void)bringToFront { [(VirtualWindowsHostView *)MultitaskDockManager.shared.windowHostingView raise:self.view]; }
+- (void)nextGame { [MultitaskDockManager.shared switchToNextFrom:self]; }
+/// Which window has the sound, told by its edge when there is more than one to see.
+- (void)showHeard:(BOOL)heard others:(BOOL)others {
+    ((StrataWindowBar *)self.navigationBar).next.hidden = !others;
+    self.view.layer.borderColor = (heard ? UIColor.systemTealColor : UIColor.secondarySystemBackgroundColor).CGColor;
+}
 
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
@@ -659,6 +679,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
         }
         // Leaving the launcher's view cleared this, and the end of the game would go unnoticed.
         self.appSceneVC.delegate = self;
+        [MultitaskDockManager.shared windowsChanged];
         [self refreshHandle];
         [self setNeedsStatusBarAppearanceUpdate];
         [self setNeedsUpdateOfHomeIndicatorAutoHidden];
@@ -792,67 +813,6 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
 }
 
 
-// Stolen from UIKitester
-- (UIView *)scaleSliderViewWithTitle:(NSString *)title min:(CGFloat)minValue max:(CGFloat)maxValue value:(CGFloat)initialValue stepInterval:(CGFloat)step {
-    UIView *containerView = [[UIView alloc] init];
-    containerView.translatesAutoresizingMaskIntoConstraints = NO;
-    containerView.exclusiveTouch = YES;
-
-    UIStackView *stackView = [[UIStackView alloc] init];
-    stackView.axis = UILayoutConstraintAxisVertical;
-    stackView.spacing = 0.0;
-    stackView.translatesAutoresizingMaskIntoConstraints = NO;
-    [containerView addSubview:stackView];
-    
-    [NSLayoutConstraint activateConstraints:@[
-        [stackView.topAnchor constraintEqualToAnchor:containerView.topAnchor constant:10.0],
-        [stackView.bottomAnchor constraintEqualToAnchor:containerView.bottomAnchor constant:-8.0],
-        [stackView.leadingAnchor constraintEqualToAnchor:containerView.leadingAnchor constant:16.0],
-        [stackView.trailingAnchor constraintEqualToAnchor:containerView.trailingAnchor constant:-16.0]
-    ]];
-    
-    UILabel *label = [[UILabel alloc] init];
-    label.text = title;
-    label.translatesAutoresizingMaskIntoConstraints = NO;
-    label.font = [UIFont boldSystemFontOfSize:12.0];
-    [stackView addArrangedSubview:label];
-    
-    _UIPrototypingMenuSlider *slider = [[_UIPrototypingMenuSlider alloc] init];
-    slider.minimumValue = minValue;
-    slider.maximumValue = maxValue;
-    slider.value = initialValue;
-    slider.stepSize = step;
-    
-    NSLayoutConstraint *sliderHeight = [slider.heightAnchor constraintEqualToConstant:40.0];
-    sliderHeight.active = YES;
-    
-    [stackView addArrangedSubview:slider];
-    
-    [slider addTarget:self action:@selector(scaleSliderChanged:) forControlEvents:UIControlEventValueChanged];
-    
-    return containerView;
-}
-
-- (void)scaleSliderChanged:(_UIPrototypingMenuSlider *)slider {
-    self.scaleRatio = slider.value;
-    self.appSceneVC.scaleRatio = _scaleRatio;
-    if(self.appSceneVC.usesHostingControllerAPI) {
-        self.appSceneVC.contentView.transform = CGAffineTransformMakeScale(_scaleRatio, _scaleRatio);
-    } else {
-        self.appSceneVC.contentView.layer.sublayerTransform = CATransform3DMakeScale(_scaleRatio, _scaleRatio, 1.0);
-    }
-    __weak typeof(self) weakSelf = self;
-    [self.appSceneVC updateFrameWithSettingsBlock:^(UIMutableApplicationSceneSettings *settings) {
-        if(weakSelf.isMaximized) {
-            [weakSelf updateMaximizedSafeAreaWithSettings:settings];
-        } else {
-            // it seems some apps don't honor these settings so we don't cover the top of the app
-            settings.peripheryInsets = UIEdgeInsetsZero;
-            settings.safeAreaInsetsPortrait = UIEdgeInsetsZero;
-        }
-    }];
-}
-
 - (void)closeWindow {
     // Asked once is enough.
     if (self.isClosing) return;
@@ -935,6 +895,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
     self.appSceneVC.delegate = self;
     [self.playHandle closePanel];
     [self pauseIfHidden];
+    [MultitaskDockManager.shared windowsChanged];
 }
 - (void)minimizeWindow {
     if (self.immersivePresented) {
@@ -1062,6 +1023,7 @@ static NSString *const StrataWindowPlacesKey = @"StrataWindowPlaces";
             self.pid = vc.pid;
             self.isStarting = NO;
             [self updateOriginalFrame];
+            [MultitaskDockManager.shared windowsChanged];
             if (self.pidAvailableHandler) {
                 void (^handler)(NSNumber *, NSError *) = self.pidAvailableHandler;
                 self.pidAvailableHandler = nil;
