@@ -76,6 +76,8 @@ struct StrataHomeName: Codable, Equatable {
     }
     var text = ""
     var style: Style = .depth
+    /// The styles switched on together. Empty in what an earlier version saved: then `style` alone.
+    var styles: [Style] = []
     var frequency: Frequency = .sometimes
     var font: Font = .poster
     var finish: Finish = .match
@@ -135,7 +137,7 @@ extension StrataHomeName {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
         func read<Value: Decodable>(_ key: CodingKeys, _ usual: Value) -> Value { (try? values.decode(Value.self, forKey: key)) ?? usual }
-        text = read(.text, text); style = read(.style, style); frequency = read(.frequency, frequency); font = read(.font, font)
+        text = read(.text, text); style = read(.style, style); styles = read(.styles, styles); frequency = read(.frequency, frequency); font = read(.font, font)
         finish = read(.finish, finish); motion = read(.motion, motion); blend = read(.blend, blend); tilt = read(.tilt, tilt)
         size = min(2, max(0.5, read(.size, size))); strength = min(1.6, max(0.3, read(.strength, strength)))
         spacing = min(0.5, max(0, read(.spacing, spacing))); capitals = read(.capitals, capitals)
@@ -188,19 +190,22 @@ struct StrataHomeNameEditor: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) { ForEach(StrataHomeName.Style.allCases, id: \.self) { style in styleTile(style) } }.padding(.vertical, 4)
             }
-        } header: { Text("Style") } footer: { Text(name.style.note) }
+            Toggle("All styles", isOn: Binding(get: { name.on.count == StrataHomeName.Style.allCases.count },
+                                                set: { var next = name; next.use($0 ? StrataHomeName.Style.allCases : [name.on[0]]); saved = next.encoded }))
+        } header: { Text("Style") } footer: { Text(name.on.count == 1 ? name.on[0].note : "Switched-on styles work together") }
     }
     private func styleTile(_ style: StrataHomeName.Style) -> some View {
-        var sample = name; sample.style = style; sample.size = 1
-        let chosen = name.style == style, shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        var sample = name; sample.use([style]); sample.size = 1
+        let chosen = name.on.contains(style), shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         let word = String(name.shownText.split(separator: " ").first.map(String.init)?.prefix(8) ?? "Omni")
-        return Button { binding(\.style).wrappedValue = style } label: {
+        return Button { var next = name; next.toggle(style); saved = next.encoded } label: {
             VStack(spacing: 6) {
                 ZStack {
                     if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() } }
                     else { LinearGradient(colors: [.indigo, .purple, .orange], startPoint: .topLeading, endPoint: .bottomTrailing) }
                     StrataNameFitted(name: sample, text: word, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture).strataUnturned().padding(14)
                 }.frame(width: 132, height: 82).clipShape(shape).overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
+                    .overlay(alignment: .topTrailing) { if chosen { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(.white, .blue).padding(5) } }
                 Text(style.title).font(.caption.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? Color.primary : Color.secondary)
             }.contentShape(Rectangle())
         }.buttonStyle(.strataPlain).accessibilityLabel(style.title.ui).accessibilityAddTraits(chosen ? .isSelected : [])
@@ -216,10 +221,10 @@ struct StrataHomeNameEditor: View {
         }
     }
     private var look: some View {
-        let floats = name.style == .floating
+        let floats = name.floats, titled = name.titled
         return Section("Look") {
             if floats { Picker("Blend", selection: binding(\.blend)) { ForEach(StrataHomeName.Blend.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented) }
-            if !floats || name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
+            if titled || name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
             slider("Strength", \.strength, 0.3...1.6)
             if floats { StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
             StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized } }

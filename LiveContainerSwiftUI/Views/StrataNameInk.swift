@@ -33,9 +33,7 @@ extension StrataHomeName {
         var margin: CGFloat { unit * 0.55 }
         /// Room for shadows and glow.
         var region: CGRect { rect.insetBy(dx: -margin, dy: -margin) }
-        var style: Float {
-            switch name.style { case .depth, .floating: return 0; case .glass: return 1; case .metal: return 2; case .light: return 3; case .carved: return 4; case .painted: return 5 }
-        }
+        var style: Float { Float(max(1, name.mask)) }
     }
     /// How far the name wanders, in points, so it never stands quite still.
     static let drift: CGFloat = 6
@@ -251,6 +249,8 @@ private struct StrataInkSurface: UIViewRepresentable {
     func updateUIView(_ view: Surface, context: Context) {
         context.coordinator.live = live
         context.coordinator.show(job)
+        // Several effects on top of each other are drawn less often, to stay cool.
+        view.preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled || Int(job.style).nonzeroBitCount > 2 ? 15 : 30
         context.coordinator.refresh()
     }
     static func dismantleUIView(_ view: Surface, coordinator: StrataInkRenderer) { view.isPaused = true; view.delegate = nil }
@@ -275,7 +275,7 @@ struct StrataNameInk: View {
         .init(name: name, block: block, rect: rect, size: size, leading: leading, shade: shade, picture: picture, figure: figure, colors: Self.three(name.colors(tint)))
     }
     var body: some View {
-        if plain || name.style == .floating { StrataNamePlain(name: name, block: block, rect: rect, tint: tint, leading: leading) }
+        if plain || !name.titled { StrataNamePlain(name: name, block: block, rect: rect, tint: tint, leading: leading) }
         else {
             let job = self.job, room = job.region.insetBy(dx: -StrataInkRenderer.drift, dy: -StrataInkRenderer.drift)
             StrataInkSurface(job: job, live: live).frame(width: room.width, height: room.height).position(x: room.midX, y: room.midY)

@@ -5,6 +5,8 @@ import UIKit
 @MainActor enum StrataOccupied {
     private static let views = NSHashTable<UIView>.weakObjects()
     static func add(_ view: UIView) { views.add(view) }
+    /// Where the large title is, in the window, while it shows.
+    static var title: CGRect?
     static func rects(in window: UIWindow) -> [CGRect] {
         views.allObjects.filter { $0.window === window && $0.bounds.width > 1 }.map { $0.convert($0.bounds, to: nil) }
     }
@@ -90,7 +92,7 @@ struct StrataAmbientName: View {
     private func pause(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
     private func occupied() -> [CGRect] {
         guard avoidsControls, let view = probe.view, let window = view.window else { return [] }
-        return StrataOccupied.rects(in: window).map { view.convert($0, from: nil) }
+        return (StrataOccupied.rects(in: window) + [name.titled ? StrataOccupied.title : nil].compactMap { $0 }).map { view.convert($0, from: nil) }
     }
     private func randomAngle() -> Double {
         guard !reduceMotion else { return 0 }

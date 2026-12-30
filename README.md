@@ -1,7 +1,8 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.2 (r08)</b> · beta 1.3 (r01) · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.2 (r08)</b> · beta 1.4 (r01) · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><a href="https://buymeacoffee.com/ninnx"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy Me a Coffee"></a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
@@ -10,6 +11,19 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 <p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's six interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade"></p>
 <p align="center"><img src="screenshots/features.jpg" width="900" alt="Illustration of game music search, the on-screen controller, the iCloud Drive backup folders and the external display"></p>
 <p align="center"><sub>Illustrations drawn for this page with made-up games. They are not screenshots, and details differ in the app.</sub></p>
+
+## Highlights
+
+- 🎮 **Six console-style interfaces**, or one you build yourself
+- 🕹️ **On-screen controller** for any game that supports controllers, plus a **floating water-drop controller** for games in windows
+- 🪟 **Several games at once** in windows: one tap to switch, and the game in front is the one you hear
+- 🎵 **Game music** that plays as you browse
+- ✨ **Home name** drawn into the picture, with styles you can combine
+- 📺 **TV and monitor** output at the screen's own shape
+- ⚡ **JIT, Game Mode, frame generation up to 4×** and extra memory
+- 📦 **SideStore included**, with one-button refresh and updates
+- ☁️ **Saves and full backup** to iCloud Drive
+- 🌏 **10 languages**
 
 ## At a glance
 
@@ -37,7 +51,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Six interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade. You can use one in portrait and another in landscape.
 - **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and 34 kinds of widgets, from 1×1 switches to Game Hub.
 - **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
-- **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (solid, glass, metal, neon, carved or painted letters, with 11 fonts), and buttons and sizes you arrange on screen.
+- **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (solid, glass, metal, neon, carved and painted letters that can be combined, plus floating names, with 11 fonts), and buttons and sizes you arrange on screen.
 - **My Interface:** build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
 - **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
 - **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. With a controller connected, games fill the TV at its shape too, by cable or AirPlay.
@@ -45,7 +59,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 ### Sound and music
 
 - **Game music:** select a game and its theme plays from the best part, with songs blending into each other. It comes from the game's own files, or from Apple, Deezer, Internet Archive and Openverse. Build each game's own list, or use your own file.
-- **Sound your way:** one switch for all sounds, another to follow silent mode, several navigation sound styles, and separate volumes for music and navigation.
+- **Sound your way:** one switch for all sounds, another to follow silent mode (games in windows follow both), several navigation sound styles, and separate volumes for music and navigation.
 
 ### Playing
 
@@ -53,7 +67,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **On-screen controller** per game, with PlayStation, Xbox and Switch layouts, a full-size editor to arrange and try it, saved layouts, turbo, button combinations, sticks that start under your thumb, and your own button pictures.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
 - **Guide and Notes** over the game: a walkthrough, map or video beside what you play, remembered for each game.
-- **Windows**: move, resize and split games, and switch between open ones. The on-screen controller follows the window's size and sits below the game in a tall window.
+- **Windows**: move, resize and split games, and switch between open ones; only the game in front is heard. The on-screen controller follows the window's size and sits below the game in a tall window.
 - **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, with one tap to the next game.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
