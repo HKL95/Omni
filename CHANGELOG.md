@@ -1,5 +1,12 @@
 # What's new in Omni
 
+## 1.4 (r02) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Apple ID sign-in:** fixes error -20970 in Settings' own sign-in, after Apple changed its servers on 25 December.
+- **SideStore inside Omni+SideStore:** has the same sign-in fix.
+
 ## 1.4 (r01) Beta
 
 A test version. 1.2 (r08) stays the normal release.
