@@ -39,6 +39,9 @@ extension StrataPadLinkWire {
     private var lastFrame = Date.distantPast
     private var watch: Timer?
     private var driving = false
+    /// Wrong codes in a row. After five, nothing connects for five minutes: four digits can't be guessed on a network.
+    private var wrongCodes = 0
+    private var lockedUntil = Date.distantPast
 
     /// Called when the switch changes, and when Omni starts.
     func apply() {
@@ -75,6 +78,7 @@ extension StrataPadLinkWire {
     }
 
     private func accept(_ new: NWConnection) {
+        guard lockedUntil <= Date() else { new.cancel(); return }
         // One other phone at a time.
         link?.cancel()
         link = new
@@ -92,8 +96,11 @@ extension StrataPadLinkWire {
             MainActor.assumeIsolatedCompat {
                 guard let self = self, let new = new, new === self.link else { return }
                 guard let data = data, let typed = String(data: data, encoding: .ascii), typed == self.code else {
+                    self.wrongCodes += 1
+                    if self.wrongCodes >= 5 { self.wrongCodes = 0; self.lockedUntil = Date().addingTimeInterval(300) }
                     new.cancel(); return
                 }
+                self.wrongCodes = 0
                 new.send(content: Data([1]), completion: .contentProcessed { _ in })
                 self.linked = true
                 self.lastFrame = Date()
