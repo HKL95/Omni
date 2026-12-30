@@ -1,5 +1,16 @@
 # What's new in Omni
 
+## Next beta
+
+Features and fixes from [Strata 5.0](https://github.com/huzaifahshahid71-ops/Strata/releases/tag/v5.0.0) by huzaifahshahid71-ops (AGPL-3.0).
+
+- **Three new interfaces (beta):** Cover Flow, Wheel and Theater, in Choose Interface.
+- **Pair this iPhone (beta):** on iOS 27, Settings › JIT makes the pairing file without a computer.
+- **Recently deleted:** Settings › Storage can clear files deleted in the Files app that still take space.
+- **External data folders** that were inside Omni are found again after a reinstall.
+- **Second copy of Omni:** keeps its own iOS Home arrangement.
+- **Keep-alive:** media apps keep their Lock Screen controls.
+
 ## 1.3 (r01) Beta
 
 A test version. 1.2 (r08) stays the normal release.

@@ -20,7 +20,12 @@ Open the Layout menu and pick **Choose Interface**.
 | Switchboard | One row of large square tiles |
 | Shelf | A full-screen grid of portrait covers |
 | Arcade | A full-screen grid of rounded icons with category tabs |
+| Cover Flow (beta) | Posters turning in 3D; swipe through them |
+| Wheel (beta) | Icons on a turning wheel; swipe up and down |
+| Theater (beta) | A row of posters for each category |
 | My Interface | What you build yourself |
+
+Cover Flow and Theater use a game's portrait background as its poster, or its icon.
 
 Pick one picture for portrait and one for landscape, or let Omni stay in portrait. Settings › Interface has the rest: sort games by last opened, name, favorites, date added or size, and lock the rotation. **Arrange** in Choose Interface sorts them by dragging and decides which ones are offered.
 
@@ -218,6 +223,8 @@ Pick **LiveContainer Sync** as the main folder to continue with the backups of t
 
 Settings › **Storage** opens each game's page: romfs.img, shaders, pipelines, save, caches and the largest files. **Clear shader cache** removes only files the game makes again. **Delete romfs.img** frees the most, but the game needs the file again to run.
 
+Files you delete in the Files app from Omni's folder still take space. They show under **Recently deleted**, where **Delete for good** removes them.
+
 ## Playtime
 
 Omni counts how long each game is on screen. See it in Settings › **Playtime**, beside the game's name, in the Playtime widget, or sort games by **Most played**. Swipe a game to reset it. Games opened outside Omni, such as iPhone apps, can't be counted.
@@ -248,7 +255,7 @@ Some games need JIT, which iOS only allows while a debugger is attached.
 
 1. Enable Developer Mode in iPhone Settings.
 2. Set up a VPN app, see [VPN](#vpn).
-3. In Omni, open Settings › **JIT**, import your pairing file (or use SideStore's, in one tap) and tap **Test connection**.
+3. In Omni, open Settings › **JIT**. On iOS 27, tap **Pair this iPhone** and follow the steps (beta). Or import your pairing file (or use SideStore's, in one tap). Then tap **Test connection**.
 4. In the game's menu, open **Performance** and turn on **JIT**. From then on Launch uses JIT, and Omni switches the VPN on first if it is off.
 
 ## Performance

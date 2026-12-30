@@ -1,6 +1,6 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
-<p align="center">A launcher for your iPhone games, with six interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
+<p align="center">A launcher for your iPhone games, with nine interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
 <p align="center"><b>1.2 (r08)</b> · beta 1.3 (r01) · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
@@ -34,7 +34,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 
 ### Interfaces and looks
 
-- **Six interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade. You can use one in portrait and another in landscape.
+- **Nine interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade, plus Cover Flow, Wheel and Theater (beta). You can use one in portrait and another in landscape.
 - **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and 34 kinds of widgets, from 1×1 switches to Game Hub.
 - **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
 - **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (solid, glass, metal, neon, carved or painted letters, with 11 fonts), and buttons and sizes you arrange on screen.
@@ -64,11 +64,11 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 
 - **Game Saves** to iCloud Drive after playing, with history, conflict checks and safety copies.
 - **Full backup** to the same folder, to move to a new iPhone: one folder per game with its saves, pictures, music and controller, and one for Omni itself.
-- **Storage:** see what each game takes and clear its shader cache.
+- **Storage:** see what each game takes, clear its shader cache and empty files deleted in the Files app.
 
 ### Performance and system
 
-- **JIT** per game, with a choice of JIT enablers and scripts.
+- **JIT** per game, with a choice of JIT enablers and scripts. On iOS 27, Omni can pair the iPhone itself (beta).
 - **Memory & Signing:** asks Apple for a higher memory limit. iOS decides how much each game really gets.
 - **Game Mode**: iOS cuts background activity and speeds up Bluetooth controllers while you play.
 - **Performance page for each game**: switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
@@ -112,6 +112,6 @@ For a build newer than the release, see [Building](docs/BUILDING.md).
 
 ## Credits and licence
 
-Omni stands on the work of [huzaifahshahid71-ops](https://github.com/huzaifahshahid71-ops) (Strata), [LiveContainer](https://github.com/LiveContainer/LiveContainer), [SideStore](https://github.com/SideStore/SideStore), [StikJIT](https://github.com/StikDebug/StikJIT), [LiveExec32](https://github.com/LiveContainer/LiveExec32), [MetalFG](https://github.com/dnullptr/MetalFG) and [StosSign](https://github.com/stossy11/StosSign). Details are in the [third-party notices](THIRD_PARTY_NOTICES.md).
+Omni stands on the work of [huzaifahshahid71-ops](https://github.com/huzaifahshahid71-ops) (Strata; Cover Flow, Wheel, Theater, on-device pairing and several fixes come from [Strata 5.0](https://github.com/huzaifahshahid71-ops/Strata/releases/tag/v5.0.0)), [LiveContainer](https://github.com/LiveContainer/LiveContainer), [SideStore](https://github.com/SideStore/SideStore), [StikJIT](https://github.com/StikDebug/StikJIT), [LiveExec32](https://github.com/LiveContainer/LiveExec32), [MetalFG](https://github.com/dnullptr/MetalFG) and [StosSign](https://github.com/stossy11/StosSign). Details are in the [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Omni is licensed under the [GNU AGPL v3](LICENSE), like LiveContainer and Strata. Omni is not affiliated with Apple, Deezer, the Internet Archive, Openverse, Sony, Microsoft, Valve or Nintendo.

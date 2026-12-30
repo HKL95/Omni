@@ -31,7 +31,7 @@ struct LiveBoardHomeScreen: View {
     @State private var toolsMemory: [String: Any] = [:]
     @AppStorage("LiveBoardHomeCategories", store: LCUtils.appGroupUserDefault) private var homeCategories = "[\"Games\",\"Ports\",\"Tools\"]"
 
-    @AppStorage("LiveBoardHomeLayout", store: LCUtils.appGroupUserDefault) private var savedLayout = ""
+    @AppStorage(LiveBoardHomeLayout.storageKey(scheme: LCUtils.appUrlScheme()), store: LCUtils.appGroupUserDefault) private var savedLayout = ""
     @AppStorage("LiveBoardFavorites", store: LCUtils.appGroupUserDefault) private var favorites = "[]"
     @AppStorage("LiveBoardCategories", store: LCUtils.appGroupUserDefault) private var categories = "{}"
     @AppStorage("LiveBoardLargeIcons", store: LCUtils.appGroupUserDefault) private var largeIcons = false
@@ -167,7 +167,8 @@ struct LiveBoardHomeScreen: View {
             }
             .onChange(of: editing) { on in if !on { past = []; future = []; selected = []; endDrag() } }
             .onAppear {
-                layout = LiveBoardHomeLayout.decode(savedLayout)
+                // A second copy of Omni starts from the arrangement they used to share.
+                layout = LiveBoardHomeLayout.decode(savedLayout.isEmpty ? LCUtils.appGroupUserDefault.string(forKey: "LiveBoardHomeLayout") ?? "" : savedLayout)
                 if layout.initialized { widgetPhotos.purge(keeping: Set(layout.widgets.compactMap(\.photo))) }
                 reconcile()
                 fillSide()
