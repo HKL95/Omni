@@ -160,6 +160,9 @@ final class StrataFloatingPadView: UIView {
     private let look = StrataFloatingPadLook()
     private lazy var art = UIHostingController(rootView: StrataFloatingPadArt(look: look))
     private let drop = StrataWaterDrop(), bar = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    /// Shown once, over the drop, the first time it appears; tapping the drop or six seconds ends it for good.
+    private let hint = UILabel()
+    private var hintScheduled = false
     private let row = UIStackView()
     /// Painted faintly under each button: iOS gives a game every touch where Omni draws nothing.
     private var pads: [StrataPadLayout.Part: UIView] = [:]
@@ -187,8 +190,16 @@ final class StrataFloatingPadView: UIView {
         row.spacing = 8; row.alignment = .center
         bar.contentView.addSubview(row)
         addSubview(bar)
-        drop.tapped = { [weak self] in self?.set(open: !(self?.open ?? false)) }
+        drop.tapped = { [weak self] in self?.finishHint(); self?.set(open: !(self?.open ?? false)) }
         addSubview(drop)
+        hint.text = "  " + "Tap to show controls".ui + "  "
+        hint.font = .systemFont(ofSize: 13, weight: .semibold)
+        hint.textColor = .white
+        hint.backgroundColor = UIColor.black.withAlphaComponent(0.72)
+        hint.layer.cornerRadius = 10; hint.clipsToBounds = true
+        hint.isUserInteractionEnabled = false
+        hint.isHidden = true
+        addSubview(hint)
         set(open: LCUtils.appGroupUserDefault.bool(forKey: StrataFloatingPad.openKey), quietly: true)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -241,6 +252,25 @@ final class StrataFloatingPadView: UIView {
         placeBar()
         drop.place(in: bounds, insets: safeAreaInsets)
         bringSubviewToFront(drop)
+        placeHint()
+    }
+    private static let hintKey = "StrataDropHinted"
+    private func placeHint() {
+        guard !open, !drop.isHidden, !LCUtils.appGroupUserDefault.bool(forKey: Self.hintKey), drop.frame.width > 0 else { hint.isHidden = true; return }
+        hint.sizeToFit()
+        let w = hint.bounds.width, h = hint.bounds.height
+        let x = min(max(drop.center.x - w / 2, 4), bounds.width - w - 4)
+        let above = drop.frame.minY - h - 8
+        hint.frame = CGRect(x: x, y: above >= 4 ? above : drop.frame.maxY + 8, width: w, height: h)
+        hint.isHidden = false
+        bringSubviewToFront(hint)
+        guard !hintScheduled else { return }
+        hintScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.finishHint() }
+    }
+    private func finishHint() {
+        LCUtils.appGroupUserDefault.set(true, forKey: Self.hintKey)
+        hint.isHidden = true
     }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
     private func place() {
