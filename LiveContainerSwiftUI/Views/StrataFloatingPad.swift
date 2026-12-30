@@ -159,7 +159,7 @@ final class StrataFloatingPadView: UIView {
     private unowned let owner: StrataFloatingPad
     private let look = StrataFloatingPadLook()
     private lazy var art = UIHostingController(rootView: StrataFloatingPadArt(look: look))
-    private let drop = StrataWaterDrop(), bar = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    private let drop = StrataWaterDrop(), bar = UIVisualEffectView(effect: nil)
     /// Shown once, over the drop, the first time it appears; tapping the drop or six seconds ends it for good.
     private let hint = UILabel()
     private var hintScheduled = false
@@ -185,6 +185,9 @@ final class StrataFloatingPadView: UIView {
         art.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(art.view)
         bar.layer.cornerRadius = 20; bar.layer.cornerCurve = .continuous; bar.clipsToBounds = true
+        // A clear dark glass with a fine edge, so the icons sit on the game rather than on a grey block.
+        bar.backgroundColor = UIColor(white: 0.05, alpha: 0.22)
+        bar.layer.borderWidth = 0.5; bar.layer.borderColor = UIColor.white.withAlphaComponent(0.2).cgColor
         bar.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(moveBar(_:))))
         StrataPlayHandle.solid(bar); bar.contentView.backgroundColor = StrataPlayHandle.trace
         row.spacing = 8; row.alignment = .center
@@ -330,7 +333,7 @@ final class StrataFloatingPadView: UIView {
                 icon.imageView?.contentMode = .scaleAspectFit
                 icon.contentHorizontalAlignment = .fill; icon.contentVerticalAlignment = .fill
                 icon.layer.cornerRadius = 8; icon.layer.cornerCurve = .continuous; icon.clipsToBounds = true
-                icon.alpha = game.appUUID == front ? 1 : 0.45
+                icon.alpha = game.appUUID == front ? 1 : 0.7
                 icon.transform = game.appUUID == front ? .identity : CGAffineTransform(scaleX: 0.84, y: 0.84)
                 icon.accessibilityLabel = game.appName
                 if game.appUUID == front { icon.accessibilityTraits.insert(.selected) }
