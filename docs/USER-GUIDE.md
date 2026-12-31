@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.2 (r08) and the 1.4 (r02) beta. To install or update, follow the steps in the [README](../README.md#install).
+For Omni 1.4.0.0. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -232,7 +232,7 @@ Files you delete in the Files app from Omni's folder still take space. They show
 
 ## Co-op Controller (beta)
 
-Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.4 (r07) or later and the same Wi-Fi.
+Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.4.0.0 or later and the same Wi-Fi.
 
 **Pair once**
 1. Game phone: Settings › Controller › **Co-op Controller** › Game phone › **Allow controllers**. Read the four digits.

@@ -1,6 +1,10 @@
 import Foundation
 func check(_ ok: Bool, _ what: String) { if !ok { print("FAILED: " + what); exit(1) } }
-check(StrataRelease.number("Omni 1.1 (r03)") == [1, 1, 0, 3] && StrataRelease.number("1.1 (r03)") == [1, 1, 0, 3] && StrataRelease.number("Omni 2") == [2, 0, 0, 0], "numbers")
+check(StrataRelease.number("Omni 1.4.0.3") == [1, 4, 0, 3] && StrataRelease.number("1.4.0.10") == [1, 4, 0, 10] && StrataRelease.number("Omni 1.1 (r03)") == [1, 1, 0, -997] && StrataRelease.number("Omni 1.2.3.4.5") == nil, "numbers")
+for (next, now, newer) in [("Omni 1.4.0.0", "1.4 (r08)", true), ("Omni 1.4.0.0", "1.2 (r08)", true), ("Omni 1.4 (r09) Beta", "1.4.0.0", false), ("Omni 1.4.0.10", "1.4.0.9", true),
+                           ("Omni 1.4.1.0", "1.4.0.10", true), ("Omni 1.4.0.1 Beta", "1.4.0.0", true), ("Omni 1.4.0.0", "1.4.0.0", false), ("Omni 1.5 (r01)", "1.4.0.7", true)] {
+    check(StrataRelease.isNewer(next, than: now) == newer, next + " after " + now)
+}
 for (next, now, newer) in [("Omni 1.1 (r04)", "1.1 (r03)", true), ("Omni 1.1 (r10)", "1.1 (r9)", true), ("Omni 1.2", "1.1 (r04)", true), ("Omni 1.10", "1.9 (r01)", true),
                            ("Omni 1.1 (r03)", "1.1 (r03)", false), ("Omni 1.0", "1.1 (r01)", false), ("Omni", "1.1 (r01)", false), ("Omni 1.x", "1.1 (r01)", false)] {
     check(StrataRelease.isNewer(next, than: now) == newer, next + " after " + now)

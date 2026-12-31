@@ -120,7 +120,7 @@ jobs:
         id: version
         run: |
           version=$(jq -r .version RELEASE.json)
-          title="Omni $version ($(jq -r .revision RELEASE.json))"
+          title="Omni $version"
           tag="v$version"; beta=false
           # "channel": "Beta" publishes a pre-release beside the release, which only Omni's beta updates offer.
           if [ "$(jq -r .channel RELEASE.json)" = Beta ]; then tag="$tag-beta"; title="$title Beta"; beta=true; fi

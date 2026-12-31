@@ -1,13 +1,19 @@
 # What's new in Omni
 
-## 1.4 (r08) Beta
+## 1.4.0.0
 
-A test version. 1.2 (r08) stays the normal release.
+The normal release, with everything from the 1.3 and 1.4 betas. Releases are now numbered with four numbers. **Omni 1.2 (r08) and the betas can’t detect this one themselves: install it once from the release page.**
 
-- **Stuck in landscape, fixed:** the screen's rotation is released whenever no game really covers it, even if a game ended without saying so.
-- **Game music stays where it belongs:** never while Omni is in the background, while a game loads, or behind the co-op controller screen.
-- **Lighter in games:** Omni's moving extras rest behind a game and behind the controller screen.
-- **Co-op in one tap:** a button in the floating controller and in the handle turns co-op on and off. A paired controller needs no switch: Omni listens while a game is open.
+- **Screen stuck in landscape, fixed:** the rotation is released whenever no game really covers the screen.
+- **Game music stays where it belongs:** never in the background, while a game loads, or behind the co-op controller screen.
+- **Lighter in games:** Omni’s moving extras rest behind a game.
+- **Co-op controller:** another iPhone with Omni plays as player 2, with its own screen, status and Exit. One tap in the floating controller or the handle turns it on; paired phones connect by themselves.
+- **Controllers page:** what is connected, player numbers, and keyboard keys. **Keyboard & mouse** play games on iPad.
+- **NX2Apple games:** set each game’s landing-screen choices and skip the screen.
+- **Interfaces:** Cover Flow, Wheel and Theater, one performance badge, and on-device pairing on iOS 27.
+- **Backup** holds more of your choices, and each release carries `Omni-source.zip`.
+
+Co-op, keyboard and mouse, and the NX2Apple presets have had little testing on devices.
 
 ## 1.4 (r07) Beta
 

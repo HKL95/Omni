@@ -28,15 +28,17 @@ struct StrataRelease: Equatable {
         }
     }
 
-    /// "Omni 1.1 (r03)" is 1.1, third revision.
+    /// "Omni 1.4.0.3" has four numbers. Releases before 1.4.0.0 were named "Omni 1.1 (r03)": each of those counts as
+    /// older than a four-number version that starts with the same numbers.
     static func number(_ title: String) -> [Int]? {
         guard let start = title.firstIndex(where: { $0.isASCII && $0.isNumber }) else { return nil }
         let words = title[start...].split(separator: " ")
         let version = words[0].split(separator: ".").map { Int($0) }
-        guard !version.isEmpty, version.count < 4, !version.contains(nil) else { return nil }
+        guard !version.isEmpty, version.count <= 4, !version.contains(nil) else { return nil }
         let numbers = version.compactMap { $0 }
+        if numbers.count == 4 { return numbers }
         let revision = words.dropFirst().first.flatMap { $0.hasPrefix("(r") && $0.hasSuffix(")") ? Int($0.dropFirst(2).dropLast()) : nil } ?? 0
-        return numbers + Array(repeating: 0, count: 3 - numbers.count) + [revision]
+        return numbers + Array(repeating: 0, count: 3 - numbers.count) + [revision - 1000]
     }
     static func isNewer(_ title: String, than own: String) -> Bool {
         guard let next = number(title), let now = number(own) else { return false }
