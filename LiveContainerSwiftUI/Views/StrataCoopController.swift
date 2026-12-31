@@ -36,7 +36,7 @@ struct StrataCoopView: View {
             role = (!hasPairs && !client.saved.isEmpty) ? .controller : (hasPairs ? .game : .controller)
             client.browse()
         }
-        .onDisappear { if !client.linked { client.stopBrowsing() } }
+        .onDisappear { client.stopBrowsing() }
         .onChange(of: allowing) { _ in host.apply() }
     }
 
@@ -49,6 +49,15 @@ struct StrataCoopView: View {
             Text("Paired controllers connect by themselves. A new one needs the code below.")
         }
         if allowing {
+            Section {
+                if host.linked {
+                    Label { Text("Player 2: \(host.linkedName)") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                } else {
+                    HStack(spacing: 10) { ProgressView(); Text("Waiting for a controller").foregroundStyle(.secondary) }
+                }
+            } footer: {
+                Text("Leave this on and open a game. While a controller is connected, games run in their own process. A Classic Mode game runs inside Omni and ends the connection.")
+            }
             Section {
                 VStack(spacing: 12) {
                     CodeBoxes(digits: host.code)
@@ -83,41 +92,44 @@ struct StrataCoopView: View {
     // MARK: Controller phone
 
     @ViewBuilder private var controllerPhone: some View {
-        if client.linked {
+        if client.blocked {
             Section {
-                Label { Text("Playing with \(client.linkedName)") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                Button(role: .destructive) { client.disconnect() } label: { Label("Stop", systemImage: "xmark.circle") }
-            }
-        } else if !client.connecting.isEmpty {
-            Section {
-                HStack { ProgressView(); Text("Connecting to \(client.connecting)") }
-            }
+                Label("iOS is not letting Omni look for phones on this network.", systemImage: "wifi.exclamationmark").foregroundStyle(.red)
+                Button("Open iOS Settings") {
+                    if let link = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(link) }
+                }
+            } footer: { Text("Turn on Local Network for Omni, then come back.") }
         }
-        Section {
-            if client.saved.isEmpty {
-                Label("No game phone paired yet", systemImage: "iphone.slash").foregroundStyle(.secondary)
-            }
-            ForEach(client.saved) { phone in
-                HStack {
-                    Label { Text(verbatim: phone.name) } icon: { Image(systemName: "iphone") }
-                    Spacer()
-                    if client.linkedName == phone.name && client.linked {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        if !client.saved.isEmpty {
+            Section {
+                ForEach(client.saved) { phone in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: phone.name)
+                            let nearby = client.hosts.contains { $0.id == phone.id }
+                            Label(nearby ? "Nearby" : "Not found yet", systemImage: nearby ? "dot.radiowaves.left.and.right" : "moon.zzz")
+                                .font(.caption).foregroundStyle(nearby ? Color.green : Color.secondary)
+                        }
+                        Spacer()
+                        Button { client.open(phone) } label: { Label("Play", systemImage: "gamecontroller.fill") }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .swipeActions {
+                        Button(role: .destructive) { client.forget(phone) } label: { Label("Remove", systemImage: "trash") }
                     }
                 }
-                .swipeActions {
-                    Button(role: .destructive) { client.forget(phone) } label: { Label("Remove", systemImage: "trash") }
-                }
+            } header: {
+                Label("My game phones", systemImage: "bookmark.fill")
+            } footer: {
+                Text("Play opens the controller screen. It connects by itself and stays until you tap Exit, even after Omni is closed.")
             }
-        } header: {
-            Label("Saved game phones", systemImage: "bookmark")
-        } footer: {
-            Text("A saved game phone connects by itself when it is nearby and has Allow controllers on.")
         }
         let fresh = client.hosts.filter { found in !client.saved.contains { $0.id == found.id } }
         Section {
-            if fresh.isEmpty {
-                HStack { ProgressView(); Text("Looking for a game phone").foregroundStyle(.secondary) }
+            if !client.pairing.isEmpty {
+                HStack(spacing: 10) { ProgressView(); Text("Pairing with \(client.pairing)") }
+            } else if fresh.isEmpty {
+                HStack(spacing: 10) { ProgressView(); Text("Looking for a game phone").foregroundStyle(.secondary) }
             }
             ForEach(fresh) { found in
                 Button { picked = found; typed = "" } label: {
@@ -132,19 +144,21 @@ struct StrataCoopView: View {
                 VStack(spacing: 14) {
                     CodeBoxes(digits: typed)
                     StrataKeypad(text: $typed)
-                    Button { client.connect(to: found, code: typed); picked = nil } label: {
-                        Label("Connect", systemImage: "link").frame(maxWidth: .infinity)
+                    Button { client.pair(found, code: typed); picked = nil } label: {
+                        Label("Pair", systemImage: "link").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(typed.count != StrataPadLinkWire.codeSize)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 6)
             }
-            if client.failed {
-                Label("Couldn’t connect. Check the code.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            if client.pairFailed {
+                Label("Couldn’t pair. Check the code, and that Allow controllers is on.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
         } header: {
-            Label("Nearby game phones", systemImage: "dot.radiowaves.left.and.right")
+            Label("Add a game phone", systemImage: "plus.circle")
+        } footer: {
+            Text("On the game phone, turn on Allow controllers and read its four digits. When pairing works, the controller screen opens.")
         }
     }
 }

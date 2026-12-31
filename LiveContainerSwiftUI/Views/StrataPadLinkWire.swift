@@ -59,3 +59,40 @@ enum StrataPadLinkWire {
         max(-1, min(1, CGFloat(Int8(bitPattern: byte)) / 127))
     }
 }
+
+/// The single bytes the game phone sends back. After `accepted`, `playing` or `waiting` follows about once a second,
+/// so the controller phone knows the link is alive and whether a game is open.
+extension StrataPadLinkWire {
+    static let refused: UInt8 = 0, accepted: UInt8 = 1, playing: UInt8 = 2, waiting: UInt8 = 3, busy: UInt8 = 4
+}
+
+/// What the controller phone does next. Pure, so the reconnect rules are tested without a network.
+enum StrataPadLinkPolicy {
+    /// Seconds: how long a connection may take, how long the game phone may stay silent, and how long a saved game
+    /// phone may stay unfound before the search starts over.
+    static let connectLimit = 6.0, silenceLimit = 4.0, searchLimit = 10.0
+
+    enum Action: Equatable { case nothing, connect, giveUp, lost, searchAgain }
+
+    struct State {
+        /// The controller screen is open for a game phone that still accepts this one.
+        var wanted: Bool
+        var linked: Bool
+        /// Seconds spent connecting, or nil when not connecting.
+        var connectingFor: Double?
+        /// Seconds since the game phone was last heard.
+        var quietFor: Double
+        /// Seconds until another try is allowed.
+        var retryIn: Double
+        var found: Bool
+        var searchingFor: Double
+    }
+
+    static func next(_ state: State) -> Action {
+        if let time = state.connectingFor { return time > connectLimit ? .giveUp : .nothing }
+        if state.linked { return state.quietFor > silenceLimit ? .lost : .nothing }
+        guard state.wanted, state.retryIn <= 0 else { return .nothing }
+        if state.found { return .connect }
+        return state.searchingFor > searchLimit ? .searchAgain : .nothing
+    }
+}

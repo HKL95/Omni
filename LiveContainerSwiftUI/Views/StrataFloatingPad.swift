@@ -26,7 +26,7 @@ import UIKit
 
     /// Called when games open or close. Looks on by itself from then on, until none is open.
     func update() {
-        guard !MultitaskDockManager.shared.apps.isEmpty || StrataPadClient.shared.linked else { stop(); return }
+        guard !MultitaskDockManager.shared.apps.isEmpty || StrataPadClient.shared.target != nil else { stop(); return }
         guard timer == nil else { return }
         watch()
         let timer = Timer(timeInterval: 0.2, repeats: true) { _ in MainActor.assumeIsolated { StrataFloatingPad.shared.look() } }
@@ -39,6 +39,8 @@ import UIKit
         hide()
         for map in files.values { StrataSharedPadUnmap(map) }
         files = [:]; told = []
+        for map in seats.values { StrataSharedPadUnmap(map) }
+        seats = [:]
     }
     private func watch() {
         guard !watching else { return }
@@ -51,13 +53,15 @@ import UIKit
         let manager = MultitaskDockManager.shared
         // With a real controller in hand there is nothing to draw.
         let real = GCController.controllers().contains { !$0.isSnapshot && $0.vendorName != "Apple Touch Controller" }
-        // Another phone is playing on this one's host: its controller is shown here, with or without a game open here.
-        if StrataPadClient.shared.linked, !real, let window = manager.keyWindow {
+        // The controller screen for another phone's game: it stays open, connected or not, until Exit.
+        if let target = StrataPadClient.shared.target {
+            guard let window = manager.keyWindow else { return }
             let view = self.view ?? StrataFloatingPadView(owner: self)
             self.view = view
             if view.superview !== window { view.frame = window.bounds; window.addSubview(view) }
             else if window.subviews.last !== view { window.bringSubviewToFront(view) }
             view.linkedLayout(true)
+            view.linkStatus(target.name, StrataPadClient.shared.status)
             return
         }
         // A full-size window has the handle, which holds these controls: the bubble stays away unless it was asked for.
@@ -112,7 +116,7 @@ import UIKit
     }
     func send(_ state: StrataFloatingPadState) {
         // Another phone's host plays the game instead of a game here.
-        if StrataPadClient.shared.linked { StrataPadClient.shared.send(state); return }
+        if StrataPadClient.shared.target != nil { StrataPadClient.shared.send(state); return }
         guard target > 0 else { return }
         var state = state
         state.buttons |= StrataSharedActive
@@ -143,7 +147,7 @@ import UIKit
     func opened(_ open: Bool) {
         if !open { summoned = false }
         Self.defaults.set(open, forKey: Self.openKey)
-        if open { send(.init()); if !StrataPadClient.shared.linked { tellOthers() } } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
+        if open { send(.init()); if StrataPadClient.shared.target == nil { tellOthers() } } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
     }
     /// From another phone's controller (StrataPadLink.swift): plays the game in front here, or lets go when nil.
     /// Only the second player is written: the first player's own controls are never touched.
@@ -222,6 +226,11 @@ final class StrataFloatingPadView: UIView {
     /// Behind the controller when another phone is playing: a plain screen, with no game or bar behind it.
     private let backdrop = UIView()
     private var linkedNow = false
+    /// On the controller screen: which game phone, how the link is doing, and the way out.
+    private let header = UIView()
+    private let headerText = UILabel()
+    private let headerDot = UIView()
+    private let exitButton = UIButton(type: .system)
     /// Shown once, over the drop, the first time it appears; tapping the drop or six seconds ends it for good.
     private let hint = UILabel()
     private var hintScheduled = false
@@ -269,6 +278,22 @@ final class StrataFloatingPadView: UIView {
         hint.isUserInteractionEnabled = false
         hint.isHidden = true
         addSubview(hint)
+        header.backgroundColor = UIColor(white: 1, alpha: 0.1)
+        header.layer.cornerRadius = 22; header.layer.cornerCurve = .continuous
+        header.isHidden = true
+        headerDot.layer.cornerRadius = 5
+        headerText.font = .systemFont(ofSize: 14, weight: .semibold)
+        headerText.textColor = .white
+        headerText.numberOfLines = 2
+        headerText.adjustsFontSizeToFitWidth = true; headerText.minimumScaleFactor = 0.7
+        var style = UIButton.Configuration.filled()
+        style.title = "Exit"; style.baseBackgroundColor = .systemRed; style.cornerStyle = .capsule
+        exitButton.configuration = style
+        exitButton.addAction(UIAction { _ in
+            if #available(iOS 16.0, *) { StrataPadClient.shared.close() }
+        }, for: .touchUpInside)
+        header.addSubview(headerDot); header.addSubview(headerText); header.addSubview(exitButton)
+        addSubview(header)
         set(open: LCUtils.appGroupUserDefault.bool(forKey: StrataFloatingPad.openKey), quietly: true)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -283,7 +308,7 @@ final class StrataFloatingPadView: UIView {
     private func set(open: Bool, quietly: Bool = false) {
         self.open = open
         if !open { releaseAll(); finishArranging() }
-        art.view.isHidden = !open; bar.isHidden = !open
+        art.view.isHidden = !open; bar.isHidden = !open || linkedNow
         drop.active = open
         setNeedsLayout()
         if !quietly { owner.opened(open) }
@@ -318,6 +343,7 @@ final class StrataFloatingPadView: UIView {
         if bounds.size != size { size = bounds.size; releaseAll() }
         art.view.frame = bounds
         backdrop.frame = bounds
+        placeHeader()
         place()
         placeBar()
         drop.place(in: bounds, insets: safeAreaInsets)
@@ -374,15 +400,40 @@ final class StrataFloatingPadView: UIView {
         for (part, pad) in pads { pad.isHidden = spots[part] == nil }
     }
 
-    /// Another phone is playing: only the controller's layout, with no water drop, bar or game behind it.
+    /// The controller screen: only the controller's layout and the header, with no water drop, bar or Omni behind it.
     func linkedLayout(_ on: Bool) {
         guard on != linkedNow else { return }
         linkedNow = on
         backdrop.isHidden = !on
+        header.isHidden = !on
         drop.isHidden = on
         hint.isHidden = true
-        set(open: on, quietly: true)
-        if !on { bar.isHidden = !open }
+        if on {
+            set(open: true, quietly: true)
+            bar.isHidden = true
+        } else {
+            set(open: LCUtils.appGroupUserDefault.bool(forKey: StrataFloatingPad.openKey), quietly: true)
+        }
+        setNeedsLayout()
+    }
+
+    func linkStatus(_ name: String, _ status: StrataPadStatus) {
+        let text = name + "\n" + status.text
+        guard headerText.text != text else { return }
+        headerText.text = text
+        headerDot.backgroundColor = status == .playing ? .systemGreen : status == .waiting ? .systemTeal
+            : status == .refused || status == .busy ? .systemRed : .systemOrange
+        bringSubviewToFront(header)
+    }
+
+    private func placeHeader() {
+        guard !header.isHidden else { return }
+        let width = min(360, bounds.width - 32)
+        header.frame = CGRect(x: (bounds.width - width) / 2, y: max(8, safeAreaInsets.top + 4), width: width, height: 48)
+        headerDot.frame = CGRect(x: 16, y: 19, width: 10, height: 10)
+        exitButton.frame = CGRect(x: width - 78, y: 6, width: 72, height: 36)
+        headerText.frame = CGRect(x: 36, y: 4, width: width - 120, height: 40)
+        bringSubviewToFront(header)
     }
 
     // MARK: The bar: other games, and arranging
@@ -488,6 +539,11 @@ final class StrataFloatingPadView: UIView {
         return best
     }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        // The controller screen takes every touch, so nothing behind it is pressed by mistake.
+        if linkedNow {
+            if let hit = exitButton.hitTest(convert(point, to: exitButton), with: event) { return hit }
+            return self
+        }
         for view in [drop, bar] as [UIView] where !view.isHidden {
             if let hit = view.hitTest(convert(point, to: view), with: event) { return hit }
         }

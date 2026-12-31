@@ -45,4 +45,20 @@ let long = StrataPadLinkWire.nameField(String(repeating: "a", count: 200))
 check(long[0] == UInt8(StrataPadLinkWire.nameLimit) && long.count == StrataPadLinkWire.nameLimit + 1, "long names are cut")
 check(StrataPadLinkWire.nameField("").count == 1, "an empty name is a zero length")
 
+// Reconnecting: connect when found, give up on a stuck try, notice a silent game phone, search again when lost.
+func act(_ wanted: Bool = true, linked: Bool = false, connecting: Double? = nil, quiet: Double = 0, retry: Double = 0, found: Bool = true, searching: Double = 0) -> StrataPadLinkPolicy.Action {
+    StrataPadLinkPolicy.next(.init(wanted: wanted, linked: linked, connectingFor: connecting, quietFor: quiet, retryIn: retry, found: found, searchingFor: searching))
+}
+check(act() == .connect, "a saved game phone that is found is joined")
+check(act(false) == .nothing, "nothing happens once the controller is closed")
+check(act(retry: 1) == .nothing, "waits before the next try")
+check(act(connecting: 2) == .nothing, "a try in progress is left alone")
+check(act(connecting: 7) == .giveUp, "a stuck try is given up, so another can follow")
+check(act(linked: true, quiet: 1) == .nothing, "a live link is kept")
+check(act(linked: true, quiet: 5) == .lost, "a silent game phone counts as gone")
+check(act(found: false, searching: 2) == .nothing, "keeps looking")
+check(act(found: false, searching: 11) == .searchAgain, "a stale search starts over")
+let replies = [StrataPadLinkWire.refused, StrataPadLinkWire.accepted, StrataPadLinkWire.playing, StrataPadLinkWire.waiting, StrataPadLinkWire.busy]
+check(Set(replies).count == replies.count, "every reply byte is different")
+
 print("PASS: pad link.")

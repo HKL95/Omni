@@ -1,5 +1,16 @@
 # What's new in Omni
 
+## 1.4 (r07) Beta
+
+A test version. 1.2 (r08) stays the normal release. Update **both** phones for the co-op fixes.
+
+- **Co-op controller screen:** its own screen with the link's status at the top and an **Exit** button. **Play** beside a paired phone opens it. It comes back after Omni is closed, until you tap Exit.
+- **Stays connected:** it reconnects by itself after a drop, the controller phone no longer locks, and the game phone no longer drops a playing controller when another connection arrives.
+- **Games stay linked:** while a controller is connected, games run in their own process. A game with Extra memory asks first.
+- **Controller section** in Settings: Co-op Controller, Keyboard & Mouse, Play Together.
+- **Keyboard & mouse (beta):** Magic Keyboard and mouse play the game in front, switching to whichever you used last.
+- **Source code:** each release carries `Omni-source.zip`.
+
 ## 1.4 (r06) Beta
 
 A test version. 1.2 (r08) stays the normal release.
@@ -11,7 +22,6 @@ A test version. 1.2 (r08) stays the normal release.
 - **Number keys in Omni:** the code can always be typed, with buttons drawn on the screen.
 - **Handle, one place:** a full-size window's handle (the line at the edge) has clearer icons and a Controller button. The floating controller stays away in a full-size window until you ask for it there.
 - **Extra memory in a window:** a game with Extra memory asks once how to open in a window: without Extra memory this time, or full screen with it. Its setting stays the same.
-- **Keyboard & mouse (beta):** Magic Keyboard and mouse play the game in front, as controller buttons, with Settings › Keyboard & Mouse. In Automatic, it switches to whichever you used last: a controller, or the keyboard and mouse.
 - **Backup:** more of your own choices are backed up and restored: window mode, sorting, JIT enabler, Metal HUD and no-game-mode per game, saved window places, and the NX2Apple landing presets. Passwords and certificates are never backed up.
 
 ## 1.4 (r05) Beta

@@ -232,13 +232,19 @@ Files you delete in the Files app from Omni's folder still take space. They show
 
 ## Co-op Controller (beta)
 
-Another iPhone with Omni can play as **player 2** next to your own controls and any Bluetooth controller. Your games stay on the phone that has them; the other phone only needs Omni.
+Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.4 (r07) or later and the same Wi-Fi.
 
-**Pair once.** On the game phone: Settings › **Co-op Controller** › Game phone › turn on **Allow controllers**. On the controller phone: Settings › **Co-op Controller** › Controller, tap the game phone under **Nearby game phones**, type the four digits and tap **Connect**.
+**Pair once**
+1. Game phone: Settings › Controller › **Co-op Controller** › Game phone › **Allow controllers**. Read the four digits.
+2. Other phone: the same page › Controller › **Add a game phone**, tap the game phone, type the digits, tap **Pair**.
 
-**After that** the phones connect by themselves when they are nearby and the game phone allows controllers. Paired phones are listed on both sides; swipe one to remove it. Keep a game open on the game phone.
+**The controller screen** opens when pairing works. Its top line shows the link: looking, connecting, *Connected. Open a game on the game phone*, or *You are player 2*. **Exit** closes it. To open it again, tap **Play** beside the game phone. If Omni is closed while it is open, it opens again at the next start.
 
-Five wrong codes block new connections for five minutes. Both phones must be on the same Wi-Fi.
+Keep Omni open on the game phone. A Classic Mode game runs inside Omni and ends the connection; a game with Extra memory asks first. Five wrong codes block new connections for five minutes.
+
+## Keyboard & Mouse (beta)
+
+Settings › Controller › **Keyboard & Mouse**. Arrows or W A S D move; Z/J is A, X/K is B, C/U is X, V/I is Y; Q and E are L1 and R1, Tab and R are L2 and R2; Enter is Options and Escape is Menu. Mouse left is A, right is B. **Automatic** switches to whichever you used last. It works in games that read a controller.
 
 ## NX2Apple games (beta)
 

@@ -279,13 +279,16 @@ class LCAppModel: ObservableObject, Hashable {
         // its own setting is not changed.
         var asked = multitask
         var helpersInWindow = appInfo.helperProcessesSupport && !appInfo.is32bit
-        if #available(iOS 16.0, *), helpersInWindow, multitask ?? shouldLaunchInMultitaskMode {
-            guard let windowed = await StrataExtraMemoryWindow.ask(name: appInfo.displayName()) else { return }
-            if windowed { helpersInWindow = false } else { asked = false }
+        // A connected co-op controller reaches only a game in its own process: a game inside Omni ends the link.
+        var controller = false
+        if #available(iOS 16.0, *) { controller = await MainActor.run { StrataPadHost.shared.linked } }
+        if #available(iOS 16.0, *), helpersInWindow, controller || (multitask ?? shouldLaunchInMultitaskMode) {
+            guard let without = await StrataExtraMemoryWindow.ask(name: appInfo.displayName(), controller: controller) else { return }
+            if without { helpersInWindow = false } else { asked = false }
         }
         let path = StrataLaunchPath.choose(asked: asked, builtInJIT: builtInJIT, hostJITChosen: hostOptions[hostKey] == true,
             helpers: helpersInWindow, classic: classicMode != 0, windowed: shouldLaunchInMultitaskMode,
-            staysOpen: LCUtils.appGroupUserDefault.object(forKey: "StrataSeamlessSwitching") as? Bool ?? true,
+            staysOpen: controller || (LCUtils.appGroupUserDefault.object(forKey: "StrataSeamlessSwitching") as? Bool ?? true),
             sideStore: bundleIdOverride != nil || appInfo is BuiltInSideStoreAppInfo)
         let hostJIT = path.hostJIT, fullScreenJIT = path.fullJIT, seamless = path.seamless, multitask = path.ownProcess
         
