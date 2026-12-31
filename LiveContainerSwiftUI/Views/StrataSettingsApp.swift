@@ -80,6 +80,7 @@ struct StrataSettingsApp: View {
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
             Entry(id: "coop", title: "Co-op Controller", symbol: "gamecontroller", tint: .green, section: "Playing", keywords: "co-op coop controller player 2 another phone friend pair code connect gamepad second phone") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataCoopView()) } else { return AnyView(EmptyView()) } },
+            Entry(id: "keyboard", title: "Keyboard & Mouse", symbol: "keyboard", tint: .gray, section: "Playing", keywords: "keyboard mouse magic keyboard ipad input pointer keys choose controller") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataKeyboardSettingsView()) } else { return AnyView(EmptyView()) } },
             Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Playing", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
             Entry(id: "windows", title: "Windows & Guide", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
@@ -179,7 +180,7 @@ struct StrataSettingsApp: View {
             actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }
             link("iphone"); link("nxlanding"); link("extensions"); link("sources"); link("tweaks")
         }
-        Section("Playing") { link("return"); link("windows"); link("coop"); link("saves"); link("playtime"); link("together") }
+        Section("Playing") { link("return"); link("windows"); link("coop"); link("keyboard"); link("saves"); link("playtime"); link("together") }
         Section("Performance") { link("jit"); link("memory"); link("framegen"); link("storage") }
         Section("System") { link("language"); link("runtime"); link("refresh"); link("identity"); link("advanced") }
         Section { link("about") }

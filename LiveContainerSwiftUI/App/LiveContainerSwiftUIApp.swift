@@ -11,7 +11,7 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     init() {
         StrataLanguageChoice.apply()
-        if #available(iOS 16.0, *) { MainActor.assumeIsolatedCompat { StrataPadHost.shared.apply() } }
+        if #available(iOS 16.0, *) { MainActor.assumeIsolatedCompat { StrataPadHost.shared.apply(); StrataKeyboardInput.shared.start() } }
     }
     
     @MainActor private static var libraryLoadStarted = false

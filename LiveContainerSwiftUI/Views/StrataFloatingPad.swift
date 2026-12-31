@@ -123,6 +123,18 @@ import UIKit
         guard pid > 0, !known || files[pid] != nil else { return }
         push(pid, .init(buttons: StrataSharedActive))
     }
+    /// The game that the keyboard last played: its buttons are let go when the keyboard moves to another game.
+    private var keyboardPid: Int32 = 0
+    /// From the keyboard and mouse: the game in front plays them, whether or not the bubble is open.
+    func keyboard(_ buttons: UInt32) {
+        guard let front = MultitaskDockManager.shared.gameInFront, front.appSceneVC?.isAppRunning == true else { return }
+        let pid = front.appSceneVC.pid
+        if keyboardPid > 0, keyboardPid != pid { push(keyboardPid, .init(buttons: StrataSharedActive)) }
+        keyboardPid = pid
+        var state = StrataFloatingPadState()
+        state.buttons = buttons | StrataSharedActive
+        push(pid, state)
+    }
     /// From the handle of a full-size window: shows the bubble for it.
     func summon() {
         summoned = true
