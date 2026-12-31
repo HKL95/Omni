@@ -130,7 +130,7 @@ struct StrataPerformanceIcons: View {
         // Read for the game shown now, every time. A kept copy showed the badge of the game selected before.
         _ = (frames, changes)
         let count = StrataPerformance.supports(app) ? StrataPerformance.Kind.allCases.filter { StrataPerformance.isOn($0, app) }.count : 0
-        Group {
+        return Group {
             if count > 0 { StrataPerformanceBadge(count: count) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: LCUtils.appGroupUserDefault).receive(on: DispatchQueue.main)) { _ in changes &+= 1 }
