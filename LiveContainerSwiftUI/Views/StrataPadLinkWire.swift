@@ -2,11 +2,33 @@ import CoreGraphics
 import Foundation
 
 /// The bytes between the two phones. Pure (no app types), so a test can compile it alone: Tests/pad-link-tests.
-/// Each link starts with the four-digit code as ASCII, the host answers with one byte 1, then one eight-byte frame
-/// per change, repeated about four times a second.
+/// A link starts with a hello: the four-digit code as ASCII, then the controller phone's own 16-byte token.
+/// Then the controller's name (one length byte, then the name). The game phone answers with one byte 1 when it
+/// accepts. After that, one eight-byte frame per change, repeated about four times a second.
+/// A phone whose token the game phone already trusts needs no code, so it can reconnect by itself.
 enum StrataPadLinkWire {
     static let type = "_omnipad._tcp"
-    static let codeSize = 4, frameSize = 8
+    static let codeSize = 4, tokenSize = 16, frameSize = 8, nameLimit = 64
+    static let helloSize = codeSize + tokenSize
+
+    /// The first bytes of a link. Nil unless the code is four digits and the token is sixteen bytes.
+    static func hello(code: String, token: [UInt8]) -> Data? {
+        guard code.count == codeSize, code.allSatisfy({ $0.isASCII && $0.isNumber }), token.count == tokenSize else { return nil }
+        return Data(code.utf8) + Data(token)
+    }
+    /// The code and the token of a hello, or nil when it is the wrong size.
+    static func parseHello(_ data: Data) -> (code: String, token: [UInt8])? {
+        guard data.count == helloSize, let code = String(data: data.prefix(codeSize), encoding: .ascii) else { return nil }
+        return (code, [UInt8](data.suffix(tokenSize)))
+    }
+    /// A name as sent after the hello: one length byte, then the UTF-8 name, cut to `nameLimit` bytes.
+    static func nameField(_ name: String) -> Data {
+        let bytes = Array(name.utf8.prefix(nameLimit))
+        return Data([UInt8(bytes.count)] + bytes)
+    }
+    /// The name's length byte, then how many bytes it says.
+    static func nameLength(_ byte: UInt8) -> Int { Int(byte) }
+    static func name(_ data: Data) -> String { String(decoding: data, as: UTF8.self) }
 
     /// Eight bytes: the buttons (little endian), then the sticks' x and y as signed bytes.
     static func frame(buttons: UInt32, left: CGPoint, right: CGPoint) -> Data {

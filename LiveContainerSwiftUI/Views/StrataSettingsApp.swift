@@ -3,7 +3,7 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     static let marketing = "1.4"
-    static let revision = "r05"
+    static let revision = "r06"
     static let channel = "Beta"
     static var display: String { marketing + " (" + revision + ")" }
     static var full: String { display + " • " + channel }
@@ -79,7 +79,7 @@ struct StrataSettingsApp: View {
             Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Playing", keywords: "return home button controller three finger tap gesture leave game close menu combination keep open alive background reopen") { AnyView(StrataReturnSettings()) },
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
-            Entry(id: "secondphone", title: "Second Phone", symbol: "iphone.and.arrow.forward", tint: .green, section: "Playing", keywords: "second phone controller player 2 another phone friend pair code connect gamepad") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataSecondPhoneView()) } else { return AnyView(EmptyView()) } },
+            Entry(id: "coop", title: "Co-op Controller", symbol: "gamecontroller", tint: .green, section: "Playing", keywords: "co-op coop controller player 2 another phone friend pair code connect gamepad second phone") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataCoopView()) } else { return AnyView(EmptyView()) } },
             Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Playing", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
             Entry(id: "windows", title: "Windows & Guide", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
@@ -179,7 +179,7 @@ struct StrataSettingsApp: View {
             actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }
             link("iphone"); link("nxlanding"); link("extensions"); link("sources"); link("tweaks")
         }
-        Section("Playing") { link("return"); link("windows"); link("secondphone"); link("saves"); link("playtime"); link("together") }
+        Section("Playing") { link("return"); link("windows"); link("coop"); link("saves"); link("playtime"); link("together") }
         Section("Performance") { link("jit"); link("memory"); link("framegen"); link("storage") }
         Section("System") { link("language"); link("runtime"); link("refresh"); link("identity"); link("advanced") }
         Section { link("about") }

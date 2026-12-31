@@ -1,5 +1,15 @@
 # What's new in Omni
 
+## 1.4 (r06) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Co-op Controller:** renamed from Second Phone, in Settings › Playing.
+- **One role at a time:** the game phone and the controller phone each show only their own steps and controls.
+- **Pair once:** the phones remember each other. A paired controller connects by itself with no code, and a saved game phone is found and joined when it is nearby.
+- **Paired phones:** each side lists its paired phones. Swipe one to remove it.
+- **Number keys in Omni:** the code can always be typed, with buttons drawn on the screen.
+
 ## 1.4 (r05) Beta
 
 A test version. 1.2 (r08) stays the normal release.

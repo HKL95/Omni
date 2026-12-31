@@ -230,13 +230,13 @@ Settings › **Storage** opens each game's page: romfs.img, shaders, pipelines, 
 
 Files you delete in the Files app from Omni's folder still take space. They show under **Recently deleted**, where **Delete for good** removes them.
 
-## Second Phone (beta)
+## Co-op Controller (beta)
 
 Another iPhone with Omni can play as **player 2** next to your own controls and any Bluetooth controller. Your games stay on the phone that has them; the other phone only needs Omni.
 
-On the phone with the game: Settings › **Second Phone** › turn on **Let another phone play here**. Note the four-digit code, and keep a game open.
+**Pair once.** On the game phone: Settings › **Co-op Controller** › Game phone › turn on **Allow controllers**. On the controller phone: Settings › **Co-op Controller** › Controller, tap the game phone under **Nearby game phones**, type the four digits and tap **Connect**.
 
-On the other phone: Settings › **Second Phone**, under **This phone is the controller**, tap the game phone, type its code and tap **Connect**. That phone then shows only the controller. Tap **Disconnect** to stop.
+**After that** the phones connect by themselves when they are nearby and the game phone allows controllers. Paired phones are listed on both sides; swipe one to remove it. Keep a game open on the game phone.
 
 Five wrong codes block new connections for five minutes. Both phones must be on the same Wi-Fi.
 

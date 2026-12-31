@@ -27,4 +27,22 @@ for bit in 0..<32 {
     let mask = UInt32(1) << UInt32(bit)
     check(StrataPadLinkWire.decode(StrataPadLinkWire.frame(buttons: mask, left: .zero, right: .zero))?.buttons == mask, "bit \(bit)")
 }
+// The hello: four digits, then the phone's own token. Anything else is refused.
+let token = (0..<16).map { UInt8($0 * 7) }
+let hello = StrataPadLinkWire.hello(code: "0427", token: token)
+check(hello?.count == StrataPadLinkWire.helloSize, "hello is twenty bytes")
+let parsed = hello.flatMap(StrataPadLinkWire.parseHello)
+check(parsed?.code == "0427" && parsed?.token == token, "code and token come back")
+check(StrataPadLinkWire.hello(code: "12a4", token: token) == nil, "letters are not a code")
+check(StrataPadLinkWire.hello(code: "123", token: token) == nil, "three digits are not a code")
+check(StrataPadLinkWire.hello(code: "1234", token: [1, 2]) == nil, "a short token is refused")
+check(StrataPadLinkWire.parseHello(Data(repeating: 0, count: 19)) == nil, "a short hello is refused")
+
+// The name: one length byte, then the name, cut to the limit.
+let field = StrataPadLinkWire.nameField("Kin’s iPhone")
+check(Int(field[0]) == field.count - 1 && StrataPadLinkWire.name(field.dropFirst()) == "Kin’s iPhone", "name comes back")
+let long = StrataPadLinkWire.nameField(String(repeating: "a", count: 200))
+check(long[0] == UInt8(StrataPadLinkWire.nameLimit) && long.count == StrataPadLinkWire.nameLimit + 1, "long names are cut")
+check(StrataPadLinkWire.nameField("").count == 1, "an empty name is a zero length")
+
 print("PASS: pad link.")
