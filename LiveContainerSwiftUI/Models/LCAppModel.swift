@@ -287,11 +287,12 @@ class LCAppModel: ObservableObject, Hashable {
         // its own setting is not changed.
         var asked = multitask
         var helpersInWindow = appInfo.helperProcessesSupport && !appInfo.is32bit
-        // A connected co-op controller reaches only a game in its own process: a game inside Omni ends the link.
+        // With a co-op controller, games stay in their own process where they can. One with Extra memory runs inside
+        // Omni and listens for the controller itself.
         var controller = false
         if #available(iOS 16.0, *) { controller = await MainActor.run { StrataPadHost.shared.linked } }
-        if #available(iOS 16.0, *), helpersInWindow, controller || (multitask ?? shouldLaunchInMultitaskMode) {
-            guard let without = await StrataExtraMemoryWindow.ask(name: appInfo.displayName(), controller: controller) else { return }
+        if #available(iOS 16.0, *), helpersInWindow, multitask ?? shouldLaunchInMultitaskMode {
+            guard let without = await StrataExtraMemoryWindow.ask(name: appInfo.displayName(), controller: false) else { return }
             if without { helpersInWindow = false } else { asked = false }
         }
         let path = StrataLaunchPath.choose(asked: asked, builtInJIT: builtInJIT, hostJITChosen: hostOptions[hostKey] == true,

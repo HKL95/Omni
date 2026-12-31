@@ -23,11 +23,18 @@ struct StrataPadPartView: View {
         ZStack {
             if part == .dpad, picture == nil { StrataPadCross(cross: layout.cross, side: size.width, chosen: chosen || lit) }
             else {
-                Capsule().fill(lit ? Color.white.opacity(0.45) : Color.black.opacity(bare ? 0 : 0.45))
+                if !bare {
+                    // A raised cap: dark glass, lit from above, that glows in its colour while pressed.
+                    Capsule().fill(Color.black.opacity(0.5)).shadow(color: lit ? tint.opacity(0.85) : .black.opacity(0.45), radius: lit ? 14 : 6, y: lit ? 0 : 4)
+                    Capsule().fill(LinearGradient(colors: lit ? [tint.opacity(0.85), tint.opacity(0.4)] : [tint.opacity(0.24), tint.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+                }
                 face
-                Capsule().strokeBorder(chosen ? Color.yellow : tint.opacity(0.75), lineWidth: chosen ? 3 : bare ? 0 : 1.5)
+                if chosen { Capsule().strokeBorder(Color.yellow, lineWidth: 3) }
+                else if !bare { Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.7), tint.opacity(0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5) }
             }
         }.frame(width: size.width, height: size.height).contentShape(Rectangle())
+        .scaleEffect(lit && !isStick ? 0.93 : 1)
+        .animation(.easeOut(duration: 0.09), value: lit)
     }
     @ViewBuilder private var face: some View {
         let text = layout.face(part)
@@ -35,7 +42,12 @@ struct StrataPadPartView: View {
             let side = isStick ? size.width * 0.44 : size.width, tall = isStick ? side : size.height
             Image(uiImage: picture).resizable().scaledToFill().frame(width: side, height: tall).clipShape(Capsule()).offset(push)
         } else if isStick {
-            Circle().fill(Color.white.opacity(0.7)).frame(width: size.width * 0.44, height: size.width * 0.44).offset(push)
+            Circle()
+                .fill(RadialGradient(colors: [.white, Color(white: 0.68), Color(white: 0.42)], center: UnitPoint(x: 0.38, y: 0.3), startRadius: 0, endRadius: size.width * 0.34))
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.65), lineWidth: 1).padding(size.width * 0.05))
+                .frame(width: size.width * 0.46, height: size.width * 0.46)
+                .shadow(color: .black.opacity(0.55), radius: 7, y: 5)
+                .offset(push)
         } else if text.hasPrefix("#") {
             let edge = StrataPadLayout.faces.contains(part) ? size.width * 0.27 : 8
             Image(systemName: String(text.dropFirst())).resizable().scaledToFit().font(.body.weight(.bold)).foregroundStyle(tint).padding(edge)

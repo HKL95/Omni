@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.4.0.0. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.4.0.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -246,7 +246,7 @@ Keep Omni open on the game phone. A Classic Mode game runs inside Omni and ends 
 
 ## Controllers (beta)
 
-Settings › Controller › **Controllers** lists what is connected. A controller’s icon lights up when you press it. Give it **Player 1 to 4**; keyboard and mouse, and a co-op phone, can be Player 1 or 2. Reopen the game afterwards. A game that picks players by who presses first ignores the numbers. **Change keys** remaps the keyboard. A controller’s own buttons are changed in iOS Settings › General › Game Controller.
+Settings › Controller › **Controllers** lists what is connected. A controller’s icon lights up when you press it. Give it **Player 1 to 4**; keyboard and mouse, and a co-op phone, can be Player 1 or 2. Reopen the game afterwards. A game that picks players by who presses first ignores the numbers. **On-screen controller** is **Automatic** (it appears when a co-op controller joins and no other controller is there), **Always** (also with controllers connected, for one more player) or **Never**. **Change keys** remaps the keyboard. A controller’s own buttons are changed in iOS Settings › General › Game Controller.
 
 ## Keyboard & Mouse (beta)
 

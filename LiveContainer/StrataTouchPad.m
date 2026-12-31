@@ -3,6 +3,7 @@
 #import "StrataSharedPad.h"
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <Network/Network.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
 #import <unistd.h>
@@ -77,6 +78,8 @@ static id<StrataTouchController> StrataMakePad(void) {
         return StrataPadController;
     }
 }
+/// The keyboard is playing now, or the on-screen controller was set to show even with real controllers connected.
+static BOOL StrataKeysPlaying, StrataAlwaysPad;
 /// The player numbers set in Omni's Controllers page, by "name#n". Empty unless the person set any.
 static NSDictionary *StrataOrder;
 /// Real controllers in that order, each with its player number. Others keep their places after them.
@@ -107,13 +110,18 @@ static NSArray *StrataControllers(id self, SEL _cmd) {
         id pad = StrataMakePad();
         if (pad) list = [@[pad] mutableCopy];
     }
+    // The keyboard, or an on-screen controller kept on, plays beside the real controllers.
+    if ((StrataKeysPlaying || StrataAlwaysPad) && StrataPadConnected && !StrataPadMaking) {
+        id pad = StrataMakePad();
+        if (pad && ![list containsObject:pad]) [list addObject:pad];
+    }
     // The second player is a controller of its own, next to the first one and any real controller.
     if (StrataSeatTwoOn && StrataSeatTwoPad && ![list containsObject:StrataSeatTwoPad]) [list addObject:StrataSeatTwoPad];
     return StrataArranged(list);
 }
 static id StrataCurrentController(id self, SEL _cmd) {
     id real = ((id (*)(id, SEL))StrataRealCurrent)(self, _cmd);
-    if (!StrataPadConnected || StrataPadMaking || (real && StrataIsPhysical(real))) return real;
+    if (!StrataPadConnected || StrataPadMaking || (real && StrataIsPhysical(real) && !StrataKeysPlaying)) return real;
     return StrataMakePad() ?: real;
 }
 /// A game that draws iOS's own touch controller reads it here.
@@ -1168,9 +1176,205 @@ void StrataStartSharedPad(NSString *group) {
     NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:group];
     // Only when player numbers were set: the game's list of controllers is then arranged by them.
     StrataOrder = [shared dictionaryForKey:@"StrataPlayerOrder"];
+    StrataAlwaysPad = [[shared stringForKey:@"StrataOnScreenMode"] isEqualToString:@"always"];
     if (StrataOrder.count && StrataLoadPads()) StrataHook();
     if ([shared boolForKey:@"StrataSharedPad"] && [shared boolForKey:@"StrataSharedPadOpen"] && StrataLoadPads()) {
         StrataSharedOn = YES; StrataPadConnected = YES;
         dispatch_async(dispatch_get_main_queue(), ^{ StrataAskHandlers(); StrataSharedAnnounced = YES; StrataTellPad(@"GCControllerDidConnectNotification"); });
     }
+}
+
+// MARK: Keyboard and mouse. Read here, in the game's own process, which is where the keys arrive. Only read: no
+// handler of the game's is replaced.
+static dispatch_source_t StrataKeysTimer;
+static NSDictionary<NSString *, NSNumber *> *StrataKeysMap;
+static NSString *StrataKeysChoice;
+static BOOL StrataKeysSecond;
+static uint32_t StrataKeysLast;
+static CFAbsoluteTime StrataKeysAt, StrataRealPadAt;
+
+static id StrataClassValue(NSString *name, NSString *selector) {
+    Class kind = NSClassFromString(name);
+    SEL get = NSSelectorFromString(selector);
+    return [kind respondsToSelector:get] ? ((id (*)(id, SEL))[kind methodForSelector:get])(kind, get) : nil;
+}
+static BOOL StrataDown(id button) { return [[button valueForKey:@"pressed"] boolValue]; }
+
+static void StrataKeysTick(void) {
+    // The keyboard's key numbers are those of USB.
+    static NSDictionary<NSString *, NSNumber *> *codes; static dispatch_once_t once;
+    dispatch_once(&once, ^{ codes = @{@"a": @4, @"b": @5, @"c": @6, @"d": @7, @"e": @8, @"f": @9, @"g": @10, @"h": @11, @"i": @12, @"j": @13, @"k": @14, @"l": @15,
+        @"m": @16, @"n": @17, @"o": @18, @"p": @19, @"q": @20, @"r": @21, @"s": @22, @"t": @23, @"u": @24, @"v": @25, @"w": @26, @"x": @27, @"y": @28, @"z": @29,
+        @"returnOrEnter": @40, @"escape": @41, @"tab": @43, @"spacebar": @44, @"rightArrow": @79, @"leftArrow": @80, @"downArrow": @81, @"upArrow": @82, @"leftShift": @225}; });
+    uint32_t bits = 0;
+    id input = [StrataClassValue(@"GCKeyboard", @"coalescedKeyboard") valueForKey:@"keyboardInput"];
+    SEL byCode = NSSelectorFromString(@"buttonForKeyCode:");
+    if ([input respondsToSelector:byCode]) {
+        id (*button)(id, SEL, NSInteger) = (id (*)(id, SEL, NSInteger))[input methodForSelector:byCode];
+        for (NSString *name in StrataKeysMap) {
+            NSNumber *code = codes[name];
+            int bit = StrataKeysMap[name].intValue;
+            if (code && bit >= 0 && bit < 16 && StrataDown(button(input, byCode, code.integerValue))) bits |= 1u << bit;
+        }
+    }
+    id mouse = [StrataClassValue(@"GCMouse", @"current") valueForKey:@"mouseInput"];
+    if (StrataDown([mouse valueForKey:@"leftButton"])) bits |= 1u << StrataSharedA;
+    if (StrataDown([mouse valueForKey:@"rightButton"])) bits |= 1u << StrataSharedB;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (bits) StrataKeysAt = now;
+    NSArray *real = StrataOnlyPhysical(StrataClassValue(@"GCController", @"controllers") ?: @[]);
+    for (id controller in real) {
+        id gamepad = [controller valueForKey:@"extendedGamepad"];
+        for (NSString *name in @[@"buttonA", @"buttonB", @"buttonX", @"buttonY", @"leftShoulder", @"rightShoulder"])
+            if (StrataDown([gamepad valueForKey:name])) StrataRealPadAt = now;
+    }
+    BOOL plays = [StrataKeysChoice isEqualToString:@"keyboard"] || !real.count || StrataKeysAt > StrataRealPadAt;
+    uint32_t send = plays ? bits : 0;
+    if (send == StrataKeysLast) return;
+    StrataKeysLast = send;
+    if (StrataKeysSecond) {
+        if (send) StrataSeatConnect(YES);
+        if (StrataSeatTwoOn) StrataSeatApply((StrataSharedInput){send, 0, 0, 0, 0});
+    } else {
+        StrataKeysPlaying = plays;
+        StrataHook();
+        StrataSharedConnect(YES);
+        StrataSharedApply((StrataSharedInput){send, 0, 0, 0, 0});
+    }
+}
+
+void StrataStartKeys(NSString *group) {
+    // A keyboard that plays games is an iPad's.
+    if (!group || UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPad) return;
+    NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:group];
+    StrataKeysChoice = [shared stringForKey:@"StrataInputChoice"] ?: @"automatic";
+    if ([StrataKeysChoice isEqualToString:@"controller"]) return;
+    NSDictionary *saved = [shared dictionaryForKey:@"StrataKeyboardKeys"];
+    StrataKeysMap = saved.count ? saved : @{@"upArrow": @12, @"downArrow": @13, @"leftArrow": @14, @"rightArrow": @15, @"w": @12, @"s": @13, @"a": @14, @"d": @15,
+        @"z": @0, @"j": @0, @"x": @1, @"k": @1, @"c": @2, @"u": @2, @"v": @3, @"i": @3, @"q": @4, @"e": @5, @"tab": @6, @"r": @7, @"returnOrEnter": @11, @"escape": @10, @"spacebar": @0};
+    StrataKeysSecond = [shared integerForKey:@"StrataKeyboardPlayer"] == 2;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!StrataLoadPads()) return;
+        void (^listen)(void) = ^{
+            if (StrataKeysTimer) return;
+            StrataKeysTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+            dispatch_source_set_timer(StrataKeysTimer, DISPATCH_TIME_NOW, NSEC_PER_SEC / 60, NSEC_PER_MSEC);
+            dispatch_source_set_event_handler(StrataKeysTimer, ^{ StrataKeysTick(); });
+            dispatch_resume(StrataKeysTimer);
+        };
+        for (NSString *name in @[@"GCKeyboardDidConnectNotification", @"GCMouseDidConnectNotification"])
+            [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { listen(); }];
+        // Nothing runs until there is a keyboard or a mouse.
+        if (StrataClassValue(@"GCKeyboard", @"coalescedKeyboard") || StrataClassValue(@"GCMouse", @"current")) listen();
+    });
+}
+
+// MARK: Co-op inside Omni. A game that needs Extra memory runs in Omni's own process, so Omni's own listener is gone
+// while it runs: the game listens instead, in the same way (see StrataPadLink.swift), and is player two.
+static nw_listener_t StrataCoopListener;
+static nw_connection_t StrataCoopLink;
+static NSUserDefaults *StrataCoopShared;
+static CFAbsoluteTime StrataCoopHeard;
+static dispatch_source_t StrataCoopTimer;
+
+static void StrataCoopSend(nw_connection_t link, uint8_t byte) {
+    dispatch_data_t data = dispatch_data_create(&byte, 1, dispatch_get_main_queue(), DISPATCH_DATA_DESTRUCTOR_DEFAULT);
+    nw_connection_send(link, data, NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT, false, ^(nw_error_t error) {});
+}
+static void StrataCoopRead(nw_connection_t link, uint32_t count, void (^then)(NSData *data)) {
+    nw_connection_receive(link, count, count, ^(dispatch_data_t content, nw_content_context_t context, bool done, nw_error_t error) {
+        NSData *data = content ? [(NSData *)content copy] : nil;
+        then(!error && data.length == count ? data : nil);
+    });
+}
+static void StrataCoopEnd(void) {
+    if (!StrataCoopLink) return;
+    nw_connection_cancel(StrataCoopLink);
+    StrataCoopLink = nil;
+    if (StrataCoopTimer) { dispatch_source_cancel(StrataCoopTimer); StrataCoopTimer = nil; }
+    StrataSeatApply((StrataSharedInput){0});
+    StrataSeatConnect(NO);
+}
+static void StrataCoopFrames(nw_connection_t link) {
+    StrataCoopRead(link, 8, ^(NSData *data) {
+        if (link != StrataCoopLink) return;
+        if (!data) { StrataCoopEnd(); return; }
+        const uint8_t *bytes = data.bytes;
+        uint32_t buttons = bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+        StrataCoopHeard = CFAbsoluteTimeGetCurrent();
+        StrataSeatApply((StrataSharedInput){buttons, (int8_t)bytes[4], (int8_t)bytes[5], (int8_t)bytes[6], (int8_t)bytes[7]});
+        StrataCoopFrames(link);
+    });
+}
+static NSArray *StrataCoopTrusted(void) {
+    NSData *data = [StrataCoopShared dataForKey:@"StrataPadTrusted"];
+    id all = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    return [all isKindOfClass:NSArray.class] ? all : @[];
+}
+static void StrataCoopAccept(nw_connection_t link, NSString *token, NSString *name) {
+    if (!StrataLoadPads()) { nw_connection_cancel(link); return; }
+    StrataCoopEnd();
+    StrataCoopLink = link;
+    NSArray *trusted = StrataCoopTrusted();
+    if (![[trusted valueForKey:@"id"] containsObject:token]) {
+        NSArray *more = [trusted arrayByAddingObject:@{@"id": token, @"name": name, @"added": @(NSDate.date.timeIntervalSinceReferenceDate)}];
+        NSData *data = [NSJSONSerialization dataWithJSONObject:more options:0 error:nil];
+        if (data) [StrataCoopShared setObject:data forKey:@"StrataPadTrusted"];
+    }
+    StrataCoopSend(link, 1);
+    StrataCoopHeard = CFAbsoluteTimeGetCurrent();
+    StrataSeatConnect(YES);
+    __block int beats = 0;
+    StrataCoopTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(StrataCoopTimer, DISPATCH_TIME_NOW, NSEC_PER_SEC / 4, NSEC_PER_SEC / 20);
+    dispatch_source_set_event_handler(StrataCoopTimer, ^{
+        CFAbsoluteTime quiet = CFAbsoluteTimeGetCurrent() - StrataCoopHeard;
+        if (quiet > 6) { StrataCoopEnd(); return; }
+        if (quiet > 1) StrataSeatApply((StrataSharedInput){0});
+        if (++beats % 4 == 0 && StrataCoopLink) StrataCoopSend(StrataCoopLink, 2);
+    });
+    dispatch_resume(StrataCoopTimer);
+    StrataCoopFrames(link);
+}
+static void StrataCoopArrived(nw_connection_t link) {
+    nw_connection_set_queue(link, dispatch_get_main_queue());
+    nw_connection_start(link);
+    StrataCoopRead(link, 20, ^(NSData *hello) {
+        if (!hello) { nw_connection_cancel(link); return; }
+        const uint8_t *bytes = hello.bytes;
+        NSString *code = [[NSString alloc] initWithBytes:bytes length:4 encoding:NSASCIIStringEncoding];
+        NSMutableString *token = [NSMutableString new];
+        for (int i = 4; i < 20; i++) [token appendFormat:@"%02x", bytes[i]];
+        BOOL known = [[StrataCoopTrusted() valueForKey:@"id"] containsObject:token];
+        if (!known && ![code isEqualToString:[StrataCoopShared stringForKey:@"StrataPadHostCode"]]) {
+            StrataCoopSend(link, 0);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ nw_connection_cancel(link); });
+            return;
+        }
+        StrataCoopRead(link, 1, ^(NSData *length) {
+            uint8_t count = length ? *(const uint8_t *)length.bytes : 0;
+            if (!count) { if (length) StrataCoopAccept(link, token, @"Controller"); else nw_connection_cancel(link); return; }
+            StrataCoopRead(link, count, ^(NSData *name) {
+                NSString *text = name ? [[NSString alloc] initWithData:name encoding:NSUTF8StringEncoding] : nil;
+                StrataCoopAccept(link, token, text.length ? text : @"Controller");
+            });
+        });
+    });
+}
+void StrataStartCoop(NSString *group) {
+    if (!group) return;
+    StrataCoopShared = [[NSUserDefaults alloc] initWithSuiteName:group];
+    // Only for someone who uses it: the switch is on, or a phone was paired before.
+    if (![StrataCoopShared boolForKey:@"StrataPadHostOn"] && !StrataCoopTrusted().count) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (StrataCoopListener) return;
+        nw_parameters_t parameters = nw_parameters_create_secure_tcp(NW_PARAMETERS_DISABLE_PROTOCOL, NW_PARAMETERS_DEFAULT_CONFIGURATION);
+        nw_parameters_set_include_peer_to_peer(parameters, true);
+        StrataCoopListener = nw_listener_create(parameters);
+        if (!StrataCoopListener) return;
+        nw_listener_set_advertise_descriptor(StrataCoopListener, nw_advertise_descriptor_create_bonjour_service(NULL, "_omnipad._tcp", NULL));
+        nw_listener_set_queue(StrataCoopListener, dispatch_get_main_queue());
+        nw_listener_set_new_connection_handler(StrataCoopListener, ^(nw_connection_t link) { StrataCoopArrived(link); });
+        nw_listener_start(StrataCoopListener);
+    });
 }

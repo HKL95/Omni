@@ -16,6 +16,7 @@ struct StrataControllersView: View {
     @ObservedObject private var coop = StrataPadHost.shared
     @AppStorage(StrataKeyboardInput.playerKey, store: LCUtils.appGroupUserDefault) private var keyboardPlayer = 1
     @AppStorage("StrataCoopPlayer", store: LCUtils.appGroupUserDefault) private var coopPlayer = 2
+    @AppStorage("StrataOnScreenMode", store: LCUtils.appGroupUserDefault) private var onScreen = "auto"
     @State private var pads: [Pad] = []
     @State private var order: [String: Int] = StrataControllersView.savedOrder
     private let clock = Timer.publish(every: 0.15, on: .main, in: .common).autoconnect()
@@ -65,6 +66,17 @@ struct StrataControllersView: View {
                 }
                 NavigationLink { StrataCoopView() } label: { Label("Co-op Controller", systemImage: "person.2") }
             } header: { Text("Another phone") }
+            Section {
+                Picker("Show it", selection: $onScreen) {
+                    Text("Automatic").tag("auto")
+                    Text("Always").tag("always")
+                    Text("Never").tag("never")
+                }.pickerStyle(.segmented)
+            } header: { Text("On-screen controller") } footer: {
+                Text(onScreen == "always" ? "Shown in games even with controllers connected, so one more person can play on this screen. Reopen a game after changing."
+                     : onScreen == "never" ? "Shown only when you ask for it from the handle."
+                     : "Shown when a co-op controller joins and no other controller is connected, or when you switched the floating controller on.")
+            }
         }
         .navigationTitle("Controllers").navigationBarTitleDisplayMode(.inline)
         .onAppear { pads = Self.read() }

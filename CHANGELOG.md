@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.4.0.1
+
+- **Co-op with Extra memory games:** such a game runs inside Omni and now listens for the co-op controller itself, so it stays usable. The controller reconnects a few seconds after the game starts.
+- **Keyboard and mouse on iPad:** now read by the game’s own process, where the keys arrive.
+- **Your own controls don’t vanish:** when a co-op controller joins and no other controller is connected, the on-screen controller comes up by itself. Settings › Controller › Controllers sets it to Automatic, Always or Never.
+- **New look** for the controller: raised glass buttons that glow when pressed, rounder sticks and a deeper controller screen.
+
+These need testing on devices, above all co-op in Extra memory games and keyboard input in NX2Apple games.
+
 ## 1.4.0.0
 
 The normal release, with everything from the 1.3 and 1.4 betas. Releases are now numbered with four numbers. **Omni 1.2 (r08) and the betas can’t detect this one themselves: install it once from the release page.**

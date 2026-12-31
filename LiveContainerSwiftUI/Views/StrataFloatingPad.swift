@@ -64,9 +64,15 @@ import UIKit
             view.linkStatus(target.name, StrataPadClient.shared.status)
             return
         }
-        // A full-size window has the handle, which holds these controls: the bubble stays away unless it was asked for.
-        if let front = manager.gameInFront, front.isMaximized, !summoned, !front.immersivePresented { hide(); return }
-        guard Self.defaults.bool(forKey: Self.key) || summoned, !real, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
+        // The person's rule for the on-screen controller (Settings › Controllers). Automatic also brings it up when a
+        // co-op controller joins: the game then hides its own touch buttons, so this phone needs these.
+        let mode = Self.defaults.string(forKey: "StrataOnScreenMode") ?? "auto"
+        let friend = mode == "auto" && StrataPadHost.shared.linked && !real
+        if !friend { openedForFriend = false }
+        let wanted = summoned || mode == "always" || (mode != "never" && (friend || (Self.defaults.bool(forKey: Self.key) && !real)))
+        // A full-size window has the handle, which holds these controls: the bubble stays away unless it is needed.
+        if let front = manager.gameInFront, front.isMaximized, !summoned, !friend, mode != "always", !front.immersivePresented { hide(); return }
+        guard wanted, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
               let window = manager.keyWindow else { hide(); return }
         let view = self.view ?? StrataFloatingPadView(owner: self)
         self.view = view
@@ -81,6 +87,8 @@ import UIKit
         }
         if view.open { tellOthers() }
         view.linkedLayout(false)
+        // Opened once; closing it by hand is respected.
+        if friend, !openedForFriend { openedForFriend = true; view.openPad() }
         view.show(games: manager.apps.filter { $0.view != nil }, front: front.gameUUID ?? "")
     }
     private func hide() {
@@ -128,6 +136,7 @@ import UIKit
         push(pid, .init(buttons: StrataSharedActive))
     }
     /// The game that the keyboard last played: its buttons are let go when the keyboard moves to another game.
+    private var openedForFriend = false
     private var keyboardPid: Int32 = 0
     private var keyboardSeat = false
     /// From the keyboard and mouse: the game in front plays them, whether or not the bubble is open.
@@ -230,6 +239,8 @@ struct StrataFloatingPadState {
 /// What is drawn: the controller's buttons where they stand.
 @available(iOS 16.0, *)
 private final class StrataFloatingPadLook: ObservableObject {
+    /// The controller screen shows the buttons fully.
+    @Published var solid = false
     @Published var layout = StrataPadLayout()
     @Published var spots: [StrataPadLayout.Part: (center: CGPoint, scale: Double)] = [:]
     @Published var lit: Set<StrataPadLayout.Part> = []
@@ -248,7 +259,7 @@ private struct StrataFloatingPadArt: View {
                 }
             }
         }
-        .opacity(look.arranging ? 0.9 : look.layout.opacity)
+        .opacity(look.arranging ? 0.9 : look.solid ? 1 : look.layout.opacity)
         .ignoresSafeArea()
     }
 }
@@ -293,7 +304,15 @@ final class StrataFloatingPadView: UIView {
         art.view.backgroundColor = .clear
         art.view.isUserInteractionEnabled = false
         art.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        backdrop.backgroundColor = UIColor(red: 0.04, green: 0.05, blue: 0.08, alpha: 1)
+        backdrop.backgroundColor = .black
+        for (color, start, end) in [(UIColor(red: 0.07, green: 0.11, blue: 0.22, alpha: 1), CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 1)),
+                                    (UIColor(red: 0.05, green: 0.55, blue: 0.62, alpha: 0.35), CGPoint(x: 0, y: 1), CGPoint(x: 0.55, y: 0.45)),
+                                    (UIColor(red: 0.45, green: 0.2, blue: 0.75, alpha: 0.30), CGPoint(x: 1, y: 1), CGPoint(x: 0.45, y: 0.45))] {
+            let glow = CAGradientLayer()
+            glow.colors = [color.cgColor, color.withAlphaComponent(0).cgColor]
+            glow.startPoint = start; glow.endPoint = end
+            backdrop.layer.addSublayer(glow)
+        }
         backdrop.isHidden = true
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(backdrop)
@@ -344,6 +363,7 @@ final class StrataFloatingPadView: UIView {
         return layout
     }
 
+    func openPad() { if !open { set(open: true) } }
     private func set(open: Bool, quietly: Bool = false) {
         self.open = open
         if !open { releaseAll(); finishArranging() }
@@ -382,6 +402,7 @@ final class StrataFloatingPadView: UIView {
         if bounds.size != size { size = bounds.size; releaseAll() }
         art.view.frame = bounds
         backdrop.frame = bounds
+        backdrop.layer.sublayers?.forEach { $0.frame = backdrop.bounds }
         placeHeader()
         place()
         placeBar()
@@ -444,6 +465,7 @@ final class StrataFloatingPadView: UIView {
         guard on != linkedNow else { return }
         linkedNow = on
         backdrop.isHidden = !on
+        look.solid = on
         header.isHidden = !on
         drop.isHidden = on
         hint.isHidden = true
