@@ -79,6 +79,7 @@ struct StrataSettingsApp: View {
             Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Playing", keywords: "return home button controller three finger tap gesture leave game close menu combination keep open alive background reopen") { AnyView(StrataReturnSettings()) },
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
+            Entry(id: "controllers", title: "Controllers", symbol: "gamecontroller.fill", tint: .blue, section: "Controller", keywords: "controllers connected players player 1 2 reassign remap keys bluetooth gamepad") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataControllersView()) } else { return AnyView(EmptyView()) } },
             Entry(id: "coop", title: "Co-op Controller", symbol: "gamecontroller", tint: .green, section: "Controller", keywords: "co-op coop controller player 2 another phone friend pair code connect gamepad second phone") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataCoopView()) } else { return AnyView(EmptyView()) } },
             Entry(id: "keyboard", title: "Keyboard & Mouse", symbol: "keyboard", tint: .gray, section: "Controller", keywords: "keyboard mouse magic keyboard ipad input pointer keys choose controller") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataKeyboardSettingsView()) } else { return AnyView(EmptyView()) } },
             Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Controller", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
@@ -181,7 +182,7 @@ struct StrataSettingsApp: View {
             link("iphone"); link("nxlanding"); link("extensions"); link("sources"); link("tweaks")
         }
         // The controllers come first: where the game's input is chosen and shared.
-        Section("Controller") { link("coop"); link("keyboard"); link("together") }
+        Section("Controller") { link("controllers"); link("coop"); link("keyboard"); link("together") }
         Section("Playing") { link("return"); link("windows"); link("saves"); link("playtime") }
         // Performance and system are one list: fewer headings, the same pages.
         Section("System") { link("jit"); link("memory"); link("framegen"); link("storage"); link("language"); link("runtime"); link("refresh"); link("identity"); link("advanced"); link("about") }

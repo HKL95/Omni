@@ -129,15 +129,18 @@ import UIKit
     }
     /// The game that the keyboard last played: its buttons are let go when the keyboard moves to another game.
     private var keyboardPid: Int32 = 0
+    private var keyboardSeat = false
     /// From the keyboard and mouse: the game in front plays them, whether or not the bubble is open.
     func keyboard(_ buttons: UInt32) {
         guard let front = MultitaskDockManager.shared.gameInFront, front.appSceneVC?.isAppRunning == true else { return }
         let pid = front.appSceneVC.pid
-        if keyboardPid > 0, keyboardPid != pid { push(keyboardPid, .init(buttons: StrataSharedActive)) }
+        let seat = Self.second("StrataKeyboardPlayer", usually: 1)
+        if keyboardPid > 0, keyboardPid != pid || keyboardSeat != seat { push(keyboardPid, .init(buttons: StrataSharedActive), seat: keyboardSeat) }
         keyboardPid = pid
+        keyboardSeat = seat
         var state = StrataFloatingPadState()
         state.buttons = buttons | StrataSharedActive
-        push(pid, state)
+        push(pid, state, seat: seat)
     }
     /// From the handle of a full-size window: shows the bubble for it.
     func summon() {
@@ -150,22 +153,29 @@ import UIKit
         if open { send(.init()); if StrataPadClient.shared.target == nil { tellOthers() } } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
     }
     /// From another phone's controller (StrataPadLink.swift): plays the game in front here, or lets go when nil.
-    /// Only the second player is written: the first player's own controls are never touched.
+    /// Which player the co-op phone or the keyboard is: player two has a file of its own.
+    private static func second(_ key: String, usually: Int) -> Bool {
+        (defaults.object(forKey: key) as? Int ?? usually) == 2
+    }
+    private var remoteSeat = true
+    /// From another phone's controller (StrataPadLink.swift): plays the game in front here, or lets go when nil.
     func remote(_ state: StrataFloatingPadState?) {
         guard let state else {
-            if remotePid > 0 { push(remotePid, .init(), seat: true) }
+            if remotePid > 0 { push(remotePid, .init(), seat: remoteSeat) }
             remotePid = 0
             return
         }
         guard let front = MultitaskDockManager.shared.gameInFront, front.appSceneVC?.isAppRunning == true else { return }
         let pid = front.appSceneVC.pid
-        if pid != remotePid {
-            if remotePid > 0 { push(remotePid, .init(), seat: true) }
+        let seat = Self.second("StrataCoopPlayer", usually: 2)
+        if pid != remotePid || seat != remoteSeat {
+            if remotePid > 0 { push(remotePid, .init(), seat: remoteSeat) }
             remotePid = pid
+            remoteSeat = seat
         }
         var next = state
         next.buttons |= StrataSharedActive
-        push(pid, next, seat: true)
+        push(pid, next, seat: seat)
     }
     /// The link to another phone came or went: this controller is shown or hidden to match.
     func linkChanged() { update() }

@@ -7,7 +7,8 @@ A test version. 1.2 (r08) stays the normal release. Update **both** phones for t
 - **Co-op controller screen:** its own screen with the link's status at the top and an **Exit** button. **Play** beside a paired phone opens it. It comes back after Omni is closed, until you tap Exit.
 - **Stays connected:** it reconnects by itself after a drop, the controller phone no longer locks, and the game phone no longer drops a playing controller when another connection arrives.
 - **Games stay linked:** while a controller is connected, games run in their own process. A game with Extra memory asks first.
-- **Controller section** in Settings: Co-op Controller, Keyboard & Mouse, Play Together.
+- **Controller section** in Settings: Controllers, Co-op Controller, Keyboard & Mouse, Play Together.
+- **Controllers page:** every connected controller, keyboard, mouse and co-op phone, with a light-up when pressed. Give each a player number, and change the keyboard’s keys. Player numbers depend on the game following them.
 - **Keyboard & mouse (beta):** Magic Keyboard and mouse play the game in front, switching to whichever you used last.
 - **Source code:** each release carries `Omni-source.zip`.
 

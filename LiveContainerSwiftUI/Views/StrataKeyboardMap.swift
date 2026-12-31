@@ -17,13 +17,25 @@ enum StrataKeyboardMap {
         "q": .l1, "e": .r1, "tab": .l2, "r": .r2,
         "returnOrEnter": .options, "escape": .menu, "spacebar": .a,
     ]
+    /// The person's own keys, as saved (key name to bit), or the usual ones when nothing was changed.
+    static func map(saved: [String: Int]) -> [String: Bit] {
+        guard !saved.isEmpty else { return keys }
+        return saved.compactMapValues { $0 >= 0 ? Bit(rawValue: UInt32($0)) : nil }
+    }
+    /// Makes `key` the only key for a button.
+    static func bind(_ key: String, to bit: Bit, in map: [String: Bit]) -> [String: Bit] {
+        var next = map.filter { $0.value != bit }
+        next[key] = bit
+        return next
+    }
+
     /// Mouse buttons: left presses A, right presses B.
     static let mouse: [String: Bit] = ["left": .a, "right": .b]
 
     /// The controller bits for the keys and mouse buttons held now.
-    static func buttons(keys held: Set<String>, mouse buttons: Set<String>) -> UInt32 {
+    static func buttons(keys held: Set<String>, mouse buttons: Set<String>, map: [String: Bit] = keys) -> UInt32 {
         var bits: UInt32 = 0
-        for name in held { if let bit = keys[name] { bits |= bit.mask } }
+        for name in held { if let bit = map[name] { bits |= bit.mask } }
         for name in buttons { if let bit = mouse[name] { bits |= bit.mask } }
         return bits
     }

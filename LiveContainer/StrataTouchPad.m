@@ -77,6 +77,29 @@ static id<StrataTouchController> StrataMakePad(void) {
         return StrataPadController;
     }
 }
+/// The player numbers set in Omni's Controllers page, by "name#n". Empty unless the person set any.
+static NSDictionary *StrataOrder;
+/// Real controllers in that order, each with its player number. Others keep their places after them.
+static NSArray *StrataArranged(NSArray *all) {
+    if (!StrataOrder.count) return all;
+    NSMutableDictionary<NSString *, NSNumber *> *seen = [NSMutableDictionary new];
+    NSMapTable *rank = [NSMapTable strongToStrongObjectsMapTable];
+    for (id controller in StrataOnlyPhysical(all)) {
+        NSString *name = [controller respondsToSelector:NSSelectorFromString(@"vendorName")] ? [controller valueForKey:@"vendorName"] : nil;
+        if (![name isKindOfClass:NSString.class]) name = @"Controller";
+        seen[name] = @(seen[name].intValue + 1);
+        NSNumber *player = StrataOrder[[NSString stringWithFormat:@"%@#%@", name, seen[name]]];
+        if (![player isKindOfClass:NSNumber.class] || player.intValue < 1 || player.intValue > 4) continue;
+        [rank setObject:player forKey:controller];
+        @try {
+            if ([[controller valueForKey:@"playerIndex"] integerValue] != player.integerValue - 1) [controller setValue:@(player.integerValue - 1) forKey:@"playerIndex"];
+        } @catch (NSException *error) {}
+    }
+    return [all sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(id a, id b) {
+        NSNumber *first = [rank objectForKey:a] ?: @100, *second = [rank objectForKey:b] ?: @100;
+        return [first compare:second];
+    }];
+}
 static NSArray *StrataControllers(id self, SEL _cmd) {
     NSArray *real = ((NSArray *(*)(id, SEL))StrataRealControllers)(self, _cmd);
     NSMutableArray *list = [real mutableCopy];
@@ -86,7 +109,7 @@ static NSArray *StrataControllers(id self, SEL _cmd) {
     }
     // The second player is a controller of its own, next to the first one and any real controller.
     if (StrataSeatTwoOn && StrataSeatTwoPad && ![list containsObject:StrataSeatTwoPad]) [list addObject:StrataSeatTwoPad];
-    return list;
+    return StrataArranged(list);
 }
 static id StrataCurrentController(id self, SEL _cmd) {
     id real = ((id (*)(id, SEL))StrataRealCurrent)(self, _cmd);
@@ -1143,6 +1166,9 @@ void StrataStartSharedPad(NSString *group) {
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, StrataSharedHeard, (__bridge CFStringRef)name, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     // Many games look for a controller only once, when they start. If the floating one is open now, it is there for that look.
     NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:group];
+    // Only when player numbers were set: the game's list of controllers is then arranged by them.
+    StrataOrder = [shared dictionaryForKey:@"StrataPlayerOrder"];
+    if (StrataOrder.count && StrataLoadPads()) StrataHook();
     if ([shared boolForKey:@"StrataSharedPad"] && [shared boolForKey:@"StrataSharedPadOpen"] && StrataLoadPads()) {
         StrataSharedOn = YES; StrataPadConnected = YES;
         dispatch_async(dispatch_get_main_queue(), ^{ StrataAskHandlers(); StrataSharedAnnounced = YES; StrataTellPad(@"GCControllerDidConnectNotification"); });

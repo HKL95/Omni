@@ -5,7 +5,7 @@ import SwiftUI
 @available(iOS 16.0, *)
 @MainActor final class StrataKeyboardInput: ObservableObject {
     static let shared = StrataKeyboardInput()
-    static let choiceKey = "StrataInputChoice"
+    static let choiceKey = "StrataInputChoice", keysKey = "StrataKeyboardKeys", playerKey = "StrataKeyboardPlayer"
 
     @Published private(set) var keyboardConnected = false
     @Published private(set) var mouseConnected = false
@@ -17,6 +17,8 @@ import SwiftUI
     private var keyboardAt = Date.distantPast
     private var controllerAt = Date.distantPast
     private var timer: Timer?
+    /// Set while a button waits for its new key: the next key goes here instead of the game.
+    var capture: ((String) -> Void)?
     /// What plays now, for the settings page.
     @Published private(set) var activeMode = ""
 
@@ -77,6 +79,7 @@ import SwiftUI
 
     private func keyChanged(_ key: GCKeyCode, _ pressed: Bool) {
         guard let name = Self.name(key) else { return }
+        if let capture, pressed { self.capture = nil; capture(name); return }
         keyboardAt = Date()
         if pressed { held.insert(name) } else { held.remove(name) }
         send()
@@ -94,7 +97,8 @@ import SwiftUI
         let plays = Self.choice.keyboardPlays(controllerConnected: controller, keyboardUsedLast: keyboardAt >= controllerAt)
         let mode = plays ? "Keyboard & mouse" : "Controller"
         if mode != activeMode { activeMode = mode }
-        let bits = plays ? StrataKeyboardMap.buttons(keys: held, mouse: mouse) : 0
+        let own = LCUtils.appGroupUserDefault.dictionary(forKey: Self.keysKey) as? [String: Int] ?? [:]
+        let bits = plays ? StrataKeyboardMap.buttons(keys: held, mouse: mouse, map: StrataKeyboardMap.map(saved: own)) : 0
         guard bits != last else { return }
         last = bits
         StrataFloatingPad.shared.keyboard(bits)
@@ -126,6 +130,18 @@ import SwiftUI
         case .keyQ: return "q"
         case .keyE: return "e"
         case .keyR: return "r"
+        case .keyB: return "b"
+        case .keyF: return "f"
+        case .keyG: return "g"
+        case .keyH: return "h"
+        case .keyL: return "l"
+        case .keyM: return "m"
+        case .keyN: return "n"
+        case .keyO: return "o"
+        case .keyP: return "p"
+        case .keyT: return "t"
+        case .keyY: return "y"
+        case .leftShift: return "leftShift"
         default: return nil
         }
     }

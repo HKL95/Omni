@@ -242,6 +242,10 @@ Another iPhone with Omni plays as **player 2**. Your games stay on the game phon
 
 Keep Omni open on the game phone. A Classic Mode game runs inside Omni and ends the connection; a game with Extra memory asks first. Five wrong codes block new connections for five minutes.
 
+## Controllers (beta)
+
+Settings › Controller › **Controllers** lists what is connected. A controller’s icon lights up when you press it. Give it **Player 1 to 4**; keyboard and mouse, and a co-op phone, can be Player 1 or 2. Reopen the game afterwards. A game that picks players by who presses first ignores the numbers. **Change keys** remaps the keyboard. A controller’s own buttons are changed in iOS Settings › General › Game Controller.
+
 ## Keyboard & Mouse (beta)
 
 Settings › Controller › **Keyboard & Mouse**. Arrows or W A S D move; Z/J is A, X/K is B, C/U is X, V/I is Y; Q and E are L1 and R1, Tab and R are L2 and R2; Enter is Options and Escape is Menu. Mouse left is A, right is B. **Automatic** switches to whichever you used last. It works in games that read a controller.

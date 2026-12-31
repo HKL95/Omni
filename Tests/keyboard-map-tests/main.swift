@@ -17,4 +17,11 @@ check(!StrataInputChoice.automatic.keyboardPlays(controllerConnected: true, keyb
 check(StrataInputChoice.automatic.keyboardPlays(controllerConnected: true, keyboardUsedLast: true), "keyboard used last: the keyboard plays")
 check(StrataInputChoice.keyboard.keyboardPlays(controllerConnected: true, keyboardUsedLast: false), "keyboard choice always plays")
 check(!StrataInputChoice.controller.keyboardPlays(controllerConnected: false, keyboardUsedLast: true), "controller choice never plays the keyboard")
+// Own keys.
+let own = StrataKeyboardMap.bind("p", to: .a, in: StrataKeyboardMap.keys)
+check(own["p"] == .a && own["z"] == nil && own["j"] == nil && own["x"] == .b, "a bound key replaces that button's keys only")
+check(StrataKeyboardMap.buttons(keys: ["p"], mouse: [], map: own) == StrataKeyboardMap.Bit.a.mask, "the new key presses it")
+check(StrataKeyboardMap.map(saved: [:]) == StrataKeyboardMap.keys, "nothing saved is the usual keys")
+check(StrataKeyboardMap.map(saved: own.mapValues { Int($0.rawValue) }) == own, "saved keys come back")
+check(StrataKeyboardMap.map(saved: ["p": 99, "o": -1]).isEmpty, "bad saved values are dropped")
 print("PASS: keyboard map.")
