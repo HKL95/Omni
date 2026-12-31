@@ -80,6 +80,16 @@ jobs:
           mv "$scheme.ipa" Omni.ipa
           mv "$scheme+SideStore.ipa" Omni+SideStore.ipa
 
+      # Every release carries the source it was built from: every committed file, submodules included, without .git.
+      - name: Source zip
+        run: git ls-files --recurse-submodules | zip -q Omni-source.zip -@ && test -s Omni-source.zip
+
+      - name: Upload source
+        uses: actions/upload-artifact@v7
+        with:
+          name: Omni-source.zip
+          path: Omni-source.zip
+
       - name: Upload Omni
         uses: actions/upload-artifact@v7
         with:
@@ -127,7 +137,7 @@ jobs:
         if: steps.version.outputs.new == 'true'
         uses: actions/download-artifact@v4
         with:
-          pattern: 'Omni*.ipa'
+          pattern: 'Omni*'
           path: apps
       - name: Publish
         if: steps.version.outputs.new == 'true'
@@ -143,14 +153,15 @@ jobs:
           test -s notes.md
           full=$(find apps -type f -name 'Omni+SideStore.ipa')
           plain=$(find apps -type f -name Omni.ipa)
-          test -s "$full" && test -s "$plain"
+          source=$(find apps -type f -name Omni-source.zip)
+          test -s "$full" && test -s "$plain" && test -s "$source"
           if [ "$beta" = true ]; then kind="--prerelease"; else kind="--latest"; fi
           if gh release view "$tag" >/dev/null 2>&1
           then
-            gh release upload "$tag" "$full" "$plain" --clobber
+            gh release upload "$tag" "$full" "$plain" "$source" --clobber
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null || echo "::warning::The tag still points at the earlier revision."
             # The title last: it marks the replacement as complete.
             gh release edit "$tag" --title "$title" --notes-file notes.md $kind
           else
-            gh release create "$tag" "$full" "$plain" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md $kind
+            gh release create "$tag" "$full" "$plain" "$source" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md $kind
           fi
