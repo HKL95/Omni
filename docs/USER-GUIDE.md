@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.4.0.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.4.0.2. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -151,6 +151,8 @@ It plays only games that support game controllers. It sends controller buttons, 
 
 ## Controller
 
+**Two layers.** Settings › Controller › **Controllers** › **On-screen layout** is the floating controller’s layout for all games, also on a co-op phone’s screen. A game whose own controller is switched on (Game Design › **Controller**) lends its layout to the floating controller while you play it.
+
 | Button | In the console-style interfaces |
 | --- | --- |
 | D-pad or left stick | Move |
@@ -250,7 +252,9 @@ Settings › Controller › **Controllers** lists what is connected. A controlle
 
 ## Keyboard & Mouse (beta)
 
-Settings › Controller › **Keyboard & Mouse**. Arrows or W A S D move; Z/J is A, X/K is B, C/U is X, V/I is Y; Q and E are L1 and R1, Tab and R are L2 and R2; Enter is Options and Escape is Menu. Mouse left is A, right is B. **Automatic** switches to whichever you used last. It works in games that read a controller.
+Settings › Controller › **Controllers** › **Keyboard keys**: a controller is drawn with each button’s keys on it. Tap a button, then press the new key. One game can have its own: Game Design › **Controller** › **Keyboard keys**.
+
+The usual keys: arrows or W A S D move; Z/J is A, X/K is B, C/U is X, V/I is Y; Q and E are L1 and R1, Tab and R are L2 and R2; **Return** and Escape press Start (+), Delete presses Select (−). Mouse left is A, right is B. Reopen a game after changing keys.
 
 ## NX2Apple games (beta)
 

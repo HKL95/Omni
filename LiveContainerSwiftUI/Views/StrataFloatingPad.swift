@@ -87,6 +87,8 @@ import UIKit
         }
         if view.open { tellOthers() }
         view.linkedLayout(false)
+        // A game with its own controller switched on lends its layout to the floating one.
+        view.use(game: manager.key(front.gameUUID ?? ""))
         // Opened once; closing it by hand is respected.
         if friend, !openedForFriend { openedForFriend = true; view.openPad() }
         view.show(games: manager.apps.filter { $0.view != nil }, front: front.gameUUID ?? "")
@@ -364,6 +366,19 @@ final class StrataFloatingPadView: UIView {
     }
 
     func openPad() { if !open { set(open: true) } }
+    /// Which saved layout is drawn: this game's own when it has one switched on, else the one of all games.
+    private var layoutName = StrataFloatingPad.layoutKey
+    func use(game: String) {
+        guard !look.arranging else { return }
+        use(layout: StrataPads.load(game)?.on == true ? game : StrataFloatingPad.layoutKey)
+    }
+    private func use(layout name: String) {
+        guard name != layoutName else { return }
+        releaseAll()
+        layoutName = name
+        look.layout = StrataPads.load(name) ?? Self.standard
+        setNeedsLayout()
+    }
     private func set(open: Bool, quietly: Bool = false) {
         self.open = open
         if !open { releaseAll(); finishArranging() }
@@ -464,6 +479,7 @@ final class StrataFloatingPadView: UIView {
     func linkedLayout(_ on: Bool) {
         guard on != linkedNow else { return }
         linkedNow = on
+        if on { use(layout: StrataFloatingPad.layoutKey) }
         backdrop.isHidden = !on
         look.solid = on
         header.isHidden = !on
@@ -547,7 +563,7 @@ final class StrataFloatingPadView: UIView {
     private func finishArranging() {
         guard look.arranging else { return }
         look.arranging = false; holding = [:]
-        StrataPads.save(look.layout, parts: Self.shownParts, for: StrataFloatingPad.layoutKey)
+        StrataPads.save(look.layout, parts: Self.shownParts, for: layoutName)
         refill()
     }
     private func button(_ symbol: String, _ title: String, _ action: @escaping () -> Void) -> UIButton {

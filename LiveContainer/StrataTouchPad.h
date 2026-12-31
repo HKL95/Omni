@@ -4,6 +4,6 @@ void StrataStartTouchPad(NSString *group, NSString *key);
 /// Lets Omni's floating controller play this game. Only listens until it is used.
 void StrataStartSharedPad(NSString *group);
 /// A Magic Keyboard and mouse play this game, read in its own process.
-void StrataStartKeys(NSString *group);
+void StrataStartKeys(NSString *group, NSString *key);
 /// Lets a co-op controller join a game that runs inside Omni itself, where Omni's own listener is gone.
 void StrataStartCoop(NSString *group);

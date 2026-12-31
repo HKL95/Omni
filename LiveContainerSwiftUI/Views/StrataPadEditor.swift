@@ -134,7 +134,8 @@ struct StrataPadPair: View {
 
 /// Arranges the controller at full size. Turning the iPhone arranges the other orientation.
 struct StrataPadEditor: View {
-    let app: LCAppModel
+    /// nil for the layout of all games, which has no game's picture behind it.
+    let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
     let shown: Set<StrataPadLayout.Part>
     @Binding var layout: StrataPadLayout
@@ -166,7 +167,7 @@ struct StrataPadEditor: View {
         .sheet(isPresented: $details) {
             if let chosen {
                 NavigationView {
-                    StrataPadPartPage(part: chosen, layout: $layout, pictures: $pictures, key: liveBoardAppKey(app), save: save)
+                    StrataPadPartPage(part: chosen, layout: $layout, pictures: $pictures, key: app.map(liveBoardAppKey) ?? "builtin:floating", save: save)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { details = false } } }
                 }.navigationViewStyle(.stack).preferredColorScheme(.dark).strataControllerPanel()
             }
@@ -186,7 +187,7 @@ struct StrataPadEditor: View {
         }.frame(width: size.width, height: size.height).onChange(of: wide) { _ in shift = .zero; pressed = [] }
     }
     @ViewBuilder private func backdrop(_ size: CGSize, wide: Bool) -> some View {
-        let key = liveBoardAppKey(app)
+        let key = app.map(liveBoardAppKey) ?? "builtin:floating"
         ZStack {
             Color(white: 0.12)
             if let image = artwork.image(for: key, kind: wide ? .background : .tall) ?? artwork.image(for: key, kind: .background) {

@@ -194,7 +194,7 @@ void StrataStartGuestControlsWithIdentity(NSString *group, NSString *appName, BO
     // Only a game in its own process can be played from Omni.
     if (separateProcess) StrataStartSharedPad(group);
     if (![key isEqualToString:@"builtin:sidestore"]) {
-        StrataStartKeys(group);
+        StrataStartKeys(group, key);
         // A game inside Omni takes Omni's place, so it listens for the co-op controller itself.
         if (!separateProcess) StrataStartCoop(group);
     }

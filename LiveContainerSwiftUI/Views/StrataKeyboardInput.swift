@@ -97,7 +97,7 @@ import SwiftUI
         let plays = Self.choice.keyboardPlays(controllerConnected: controller, keyboardUsedLast: keyboardAt >= controllerAt)
         let mode = plays ? "Keyboard & mouse" : "Controller"
         if mode != activeMode { activeMode = mode }
-        let own = LCUtils.appGroupUserDefault.dictionary(forKey: Self.keysKey) as? [String: Int] ?? [:]
+        let own = Self.saved(for: MultitaskDockManager.shared.frontKey())
         let bits = plays ? StrataKeyboardMap.buttons(keys: held, mouse: mouse, map: StrataKeyboardMap.map(saved: own)) : 0
         guard bits != last else { return }
         last = bits
@@ -105,85 +105,28 @@ import SwiftUI
     }
 
     /// The name of a key, as StrataKeyboardMap reads it.
-    private static func name(_ key: GCKeyCode) -> String? {
-        switch key {
-        case .upArrow: return "upArrow"
-        case .downArrow: return "downArrow"
-        case .leftArrow: return "leftArrow"
-        case .rightArrow: return "rightArrow"
-        case .returnOrEnter: return "returnOrEnter"
-        case .escape: return "escape"
-        case .tab: return "tab"
-        case .spacebar: return "spacebar"
-        case .keyW: return "w"
-        case .keyA: return "a"
-        case .keyS: return "s"
-        case .keyD: return "d"
-        case .keyZ: return "z"
-        case .keyX: return "x"
-        case .keyC: return "c"
-        case .keyV: return "v"
-        case .keyJ: return "j"
-        case .keyK: return "k"
-        case .keyU: return "u"
-        case .keyI: return "i"
-        case .keyQ: return "q"
-        case .keyE: return "e"
-        case .keyR: return "r"
-        case .keyB: return "b"
-        case .keyF: return "f"
-        case .keyG: return "g"
-        case .keyH: return "h"
-        case .keyL: return "l"
-        case .keyM: return "m"
-        case .keyN: return "n"
-        case .keyO: return "o"
-        case .keyP: return "p"
-        case .keyT: return "t"
-        case .keyY: return "y"
-        case .leftShift: return "leftShift"
-        default: return nil
+    private static func name(_ key: GCKeyCode) -> String? { names[Int(key.rawValue)] }
+    private static let names: [Int: String] = Dictionary(uniqueKeysWithValues: StrataKeyboardMap.codes.map { ($0.value, $0.key) })
+
+    static let gameKeysKey = "StrataKeyboardGameKeys"
+    /// A game's own keys when it has them, else the keys for all games.
+    static func saved(for game: String?) -> [String: Int] {
+        if let game, let own = gameKeys[game], !own.isEmpty { return own }
+        return LCUtils.appGroupUserDefault.dictionary(forKey: keysKey) as? [String: Int] ?? [:]
+    }
+    static var gameKeys: [String: [String: Int]] { LCUtils.appGroupUserDefault.dictionary(forKey: gameKeysKey) as? [String: [String: Int]] ?? [:] }
+    /// `keys` nil: back to the usual ones, or for a game, to the keys of all games.
+    static func save(_ keys: [String: Int]?, for game: String?) {
+        let store = LCUtils.appGroupUserDefault
+        if let game {
+            var all = gameKeys
+            all[game] = keys
+            store.set(all, forKey: gameKeysKey)
+        } else if let keys {
+            store.set(keys, forKey: keysKey)
+        } else {
+            store.removeObject(forKey: keysKey)
         }
     }
 }
 
-/// Settings › Keyboard & Mouse: which one plays, what is connected, and which key is which button.
-@available(iOS 16.0, *)
-struct StrataKeyboardSettingsView: View {
-    @AppStorage(StrataKeyboardInput.choiceKey, store: LCUtils.appGroupUserDefault) private var choice = StrataInputChoice.automatic.rawValue
-    @ObservedObject private var input = StrataKeyboardInput.shared
-
-    var body: some View {
-        Form {
-            Section {
-                Picker("Plays", selection: $choice) {
-                    Text("Automatic").tag(StrataInputChoice.automatic.rawValue)
-                    Text("Keyboard & mouse").tag(StrataInputChoice.keyboard.rawValue)
-                    Text("Controller").tag(StrataInputChoice.controller.rawValue)
-                }
-            } footer: {
-                Text("Automatic switches to whichever you used last: a controller, or the keyboard and mouse.")
-            }
-            Section {
-                if choice == StrataInputChoice.automatic.rawValue, !input.activeMode.isEmpty {
-                    Label("Now playing with \(input.activeMode)", systemImage: "gamecontroller").foregroundStyle(.blue)
-                }
-                Label(input.keyboardConnected ? "Keyboard connected" : "No keyboard", systemImage: "keyboard")
-                    .foregroundStyle(input.keyboardConnected ? Color.primary : Color.secondary)
-                Label(input.mouseConnected ? "Mouse connected" : "No mouse", systemImage: "computermouse")
-                    .foregroundStyle(input.mouseConnected ? Color.primary : Color.secondary)
-            } header: { Text("Connected") }
-            Section {
-                Label("Arrow keys or W A S D: move", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
-                Label("Z or J: A        X or K: B", systemImage: "a.circle")
-                Label("C or U: X        V or I: Y", systemImage: "x.circle")
-                Label("Q / E: L1 / R1    Tab / R: L2 / R2", systemImage: "l.button.roundedbottom.horizontal")
-                Label("Enter: Options    Escape: Menu", systemImage: "line.3.horizontal")
-                Label("Mouse left: A    right: B", systemImage: "computermouse")
-            } header: { Text("Keys") } footer: {
-                Text("The mouse moves no sticks yet. Keys work in games that read a controller.")
-            }
-        }
-        .navigationTitle("Keyboard & Mouse").navigationBarTitleDisplayMode(.inline)
-    }
-}

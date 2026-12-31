@@ -3,7 +3,7 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     /// Four numbers. Each release raises the last one (1.4.0.0, 1.4.0.1 …); the third only when asked for.
-    static let marketing = "1.4.0.1"
+    static let marketing = "1.4.0.2"
     static let channel = "Release"
     static var display: String { marketing }
     static var full: String { display + " • " + channel }
@@ -79,9 +79,8 @@ struct StrataSettingsApp: View {
             Entry(id: "return", title: "Return to Omni", symbol: "house.fill", tint: .indigo, section: "Playing", keywords: "return home button controller three finger tap gesture leave game close menu combination keep open alive background reopen") { AnyView(StrataReturnSettings()) },
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
-            Entry(id: "controllers", title: "Controllers", symbol: "gamecontroller.fill", tint: .blue, section: "Controller", keywords: "controllers connected players player 1 2 reassign remap keys bluetooth gamepad") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataControllersView()) } else { return AnyView(EmptyView()) } },
+            Entry(id: "controllers", title: "Controllers", symbol: "gamecontroller.fill", tint: .blue, section: "Controller", keywords: "controllers connected players player 1 2 reassign remap keys bluetooth gamepad keyboard mouse magic ipad layout on-screen") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataControllersView()) } else { return AnyView(EmptyView()) } },
             Entry(id: "coop", title: "Co-op Controller", symbol: "gamecontroller", tint: .green, section: "Controller", keywords: "co-op coop controller player 2 another phone friend pair code connect gamepad second phone") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataCoopView()) } else { return AnyView(EmptyView()) } },
-            Entry(id: "keyboard", title: "Keyboard & Mouse", symbol: "keyboard", tint: .gray, section: "Controller", keywords: "keyboard mouse magic keyboard ipad input pointer keys choose controller") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataKeyboardSettingsView()) } else { return AnyView(EmptyView()) } },
             Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Controller", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
             Entry(id: "windows", title: "Windows & Guide", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
@@ -182,7 +181,7 @@ struct StrataSettingsApp: View {
             link("iphone"); link("nxlanding"); link("extensions"); link("sources"); link("tweaks")
         }
         // The controllers come first: where the game's input is chosen and shared.
-        Section("Controller") { link("controllers"); link("coop"); link("keyboard"); link("together") }
+        Section("Controller") { link("controllers"); link("coop"); link("together") }
         Section("Playing") { link("return"); link("windows"); link("saves"); link("playtime") }
         // Performance and system are one list: fewer headings, the same pages.
         Section("System") { link("jit"); link("memory"); link("framegen"); link("storage"); link("language"); link("runtime"); link("refresh"); link("identity"); link("advanced"); link("about") }

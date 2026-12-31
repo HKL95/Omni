@@ -1201,11 +1201,22 @@ static id StrataClassValue(NSString *name, NSString *selector) {
 static BOOL StrataDown(id button) { return [[button valueForKey:@"pressed"] boolValue]; }
 
 static void StrataKeysTick(void) {
-    // The keyboard's key numbers are those of USB.
+    // The keyboard's key numbers are those of USB. StrataKeyboardMap.swift has the same table.
     static NSDictionary<NSString *, NSNumber *> *codes; static dispatch_once_t once;
-    dispatch_once(&once, ^{ codes = @{@"a": @4, @"b": @5, @"c": @6, @"d": @7, @"e": @8, @"f": @9, @"g": @10, @"h": @11, @"i": @12, @"j": @13, @"k": @14, @"l": @15,
-        @"m": @16, @"n": @17, @"o": @18, @"p": @19, @"q": @20, @"r": @21, @"s": @22, @"t": @23, @"u": @24, @"v": @25, @"w": @26, @"x": @27, @"y": @28, @"z": @29,
-        @"returnOrEnter": @40, @"escape": @41, @"tab": @43, @"spacebar": @44, @"rightArrow": @79, @"leftArrow": @80, @"downArrow": @81, @"upArrow": @82, @"leftShift": @225}; });
+    dispatch_once(&once, ^{
+        NSMutableDictionary *table = [@{@"returnOrEnter": @40, @"escape": @41, @"delete": @42, @"tab": @43, @"spacebar": @44, @"minus": @45, @"equals": @46,
+            @"openBracket": @47, @"closeBracket": @48, @"backslash": @49, @"semicolon": @51, @"quote": @52, @"grave": @53, @"comma": @54, @"period": @55,
+            @"slash": @56, @"capsLock": @57, @"rightArrow": @79, @"leftArrow": @80, @"downArrow": @81, @"upArrow": @82, @"keypadEnter": @88,
+            @"leftControl": @224, @"leftShift": @225, @"leftOption": @226, @"leftCommand": @227, @"rightControl": @228, @"rightShift": @229,
+            @"rightOption": @230, @"rightCommand": @231} mutableCopy];
+        for (int i = 0; i < 26; i++) table[[NSString stringWithFormat:@"%c", 'a' + i]] = @(4 + i);
+        for (int i = 0; i < 10; i++) {
+            char digit = "1234567890"[i];
+            table[[NSString stringWithFormat:@"%c", digit]] = @(30 + i);
+            table[[NSString stringWithFormat:@"keypad%c", digit]] = @(89 + i);
+        }
+        codes = table;
+    });
     uint32_t bits = 0;
     id input = [StrataClassValue(@"GCKeyboard", @"coalescedKeyboard") valueForKey:@"keyboardInput"];
     SEL byCode = NSSelectorFromString(@"buttonForKeyCode:");
@@ -1243,15 +1254,17 @@ static void StrataKeysTick(void) {
     }
 }
 
-void StrataStartKeys(NSString *group) {
+void StrataStartKeys(NSString *group, NSString *key) {
     // A keyboard that plays games is an iPad's.
     if (!group || UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPad) return;
     NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:group];
     StrataKeysChoice = [shared stringForKey:@"StrataInputChoice"] ?: @"automatic";
     if ([StrataKeysChoice isEqualToString:@"controller"]) return;
-    NSDictionary *saved = [shared dictionaryForKey:@"StrataKeyboardKeys"];
+    // This game's own keys when it has them, else the keys for all games.
+    id own = key ? [shared dictionaryForKey:@"StrataKeyboardGameKeys"][key] : nil;
+    NSDictionary *saved = [own isKindOfClass:NSDictionary.class] && [own count] ? own : [shared dictionaryForKey:@"StrataKeyboardKeys"];
     StrataKeysMap = saved.count ? saved : @{@"upArrow": @12, @"downArrow": @13, @"leftArrow": @14, @"rightArrow": @15, @"w": @12, @"s": @13, @"a": @14, @"d": @15,
-        @"z": @0, @"j": @0, @"x": @1, @"k": @1, @"c": @2, @"u": @2, @"v": @3, @"i": @3, @"q": @4, @"e": @5, @"tab": @6, @"r": @7, @"returnOrEnter": @11, @"escape": @10, @"spacebar": @0};
+        @"z": @0, @"j": @0, @"x": @1, @"k": @1, @"c": @2, @"u": @2, @"v": @3, @"i": @3, @"q": @4, @"e": @5, @"tab": @6, @"r": @7, @"returnOrEnter": @10, @"keypadEnter": @10, @"escape": @10, @"delete": @11, @"spacebar": @0};
     StrataKeysSecond = [shared integerForKey:@"StrataKeyboardPlayer"] == 2;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!StrataLoadPads()) return;

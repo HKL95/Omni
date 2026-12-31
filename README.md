@@ -1,12 +1,20 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with nine interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.4.0.1</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.4.0.2</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 <p align="center"><a href="https://buymeacoffee.com/ninnx"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy Me a Coffee"></a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
 
 Omni is a full game launcher and app container in one. It keeps what LiveContainer does (running apps without installing each one, JIT, tweaks, multitasking) and adds the console-style interfaces, game music, saves, backup and controller tools below.
+
+## What sets Omni apart
+
+<p align="center"><img src="screenshots/highlights.jpg" width="900" alt="Illustration: co-op from a second iPhone, one floating controller, skipping NX2Apple landing screens, keyboard and mouse on iPad, a performance badge and game music"></p>
+
+<p align="center"><img src="screenshots/controllers.jpg" width="900" alt="Illustration: one controller layout and key set for all games, an optional one per game, used by the floating controller"></p>
+
+## A closer look
 
 <p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade, with Cover Flow, Wheel and Theater (beta) also available"></p>
 <p align="center"><img src="screenshots/features.jpg" width="900" alt="Illustration of game music search, the on-screen controller, the iCloud Drive backup folders and the external display"></p>
@@ -72,7 +80,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it. A one-time hint explains the water drop the first time it shows.
 - **Co-op Controller** (beta): with Omni on two iPhones on the same Wi-Fi, another phone plays as player 2 next to your own controls and any Bluetooth controller. Pair once with a code, then tap **Play** for the controller screen, which shows the link’s status and reconnects by itself. Settings › **Controller** › Co-op Controller.
 - **NX2Apple games** (beta): games made by NX2Apple (nxnative) can skip their landing screen. Settings › NX2Apple Games sets each game’s choices, which Omni writes into the game’s own folder before it starts.
-- **Keyboard & mouse** (beta): a Magic Keyboard and mouse play the game in front, and take over from a controller as soon as you use them. Settings › **Controller** › Keyboard & Mouse.
+- **Keyboard & mouse** (beta): a Magic Keyboard and mouse play the game in front, and take over from a controller as soon as you use them. Keys are set by tapping a drawn controller, for all games or one game.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.
 - **More than sideloaded apps:** add web games and shortcuts to games already installed on the iPhone.

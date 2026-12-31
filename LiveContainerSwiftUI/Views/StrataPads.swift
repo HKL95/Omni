@@ -134,6 +134,14 @@ struct StrataPadView: View {
                     }
                 }
             }
+            // The same game's keys for a keyboard, kept here beside its touch controller.
+            if #available(iOS 16.0, *) {
+                Section {
+                    StrataPageLink { StrataKeyMapView(game: key) } label: { titled("Keyboard keys", StrataKeyboardInput.gameKeys[key] == nil ? "Same as all games" : "This game’s own") }
+                } header: { Text("Keyboard & mouse") } footer: {
+                    if layout.on { Text("In this game the floating controller uses the layout above.") }
+                }
+            }
         }
         .navigationTitle("Controller").navigationBarTitleDisplayMode(.inline)
         .task { await look() }

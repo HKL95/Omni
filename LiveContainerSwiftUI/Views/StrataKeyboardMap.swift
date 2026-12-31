@@ -9,14 +9,29 @@ enum StrataKeyboardMap {
         var mask: UInt32 { 1 << rawValue }
     }
 
-    /// Key names as the app reads them from the keyboard. Arrows and WASD steer; Z X C V and J K U I press the four buttons.
+    /// Every key Omni reads, by name, with its USB number (the number iOS gives it). StrataTouchPad.m has the same table.
+    static let codes: [String: Int] = {
+        var codes: [String: Int] = [:]
+        for (offset, letter) in "abcdefghijklmnopqrstuvwxyz".enumerated() { codes[String(letter)] = 4 + offset }
+        for (offset, digit) in "1234567890".enumerated() { codes[String(digit)] = 30 + offset; codes["keypad" + String(digit)] = 89 + offset }
+        let others: [(String, Int)] = [("returnOrEnter", 40), ("escape", 41), ("delete", 42), ("tab", 43), ("spacebar", 44), ("minus", 45), ("equals", 46),
+            ("openBracket", 47), ("closeBracket", 48), ("backslash", 49), ("semicolon", 51), ("quote", 52), ("grave", 53), ("comma", 54), ("period", 55),
+            ("slash", 56), ("capsLock", 57), ("rightArrow", 79), ("leftArrow", 80), ("downArrow", 81), ("upArrow", 82), ("keypadEnter", 88),
+            ("leftControl", 224), ("leftShift", 225), ("leftOption", 226), ("leftCommand", 227), ("rightControl", 228), ("rightShift", 229),
+            ("rightOption", 230), ("rightCommand", 231)]
+        for (name, code) in others { codes[name] = code }
+        return codes
+    }()
+
+    /// The usual keys. Arrows and WASD steer; Z X C V and J K U I press the four buttons; Return and Escape press Start (+).
     static let keys: [String: Bit] = [
         "upArrow": .up, "downArrow": .down, "leftArrow": .left, "rightArrow": .right,
         "w": .up, "s": .down, "a": .left, "d": .right,
         "z": .a, "j": .a, "x": .b, "k": .b, "c": .x, "u": .x, "v": .y, "i": .y,
         "q": .l1, "e": .r1, "tab": .l2, "r": .r2,
-        "returnOrEnter": .options, "escape": .menu, "spacebar": .a,
+        "returnOrEnter": .menu, "keypadEnter": .menu, "escape": .menu, "delete": .options, "spacebar": .a,
     ]
+
     /// The person's own keys, as saved (key name to bit), or the usual ones when nothing was changed.
     static func map(saved: [String: Int]) -> [String: Bit] {
         guard !saved.isEmpty else { return keys }

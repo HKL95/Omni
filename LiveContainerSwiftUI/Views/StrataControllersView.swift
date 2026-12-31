@@ -17,6 +17,7 @@ struct StrataControllersView: View {
     @AppStorage(StrataKeyboardInput.playerKey, store: LCUtils.appGroupUserDefault) private var keyboardPlayer = 1
     @AppStorage("StrataCoopPlayer", store: LCUtils.appGroupUserDefault) private var coopPlayer = 2
     @AppStorage("StrataOnScreenMode", store: LCUtils.appGroupUserDefault) private var onScreen = "auto"
+    @AppStorage(StrataKeyboardInput.choiceKey, store: LCUtils.appGroupUserDefault) private var choice = StrataInputChoice.automatic.rawValue
     @State private var pads: [Pad] = []
     @State private var order: [String: Int] = StrataControllersView.savedOrder
     private let clock = Timer.publish(every: 0.15, on: .main, in: .common).autoconnect()
@@ -49,15 +50,27 @@ struct StrataControllersView: View {
             } header: { Text("Controllers") } footer: {
                 Text("Press a button to see which one it is. Reopen a game after changing players. A game that picks players by who presses first ignores this. To change a controller’s own buttons, use iOS Settings › General › Game Controller.")
             }
+            // One place for what every game uses. A game's own are under Game Design › Controller.
+            Section {
+                NavigationLink { StrataCommonLayoutView() } label: { Label("On-screen layout", systemImage: "rectangle.and.hand.point.up.left.filled") }
+                NavigationLink { StrataKeyMapView() } label: { Label("Keyboard keys", systemImage: "keyboard") }
+            } header: { Text("Layout & keys, all games") } footer: {
+                Text("A game can have its own of each: open the game’s menu, Game Design, Controller.")
+            }
             Section {
                 if keyboard.keyboardConnected || keyboard.mouseConnected {
                     playerPicker(keyboard.keyboardConnected ? "Keyboard & mouse" : "Mouse", symbol: "keyboard", $keyboardPlayer)
+                    Picker("Plays", selection: $choice) {
+                        Text("Automatic").tag(StrataInputChoice.automatic.rawValue)
+                        Text("Keyboard & mouse").tag(StrataInputChoice.keyboard.rawValue)
+                        Text("Controller").tag(StrataInputChoice.controller.rawValue)
+                    }
                 } else {
                     Label("No keyboard or mouse", systemImage: "keyboard").foregroundStyle(.secondary)
                 }
-                NavigationLink { StrataKeyboardKeysView() } label: { Label("Change keys", systemImage: "command") }
-                NavigationLink { StrataKeyboardSettingsView() } label: { Label("Keyboard or controller", systemImage: "arrow.left.arrow.right") }
-            } header: { Text("Keyboard & mouse") }
+            } header: { Text("Keyboard & mouse") } footer: {
+                Text("Automatic switches to whichever you used last.")
+            }
             Section {
                 if coop.linked {
                     playerPicker(coop.linkedName, symbol: "iphone.gen3", $coopPlayer)
@@ -125,63 +138,6 @@ struct StrataControllersView: View {
         let ids = StrataControllerOrder.ids(real.map { $0.vendorName ?? "Controller" })
         for (index, pad) in real.enumerated() {
             pad.playerIndex = order[ids[index]].flatMap { GCControllerPlayerIndex(rawValue: $0 - 1) } ?? .indexUnset
-        }
-    }
-}
-
-/// The keyboard's keys: tap a button, then press the key that should press it.
-@available(iOS 16.0, *)
-struct StrataKeyboardKeysView: View {
-    @ObservedObject private var keyboard = StrataKeyboardInput.shared
-    @State private var map = StrataKeyboardKeysView.saved
-    @State private var waiting: StrataKeyboardMap.Bit?
-
-    private static var saved: [String: StrataKeyboardMap.Bit] {
-        StrataKeyboardMap.map(saved: LCUtils.appGroupUserDefault.dictionary(forKey: StrataKeyboardInput.keysKey) as? [String: Int] ?? [:])
-    }
-    private static let buttons: [(StrataKeyboardMap.Bit, String)] = [
-        (.up, "Up"), (.down, "Down"), (.left, "Left"), (.right, "Right"), (.a, "A"), (.b, "B"), (.x, "X"), (.y, "Y"),
-        (.l1, "L1"), (.r1, "R1"), (.l2, "L2"), (.r2, "R2"), (.options, "Options"), (.menu, "Menu"),
-    ]
-
-    var body: some View {
-        Form {
-            Section {
-                ForEach(Self.buttons.indices, id: \.self) { index in
-                    let bit = Self.buttons[index].0, name = Self.buttons[index].1
-                    Button { listen(for: bit) } label: {
-                        HStack {
-                            Text(name).foregroundStyle(.primary)
-                            Spacer()
-                            Text(waiting == bit ? "Press a key…" : keys(for: bit)).foregroundStyle(waiting == bit ? Color.accentColor : Color.secondary)
-                        }
-                    }
-                }
-            } footer: {
-                Text(keyboard.keyboardConnected ? "The new key replaces the button’s old ones." : "Connect a keyboard to change keys.")
-            }
-            Section {
-                Button("Use the usual keys", role: .destructive) {
-                    LCUtils.appGroupUserDefault.removeObject(forKey: StrataKeyboardInput.keysKey)
-                    map = StrataKeyboardMap.keys
-                }
-            }
-        }
-        .navigationTitle("Keys").navigationBarTitleDisplayMode(.inline)
-        .onDisappear { keyboard.capture = nil }
-    }
-
-    private func keys(for bit: StrataKeyboardMap.Bit) -> String {
-        let names = map.filter { $0.value == bit }.keys.sorted()
-        return names.isEmpty ? "None" : names.map { $0.count == 1 ? $0.uppercased() : $0 }.joined(separator: ", ")
-    }
-
-    private func listen(for bit: StrataKeyboardMap.Bit) {
-        waiting = bit
-        keyboard.capture = { key in
-            map = StrataKeyboardMap.bind(key, to: bit, in: map)
-            LCUtils.appGroupUserDefault.set(map.mapValues { Int($0.rawValue) }, forKey: StrataKeyboardInput.keysKey)
-            waiting = nil
         }
     }
 }

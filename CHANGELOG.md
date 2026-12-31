@@ -1,5 +1,15 @@
 # What's new in Omni
 
+## 1.4.0.2
+
+- **New app icon.**
+- **Keys on a drawn controller:** tap a button, press a key.
+- **One place for controllers:** Settings › Controller › Controllers has the on-screen layout and keys for all games, and the keyboard choices. The separate Keyboard & Mouse page is gone.
+- **Per game:** Game Design › Controller also sets that game’s keyboard keys, and the floating controller uses the game’s own layout when it is switched on.
+- **Return** now presses Start (+), Delete presses Select (−), and number, keypad, punctuation and modifier keys can be used.
+
+These need testing on devices.
+
 ## 1.4.0.1
 
 - **Co-op with Extra memory games:** such a game runs inside Omni and now listens for the co-op controller itself, so it stays usable. The controller reconnects a few seconds after the game starts.
