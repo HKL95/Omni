@@ -230,6 +230,16 @@ Settings › **Storage** opens each game's page: romfs.img, shaders, pipelines, 
 
 Files you delete in the Files app from Omni's folder still take space. They show under **Recently deleted**, where **Delete for good** removes them.
 
+## Second Phone (beta)
+
+Another iPhone with Omni can play as **player 2** next to your own controls and any Bluetooth controller. Your games stay on the phone that has them; the other phone only needs Omni.
+
+On the phone with the game: Settings › **Second Phone** › turn on **Let another phone play here**. Note the four-digit code, and keep a game open.
+
+On the other phone: Settings › **Second Phone**, under **This phone is the controller**, tap the game phone, type its code and tap **Connect**. That phone then shows only the controller. Tap **Disconnect** to stop.
+
+Five wrong codes block new connections for five minutes. Both phones must be on the same Wi-Fi.
+
 ## NX2Apple games (beta)
 
 Games made by NX2Apple (nxnative) show a landing screen before each start. In Settings › **NX2Apple Games**, choose a game and its settings, then turn **Show the landing screen** off. Omni writes the settings into the game’s `Documents/env.txt` before it starts, so the game starts at once. Turn the switch on again to bring the landing screen back; Omni keeps the old file. Only games with a `dm/launcher.json` are listed.

@@ -55,7 +55,7 @@ import UIKit
             self.view = view
             if view.superview !== window { view.frame = window.bounds; window.addSubview(view) }
             else if window.subviews.last !== view { window.bringSubviewToFront(view) }
-            view.show(games: [], front: "")
+            view.linkedLayout(true)
             return
         }
         guard Self.defaults.bool(forKey: Self.key), !real, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
@@ -72,6 +72,7 @@ import UIKit
             if view.open { view.releaseAll(); send(view.state); view.point(out: front.view) }
         }
         if view.open { tellOthers() }
+        view.linkedLayout(false)
         view.show(games: manager.apps.filter { $0.view != nil }, front: front.gameUUID ?? "")
     }
     private func hide() {
@@ -85,18 +86,21 @@ import UIKit
         target = 0
     }
     private static var folder: URL? { LCSharedUtils.appGroupPath()?.appendingPathComponent("Library/StrataShared", isDirectory: true) }
-    private func file(_ pid: Int32) -> UnsafeMutableRawPointer? {
-        if let map = files[pid] { return map }
+    /// The second player's files, one for each game (`pad-<pid>-2`, read by the game's own guest code).
+    private var seats: [Int32: UnsafeMutableRawPointer] = [:]
+    private func file(_ pid: Int32, seat: Bool = false) -> UnsafeMutableRawPointer? {
+        if seat, let map = seats[pid] { return map }
+        if !seat, let map = files[pid] { return map }
         guard pid > 0, let folder = Self.folder else { return nil }
         // What an earlier run left behind: its games have ended with it.
         if !cleared { cleared = true; try? FileManager.default.removeItem(at: folder) }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let map = StrataSharedPadMap(folder.appendingPathComponent("pad-\(pid)").path, true)
-        files[pid] = map
+        let map = StrataSharedPadMap(folder.appendingPathComponent(seat ? "pad-\(pid)-2" : "pad-\(pid)").path, true)
+        if seat { seats[pid] = map } else { files[pid] = map }
         return map
     }
-    private func push(_ pid: Int32, _ state: StrataFloatingPadState) {
-        guard let map = file(pid) else { return }
+    private func push(_ pid: Int32, _ state: StrataFloatingPadState, seat: Bool = false) {
+        guard let map = file(pid, seat: seat) else { return }
         StrataSharedPadPush(map, state.buttons, state.left.x, state.left.y, state.right.x, state.right.y)
         var name = [CChar](repeating: 0, count: 64)
         StrataSharedSignal(&name, 64, pid)
@@ -120,21 +124,22 @@ import UIKit
         if open { send(.init()); if !StrataPadClient.shared.linked { tellOthers() } } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
     }
     /// From another phone's controller (StrataPadLink.swift): plays the game in front here, or lets go when nil.
+    /// Only the second player is written: the first player's own controls are never touched.
     func remote(_ state: StrataFloatingPadState?) {
         guard let state else {
-            if remotePid > 0 { push(remotePid, .init()) }
+            if remotePid > 0 { push(remotePid, .init(), seat: true) }
             remotePid = 0
             return
         }
         guard let front = MultitaskDockManager.shared.gameInFront, front.appSceneVC?.isAppRunning == true else { return }
         let pid = front.appSceneVC.pid
         if pid != remotePid {
-            if remotePid > 0 { push(remotePid, .init()) }
+            if remotePid > 0 { push(remotePid, .init(), seat: true) }
             remotePid = pid
         }
         var next = state
         next.buttons |= StrataSharedActive
-        push(pid, next)
+        push(pid, next, seat: true)
     }
     /// The link to another phone came or went: this controller is shown or hidden to match.
     func linkChanged() { update() }
@@ -192,6 +197,9 @@ final class StrataFloatingPadView: UIView {
     private let look = StrataFloatingPadLook()
     private lazy var art = UIHostingController(rootView: StrataFloatingPadArt(look: look))
     private let drop = StrataWaterDrop(), bar = UIVisualEffectView(effect: nil)
+    /// Behind the controller when another phone is playing: a plain screen, with no game or bar behind it.
+    private let backdrop = UIView()
+    private var linkedNow = false
     /// Shown once, over the drop, the first time it appears; tapping the drop or six seconds ends it for good.
     private let hint = UILabel()
     private var hintScheduled = false
@@ -215,6 +223,10 @@ final class StrataFloatingPadView: UIView {
         art.view.backgroundColor = .clear
         art.view.isUserInteractionEnabled = false
         art.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        backdrop.backgroundColor = UIColor(red: 0.04, green: 0.05, blue: 0.08, alpha: 1)
+        backdrop.isHidden = true
+        backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(backdrop)
         addSubview(art.view)
         bar.layer.cornerRadius = 20; bar.layer.cornerCurve = .continuous; bar.clipsToBounds = true
         // A clear dark glass with a fine edge, so the icons sit on the game rather than on a grey block.
@@ -283,6 +295,7 @@ final class StrataFloatingPadView: UIView {
         super.layoutSubviews()
         if bounds.size != size { size = bounds.size; releaseAll() }
         art.view.frame = bounds
+        backdrop.frame = bounds
         place()
         placeBar()
         drop.place(in: bounds, insets: safeAreaInsets)
@@ -337,6 +350,17 @@ final class StrataFloatingPadView: UIView {
             pad.layer.cornerRadius = min(pad.bounds.width, pad.bounds.height) / 2
         }
         for (part, pad) in pads { pad.isHidden = spots[part] == nil }
+    }
+
+    /// Another phone is playing: only the controller's layout, with no water drop, bar or game behind it.
+    func linkedLayout(_ on: Bool) {
+        guard on != linkedNow else { return }
+        linkedNow = on
+        backdrop.isHidden = !on
+        drop.isHidden = on
+        hint.isHidden = true
+        set(open: on, quietly: true)
+        if !on { bar.isHidden = !open }
     }
 
     // MARK: The bar: other games, and arranging

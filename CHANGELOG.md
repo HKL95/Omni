@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.4 (r05) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Second Phone (beta):** a page of its own in Settings, under Playing. Turn it on for the phone with the game, then on the other phone pick that phone and type the code.
+- **Player 2 is its own controller:** the other phone plays as player 2 next to your own on-screen controls and any Bluetooth controller, instead of taking them over. Your controls keep playing as player 1.
+- **The other phone shows only the controller** over a plain screen, with no game or bar behind it.
+- **Clearer steps:** each side has three numbered steps with icons.
+
 ## 1.4 (r04) Beta
 
 A test version. 1.2 (r08) stays the normal release.

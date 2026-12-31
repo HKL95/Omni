@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with nine interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.2 (r08)</b> · beta 1.4 (r04) · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.2 (r08)</b> · beta 1.4 (r05) · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 <p align="center"><a href="https://buymeacoffee.com/ninnx"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy Me a Coffee"></a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
@@ -70,7 +70,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Guide and Notes** over the game: a walkthrough, map or video beside what you play, remembered for each game.
 - **Windows**: move, resize and split games, and switch between open ones. A thin bar of game icons at the top switches games, and the arrange button is there too. Only the game in front is heard, and games in windows follow your sound settings. The on-screen controller follows the window's size and sits below the game in a tall window.
 - **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it. A one-time hint explains the water drop the first time it shows.
-- **Controller from another phone** (beta): with Omni on two iPhones on the same Wi-Fi, the floating controller on one plays the game in front on the other. Turn on Accept a controller under Windows & Guide on the game's phone, then enter its four-digit code on the controller's phone. Omni on the game's phone must stay open.
+- **Second Phone** (beta): with Omni on two iPhones on the same Wi-Fi, another phone plays as player 2 next to your own controls and any Bluetooth controller. Turn it on in Settings › **Second Phone**, pick the game phone on the other one, and type its four-digit code.
 - **NX2Apple games** (beta): games made by NX2Apple (nxnative) can skip their landing screen. Settings › NX2Apple Games sets each game’s choices, which Omni writes into the game’s own folder before it starts.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.

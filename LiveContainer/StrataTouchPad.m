@@ -39,6 +39,9 @@ static BOOL StrataSharedOn;
 /// Whether setting a value already calls the game's handlers: a button's own, and the whole gamepad's. Asked once, of a
 /// controller nobody else sees. Many games, NX2Apple's among them, listen only to the gamepad's.
 static BOOL StrataPadCallsKeys, StrataPadCallsGamepad;
+/// The second player (see StrataSeatApply): its controller, and whether its phone is linked now.
+static id<StrataTouchController> StrataSeatTwoPad;
+static BOOL StrataSeatTwoOn;
 static IMP StrataRealControllers, StrataRealCurrent, StrataRealCategory, StrataRealVendor, StrataRealVirtual;
 /// What the game is told this controller is; nil leaves it as iOS made it.
 static NSString *StrataPadCategory, *StrataPadVendor;
@@ -76,9 +79,14 @@ static id<StrataTouchController> StrataMakePad(void) {
 }
 static NSArray *StrataControllers(id self, SEL _cmd) {
     NSArray *real = ((NSArray *(*)(id, SEL))StrataRealControllers)(self, _cmd);
-    if (!StrataPadConnected || StrataPadMaking || StrataOnlyPhysical(real).count) return real;
-    id pad = StrataMakePad();
-    return pad ? @[pad] : real;
+    NSMutableArray *list = [real mutableCopy];
+    if (StrataPadConnected && !StrataPadMaking && !StrataOnlyPhysical(real).count) {
+        id pad = StrataMakePad();
+        if (pad) list = [@[pad] mutableCopy];
+    }
+    // The second player is a controller of its own, next to the first one and any real controller.
+    if (StrataSeatTwoOn && StrataSeatTwoPad && ![list containsObject:StrataSeatTwoPad]) [list addObject:StrataSeatTwoPad];
+    return list;
 }
 static id StrataCurrentController(id self, SEL _cmd) {
     id real = ((id (*)(id, SEL))StrataRealCurrent)(self, _cmd);
@@ -1025,12 +1033,110 @@ static void StrataSharedRead(void) {
         if (!active) StrataSharedConnect(NO);
     }
 }
-static void StrataSharedHeard(CFNotificationCenterRef center, void *observer, CFNotificationName name, const void *object, CFDictionaryRef info) { StrataSharedRead(); }
+// MARK: Second player. A controller of its own, fed by the other phone from pad-<pid>-2. It never shares input with the first
+// one, so the first player's own controls keep working, with or without a real controller.
+static void *StrataSeatTwoMap;
+static NSString *StrataSeatTwoFile;
+static uint32_t StrataSeatTwoSeen;
+static StrataSharedInput StrataSeatTwoLast;
+static NSArray *StrataSeatNames;
+
+static id<StrataTouchKey> StrataSeatKey(id<StrataTouchGamepad> pad, NSString *name) {
+    static NSDictionary *names; static dispatch_once_t once;
+    dispatch_once(&once, ^{ names = @{@"a": @"buttonA", @"b": @"buttonB", @"x": @"buttonX", @"y": @"buttonY", @"l1": @"leftShoulder", @"r1": @"rightShoulder", @"l2": @"leftTrigger", @"r2": @"rightTrigger",
+                                      @"l3": @"leftThumbstickButton", @"r3": @"rightThumbstickButton", @"menu": @"buttonMenu", @"options": @"buttonOptions"}; });
+    return names[name] && [(id)pad respondsToSelector:NSSelectorFromString(names[name])] ? [(id)pad valueForKey:names[name]] : nil;
+}
+static void StrataSeatChanged(id<StrataTouchGamepad> pad, id element) {
+    if (StrataPadCallsGamepad || !pad) return;
+    if (pad.valueChangedHandler) pad.valueChangedHandler(pad, element);
+    SEL newer = NSSelectorFromString(@"valueDidChangeHandler");
+    if (![(id)pad respondsToSelector:newer]) return;
+    void (^handler)(id, id) = ((id (*)(id, SEL))[(id)pad methodForSelector:newer])(pad, newer);
+    if (handler) handler(pad, element);
+}
+static void StrataSeatPress(id<StrataTouchGamepad> pad, id<StrataTouchKey> key, BOOL down) {
+    if (!key) return;
+    float value = down ? 1 : 0;
+    [key setValue:value];
+    if (!StrataPadCallsKeys) {
+        if (key.valueChangedHandler) key.valueChangedHandler(key, value, down);
+        if (key.pressedChangedHandler) key.pressedChangedHandler(key, value, down);
+    }
+    StrataSeatChanged(pad, key);
+}
+static void StrataSeatWay(id<StrataTouchGamepad> pad, id<StrataTouchDirection> direction, CGPoint way) {
+    if (!direction) return;
+    NSArray<id<StrataTouchKey>> *keys = @[direction.up, direction.down, direction.left, direction.right];
+    BOOL before[4]; for (int i = 0; i < 4; i++) before[i] = keys[i].isPressed;
+    [direction setValueForXAxis:way.x yAxis:-way.y];
+    if (!StrataPadCallsKeys) {
+        if (direction.valueChangedHandler) direction.valueChangedHandler(direction, way.x, -way.y);
+        float values[4] = {MAX(0, -way.y), MAX(0, way.y), MAX(0, -way.x), MAX(0, way.x)};
+        for (int i = 0; i < 4; i++) {
+            BOOL now = keys[i].isPressed;
+            if (keys[i].valueChangedHandler) keys[i].valueChangedHandler(keys[i], values[i], now);
+            if (now != before[i] && keys[i].pressedChangedHandler) keys[i].pressedChangedHandler(keys[i], values[i], now);
+        }
+    }
+    StrataSeatChanged(pad, direction);
+}
+static id<StrataTouchController> StrataSeatTwoMake(void) {
+    if (!StrataSeatTwoPad) {
+        StrataSeatTwoPad = [(Class<StrataTouchController>)NSClassFromString(@"GCController") controllerWithExtendedGamepad];
+        // Player two, where the game reads the player number.
+        @try { [(id)StrataSeatTwoPad setValue:@1 forKey:@"playerIndex"]; } @catch (NSException *error) {}
+    }
+    return StrataSeatTwoPad;
+}
+/// Sends what changed in the second player's controls.
+static void StrataSeatApply(StrataSharedInput next) {
+    id<StrataTouchController> seat = StrataSeatTwoMake();
+    id<StrataTouchGamepad> pad = seat.extendedGamepad;
+    if (!StrataSeatNames) StrataSeatNames = @[@"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"];
+    uint32_t changed = next.buttons ^ StrataSeatTwoLast.buttons;
+    for (NSUInteger i = 0; i < StrataSeatNames.count; i++)
+        if (changed & (1u << i)) StrataSeatPress(pad, StrataSeatKey(pad, StrataSeatNames[i]), (next.buttons & (1u << i)) != 0);
+    if (changed & (0xFu << StrataSharedUp)) {
+        CGFloat x = ((next.buttons >> StrataSharedRight) & 1) - (CGFloat)((next.buttons >> StrataSharedLeft) & 1);
+        CGFloat y = ((next.buttons >> StrataSharedDown) & 1) - (CGFloat)((next.buttons >> StrataSharedUp) & 1);
+        StrataSeatWay(pad, pad.dpad, CGPointMake(x, y));
+    }
+    if (next.lx != StrataSeatTwoLast.lx || next.ly != StrataSeatTwoLast.ly) StrataSeatWay(pad, pad.leftThumbstick, CGPointMake(next.lx / 127.0, next.ly / 127.0));
+    if (next.rx != StrataSeatTwoLast.rx || next.ry != StrataSeatTwoLast.ry) StrataSeatWay(pad, pad.rightThumbstick, CGPointMake(next.rx / 127.0, next.ry / 127.0));
+    StrataSeatTwoLast = next;
+}
+/// The second player appears or goes, as a controller being connected or disconnected.
+static void StrataSeatConnect(BOOL on) {
+    if (on == StrataSeatTwoOn) return;
+    StrataSeatTwoOn = on;
+    if (on) StrataHook();
+    id<StrataTouchController> seat = StrataSeatTwoMake();
+    if (!on) StrataSeatApply((StrataSharedInput){0});
+    [NSNotificationCenter.defaultCenter postNotificationName:on ? @"GCControllerDidConnectNotification" : @"GCControllerDidDisconnectNotification" object:seat];
+}
+static void StrataSeatTwoRead(void) {
+    if (!StrataSeatTwoMap) {
+        if (!StrataSeatTwoFile) return;
+        StrataSeatTwoMap = StrataSharedPadMap(StrataSeatTwoFile.fileSystemRepresentation, false);
+        if (!StrataSeatTwoMap) return;
+    }
+    StrataSharedInput next;
+    while (StrataSharedPadNext(StrataSeatTwoMap, &StrataSeatTwoSeen, &next)) {
+        BOOL active = (next.buttons & StrataSharedActive) != 0;
+        if (active) StrataSeatConnect(YES);
+        StrataSeatApply(active ? next : (StrataSharedInput){0});
+        if (!active) StrataSeatConnect(NO);
+    }
+}
+
+static void StrataSharedHeard(CFNotificationCenterRef center, void *observer, CFNotificationName name, const void *object, CFDictionaryRef info) { StrataSharedRead(); StrataSeatTwoRead(); }
 
 void StrataStartSharedPad(NSString *group) {
     NSURL *root = group ? [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group] : nil;
     if (!root) return;
     StrataSharedFile = [root URLByAppendingPathComponent:[NSString stringWithFormat:@"Library/StrataShared/pad-%d", getpid()]].path;
+    StrataSeatTwoFile = [root URLByAppendingPathComponent:[NSString stringWithFormat:@"Library/StrataShared/pad-%d-2", getpid()]].path;
     // Only listens. The game is told of a controller when the floating one first speaks to it.
     char signal[64]; StrataSharedSignal(signal, sizeof signal, getpid());
     NSString *name = @(signal);
