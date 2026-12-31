@@ -55,3 +55,7 @@ precondition(StrataRelease.lines("## New\r\n\r\n- **One:** text\nplain") == ["Ne
 let noted = Data(#"{"name":"Omni 9.0","html_url":"https://github.com/HKL95/Omni/releases/tag/v9.0","draft":false,"prerelease":false,"body":"- a","assets":[{"name":"Omni.ipa","size":1,"browser_download_url":"https://github.com/HKL95/Omni/releases/download/v9.0/Omni.ipa"}]}"#.utf8)
 precondition(StrataRelease.newest(noted, beta: false)?.notes == "- a")
 print("PASS: release notes.")
+// Numbering started again: the two 1.4 releases still on GitHub are never offered.
+let restarted = Data(#"[{"name":"Omni 1.4.0.1","html_url":"https://github.com/HKL95/Omni/releases/tag/v1.4.0.1","draft":false,"prerelease":false,"body":"","assets":[{"name":"Omni.ipa","size":1,"browser_download_url":"https://github.com/HKL95/Omni/releases/download/v1.4.0.1/Omni.ipa"}]},{"name":"Omni 1.0.0.0","html_url":"https://github.com/HKL95/Omni/releases/tag/v1.0.0.0","draft":false,"prerelease":false,"body":"","assets":[{"name":"Omni.ipa","size":1,"browser_download_url":"https://github.com/HKL95/Omni/releases/download/v1.0.0.0/Omni.ipa"}]}]"#.utf8)
+check(StrataRelease.newest(restarted, beta: false)?.title == "Omni 1.0.0.0", "the retired releases are skipped")
+check(!StrataRelease.isNewer("Omni 1.0.0.0", than: "1.0.0.0") && StrataRelease.isNewer("Omni 1.0.0.1", than: "1.0.0.0") && StrataRelease.isNewer("Omni 1.0.0.0", than: "1.0"), "the new series")

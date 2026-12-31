@@ -46,13 +46,15 @@ struct StrataRelease: Equatable {
     }
     private struct Asset: Decodable { let name: String; let size: Int64; let browser_download_url: URL }
     private struct Found: Decodable { let name: String?; let html_url: URL; let draft: Bool; let prerelease: Bool; let assets: [Asset]; let body: String? }
+    /// Numbering started again at 1.0.0.0. These two came before that and are never offered.
+    static let retired: [[Int]] = [[1, 4, 0, 0], [1, 4, 0, 1]]
     /// The highest version in an answer of either kind.
     static func newest(_ data: Data, beta: Bool) -> StrataRelease? {
         let decoder = JSONDecoder()
         let all = (try? decoder.decode([Found].self, from: data)) ?? (try? decoder.decode(Found.self, from: data)).map { [$0] } ?? []
         var best: StrataRelease?
         for found in all where beta || !found.prerelease {
-            guard let next = StrataRelease(found), number(next.title) != nil else { continue }
+            guard let next = StrataRelease(found), let numbers = number(next.title), !retired.contains(numbers) else { continue }
             if best.map({ isNewer(next.title, than: $0.title) }) ?? true { best = next }
         }
         return best

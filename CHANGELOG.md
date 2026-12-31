@@ -1,6 +1,8 @@
 # What's new in Omni
 
-## 1.4.0.2
+## 1.0.0.0
+
+Numbering starts again here. Coming from 1.4, install this once by hand: it is not offered as an update.
 
 - **New app icon.**
 - **Keys on a drawn controller:** tap a button, press a key.
