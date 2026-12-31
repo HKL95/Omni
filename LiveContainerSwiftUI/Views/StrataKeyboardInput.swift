@@ -13,6 +13,12 @@ import SwiftUI
     private var mouse: Set<String> = []
     private var last: UInt32 = 0
     private var started = false
+    /// When the keyboard, mouse or a controller was last used: Automatic plays whichever was used last.
+    private var keyboardAt = Date.distantPast
+    private var controllerAt = Date.distantPast
+    private var timer: Timer?
+    /// What plays now, for the settings page.
+    @Published private(set) var activeMode = ""
 
     static var choice: StrataInputChoice {
         StrataInputChoice(rawValue: LCUtils.appGroupUserDefault.string(forKey: choiceKey) ?? "") ?? .automatic
@@ -29,6 +35,23 @@ import SwiftUI
             }
         }
         attach()
+        // Reads the controllers only: it never takes over a game's own handlers.
+        timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+    }
+
+    /// A controller counts as used when a button is pressed or a stick or the pad is pushed.
+    private func tick() {
+        guard keyboardConnected else { return }
+        for pad in GCController.controllers() where !pad.isSnapshot && pad.vendorName != "Apple Touch Controller" {
+            guard let gamepad = pad.extendedGamepad else { continue }
+            let pressed = [gamepad.buttonA, gamepad.buttonB, gamepad.buttonX, gamepad.buttonY].contains { $0.isPressed }
+                || [gamepad.leftThumbstick, gamepad.rightThumbstick].contains { abs($0.xAxis.value) > 0.25 || abs($0.yAxis.value) > 0.25 }
+                || abs(gamepad.dpad.xAxis.value) > 0.25 || abs(gamepad.dpad.yAxis.value) > 0.25
+            if pressed { controllerAt = Date() }
+        }
+        send()
     }
 
     private func attach() {
@@ -46,16 +69,21 @@ import SwiftUI
             input.rightButton?.valueChangedHandler = { [weak self] _, _, pressed in
                 MainActor.assumeIsolated { self?.mouseChanged("right", pressed) }
             }
+            // Moving or scrolling the mouse counts as using it.
+            input.mouseMovedHandler = { [weak self] _, _, _ in MainActor.assumeIsolated { self?.keyboardAt = Date() } }
+            input.scroll.valueChangedHandler = { [weak self] _, _, _ in MainActor.assumeIsolated { self?.keyboardAt = Date() } }
         }
     }
 
     private func keyChanged(_ key: GCKeyCode, _ pressed: Bool) {
         guard let name = Self.name(key) else { return }
+        keyboardAt = Date()
         if pressed { held.insert(name) } else { held.remove(name) }
         send()
     }
 
     private func mouseChanged(_ name: String, _ pressed: Bool) {
+        keyboardAt = Date()
         if pressed { mouse.insert(name) } else { mouse.remove(name) }
         send()
     }
@@ -63,7 +91,9 @@ import SwiftUI
     /// Sends what is held now, once a change is made. Nothing is sent while the keyboard is not the one playing.
     private func send() {
         let controller = GCController.controllers().contains { !$0.isSnapshot && $0.vendorName != "Apple Touch Controller" }
-        let plays = Self.choice.keyboardPlays(controllerConnected: controller)
+        let plays = Self.choice.keyboardPlays(controllerConnected: controller, keyboardUsedLast: keyboardAt >= controllerAt)
+        let mode = plays ? "Keyboard & mouse" : "Controller"
+        if mode != activeMode { activeMode = mode }
         let bits = plays ? StrataKeyboardMap.buttons(keys: held, mouse: mouse) : 0
         guard bits != last else { return }
         last = bits
@@ -116,9 +146,12 @@ struct StrataKeyboardSettingsView: View {
                     Text("Controller").tag(StrataInputChoice.controller.rawValue)
                 }
             } footer: {
-                Text("Automatic uses the keyboard and mouse when no controller is connected.")
+                Text("Automatic switches to whichever you used last: a controller, or the keyboard and mouse.")
             }
             Section {
+                if choice == StrataInputChoice.automatic.rawValue, !input.activeMode.isEmpty {
+                    Label("Now playing with \(input.activeMode)", systemImage: "gamecontroller").foregroundStyle(.blue)
+                }
                 Label(input.keyboardConnected ? "Keyboard connected" : "No keyboard", systemImage: "keyboard")
                     .foregroundStyle(input.keyboardConnected ? Color.primary : Color.secondary)
                 Label(input.mouseConnected ? "Mouse connected" : "No mouse", systemImage: "computermouse")

@@ -33,10 +33,10 @@ enum StrataKeyboardMap {
 enum StrataInputChoice: String, CaseIterable {
     case automatic, keyboard, controller
 
-    /// Whether the keyboard and mouse play now. Automatic: only when no controller is connected.
-    func keyboardPlays(controllerConnected: Bool) -> Bool {
+    /// Whether the keyboard and mouse play now. Automatic: with no controller, always; with one, whichever was used last.
+    func keyboardPlays(controllerConnected: Bool, keyboardUsedLast: Bool) -> Bool {
         switch self {
-        case .automatic: return !controllerConnected
+        case .automatic: return !controllerConnected || keyboardUsedLast
         case .keyboard: return true
         case .controller: return false
         }
