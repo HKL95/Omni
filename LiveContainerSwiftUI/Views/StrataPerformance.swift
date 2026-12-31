@@ -121,23 +121,48 @@ struct StrataPerformanceView: View {
     }
 }
 
-/// What is on for the selected game, as small icons among its facts.
+/// What is on for the selected game, as one badge among its facts.
 struct StrataPerformanceIcons: View {
     @ObservedObject var app: LCAppModel
     @AppStorage(StrataPerformance.framesKey, store: LCUtils.appGroupUserDefault) private var frames = "{}"
     @State private var changes = 0
     var body: some View {
-        // Read for the game shown now, every time. A kept copy showed the icons of the game selected before.
+        // Read for the game shown now, every time. A kept copy showed the badge of the game selected before.
         _ = (frames, changes)
-        let on = StrataPerformance.supports(app) ? StrataPerformance.Kind.allCases.filter { StrataPerformance.isOn($0, app) } : []
-        return HStack(spacing: 7) {
-            ForEach(on) { kind in
-                Image(systemName: kind.symbol).font(.system(size: 10, weight: .bold)).foregroundStyle(kind.tint).accessibilityLabel(kind.title.ui)
-            }
+        let count = StrataPerformance.supports(app) ? StrataPerformance.Kind.allCases.filter { StrataPerformance.isOn($0, app) }.count : 0
+        Group {
+            if count > 0 { StrataPerformanceBadge(count: count) }
         }
-        .padding(.horizontal, on.isEmpty ? 0 : 8).frame(height: 22)
-        .background(Color.black.opacity(on.isEmpty ? 0 : 0.3), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(on.isEmpty ? 0 : 0.14), lineWidth: 0.5))
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: LCUtils.appGroupUserDefault).receive(on: DispatchQueue.main)) { _ in changes &+= 1 }
+    }
+}
+
+/// One badge for all the performance settings that are on. The more are on, the faster the ring turns, the quicker it beats,
+/// the more its colour moves from cyan towards red, and the more of the ring is lit.
+struct StrataPerformanceBadge: View {
+    let count: Int
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            let level = Double(min(5, max(0, count))) / 5
+            // One setting beats every 1.3 s, five every 0.44 s.
+            let beat = 2.4 / (1 + 0.8 * Double(count))
+            let pulse = 0.5 + 0.5 * sin(2 * Double.pi * time / beat)
+            let spin = (time * (20 + 40 * level)).truncatingRemainder(dividingBy: 360)
+            let hue = max(0, 0.5 - 0.12 * Double(max(0, count - 1)))
+            let first = Color(hue: hue, saturation: 0.85, brightness: 1)
+            let second = Color(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1), saturation: 0.85, brightness: 1)
+            ZStack {
+                Circle().fill(Color.black.opacity(0.4))
+                Circle().trim(from: 0, to: max(0.2, level))
+                    .stroke(AngularGradient(colors: [first, second, first], center: .center), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(spin))
+                Image(systemName: "bolt.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(first)
+            }
+            .frame(width: 24, height: 24)
+            .scaleEffect(1 + 0.08 * pulse)
+            .shadow(color: first.opacity(0.25 + 0.5 * level * pulse), radius: 2 + 5 * level * pulse)
+        }
+        .accessibilityLabel("\(count) performance setting\(count == 1 ? "" : "s") on")
     }
 }

@@ -674,7 +674,7 @@ struct LiveBoardHomeScreen: View {
     }
     @ViewBuilder private func appMenu(_ key: String, app: LCAppModel) -> some View {
         let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { launch(app) },
-                                         performance: { searching = false; gameSheet = StrataGameSheet(app: app, page: .performance) },
+                                         performance: { searching = false; gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { searching = false; gameSheet = StrataGameSheet(app: app, page: .nx) },
                                          design: { searching = false; gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
                                          category: { searching = false; gameSheet = StrataGameSheet(app: app, page: .category) }, settings: { searching = false; manage(app) })
         ForEach(items) { item in

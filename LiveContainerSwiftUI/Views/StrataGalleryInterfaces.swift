@@ -711,7 +711,7 @@ struct StrataGalleryScreen: View {
     private func actions(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         let key = liveBoardAppKey(app)
         return StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { details = false; activate(app) },
-                                    performance: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) },
+                                    performance: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .nx) },
                                     design: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app) },
                                     toggleFavorite: { details = false; toggleFavorite(key) },
                                     category: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },

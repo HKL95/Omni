@@ -45,4 +45,14 @@ check(text == "DM_FPS_TARGET=60\nDM_RENDER_SCALE=0.75\nDM_LAUNCHER=0\n", "file t
 check(Logic.envText([:]) == "DM_LAUNCHER=0\n", "an empty preset still switches the screen off")
 check(Logic.isKey("DM_FPS_TARGET") && !Logic.isKey("dm_fps") && !Logic.isKey("PATH") && !Logic.isKey("DM_a"), "name rules")
 
+// Icons come from the words in a setting's name.
+check(Logic.symbol(env: "DM_FPS_TARGET", kind: .choice) == "speedometer", "frame rate")
+check(Logic.symbol(env: "DM_RENDER_SCALE", kind: .range) == "viewfinder", "render scale")
+check(Logic.symbol(env: "DM_LANG", kind: .choice) == "globe", "language")
+check(Logic.symbol(env: "DM_AUDIO_VOLUME", kind: .range) == "speaker.wave.2", "audio")
+check(Logic.symbol(env: "DM_PAD_MAP", kind: .choice) == "gamecontroller", "controller map")
+check(Logic.symbol(env: "DM_SOMETHING_NEW", kind: .toggle) == "switch.2", "unknown toggle")
+check(Logic.symbol(env: "DM_SOMETHING_NEW", kind: .range) == "slider.horizontal.3", "unknown range")
+check(Logic.symbol(env: "DM_SOMETHING_NEW", kind: .choice) == "list.bullet", "unknown choice")
+
 print("PASS: NX landing logic.")

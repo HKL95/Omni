@@ -80,6 +80,37 @@ enum StrataNXLandingLogic {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// An SF Symbol for a setting, from the words in its name (DM_FPS_TARGET is a frame rate, DM_LANG a language).
+    /// The first word that matches decides; a setting with none gets a switch or a slider, by its kind.
+    static func symbol(env: String, kind: Row.Kind) -> String {
+        let words = Set(env.uppercased().split(separator: "_").map(String.init))
+        let known: [(Set<String>, String)] = [
+            (["FPS", "FRAME", "FRAMERATE", "HZ"], "speedometer"),
+            (["GEN", "FRAMEGEN", "INTERPOLATION"], "square.3.layers.3d"),
+            (["SCALE", "RES", "RESOLUTION", "SIZE", "UPSCALE"], "viewfinder"),
+            (["LANG", "LANGUAGE", "REGION", "LOCALE"], "globe"),
+            (["AUDIO", "SOUND", "VOL", "VOLUME", "MUSIC", "SFX"], "speaker.wave.2"),
+            (["PAD", "PADS", "KEY", "KEYS", "KEYMAP", "CONTROL", "CONTROLS", "CONTROLLER", "BUTTON", "STICK", "DEADZONE", "MAP"], "gamecontroller"),
+            (["RUMBLE", "VIBRATE", "VIBRATION", "HAPTIC"], "iphone.radiowaves.left.and.right"),
+            (["SAVE", "SAVES", "SYNC", "CLOUD"], "externaldrive"),
+            (["HDR", "COLOR", "COLOUR", "GAMMA", "BRIGHT", "BRIGHTNESS", "CONTRAST", "SATURATION"], "sun.max"),
+            (["SUB", "SUBTITLE", "SUBTITLES", "CAPTION", "CAPTIONS", "TEXT"], "captions.bubble"),
+            (["FULL", "FULLSCREEN", "WINDOW", "DISPLAY", "SCREEN", "STRETCH", "ASPECT", "MODE"], "rectangle.inset.filled"),
+            (["CHEAT", "CHEATS"], "wand.and.stars"),
+            (["AMIIBO"], "cube"),
+            (["MOD", "MODS", "ROMFS", "OVERLAY"], "shippingbox"),
+            (["HUD", "OVERLAY", "STATS", "DEBUG_HUD"], "chart.bar"),
+            (["LOG", "TRACE", "DEBUG", "VERBOSE"], "ladybug"),
+            (["AA", "ANTIALIAS", "ANTIALIASING", "FILTER", "SHADOW", "SHADOWS", "EFFECTS", "QUALITY"], "sparkles"),
+        ]
+        if let match = known.first(where: { !$0.0.isDisjoint(with: words) }) { return match.1 }
+        switch kind {
+        case .toggle: return "switch.2"
+        case .range: return "slider.horizontal.3"
+        case .choice: return "list.bullet"
+        }
+    }
+
     /// Variable names of the game's own kind only, so nothing else in the file can be set by mistake.
     static func isKey(_ name: String) -> Bool {
         name.hasPrefix("DM_") && name.count <= 64 && name.allSatisfy { $0.isASCII && ($0.isUppercase || $0.isNumber || $0 == "_") }

@@ -78,8 +78,17 @@ enum StrataNXLanding {
 struct StrataNXLandingList: View {
     let apps: [LCAppModel]
     @State private var games: [StrataNXLanding.Found] = []
+    @State private var showsAll = true
     var body: some View {
         Form {
+            // The first layer: one switch for every game. Each game below can still have its own settings.
+            if !games.isEmpty {
+                Section {
+                    Toggle("Landing screen for every game", isOn: Binding(get: { showsAll }, set: { setAll($0) }))
+                } footer: {
+                    Text("Off skips the landing screen for all of these games. Each game below keeps its own settings.")
+                }
+            }
             Section {
                 if games.isEmpty { Text("No NX2Apple games are installed.").foregroundStyle(.secondary) }
                 ForEach(games) { game in
@@ -90,7 +99,23 @@ struct StrataNXLandingList: View {
             }
         }
         .navigationTitle("NX2Apple Games").navigationBarTitleDisplayMode(.inline)
-        .task { games = apps.compactMap { StrataNXLanding.find($0) } }
+        .task {
+            games = apps.compactMap { StrataNXLanding.find($0) }
+            let all = StrataNXLanding.presets()
+            showsAll = games.allSatisfy { all[$0.id]?.show ?? true }
+        }
+    }
+
+    /// Sets every listed game at once. Each game keeps its own values; only whether its landing screen shows changes.
+    private func setAll(_ on: Bool) {
+        var all = StrataNXLanding.presets()
+        for game in games {
+            var preset = all[game.id] ?? StrataNXLanding.Preset()
+            preset.show = on
+            all[game.id] = preset
+        }
+        StrataNXLanding.save(all)
+        showsAll = on
     }
 }
 
@@ -140,19 +165,32 @@ struct StrataNXGameLanding: View {
 
     @ViewBuilder private func control(_ row: StrataNXLandingLogic.Row) -> some View {
         let value = current(row)
+        let symbol = StrataNXLandingLogic.symbol(env: row.env, kind: row.kind)
         switch row.kind {
         case .choice:
-            Picker(row.label, selection: Binding(get: { value }, set: { set(row.env, $0) })) {
+            Picker(selection: Binding(get: { value }, set: { set(row.env, $0) })) {
                 ForEach(row.options, id: \.self) { option in Text(option[1]).tag(option[0]) }
-            }
+            } label: { Label(row.label, systemImage: symbol) }
         case .range:
             VStack(alignment: .leading, spacing: 6) {
-                HStack { Text(row.label); Spacer(); Text(value).foregroundStyle(.secondary) }
+                HStack { Label(row.label, systemImage: symbol); Spacer(); Text(value).foregroundStyle(.secondary) }
                 Slider(value: Binding(get: { Double(value) ?? row.min }, set: { set(row.env, String(format: "%g", $0)) }),
                        in: row.min...row.max, step: row.step)
             }
         case .toggle:
-            Toggle(row.label, isOn: Binding(get: { value == row.on }, set: { set(row.env, $0 ? row.on : row.off) }))
+            Toggle(isOn: Binding(get: { value == row.on }, set: { set(row.env, $0 ? row.on : row.off) })) { Label(row.label, systemImage: symbol) }
+        }
+    }
+}
+
+/// The NX2Apple page of a game's sheet, opened from its menu.
+struct StrataNXGameSheetPage: View {
+    let app: LCAppModel
+    var body: some View {
+        if let game = StrataNXLanding.find(app) {
+            StrataNXGameLanding(game: game)
+        } else {
+            Text("This game isn’t an NX2Apple game.").foregroundStyle(.secondary)
         }
     }
 }

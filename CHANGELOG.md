@@ -8,6 +8,9 @@ A test version. 1.2 (r08) stays the normal release.
 - **Player 2 is its own controller:** the other phone plays as player 2 next to your own on-screen controls and any Bluetooth controller, instead of taking them over. Your controls keep playing as player 1.
 - **The other phone shows only the controller** over a plain screen, with no game or bar behind it.
 - **Clearer steps:** each side has three numbered steps with icons.
+- **One performance badge:** the icons beside a game show a single badge. The more performance settings are on, the faster its ring turns and beats, and the more its colour moves from cyan to red.
+- **NX2Apple, easier:** each game’s NX2Apple settings open from its menu (long press or “…”). Settings › NX2Apple Games starts with one switch for the landing screen of every game, then each game’s own settings.
+- **NX2Apple icons:** each setting gets an icon from its name, such as a speedometer for the frame rate and a globe for the language.
 
 ## 1.4 (r04) Beta
 

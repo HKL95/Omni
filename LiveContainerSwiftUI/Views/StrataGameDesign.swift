@@ -393,11 +393,14 @@ private struct StrataShuffleCard: View {
 
 /// The game menu, the same everywhere: the long press and the "..." button show exactly this.
 enum StrataGameMenu {
-    @MainActor static func items(_ app: LCAppModel, favorite: Bool, launch: @escaping () -> Void, performance: @escaping () -> Void, design: @escaping () -> Void,
+    @MainActor static func items(_ app: LCAppModel, favorite: Bool, launch: @escaping () -> Void, performance: @escaping () -> Void,
+                                 nx: (() -> Void)? = nil, design: @escaping () -> Void,
                                  toggleFavorite: @escaping () -> Void, category: @escaping () -> Void, settings: @escaping () -> Void) -> [StrataMenuPanel.Item] {
         var items: [StrataMenuPanel.Item] = [
             .init(title: StrataRunningGames.isOpen(app) ? "Resume" : "Launch", symbol: "play.fill", action: launch)]
         if StrataPerformance.supports(app) { items.append(.init(title: "Performance", symbol: "speedometer", action: performance)) }
+        // An NX2Apple game: its landing screen settings, one tap from the menu.
+        if let nx, StrataNXLanding.find(app) != nil { items.append(.init(title: "NX2Apple Settings", symbol: "slider.horizontal.3", action: nx)) }
         items += [
             .init(title: "Game Design", symbol: "paintpalette.fill", action: design),
             .init(title: favorite ? "Remove Favorite" : "Add Favorite", symbol: favorite ? "star.slash" : "star", action: toggleFavorite),
