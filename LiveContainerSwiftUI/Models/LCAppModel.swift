@@ -275,8 +275,16 @@ class LCAppModel: ObservableObject, Hashable {
         }
         // Seamless switching runs each game in its own process, full screen, so that switching brings its window to
         // the front instead of relaunching Omni. Some games have to run inside Omni itself.
-        let path = StrataLaunchPath.choose(asked: multitask, builtInJIT: builtInJIT, hostJITChosen: hostOptions[hostKey] == true,
-            helpers: appInfo.helperProcessesSupport && !appInfo.is32bit, classic: classicMode != 0, windowed: shouldLaunchInMultitaskMode,
+        // Extra memory works only with a game inside Omni. A game asked for a window can open without it, this time only:
+        // its own setting is not changed.
+        var asked = multitask
+        var helpersInWindow = appInfo.helperProcessesSupport && !appInfo.is32bit
+        if #available(iOS 16.0, *), helpersInWindow, multitask ?? shouldLaunchInMultitaskMode {
+            guard let windowed = await StrataExtraMemoryWindow.ask(name: appInfo.displayName()) else { return }
+            if windowed { helpersInWindow = false } else { asked = false }
+        }
+        let path = StrataLaunchPath.choose(asked: asked, builtInJIT: builtInJIT, hostJITChosen: hostOptions[hostKey] == true,
+            helpers: helpersInWindow, classic: classicMode != 0, windowed: shouldLaunchInMultitaskMode,
             staysOpen: LCUtils.appGroupUserDefault.object(forKey: "StrataSeamlessSwitching") as? Bool ?? true,
             sideStore: bundleIdOverride != nil || appInfo is BuiltInSideStoreAppInfo)
         let hostJIT = path.hostJIT, fullScreenJIT = path.fullJIT, seamless = path.seamless, multitask = path.ownProcess

@@ -15,6 +15,8 @@ import UIKit
     /// The games spoken to, by process number.
     private var files: [Int32: UnsafeMutableRawPointer] = [:]
     private var target: Int32 = 0
+    /// Asked for from the handle: the bubble shows over a full-size window too, until it is closed.
+    private(set) var summoned = false
     /// The game that another phone's controller plays (see remote(_:)).
     private var remotePid: Int32 = 0
     /// The games told that the floating controller is open: each hides its own on-screen controller then.
@@ -58,7 +60,9 @@ import UIKit
             view.linkedLayout(true)
             return
         }
-        guard Self.defaults.bool(forKey: Self.key), !real, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
+        // A full-size window has the handle, which holds these controls: the bubble stays away unless it was asked for.
+        if let front = manager.gameInFront, front.isMaximized, !summoned, !front.immersivePresented { hide(); return }
+        guard Self.defaults.bool(forKey: Self.key) || summoned, !real, let front = manager.gameInFront, front.appSceneVC?.isAppRunning == true,
               let window = manager.keyWindow else { hide(); return }
         let view = self.view ?? StrataFloatingPadView(owner: self)
         self.view = view
@@ -119,7 +123,13 @@ import UIKit
         guard pid > 0, !known || files[pid] != nil else { return }
         push(pid, .init(buttons: StrataSharedActive))
     }
+    /// From the handle of a full-size window: shows the bubble for it.
+    func summon() {
+        summoned = true
+        update()
+    }
     func opened(_ open: Bool) {
+        if !open { summoned = false }
         Self.defaults.set(open, forKey: Self.openKey)
         if open { send(.init()); if !StrataPadClient.shared.linked { tellOthers() } } else { told = []; for pid in Array(files.keys) { push(pid, .init()) } }
     }

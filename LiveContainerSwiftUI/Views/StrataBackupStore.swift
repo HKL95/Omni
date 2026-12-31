@@ -198,12 +198,16 @@ enum StrataBackupSettings {
     static let keys = ["darkModeIcon", "StrataNXLandingPresets", "StrataGuidePages", "StrataGameNotes", "StrataGuideStrength", "StrataPlayHandle", "StrataSharedPad", "LiveBoardMode", "LiveBoardModeLibraries", "LiveBoardFavorites", "LiveBoardCategories", "LiveBoardHomeCategories", "LiveBoardHomeLayout", "LiveBoardConsoleSounds", "LiveBoardConsoleArtwork", "LiveBoardLargeIcons", "LiveBoardReduceMotion", "LiveBoardWallpaperStyle", "LiveBoardWallpaperFit", "LiveBoardWallpaperDim",
         "StrataAppNames", "StrataAppIcons", "StrataButtons", "StrataArtworkTransition", "StrataConsoleLayouts", "StrataFrameGenApps", "StrataLanguage", "StrataPauseHidden", "StrataMetalHUDOn", "StrataNoGameMode", "StrataGameLinks", "StrataGameNames", "StrataGamePreviews", "StrataGamePreviewSounds", "StrataHiddenInterfaces", "StrataInterfaceOrder", "StrataHomeName", "StrataIconStyle", "StrataPortraitMode", "StrataLandscapeMode", "StrataSplitInterfaces", "StrataLauncherOrder", "StrataLauncherSort", "StrataLooks", "StrataMemoryOverlay", "StrataOwnInterfaces",
         "StrataMusicAutomatic", "StrataMusicChoices", "StrataMusicDelay", "StrataMusicEnding", "StrataMusicOnlineFirst", "StrataMusicShuffle", "StrataMusicHome", "StrataMusicHomeSource", "StrataMusicLength", "StrataMusicOnline", "StrataMusicVolume", "StrataSoundSyncsSilent", "StrataUpdateBeta", "StrataMusicWords", "StrataMusicRemoved", "StrataMusicPicks", "StrataSoundVolume", "StrataPadSaved", "StrataPadDefault", "StrataMorePictures", "StrataWallpaperShuffle", "StrataOneGameIcon", "StrataOriginalPictures", "StrataPhoneApps", "StrataPlayerName", "StrataPlaytime", "StrataQuickSettings", "StrataRecentApps", "StrataReturnTouch", "StrataReturnHomeButton", "StrataReturnConfirm", "StrataReturnCombo", "StrataRotation", "StrataSeamlessSwitching",
-        "StrataSelectedWallpaper", "StrataSoundStyle", "StrataSoundsRespectSilent", "StrataToolsLayout", "StrataToolStyles", "StrataToolWidths", "StrataUniversalCategories", "StrataWallpaperMovement", "StrataUpdateCheck", "StrataSavesAuto", "StrataSavesLatestOnly"]
+        "StrataSelectedWallpaper", "StrataSoundStyle", "StrataSoundsRespectSilent", "StrataToolsLayout", "StrataToolStyles", "StrataToolWidths", "StrataUniversalCategories", "StrataWallpaperMovement", "StrataUpdateCheck", "StrataSavesAuto", "StrataSavesLatestOnly", "StrataNoGameMode", "StrataMetalHUDOn", "StrataMetalHUDApps", "StrataHostJITApps", "StrataWindowPlaces", "StrataKeepGuestAlive", "StrataQuietGames", "StrataAppleMusicCountry", "StrataAnisetteServer", "StrataNXLandingPresets", "StrataGuideStrength", "LCJITEnablerType", "LCAppSortType", "LCCustomSortOrder", "LCDockWidth", "LCHideCollapsedDock", "LCFrameShortcutIcons", "LCKeepSelectedWhenQuit", "LCMaxOneAppOnStage", "LCMultitaskMode", "LCLaunchMultitaskMaximized", "LCMultitaskBottomWindowBar", "LCRestartTerminatedApp", "LCAutoEndPiP", "LCRedirectURLToHost", "LCSelectedLanguage", "LCSelected32BitEmulator", "LCLoadTweaksToSelf", "LCSharePrivateDataWithLiveProcess", "LCOpenWebPageWithoutAsking", "LCSwitchAppWithoutAsking", "LCStrictHiding", "LCMultiAllowGameCategory", "LCMultiAllowGameMode", "LCMultiLaunchPriority", "LCAltStoreSourceURLs"]
+    /// Kept in the app's standard defaults: whether games open in a window.
+    static let standardKeys = ["LCLaunchInMultitaskMode"]
     /// Written only when something changed, so an unchanged file isn't uploaded again.
     /// What belongs to one of the `games` (their folder names by key) goes into lists of its own in `details`.
     static func save(_ defaults: UserDefaults, to file: URL, games: [String: String] = [:], found: URL? = nil, details: URL? = nil) throws {
         var values: [String: Any] = [:]
         for key in keys { values[key] = defaults.object(forKey: key) }
+        // A few choices live in the app's own standard defaults, not in the shared group.
+        for key in standardKeys { values[key] = UserDefaults.standard.object(forKey: key) }
         if let details { try StrataBackupDetails.write(StrataBackupDetails.split(&values, found: found.flatMap(StrataBackupDetails.read) ?? [:], games: games), to: details) }
         if let old = try? Data(contentsOf: file), let known = try? PropertyListSerialization.propertyList(from: old, options: [], format: nil) as? [String: Any], NSDictionary(dictionary: known).isEqual(to: values) { return }
         let data = try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0)
@@ -219,6 +223,7 @@ enum StrataBackupSettings {
             try JSONSerialization.data(withJSONObject: all).write(to: found, options: .atomic)
         }
         for key in keys { if let value = values[key] { defaults.set(value, forKey: key) } }
+        for key in standardKeys { if let value = values[key] { UserDefaults.standard.set(value, forKey: key) } }
     }
 }
 

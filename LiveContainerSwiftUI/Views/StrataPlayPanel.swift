@@ -171,10 +171,11 @@ struct StrataPlayScreenBars: ViewModifier {
     private struct Tool { let title: String; let symbol: String; let red: Bool; let act: () -> Void }
     private var tools: [Tool] {
         guard let owner else { return [] }
-        var list = [Tool(title: "Guide", symbol: "book.fill", red: false) { [weak self] in self?.open(.guide) },
-                    Tool(title: "Notes", symbol: "square.and.pencil", red: false) { [weak self] in self?.open(.notes) }]
+        var list = [Tool(title: "Guide", symbol: "book.pages", red: false) { [weak self] in self?.open(.guide) },
+                    Tool(title: "Notes", symbol: "note.text", red: false) { [weak self] in self?.open(.notes) },
+                    Tool(title: "Controller", symbol: "gamecontroller.fill", red: false) { StrataFloatingPad.shared.summon() }]
         if !owner.immersivePresented {
-            list.append(Tool(title: "Corner", symbol: "arrow.down.right.and.arrow.up.left", red: false) { [weak owner] in owner?.shrinkToCorner() })
+            list.append(Tool(title: "Corner", symbol: "rectangle.inset.bottomright.filled", red: false) { [weak owner] in owner?.shrinkToCorner() })
             list.append(Tool(title: "Window", symbol: "macwindow", red: false) { [weak owner] in owner?.maximizeWindow() })
             if owner.canShareScreen { list.append(Tool(title: "Split", symbol: "rectangle.split.2x1", red: false) { [weak owner] in owner?.shareScreen() }) }
         }
@@ -182,7 +183,7 @@ struct StrataPlayScreenBars: ViewModifier {
             list.append(Tool(title: "Next game", symbol: "rectangle.2.swap", red: false) { [weak owner] in MultitaskDockManager.shared.switchTo(next.appUUID, from: owner) })
         }
         list.append(Tool(title: "Omni", symbol: "house.fill", red: false) { [weak owner] in owner?.minimizeWindow() })
-        list.append(Tool(title: asked ? "Sure?" : "Close", symbol: "xmark", red: true) { [weak self] in self?.close() })
+        list.append(Tool(title: asked ? "Sure?" : "Close", symbol: asked ? "exclamationmark.octagon.fill" : "power", red: true) { [weak self] in self?.close() })
         return list
     }
     private func close() {

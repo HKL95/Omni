@@ -9,6 +9,9 @@ A test version. 1.2 (r08) stays the normal release.
 - **Pair once:** the phones remember each other. A paired controller connects by itself with no code, and a saved game phone is found and joined when it is nearby.
 - **Paired phones:** each side lists its paired phones. Swipe one to remove it.
 - **Number keys in Omni:** the code can always be typed, with buttons drawn on the screen.
+- **Handle, one place:** a full-size window's handle (the line at the edge) has clearer icons and a Controller button. The floating controller stays away in a full-size window until you ask for it there.
+- **Extra memory in a window:** a game with Extra memory asks once how to open in a window: without Extra memory this time, or full screen with it. Its setting stays the same.
+- **Backup:** more of your own choices are backed up and restored: window mode, sorting, JIT enabler, Metal HUD and no-game-mode per game, saved window places, and the NX2Apple landing presets. Passwords and certificates are never backed up.
 
 ## 1.4 (r05) Beta
 
