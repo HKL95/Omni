@@ -130,6 +130,7 @@ private struct StrataGamePreview: ViewModifier {
             .onChange(of: Spot(key: key, active: active)) { update($0) }
             .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.pauseNotification)) { _ in StrataGameSounds.shared.stop() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in StrataGameSounds.shared.stop() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in StrataGameSounds.shared.stop() }
             .onReceive(NotificationCenter.default.publisher(for: LiveBoardControllerInput.resumeNotification)) { _ in StrataGameSounds.shared.resume() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in StrataGameSounds.shared.resume() }
     }

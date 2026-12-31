@@ -141,8 +141,10 @@ struct StrataPerformanceIcons: View {
 /// the more its colour moves from cyan towards red, and the more of the ring is lit.
 struct StrataPerformanceBadge: View {
     let count: Int
+    /// Nothing moves behind a game.
+    @ObservedObject private var screen = StrataPlayScreen.shared
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: screen.busy || screen.full)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             let level = Double(min(5, max(0, count))) / 5
             // One setting beats every 1.3 s, five every 0.44 s.

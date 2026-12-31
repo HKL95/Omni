@@ -132,6 +132,7 @@ class AppInfoProvider {
     
     @Published var apps: [DockAppModel] = [] { didSet { DispatchQueue.main.async { StrataControlsLibrary.refreshRunning() } } }
     private var controlsRequested = false
+    private var settleWork: DispatchWorkItem?
     private var lastControlsRequest = ""
     @objc public static var immersiveOrientationActive = false {
         didSet {
@@ -313,6 +314,9 @@ class AppInfoProvider {
     
     override init() {
         super.init()
+        for name in [UIApplication.didBecomeActiveNotification, LiveBoardControllerInput.resumeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.settleScreenSoon() }
+        }
         NotificationCenter.default.addObserver(forName: Notification.Name("StrataMinimizeAllWindows"), object: nil, queue: .main) { [weak self] _ in self?.minimizeAllWindows() }
         attachHost()
         setupDockView()
@@ -1417,6 +1421,9 @@ extension MultitaskDockManager {
     /// An open window gets the controller, and Omni is quiet behind it, until the last one is closed or put away.
     @objc public func windowsChanged() {
         DispatchQueue.main.async {
+            self.settleScreenSoon()
+            let gaming = !self.apps.isEmpty
+            MainActor.assumeIsolatedCompat { StrataPadHost.shared.gameOpened(gaming) }
             StrataFloatingPad.shared.update()
             self.soundFollowsFront()
             let shown = self.apps.compactMap { app -> DecoratedAppSceneViewController? in
@@ -1451,6 +1458,28 @@ extension MultitaskDockManager {
         // Omni's own rotation comes back with the resume message.
         LiveBoardOrientation.apply(mask ?? LiveBoardOrientation.own, window: keyWindow)
         if vc == nil { NotificationCenter.default.post(name: LiveBoardControllerInput.resumeNotification, object: nil) }
+    }
+    /// The screen's rotation must follow what is really there. A game that ended without saying so would otherwise keep
+    /// Omni turned until it is restarted. Checked a moment after anything changes, when the animations are over.
+    func settleScreenSoon() {
+        settleWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolatedCompat { self?.settleScreen() } }
+        settleWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+    @MainActor private func settleScreen() {
+        guard UIApplication.shared.applicationState == .active else { return }
+        let covering = apps.contains { app in
+            guard let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController, !vc.isClosing,
+                  vc.isStarting || vc.appSceneVC?.isAppRunning == true else { return false }
+            return vc.immersivePresented || (!vc.immersiveRequested && !vc.view.isHidden && vc.isMaximized && !vc.inCorner)
+        }
+        guard !covering else { return }
+        if immersiveGuestActive { immersiveGuestActive = false }
+        let screen = StrataPlayScreen.shared
+        if screen.full || screen.mask != nil { screen.mask = nil; screen.full = false }
+        if Self.immersiveOrientationActive { Self.immersiveOrientationActive = false }
+        LiveBoardOrientation.settle(window: keyWindow)
     }
     fileprivate func presentedImmersiveApp() -> (DockAppModel, DecoratedAppSceneViewController)? {
         for app in apps { if let vc = app.view?._viewDelegate() as? DecoratedAppSceneViewController, vc.immersivePresented { return (app, vc) } }

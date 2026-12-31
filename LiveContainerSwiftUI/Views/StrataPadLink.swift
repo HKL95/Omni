@@ -89,12 +89,45 @@ enum StrataPadStore {
     private var wrongCodes = 0
     private var lockedUntil = Date.distantPast
 
+    /// Listening because a paired controller may want to join the open game. Not saved.
+    private var automatic = false
+    private var declined = false
+    private var closing: DispatchWorkItem?
+    var on: Bool { Self.defaults.bool(forKey: Self.onKey) || automatic }
+
+    /// A paired controller needs no switch: Omni listens while a game is open, and stops a minute after the last one closes.
+    func gameOpened(_ open: Bool) {
+        closing?.cancel(); closing = nil
+        if open {
+            guard !automatic, !declined, !StrataPadStore.trusted().isEmpty else { return }
+            automatic = true
+            apply()
+        } else if automatic {
+            let work = DispatchWorkItem { [weak self] in
+                MainActor.assumeIsolatedCompat { self?.automatic = false; self?.apply() }
+            }
+            closing = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: work)
+        }
+    }
+
+    /// The switch in the floating controller and the handle.
+    func toggle() {
+        objectWillChange.send()
+        if on {
+            Self.defaults.set(false, forKey: Self.onKey); automatic = false; declined = true
+        } else {
+            Self.defaults.set(true, forKey: Self.onKey); declined = false
+        }
+        apply()
+    }
+
     /// Called when the switch changes, when Omni starts, and when Omni comes back to the front.
     func apply() {
         // A controller screen that was open when Omni closed comes back, even when this phone accepts no controllers.
         StrataPadClient.shared.start()
         watchApp()
-        guard Self.defaults.bool(forKey: Self.onKey) else { stop(); return }
+        guard on else { stop(); return }
         if let saved = Self.defaults.string(forKey: Self.codeKey), saved.count == StrataPadLinkWire.codeSize {
             code = saved
         } else {
@@ -428,6 +461,7 @@ enum StrataPadStatus: Equatable {
         retryAt = .distantPast
         LCUtils.appGroupUserDefault.set(host.id, forKey: Self.targetKey)
         UIApplication.shared.isIdleTimerDisabled = true
+        quiet(true)
         browse()
         startTimer()
         StrataFloatingPad.shared.linkChanged()
@@ -442,8 +476,15 @@ enum StrataPadStatus: Equatable {
         status = .off
         LCUtils.appGroupUserDefault.removeObject(forKey: Self.targetKey)
         UIApplication.shared.isIdleTimerDisabled = false
+        quiet(false)
         stopTimer()
         StrataFloatingPad.shared.linkChanged()
+    }
+
+    /// Behind the controller screen, Omni rests: no music, videos or moving backgrounds.
+    private func quiet(_ on: Bool) {
+        StrataGameSounds.shared.hush("coop", on)
+        NotificationCenter.default.post(name: on ? LiveBoardControllerInput.pauseNotification : LiveBoardControllerInput.resumeNotification, object: nil)
     }
 
     /// The first time, with the code shown on the game phone.
@@ -552,6 +593,7 @@ enum StrataPadStatus: Equatable {
                 target = entry
                 LCUtils.appGroupUserDefault.set(entry.id, forKey: Self.targetKey)
                 UIApplication.shared.isIdleTimerDisabled = true
+                quiet(true)
                 startTimer()
             }
             status = .waiting

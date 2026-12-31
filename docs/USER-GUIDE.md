@@ -238,6 +238,8 @@ Another iPhone with Omni plays as **player 2**. Your games stay on the game phon
 1. Game phone: Settings › Controller › **Co-op Controller** › Game phone › **Allow controllers**. Read the four digits.
 2. Other phone: the same page › Controller › **Add a game phone**, tap the game phone, type the digits, tap **Pair**.
 
+**One tap in a game.** The two-people button in the floating controller, or **Co-op** in the handle, turns it on or off. Once paired, nothing needs switching: Omni listens while a game is open.
+
 **The controller screen** opens when pairing works. Its top line shows the link: looking, connecting, *Connected. Open a game on the game phone*, or *You are player 2*. **Exit** closes it. To open it again, tap **Play** beside the game phone. If Omni is closed while it is open, it opens again at the next start.
 
 Keep Omni open on the game phone. A Classic Mode game runs inside Omni and ends the connection; a game with Extra memory asks first. Five wrong codes block new connections for five minutes.

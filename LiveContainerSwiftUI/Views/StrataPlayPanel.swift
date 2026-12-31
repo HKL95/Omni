@@ -182,6 +182,7 @@ struct StrataPlayScreenBars: ViewModifier {
         if let next = MultitaskDockManager.shared.next(after: owner.gameUUID) {
             list.append(Tool(title: "Next game", symbol: "rectangle.2.swap", red: false) { [weak owner] in MultitaskDockManager.shared.switchTo(next.appUUID, from: owner) })
         }
+        list.append(Tool(title: StrataPadHost.shared.on ? "Co-op off" : "Co-op", symbol: "person.2.fill", red: false) { StrataFloatingPad.shared.coopSwitch() })
         list.append(Tool(title: "Omni", symbol: "house.fill", red: false) { [weak owner] in owner?.minimizeWindow() })
         list.append(Tool(title: asked ? "Sure?" : "Close", symbol: asked ? "exclamationmark.octagon.fill" : "power", red: true) { [weak self] in self?.close() })
         return list

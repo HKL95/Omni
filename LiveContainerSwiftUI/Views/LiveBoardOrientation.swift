@@ -86,6 +86,14 @@ enum StrataRotation: String, CaseIterable, Identifiable {
         returningUntil = Date().addingTimeInterval(2.5)
         apply(own, window: launcherScene?.windows.first { $0.isKeyWindow } ?? launcherScene?.windows.first)
     }
+    /// No game covers the screen: back to what the interface allows, standing as the iPhone is held.
+    static func settle(window: UIWindow?) {
+        apply(own, window: window)
+        guard #available(iOS 16.0, *), UIDevice.current.userInterfaceIdiom == .phone, let scene = window?.windowScene,
+              scene.session.role == .windowApplication, scene.interfaceOrientation.isLandscape, own.contains(.portrait),
+              UIDevice.current.orientation == .portrait else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
+    }
     static func apply(_ next: UIInterfaceOrientationMask, window: UIWindow?) {
         let changed = mask != next
         mask = next

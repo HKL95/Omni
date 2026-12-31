@@ -142,6 +142,33 @@ import UIKit
         state.buttons = buttons | StrataSharedActive
         push(pid, state, seat: seat)
     }
+    /// Turns co-op on or off, from the bubble or the handle, and says what happens next.
+    func coopSwitch() {
+        let host = StrataPadHost.shared
+        host.toggle()
+        if !host.on { say("Co-op off") }
+        else if host.linked { say("Co-op on") }
+        else if StrataPadStore.trusted().isEmpty { say("Co-op on. On the other phone: Settings › Controller › Co-op Controller, then type \(host.code)") }
+        else { say("Co-op on. Your paired controller joins by itself.") }
+    }
+    /// A short note over whatever is on screen.
+    private func say(_ text: String) {
+        guard let window = MultitaskDockManager.shared.keyWindow else { return }
+        let note = UILabel()
+        note.text = text
+        note.font = .systemFont(ofSize: 14, weight: .semibold)
+        note.textColor = .white; note.textAlignment = .center; note.numberOfLines = 0
+        note.backgroundColor = UIColor(white: 0.08, alpha: 0.88)
+        note.layer.cornerRadius = 14; note.clipsToBounds = true
+        note.isUserInteractionEnabled = false
+        let width = min(340, window.bounds.width - 40)
+        let height = note.sizeThatFits(CGSize(width: width - 24, height: .greatestFiniteMagnitude)).height + 20
+        note.frame = CGRect(x: (window.bounds.width - width) / 2, y: window.bounds.height - window.safeAreaInsets.bottom - height - 24, width: width, height: height)
+        note.alpha = 0
+        window.addSubview(note)
+        UIView.animate(withDuration: 0.25) { note.alpha = 1 }
+        UIView.animate(withDuration: 0.4, delay: 5, options: []) { note.alpha = 0 } completion: { _ in note.removeFromSuperview() }
+    }
     /// From the handle of a full-size window: shows the bubble for it.
     func summon() {
         summoned = true
@@ -251,6 +278,8 @@ final class StrataFloatingPadView: UIView {
     private var sticks: [StrataPadLayout.Part: CGPoint] = [:]
     private var dpad = CGPoint.zero
     private var games: [String] = [], front = ""
+    /// The co-op switch: off, on and waiting, or a controller connected.
+    private var coop = 0
     private var size = CGSize.zero
     private let feel = UIImpactFeedbackGenerator(style: .light)
     private(set) var open = false
@@ -450,8 +479,9 @@ final class StrataFloatingPadView: UIView {
 
     func show(games all: [DockAppModel], front: String) {
         let ids = all.map(\.appUUID)
-        guard ids != games || front != self.front else { return }
-        games = ids; self.front = front
+        let coopNow = StrataPadHost.shared.linked ? 2 : StrataPadHost.shared.on ? 1 : 0
+        guard ids != games || front != self.front || coopNow != coop else { return }
+        games = ids; self.front = front; coop = coopNow
         fill(all)
     }
     private func fill(_ all: [DockAppModel]) {
@@ -484,6 +514,10 @@ final class StrataFloatingPadView: UIView {
                 guard let self else { return }
                 self.releaseAll(); self.look.arranging = true; self.refill()
             })
+            // Another phone as player two: one tap, green once it is connected.
+            let friend = button("person.2.fill", "Co-op controller") { [weak self] in self?.owner.coopSwitch() }
+            friend.tintColor = coop == 2 ? .systemGreen : coop == 1 ? .systemTeal : .white
+            row.addArrangedSubview(friend)
         }
         placeBar()
     }

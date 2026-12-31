@@ -563,11 +563,14 @@ enum StrataMusic {
         stop()
         // Another game was chosen, so there is nothing to go back to.
         if !once, !demo, let key, paused?.what.key != key { paused = nil }
+        // Never while Omni is in the background, whatever asked for it.
+        guard UIApplication.shared.applicationState == .active else { return }
         guard !StrataAudio.muted, LCUtils.appGroupUserDefault.object(forKey: Self.enabledKey) as? Bool ?? true, let key, demo || hushes.isEmpty else { return }
         waiting = Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             // Music from another app goes first, and an open game always does.
             guard !Task.isCancelled else { return }
+            guard UIApplication.shared.applicationState == .active, demo || hushes.isEmpty else { waiting = nil; return }
             let busy = StrataPlaytime.shared.web != nil || StrataPlaytime.shared.front?() != nil
             guard !busy, !LiveBoardOrientation.opening, !AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint || apple.ownSound else { waiting = nil; return }
             playing = key

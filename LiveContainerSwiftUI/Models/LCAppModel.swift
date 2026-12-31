@@ -262,6 +262,14 @@ class LCAppModel: ObservableObject, Hashable {
             uiSelectedContainer = uiContainers.first { $0.folderName == containerFolderName } ?? uiSelectedContainer
         }
         let currentDataFolder = containerFolderName ?? uiSelectedContainer?.folderName
+        // Omni's music stays off while the game loads, however long that takes.
+        await MainActor.run { StrataGameSounds.shared.hush("launch", true) }
+        defer {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                StrataGameSounds.shared.hush("launch", false)
+            }
+        }
         // An NX2Apple game's preset goes into its env.txt before it starts, which skips its landing screen.
         let target = uiContainers.first { $0.folderName == currentDataFolder } ?? uiSelectedContainer
         if let target, let problem = StrataNXLanding.prepare(app: self, documents: target.containerURL.appendingPathComponent("Documents")) { throw problem }

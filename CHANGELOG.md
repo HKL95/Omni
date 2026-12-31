@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.4 (r08) Beta
+
+A test version. 1.2 (r08) stays the normal release.
+
+- **Stuck in landscape, fixed:** the screen's rotation is released whenever no game really covers it, even if a game ended without saying so.
+- **Game music stays where it belongs:** never while Omni is in the background, while a game loads, or behind the co-op controller screen.
+- **Lighter in games:** Omni's moving extras rest behind a game and behind the controller screen.
+- **Co-op in one tap:** a button in the floating controller and in the handle turns co-op on and off. A paired controller needs no switch: Omni listens while a game is open.
+
 ## 1.4 (r07) Beta
 
 A test version. 1.2 (r08) stays the normal release. Update **both** phones for the co-op fixes.
