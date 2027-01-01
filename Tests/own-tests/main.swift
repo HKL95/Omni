@@ -46,6 +46,10 @@ var crowd = gift; crowd.portrait = (0..<500).map { _ in Block(.text, 0, 0, 0.5, 
 let few = StrataOwnDesign.read(crowd.file!)!
 check(few.portrait.count == 42 && few.portrait.contains { $0.kind.games } && Set(few.portrait.map(\.id)).count == 42, "a crowded file is cut, and works")
 
+var fancy = Block(.shape, 0, 0, 0.5, 0.2); fancy.color = .pink; fancy.form = .circle; fancy.round = 7; fancy.clamp()
+var holder = templates[0]; holder.portrait.append(fancy)
+let again = StrataOwnDesign.read(holder.file!)!.portrait.last!
+check(again.kind == .shape && again.color == .pink && again.form == .circle && again.round == 1, "new parts and options come back")
 var design = StrataOwnDesign.templates[0]
 let row = design.portrait.first { $0.kind == .row }!, buttons = design.portrait.first { $0.kind == .buttons }!
 design.remove(row.id, false); design.remove(buttons.id, false)

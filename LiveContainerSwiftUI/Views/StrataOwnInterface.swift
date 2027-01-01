@@ -4,6 +4,7 @@ import Foundation
 struct StrataOwnDesign: Codable, Equatable, Identifiable {
     enum Kind: String, Codable, CaseIterable, Identifiable {
         case row, grid, picture, title, facts, play, categories, buttons, status, clock, text, panel
+        case favorites, recent, week, date, battery, storage, shape, sticker
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -19,6 +20,14 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
             case .clock: return "Clock"
             case .text: return "Text"
             case .panel: return "Panel"
+            case .favorites: return "Favorites"
+            case .recent: return "Recently played"
+            case .week: return "Playtime chart"
+            case .date: return "Date"
+            case .battery: return "Battery"
+            case .storage: return "Storage"
+            case .shape: return "Shape"
+            case .sticker: return "Sticker"
             }
         }
         var symbol: String {
@@ -35,11 +44,23 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
             case .clock: return "clock.fill"
             case .text: return "text.quote"
             case .panel: return "rectangle.fill"
+            case .favorites: return "star.fill"
+            case .recent: return "clock.arrow.circlepath"
+            case .week: return "chart.bar.fill"
+            case .date: return "calendar"
+            case .battery: return "battery.75"
+            case .storage: return "internaldrive.fill"
+            case .shape: return "circle.square.fill"
+            case .sticker: return "face.smiling.fill"
             }
         }
         var games: Bool { self == .row || self == .grid }
         /// Text and small parts can sit left, in the middle or right.
-        var aligns: Bool { ![.row, .grid, .panel, .categories].contains(self) }
+        var aligns: Bool { ![.row, .grid, .panel, .categories, .favorites, .recent, .week, .shape].contains(self) }
+        /// Parts whose colour can be chosen.
+        var tints: Bool { [.title, .facts, .status, .clock, .text, .week, .date, .battery, .storage, .shape, .buttons].contains(self) }
+        /// Parts whose lettering can be chosen.
+        var lettered: Bool { [.title, .clock, .text, .date].contains(self) }
         /// The size of a new part, in portrait and landscape.
         func size(_ wide: Bool) -> (Double, Double) {
             switch self {
@@ -55,11 +76,24 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
             case .clock: return wide ? (0.3, 0.2) : (0.7, 0.1)
             case .text: return wide ? (0.4, 0.1) : (0.7, 0.05)
             case .panel: return wide ? (0.36, 0.9) : (0.92, 0.3)
+            case .favorites, .recent: return wide ? (0.5, 0.2) : (0.92, 0.1)
+            case .week: return wide ? (0.3, 0.26) : (0.6, 0.12)
+            case .date: return wide ? (0.18, 0.24) : (0.3, 0.11)
+            case .battery, .storage: return wide ? (0.16, 0.24) : (0.3, 0.11)
+            case .shape: return wide ? (0.2, 0.3) : (0.4, 0.16)
+            case .sticker: return wide ? (0.14, 0.24) : (0.24, 0.1)
             }
         }
     }
     enum Align: String, Codable, CaseIterable { case left, center, right
         var title: String { self == .center ? "Middle" : rawValue.capitalized }
+    }
+    enum Hue: String, Codable, CaseIterable { case usual, white, black, red, orange, yellow, green, blue, purple, pink }
+    enum Face: String, Codable, CaseIterable { case standard, rounded, serif, mono
+        var title: String { rawValue.capitalized }
+    }
+    enum Form: String, Codable, CaseIterable { case box, circle, pill, line
+        var title: String { rawValue.capitalized }
     }
     enum Tone: String, Codable, CaseIterable { case glass, dark, light, game
         var title: String { self == .game ? "Game’s colours" : rawValue.capitalized }
@@ -74,6 +108,11 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
         var columns = 4
         var text = ""
         var strength = 1.0
+        var color = Hue.usual
+        var face = Face.standard
+        var form = Form.box
+        /// Corners of a panel or box, 0 square to 1 fully round.
+        var round = 0.5
         init(_ kind: Kind, _ x: Double, _ y: Double, _ width: Double, _ height: Double, _ align: Align = .left, columns: Int = 4, tone: Tone = .glass) {
             self.kind = kind; self.x = x; self.y = y; self.width = width; self.height = height
             self.align = align; self.columns = columns; self.tone = tone
@@ -87,6 +126,7 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
             x = read(.x, 0); y = read(.y, 0); width = read(.width, 0.4); height = read(.height, 0.1)
             align = read(.align, .left); tone = read(.tone, .glass)
             columns = read(.columns, 4); text = read(.text, ""); strength = read(.strength, 1)
+            color = read(.color, .usual); face = read(.face, .standard); form = read(.form, .box); round = read(.round, 0.5)
             clamp()
         }
         mutating func clamp() {
@@ -95,6 +135,7 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
             x = limit(x, 0, 1 - width); y = limit(y, 0, 1 - height)
             columns = min(10, max(1, columns)); strength = limit(strength, 0.2, 1)
             text = String(text.prefix(60))
+            round = limit(round, 0, 1)
         }
         func covers(_ other: Block) -> Bool { x < other.x + other.width && other.x < x + width && y < other.y + other.height && other.y < y + height }
     }
@@ -144,6 +185,7 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
             if count < least { best = next; least = count }
         }
         if kind == .text { best.text = "Hello" }
+        if kind == .sticker { best.text = "🎮" }
         if kind == .grid { best.columns = wide ? 5 : 4 }
         set(kind == .panel ? [best] + list : list + [best], wide)
         return best.id
@@ -175,7 +217,28 @@ struct StrataOwnDesign: Codable, Equatable, Identifiable {
     }
 
     // MARK: Ready-made
-    static var templates: [StrataOwnDesign] { [showcase, handheld, library, calm] }
+    static var templates: [StrataOwnDesign] { [showcase, handheld, library, calm, dashboard, magazine] }
+    private static var dashboard: StrataOwnDesign {
+        StrataOwnDesign(name: "Dashboard", portrait: [
+            Block(.date, 0.04, 0.01, 0.28, 0.11, .center), Block(.battery, 0.36, 0.01, 0.28, 0.11, .center), Block(.storage, 0.68, 0.01, 0.28, 0.11, .center),
+            Block(.week, 0.04, 0.14, 0.92, 0.13), Block(.title, 0.04, 0.29, 0.6, 0.06), Block(.play, 0.66, 0.29, 0.3, 0.06, .right),
+            Block(.recent, 0.02, 0.37, 0.96, 0.11), Block(.grid, 0.02, 0.5, 0.96, 0.4, columns: 4), Block(.buttons, 0.25, 0.92, 0.5, 0.07, .center)
+        ], landscape: [
+            Block(.date, 0.02, 0.03, 0.12, 0.26, .center), Block(.battery, 0.15, 0.03, 0.12, 0.26, .center), Block(.storage, 0.02, 0.31, 0.12, 0.26, .center),
+            Block(.week, 0.02, 0.6, 0.26, 0.24), Block(.buttons, 0.02, 0.86, 0.26, 0.12),
+            Block(.title, 0.31, 0.03, 0.45, 0.13), Block(.play, 0.78, 0.03, 0.2, 0.13, .right), Block(.recent, 0.31, 0.18, 0.67, 0.2), Block(.row, 0.3, 0.42, 0.7, 0.56)
+        ])
+    }
+    private static var magazine: StrataOwnDesign {
+        StrataOwnDesign(name: "Magazine", portrait: [
+            Block(.status, 0.04, 0.012, 0.5, 0.035), Block(.buttons, 0.54, 0, 0.42, 0.06, .right),
+            Block(.title, 0.05, 0.08, 0.9, 0.11), Block(.facts, 0.05, 0.2, 0.9, 0.035), Block(.picture, 0.45, 0.25, 0.5, 0.25, .right),
+            Block(.favorites, 0.02, 0.56, 0.96, 0.11), Block(.play, 0.05, 0.4, 0.36, 0.07), Block(.row, 0, 0.72, 1, 0.24)
+        ], landscape: [
+            Block(.title, 0.04, 0.06, 0.52, 0.24), Block(.facts, 0.04, 0.32, 0.52, 0.07), Block(.play, 0.04, 0.42, 0.24, 0.14),
+            Block(.buttons, 0.62, 0.02, 0.36, 0.13, .right), Block(.picture, 0.64, 0.18, 0.32, 0.46, .right), Block(.row, 0, 0.68, 1, 0.31)
+        ])
+    }
     private static var showcase: StrataOwnDesign {
         StrataOwnDesign(name: "Showcase", portrait: [
             Block(.status, 0.04, 0.012, 0.5, 0.035), Block(.buttons, 0.54, 0, 0.42, 0.06, .right),
