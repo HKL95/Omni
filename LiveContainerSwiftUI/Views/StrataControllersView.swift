@@ -20,6 +20,11 @@ struct StrataControllersView: View {
     @AppStorage(StrataKeyboardInput.choiceKey, store: LCUtils.appGroupUserDefault) private var choice = StrataInputChoice.automatic.rawValue
     @State private var pads: [Pad] = []
     @State private var order: [String: Int] = StrataControllersView.savedOrder
+    @StateObject private var artwork = LiveBoardArtworkStore()
+    @State private var floating = StrataPadLayout()
+    @State private var common = StrataPadLayout()
+    @State private var same = false
+    @State private var asked = false
     private let clock = Timer.publish(every: 0.15, on: .main, in: .common).autoconnect()
 
     private static var savedOrder: [String: Int] {
@@ -42,91 +47,162 @@ struct StrataControllersView: View {
         return axes.contains { abs($0) > 0.4 }
     }
 
+    private var linked: Bool { keyboard.keyboardConnected || keyboard.mouseConnected }
+
     var body: some View {
-        Form {
-            Section {
-                if pads.isEmpty { Label("No controller connected", systemImage: "gamecontroller").foregroundStyle(.secondary) }
-                ForEach(pads) { pad in row(pad) }
-            } header: { Text("Controllers") } footer: {
-                Text("Press a button to see which one it is. Reopen a game after changing players. A game that picks players by who presses first ignores this. To change a controller’s own buttons, use iOS Settings › General › Game Controller.")
-            }
-            // One place for what every game uses. A game's own are under Game Design › Controller.
-            Section {
-                NavigationLink { StrataCommonLayoutView() } label: { Label("On-screen layout", systemImage: "rectangle.and.hand.point.up.left.filled") }
-                NavigationLink { StrataKeyMapView() } label: { Label("Keyboard keys", systemImage: "keyboard") }
-            } header: { Text("Layout & keys, all games") } footer: {
-                Text("A game can have its own of each: open the game’s menu, Game Design, Controller.")
-            }
-            Section {
-                if keyboard.keyboardConnected || keyboard.mouseConnected {
-                    playerPicker(keyboard.keyboardConnected ? "Keyboard & mouse" : "Mouse", symbol: "keyboard", $keyboardPlayer)
-                    Picker("Plays", selection: $choice) {
-                        Text("Automatic").tag(StrataInputChoice.automatic.rawValue)
-                        Text("Keyboard & mouse").tag(StrataInputChoice.keyboard.rawValue)
-                        Text("Controller").tag(StrataInputChoice.controller.rawValue)
-                    }
-                } else {
-                    Label("No keyboard or mouse", systemImage: "keyboard").foregroundStyle(.secondary)
-                }
-            } header: { Text("Keyboard & mouse") } footer: {
-                Text("Automatic switches to whichever you used last.")
-            }
-            Section {
-                if coop.linked {
-                    playerPicker(coop.linkedName, symbol: "iphone.gen3", $coopPlayer)
-                } else {
-                    Label("No phone connected", systemImage: "iphone.slash").foregroundStyle(.secondary)
-                }
-                NavigationLink { StrataCoopView() } label: { Label("Co-op Controller", systemImage: "person.2") }
-            } header: { Text("Another phone") }
-            Section {
-                Picker("Show it", selection: $onScreen) {
-                    Text("Automatic").tag("auto")
-                    Text("Always").tag("always")
-                    Text("Never").tag("never")
-                }.pickerStyle(.segmented)
-            } header: { Text("On-screen controller") } footer: {
-                Text(onScreen == "always" ? "Shown in games even with controllers connected, so one more person can play on this screen. Reopen a game after changing."
-                     : onScreen == "never" ? "Shown only when you ask for it from the handle."
-                     : "Shown when a co-op controller joins and no other controller is connected, or when you switched the floating controller on.")
-            }
+        ScrollView {
+            VStack(spacing: 14) {
+                devices
+                screen
+                keys
+                friend
+            }.padding(14).frame(maxWidth: 640).frame(maxWidth: .infinity)
         }
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Controllers").navigationBarTitleDisplayMode(.inline)
-        .onAppear { pads = Self.read() }
+        .onAppear { pads = Self.read(); load() }
         .onReceive(clock) { _ in
             let now = Self.read()
             if now != pads { pads = now }
         }
     }
 
-    private func row(_ pad: Pad) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "gamecontroller.fill")
-                .foregroundStyle(pad.pressed ? Color.white : Color.primary)
-                .frame(width: 34, height: 34)
-                .background(pad.pressed ? Color.green : Color(.secondarySystemFill), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: pad.name)
-                if let battery = pad.battery { Text("\(battery)% battery").font(.caption).foregroundStyle(.secondary) }
+    private func card<Content: View>(_ title: String, _ symbol: String, note: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(title, systemImage: symbol).font(.headline)
+            content()
+            Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    /// Everything that can play, as tiles. A tile lights up while its buttons are pressed.
+    private var devices: some View {
+        card("Who plays", "person.2.fill", note: "Reopen a game after changing players. A game that picks players by who presses first ignores this. A controller’s own buttons are changed in iOS Settings › General › Game Controller.") {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 10)], spacing: 10) {
+                ForEach(pads) { pad in
+                    tile("gamecontroller.fill", pad.name, pad.battery.map { "\($0)%" }, lit: pad.pressed) {
+                        Picker("Player", selection: Binding(get: { order[pad.id] ?? 0 }, set: { give($0, to: pad.id) })) {
+                            Text("Auto").tag(0)
+                            ForEach(1...4, id: \.self) { Text("Player \($0)").tag($0) }
+                        }.labelsHidden().pickerStyle(.menu)
+                    }
+                }
+                if linked { tile("keyboard.fill", keyboard.keyboardConnected ? "Keyboard & mouse" : "Mouse", nil) { players($keyboardPlayer) } }
+                if coop.linked { tile("iphone.gen3", coop.linkedName, nil) { players($coopPlayer) } }
+                if pads.isEmpty && !linked && !coop.linked { tile("gamecontroller", "No controller", nil) { Text("Connect one").font(.caption).foregroundStyle(.secondary) } }
             }
-            Spacer()
-            Picker("Player", selection: Binding(get: { order[pad.id] ?? 0 }, set: { give($0, to: pad.id) })) {
-                Text("Auto").tag(0)
-                ForEach(1...4, id: \.self) { Text("Player \($0)").tag($0) }
+        }
+    }
+    private func tile<Control: View>(_ symbol: String, _ name: String, _ detail: String?, lit: Bool = false, @ViewBuilder control: () -> Control) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.title2)
+                .foregroundStyle(lit ? Color.white : Color.accentColor)
+                .frame(width: 50, height: 50)
+                .background(lit ? Color.green : Color.accentColor.opacity(0.14), in: Circle())
+            Text(verbatim: name).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).frame(height: 32)
+            if let detail { Label(detail, systemImage: "battery.75").font(.caption2).foregroundStyle(.secondary) }
+            control()
+        }
+        .padding(8).frame(maxWidth: .infinity)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+    private func players(_ player: Binding<Int>) -> some View {
+        Picker("Player", selection: player) {
+            Text("P1").tag(1)
+            Text("P2").tag(2)
+        }.labelsHidden().pickerStyle(.segmented)
+    }
+
+    /// The two controllers drawn on the screen, side by side: same page and same editor for both.
+    private var screen: some View {
+        card("On-screen controllers", "hand.tap.fill", note: "On-screen is what a game starts with when you switch its controller on (game’s menu, Game Design, Controller). A game you changed keeps its own, and the water drop uses it there.") {
+            HStack(spacing: 10) {
+                controller("Water drop", "drop.fill", StrataPads.floatingKey, floating)
+                controller("On-screen", "rectangle.inset.filled.and.person.filled", StrataPads.commonKey, common)
             }
-            .labelsHidden().pickerStyle(.menu)
+            Toggle(isOn: Binding(get: { same }, set: { on in
+                if on { asked = true } else { same = false; StrataPads.same = false }
+            })) { Label("Keep both the same", systemImage: "link") }
+            .confirmationDialog("Which one should both be?", isPresented: $asked, titleVisibility: .visible) {
+                Button("Water drop’s layout") { match(floating, to: StrataPads.commonKey) }
+                Button("On-screen’s layout") { match(common, to: StrataPads.floatingKey) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Show on screen").font(.subheadline)
+                Picker("Show it", selection: $onScreen) {
+                    Text("Automatic").tag("auto")
+                    Text("Always").tag("always")
+                    Text("Never").tag("never")
+                }.pickerStyle(.segmented)
+                Text(onScreen == "always" ? "Even with controllers connected. Reopen a game after changing."
+                     : onScreen == "never" ? "Only when you ask for it from the handle."
+                     : "When a co-op controller joins with no other controller, or when you switch the water drop on.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+    private func controller(_ title: String, _ symbol: String, _ key: String, _ layout: StrataPadLayout) -> some View {
+        NavigationLink { StrataPadView(artwork: artwork, target: key) } label: {
+            VStack(spacing: 8) {
+                StrataPadPicture(layout: layout.oriented(true), pictures: StrataPads.pictures(layout)).strataUnturned()
+                    .background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                HStack(spacing: 4) {
+                    Image(systemName: symbol).font(.caption)
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+                }
+            }.frame(maxWidth: .infinity).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+    private func match(_ layout: StrataPadLayout, to key: String) {
+        StrataPads.same = true; same = true
+        StrataPads.copy(layout, to: key)
+        load()
+    }
+    private func load() {
+        floating = StrataPads.load(StrataPads.floatingKey) ?? StrataPads.plain()
+        common = StrataPads.load(StrataPads.commonKey) ?? StrataPads.plain()
+        same = StrataPads.same
+    }
+
+    private var keys: some View {
+        card("Keyboard & mouse", "keyboard.fill", note: linked ? "Automatic switches to whichever you used last." : "Connect a keyboard or mouse to play with it.") {
+            NavigationLink { StrataKeyMapView() } label: {
+                HStack(spacing: 12) {
+                    VStack(spacing: 3) {
+                        ForEach([10, 9, 7], id: \.self) { count in
+                            HStack(spacing: 3) { ForEach(0..<count, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.55)).frame(width: 9, height: 9) } }
+                        }
+                    }.padding(8).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Text("Keys for all games").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if linked {
+                Picker("Plays", selection: $choice) {
+                    Text("Automatic").tag(StrataInputChoice.automatic.rawValue)
+                    Text("Keyboard").tag(StrataInputChoice.keyboard.rawValue)
+                    Text("Controller").tag(StrataInputChoice.controller.rawValue)
+                }.pickerStyle(.segmented)
+            }
         }
     }
 
-    private func playerPicker(_ name: String, symbol: String, _ player: Binding<Int>) -> some View {
-        HStack {
-            Label { Text(verbatim: name) } icon: { Image(systemName: symbol) }
-            Spacer()
-            Picker("Player", selection: player) {
-                Text("Player 1").tag(1)
-                Text("Player 2").tag(2)
-            }
-            .labelsHidden().pickerStyle(.segmented).frame(width: 170)
+    private var friend: some View {
+        card("Another phone", "person.line.dotted.person.fill", note: coop.linked ? "\(coop.linkedName) is connected." : "A second iPhone becomes a controller.") {
+            NavigationLink { StrataCoopView() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "iphone").font(.largeTitle)
+                    Image(systemName: coop.linked ? "wifi" : "ellipsis").font(.title3).foregroundStyle(coop.linked ? Color.green : .secondary)
+                    Image(systemName: "iphone.gen3").font(.largeTitle).foregroundStyle(coop.linked ? Color.primary : .secondary)
+                    Spacer()
+                    Text("Co-op Controller").font(.subheadline.weight(.semibold))
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
         }
     }
 

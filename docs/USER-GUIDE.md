@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.0.0. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.0.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -145,13 +145,13 @@ Drag the bar to move the window and either lower corner to resize it; the game t
 | A game window | That game now gets the controller |
 | A game icon in the bar | That game comes to the front |
 | Drag the bar | Moves it |
-| The four-way arrow in the bar | Drag the buttons to where you want them, then tap the tick |
+| The sliders button in the bar | Opens the controller editor |
 
 It plays only games that support game controllers. It sends controller buttons, not keyboard keys, and hides while a real controller is connected. A game that looks for a controller only when it starts finds it if the drop's controller is already showing then.
 
 ## Controller
 
-**Two layers.** Settings › Controller › **Controllers** › **On-screen layout** is the floating controller’s layout for all games, also on a co-op phone’s screen. A game whose own controller is switched on (Game Design › **Controller**) lends its layout to the floating controller while you play it.
+**Three controllers, one editor.** Settings › Controller › **Controllers** shows the **Water drop** controller and the **On-screen** one side by side. A game whose controller you switch on (Game Design › **Controller**) starts as the On-screen one and follows it until you change it; from then on it is the game’s own, and the water drop uses it in that game. All three have the same settings page and editor. **Copy this to…** and **Keep both the same** match the first two.
 
 | Button | In the console-style interfaces |
 | --- | --- |
@@ -183,14 +183,16 @@ If **Keep games open** is off and a game is running, return to Omni before using
 
 ## On-screen controller
 
-Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In the game, **•••** arranges them too.
+Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In a game in a window, **•••** opens the same editor; hold it to put the controller away. A game that runs inside Omni is arranged from Omni.
 
-- **Arrange & try** opens it at full size. Drag a button, or tap it for its size, its exact place, **Mirror**, and **Icon & job**. **Try** lets you press the buttons and shows what each does. Buttons that overlap are marked orange. Drag the panel by its handle if it is in the way. Turn the iPhone for the other orientation, which is remembered separately.
-- **Groups** moves and resizes A, B, X and Y as one, and the shoulder buttons of each side. **Align** puts the four in an even diamond.
-- **Layout:** PlayStation, Xbox or Switch, sized for your screen and clear of the camera. **My layouts** saves yours, or copies one from another game. The one with a ★ is used when you first set up another game.
-- **Look:** Xbox, PlayStation or Nintendo buttons, the D-pad's shape, opacity, **Fade while not used**, and **Below the game**: in a tall window the game is on top and the controller under it. With **Game shows these too**, games that follow the controller's type show the same signs.
-- **Feel:** a stick that starts under your thumb, its speed and dead zone, the D-pad with or without diagonals, vibration and turbo speed.
-- **Each button:** show or hide it, give it an icon, letters or your own picture, another job, a second button it presses at the same time, turbo, or staying down until the next tap.
+- **Edit & try** opens it at full size. Drag a button, or tap it for its size, its exact place, **Mirror**, and **Icon & job**. **Try** lets you press the buttons. Buttons that overlap are marked orange.
+- **Landscape and portrait** are separate: places, style, opacity, colours and D-pad shape. Pick one at the top of the page, or turn the iPhone in the editor. **To portrait** / **To landscape** copies one to the other.
+- **Style:** PlayStation, Xbox or Switch. It asks before it replaces your arrangement, for both ways or only the one shown.
+- **My presets:** save under a name, use, share as a `.omnipad` file with its pictures, or import one. ★ is what new games start with. Presets are included in backups.
+- **Community presets:** look through shared controllers and tap **Get**. To share one, Omni copies it and opens a new file on GitHub to paste it into; it needs a GitHub account and appears once accepted.
+- **Each button:** show or hide it, give it an icon, letters or your own picture, another job, a second button, turbo, or staying down until the next tap.
+- **Macro:** up to 12 steps, each a set of buttons and directions and how long they are held. One press plays them.
+- **Feel:** a stick that starts under your thumb, its speed and dead zone, D-pad diagonals, vibration and turbo speed.
 
 A game that is still open takes over the changes when you return to it. Turning the controller on, or **Game shows these too**, needs the game to be reopened.
 
@@ -234,7 +236,7 @@ Files you delete in the Files app from Omni's folder still take space. They show
 
 ## Co-op Controller (beta)
 
-Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.4.0.0 or later and the same Wi-Fi.
+Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.0.0.0 or later, close together with Wi-Fi switched on. They do not have to be on the same network.
 
 **Pair once**
 1. Game phone: Settings › Controller › **Co-op Controller** › Game phone › **Allow controllers**. Read the four digits.
@@ -248,13 +250,11 @@ Keep Omni open on the game phone. A Classic Mode game runs inside Omni and ends 
 
 ## Controllers (beta)
 
-Settings › Controller › **Controllers** lists what is connected. A controller’s icon lights up when you press it. Give it **Player 1 to 4**; keyboard and mouse, and a co-op phone, can be Player 1 or 2. Reopen the game afterwards. A game that picks players by who presses first ignores the numbers. **On-screen controller** is **Automatic** (it appears when a co-op controller joins and no other controller is there), **Always** (also with controllers connected, for one more player) or **Never**. **Change keys** remaps the keyboard. A controller’s own buttons are changed in iOS Settings › General › Game Controller.
+Settings › Controller › **Controllers** shows who plays as tiles. A tile’s icon lights up when you press it. Give a controller **Player 1 to 4**; keyboard and mouse, and a co-op phone, can be Player 1 or 2. Reopen the game afterwards. A game that picks players by who presses first ignores the numbers. **Show on screen** is **Automatic** (it appears when a co-op controller joins and no other controller is there), **Always** or **Never**. A controller’s own buttons are changed in iOS Settings › General › Game Controller.
 
 ## Keyboard & Mouse (beta)
 
-Settings › Controller › **Controllers** › **Keyboard keys**: a controller is drawn with each button’s keys on it. Tap a button, then press the new key. One game can have its own: Game Design › **Controller** › **Keyboard keys**.
-
-The usual keys: arrows or W A S D move; Z/J is A, X/K is B, C/U is X, V/I is Y; Q and E are L1 and R1, Tab and R are L2 and R2; **Return** and Escape press Start (+), Delete presses Select (−). Mouse left is A, right is B. Reopen a game after changing keys.
+Settings › Controller › **Controllers** › **Keys for all games**: choose a button at the top, then tap keys on the drawn keyboard, or press them on yours. Each key shows what it presses, and a button can have several. One game can have its own: Game Design › **Controller** › **Keyboard keys**.
 
 ## NX2Apple games (beta)
 

@@ -136,12 +136,20 @@ struct StrataPadPair: View {
 struct StrataPadEditor: View {
     /// nil for the layout of all games, which has no game's picture behind it.
     let app: LCAppModel?
+    /// Which controller this is, as StrataPads saves it.
+    let key: String
     let artwork: LiveBoardArtworkStore
     let shown: Set<StrataPadLayout.Part>
     @Binding var layout: StrataPadLayout
     @Binding var pictures: [StrataPadLayout.Part: UIImage]
     let save: () -> Void
+    /// Set when the editor is a window of its own, over a game.
+    var close: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    /// The panel shows the look of this way of holding it.
+    @State private var looking = false
+    @State private var presets = false
+    @State private var copying = false
     @State private var chosen: StrataPadLayout.Part?
     @State private var past: [StrataPadLayout] = []
     @State private var future: [StrataPadLayout] = []
@@ -164,10 +172,18 @@ struct StrataPadEditor: View {
         .statusBarHidden(true)
         .preferredColorScheme(.dark)
         .strataControllerPanel()
+        .sheet(isPresented: $presets) {
+            NavigationView {
+                StrataPadPresetsPage(key: key, layout: layout, artwork: artwork, use: { package in
+                    change { layout = StrataPads.use(package, in: layout, for: key) }
+                    pictures = StrataPads.pictures(layout)
+                }).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { presets = false } } }
+            }.navigationViewStyle(.stack).preferredColorScheme(.dark).strataControllerPanel()
+        }
         .sheet(isPresented: $details) {
             if let chosen {
                 NavigationView {
-                    StrataPadPartPage(part: chosen, layout: $layout, pictures: $pictures, key: app.map(liveBoardAppKey) ?? "builtin:floating", save: save)
+                    StrataPadPartPage(part: chosen, layout: $layout, pictures: $pictures, key: key, save: save)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { details = false } } }
                 }.navigationViewStyle(.stack).preferredColorScheme(.dark).strataControllerPanel()
             }
@@ -187,7 +203,6 @@ struct StrataPadEditor: View {
         }.frame(width: size.width, height: size.height).onChange(of: wide) { _ in shift = .zero; pressed = [] }
     }
     @ViewBuilder private func backdrop(_ size: CGSize, wide: Bool) -> some View {
-        let key = app.map(liveBoardAppKey) ?? "builtin:floating"
         ZStack {
             Color(white: 0.12)
             if let image = artwork.image(for: key, kind: wide ? .background : .tall) ?? artwork.image(for: key, kind: .background) {
@@ -210,14 +225,14 @@ struct StrataPadEditor: View {
         let spot = spot(part, place, size, safe), name = StrataPadLayout.name(part, layout.style)
         if trying {
             if !place.hidden {
-                StrataPadPartView(part: part, layout: layout, scale: place.scale, picture: pictures[part], lit: pressed.contains(part))
-                    .opacity(layout.opacity).position(spot).gesture(press(part)).accessibilityLabel(name)
+                StrataPadPartView(part: part, layout: layout.oriented(wide), scale: place.scale, picture: pictures[part], lit: pressed.contains(part))
+                    .opacity(layout.look(wide).opacity).position(spot).gesture(press(part)).accessibilityLabel(name)
             }
         } else {
             let picked = chosen.map { $0 == part || layout.mates($0).contains(part) } ?? false
-            StrataPadPartView(part: part, layout: layout, scale: place.scale, picture: pictures[part], chosen: picked)
+            StrataPadPartView(part: part, layout: layout.oriented(wide), scale: place.scale, picture: pictures[part], chosen: picked)
                 .overlay(alignment: .topTrailing) { if crowded { Image(systemName: "exclamationmark.circle.fill").font(.footnote).foregroundStyle(.orange).allowsHitTesting(false) } }
-                .opacity(place.hidden ? 0.22 : max(0.6, layout.opacity))
+                .opacity(place.hidden ? 0.22 : max(0.6, layout.look(wide).opacity))
                 .position(spot)
                 .gesture(drag(part, size: size, wide: wide))
                 .onTapGesture { chosen = part }
@@ -263,9 +278,10 @@ struct StrataPadEditor: View {
                     tool("arrow.uturn.backward", "Undo", off: past.isEmpty) { step(back: true) }
                     tool("arrow.uturn.forward", "Redo", off: future.isEmpty) { step(back: false) }
                     tool("play.fill", "Try") { chosen = nil; trying = true }
-                    tool("checkmark", "Done", tint: .yellow) { save(); dismiss() }
+                    tool("checkmark", "Done", tint: .yellow) { save(); if let close { close() } else { dismiss() } }
                 }
                 if let chosen, let place = layout.places(wide)[chosen] { choice(chosen, place, size: size, wide: wide) }
+                else if looking { looks(wide) }
                 else {
                     HStack(spacing: 0) {
                         tool("link", "Groups", on: layout.linked) { change { layout.linked.toggle() } }
@@ -273,12 +289,31 @@ struct StrataPadEditor: View {
                         tool("arrow.left.arrow.right", "Swap") { change { layout.flip(wide: wide) } }
                         tool("arrow.counterclockwise", "Reset") { change { layout.reset(wide: wide, shown, StrataPads.screen) } }
                     }
+                    HStack(spacing: 0) {
+                        tool("paintpalette", "Style") { looking = true }
+                        tool("square.stack", "Presets") { presets = true }
+                        tool(wide ? "rectangle.portrait.on.rectangle.portrait" : "rectangle.on.rectangle", wide ? "To portrait" : "To landscape") { copying = true }
+                    }
+                    .confirmationDialog(wide ? "This replaces the portrait arrangement with this one." : "This replaces the landscape arrangement with this one.", isPresented: $copying, titleVisibility: .visible) {
+                        Button("Replace", role: .destructive) { change { layout.copy(fromWide: wide) } }
+                    }
                     Text(crowded ? "Buttons marked orange overlap" : wide ? "Drag a button, or tap it" : "Drag or tap · turn for landscape").font(.caption).foregroundStyle(crowded ? Color.orange : Color.secondary)
                 }
             }
         }
         .padding(.horizontal, 10).padding(.bottom, 10).frame(width: min(290, size.width - 24))
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+    /// Style and look of the way it is held now.
+    private func looks(_ wide: Bool) -> some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                Text(wide ? "Landscape" : "Portrait").font(.subheadline.weight(.semibold))
+                StrataPadStyles(layout: layout, shown: shown, wide: wide) { style, only in change { layout.apply(style, on: StrataPads.screen, wide: only) } }
+                StrataPadLookControls(layout: $layout, wide: wide, save: save).font(.footnote)
+                Button("Back") { looking = false }.buttonStyle(.bordered)
+            }
+        }.frame(maxHeight: 250)
     }
     private func carry(_ size: CGSize, wide: Bool) -> some Gesture {
         DragGesture(minimumDistance: 1, coordinateSpace: .global)
@@ -365,7 +400,8 @@ struct StrataPadPartPage: View {
                 if pictures[part] != nil { Button(role: .destructive) { StrataPads.setPicture(nil, part, &layout, key); pictures[part] = nil; save() } label: { Label("Remove picture", systemImage: "trash") } }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
             }
-            if isButton {
+            if isButton { macroSection }
+            if isButton, layout.macros[part] == nil {
                 Section {
                     StrataPicker("Works as", selection: Binding(get: { layout.sends[part] ?? part }, set: { layout.sends[part] = $0 == part ? nil : $0; layout.custom = true; save() }), options: buttons) { StrataPadLayout.name($0, layout.style) }
                     StrataPicker("Also presses", selection: second, options: seconds) { other in other.map { StrataPadLayout.name($0, layout.style) } ?? "Nothing" }
@@ -381,6 +417,38 @@ struct StrataPadPartPage: View {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             if let image = UIImage(contentsOfFile: url.path) { use(image) } else { failure = "That picture can’t be read." }
+        }
+    }
+    private var steps: [StrataPadLayout.Step] { layout.macros[part] ?? [] }
+    private func keepSteps(_ next: [StrataPadLayout.Step]) { layout.macros[part] = next.isEmpty ? nil : next; layout.custom = true; save() }
+    /// Steps the button plays when pressed, such as ▼, then ▶ with B.
+    private var macroSection: some View {
+        Section {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Step \(index + 1)").font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Button(role: .destructive) { var next = steps; next.remove(at: index); keepSteps(next) } label: { Image(systemName: "trash") }.buttonStyle(.borderless)
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 6)], spacing: 6) {
+                        ForEach(Array(StrataPadLayout.macroKeys.enumerated()), id: \.offset) { bit, name in
+                            let on = step.mask & (1 << bit) != 0
+                            Button { var next = steps; next[index].mask ^= 1 << bit; keepSteps(next) } label: {
+                                Text(name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity).frame(height: 30)
+                                    .background(on ? Color.blue : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .foregroundStyle(on ? Color.white : Color.primary)
+                            }.buttonStyle(.borderless)
+                        }
+                    }
+                    Stepper("Held \(step.ms) ms", value: Binding(get: { step.ms }, set: { var next = steps; next[index].ms = $0; keepSteps(next) }), in: 30...2000, step: 10).font(.footnote)
+                }.padding(.vertical, 4)
+            }
+            if steps.count < StrataPadLayout.mostSteps {
+                Button { keepSteps(steps + [.init(mask: 0, ms: 100)]) } label: { Label(steps.isEmpty ? "Make it a macro" : "Add a step", systemImage: "plus.circle") }
+            }
+        } header: { Text("Macro") } footer: {
+            Text("Pressing the button plays the steps once, in order. A step with nothing chosen is a pause.")
         }
     }
     @ViewBuilder private var signs: some View {
@@ -409,5 +477,30 @@ struct StrataPadPartPage: View {
     private func use(_ image: UIImage) {
         guard let small = StrataPads.setPicture(image, part, &layout, key) else { failure = "That picture can’t be saved."; return }
         failure = nil; pictures[part] = small; save()
+    }
+}
+
+/// The same editor by itself, for a window over a game.
+struct StrataPadEditorHost: View {
+    let app: LCAppModel?
+    let key: String
+    let close: () -> Void
+    @StateObject private var artwork = LiveBoardArtworkStore()
+    @State private var layout = StrataPadLayout.automatic(Set(StrataPadLayout.Part.allCases))
+    @State private var pictures: [StrataPadLayout.Part: UIImage] = [:]
+    @State private var ready = false
+    private var shown: Set<StrataPadLayout.Part> { StrataPads.commonParts }
+    var body: some View {
+        ZStack {
+            if ready {
+                StrataPadEditor(app: app, key: key, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures,
+                                save: { layout = StrataPads.save(layout, parts: shown, for: key) }, close: close)
+            }
+        }
+        .onAppear {
+            layout = StrataPads.load(key) ?? StrataPads.plain()
+            pictures = StrataPads.pictures(layout)
+            ready = true
+        }
     }
 }

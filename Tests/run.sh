@@ -26,7 +26,7 @@ check playtime         swiftc $V/StrataPlaytimeLog.swift $V/StrataPlayMessage.sw
 check saves            swiftc $V/StrataSaveStore.swift Tests/save-tests/main.swift
 check music            swiftc $V/StrataGameArchive.swift $V/StrataMusicMatch.swift $V/StrataMusicSources.swift $V/StrataTrackScore.swift $V/StrataMusicHighlight.swift Tests/music-tests/main.swift
 check backup           swiftc $V/LiveBoardArtworkFiles.swift $V/StrataSaveStore.swift $V/StrataBackupStore.swift Tests/backup-tests/main.swift
-check pad              swiftc $V/StrataPadLayout.swift Tests/pad-tests/main.swift
+check pad              swiftc $V/StrataPadLayout.swift $V/StrataPadPackage.swift Tests/pad-tests/main.swift
 check pad-link         swiftc $V/StrataPadLinkWire.swift Tests/pad-link-tests/main.swift
 check pad-fit          clang -I LiveContainer Tests/pad-fit-tests/main.c
 check shared-pad       clang -I LiveContainer Tests/shared-pad-tests/main.c

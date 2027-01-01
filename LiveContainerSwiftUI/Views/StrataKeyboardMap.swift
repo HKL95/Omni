@@ -44,6 +44,15 @@ enum StrataKeyboardMap {
         return next
     }
 
+    /// One more key for a button, beside those it has.
+    static func add(_ key: String, to bit: Bit, in map: [String: Bit]) -> [String: Bit] {
+        var next = map
+        next[key] = bit
+        return next
+    }
+    /// A button without any key.
+    static func clear(_ bit: Bit, in map: [String: Bit]) -> [String: Bit] { map.filter { $0.value != bit } }
+
     /// Mouse buttons: left presses A, right presses B.
     static let mouse: [String: Bit] = ["left": .a, "right": .b]
 

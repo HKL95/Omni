@@ -1,5 +1,17 @@
 # What's new in Omni
 
+## 1.0.0.1
+
+- **One controller editor** for the water drop, the on-screen controller and each game, also from a game’s •••.
+- **Landscape and portrait** keep their own places and look.
+- **Styles ask first.** PlayStation, Xbox and Switch no longer replace your arrangement without asking.
+- **Presets:** save, share as a file, import, and get community ones. Included in backups.
+- **Macros** on any button.
+- **New Controllers and Keyboard keys pages:** tiles, previews and a drawn keyboard.
+- Co-op needs Wi-Fi switched on, not a shared network.
+
+These need testing on devices.
+
 ## 1.0.0.0
 
 Numbering starts again here. Coming from 1.4, install this once by hand: it is not offered as an update.

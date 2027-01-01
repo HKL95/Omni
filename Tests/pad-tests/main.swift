@@ -105,3 +105,27 @@ check(StrataMethodNames.read(Data(program)) == ["extendedGamepad", "dpad", "butt
 check(StrataMethodNames.read(Data(program.prefix(190))).isEmpty && StrataMethodNames.read(Data(program.prefix(100))).isEmpty, "a cut-off file is harmless")
 if CommandLine.arguments.count > 1 { let found = StrataMethodNames.read(try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))); print(found.count, found.contains("extendedGamepad")) }
 print("PASS: pad.")
+
+// Each way of holding it has its own look
+var both = Layout.standard(.xbox, Set(Part.allCases), Screen(width: 390, height: 844, top: 47, bottom: 34))
+check(both.tall == nil && both.oriented(false).style == .xbox, "one look at first")
+both.editLook(wide: false) { $0.opacity = 0.9; $0.style = .nintendo }
+check(both.oriented(true).style == .xbox && both.oriented(false).style == .nintendo && both.oriented(false).opacity == 0.9, "upright has its own")
+both.editLook(wide: true) { $0.opacity = 0.3 }
+check(both.look(false).opacity == 0.9 && both.look(true).opacity == 0.3, "the side doesn't change the upright one")
+let held = both.portrait
+both.apply(.playstation, on: Screen(width: 390, height: 844, top: 47, bottom: 34), wide: true)
+check(both.portrait == held && both.oriented(false).style == .nintendo && both.oriented(true).style == .playstation, "a standard layout for one way only")
+// Macros and following are kept in the file, within limits
+both.macros = [.a: [.init(mask: 0x1001, ms: 5000), .init(mask: 2, ms: 1)]]
+both.follows = true
+let again = Layout(try! both.data(defaults: both))!
+check(again.macros[.a] == [.init(mask: 0x1001, ms: 2000), .init(mask: 2, ms: 30)] && again.follows && again.tall == both.tall, "macro, following and upright look survive")
+check(again.same(as: both) == false && again.job(.a) == "Macro: 2 steps", "limits change the macro")
+check(Layout.bit(.a) == 0 && Layout.bit(.options) == 11 && Layout.bit(.dpad) == nil && Layout.macroKeys.count == 16, "bits")
+// A shared file
+let shared = StrataPadPackage(name: "Racing/..", author: "x", layout: again, pictures: [.a: Data([0x89, 0x50, 0x4e, 0x47, 1]), .b: Data("no".utf8)])
+let read = StrataPadPackage(try! shared.data())!
+check(read.name == "Racing---" && !read.layout.follows && read.layout.pictures.isEmpty && Array(read.pictures.keys) == [.a], "only pictures that are pictures")
+check(StrataPadPackage(Data("{}".utf8)) == nil && StrataPadPackage(Data(count: 4_000_000)) == nil, "nothing else is read")
+print("PASS: looks, macros and packages.")
