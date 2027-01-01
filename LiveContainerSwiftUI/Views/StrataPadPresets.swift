@@ -109,13 +109,14 @@ struct StrataShareSheet: UIViewControllerRepresentable {
 struct StrataPadCommunityPage: View {
     let done: () -> Void
     private static let list = URL(string: "https://api.github.com/repos/HKL95/Omni/contents/community/controllers?ref=main")!
-    private static let upload = URL(string: "https://github.com/HKL95/Omni/upload/main/community/controllers")!
+    private static let newFile = "https://github.com/HKL95/Omni/new/main/community/controllers"
     private struct Entry: Decodable { let name: String; let size: Int; let download_url: URL? }
     private struct Item: Identifiable { let id: String; let package: StrataPadPackage }
     @State private var items: [Item] = []
     @State private var loading = true
     @State private var failure: String?
     @State private var taken: Set<String> = []
+    @State private var copied = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -128,9 +129,15 @@ struct StrataPadCommunityPage: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Share yours", systemImage: "square.and.arrow.up").font(.headline)
-                    Text("1. In My presets, tap the share button and save the file to Files.\n2. Open the page below, add the file and send it. It appears here once it is accepted. A GitHub account is needed, and your GitHub name and the file are public.")
+                    Text("Choose a preset: Omni copies it and opens GitHub. Paste it into the new file, then propose it. It appears here once accepted. A GitHub account is needed, and your GitHub name and the preset are public.")
                         .font(.footnote).foregroundStyle(.secondary)
-                    Button("Open the upload page") { openURL(Self.upload) }.buttonStyle(.bordered)
+                    let mine = StrataPads.presets
+                    if mine.isEmpty { Text("Save a preset first.").font(.footnote.weight(.semibold)) }
+                    else {
+                        Menu(copied ? "Copied. Paste it on GitHub" : "Share a preset") {
+                            ForEach(mine.keys.sorted(), id: \.self) { name in Button(name) { if let one = mine[name] { give(one) } } }
+                        }.buttonStyle(.bordered)
+                    }
                 }
                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -138,6 +145,13 @@ struct StrataPadCommunityPage: View {
         }
         .navigationTitle("Community presets").navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+    }
+    private func give(_ package: StrataPadPackage) {
+        guard let data = try? package.data(), let text = String(data: data, encoding: .utf8), var page = URLComponents(string: Self.newFile) else { return }
+        UIPasteboard.general.string = text
+        copied = true
+        page.queryItems = [URLQueryItem(name: "filename", value: package.name + "." + StrataPadPackage.fileType)]
+        if let url = page.url { openURL(url) }
     }
     private func card(_ item: Item) -> some View {
         VStack(spacing: 8) {
