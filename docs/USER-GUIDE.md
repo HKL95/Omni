@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.0.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.0.2. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -61,7 +61,7 @@ Hold a game, or tap **...**:
 
 - **Launch**, or **Resume** if the game is still open.
 - **Performance:** switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD. See [Performance](#performance).
-- **Game Design:** its icon, backgrounds, covers, look, music, on-screen controller and links.
+- **Game Design:** its icon, backgrounds, covers, look, music, in-game controller and links.
 - **Favorite** and **Category:** the same in every interface.
 - **Open Game Folder:** its files in the Files app.
 - **App Settings:** language, data folders and more.
@@ -110,13 +110,13 @@ Settings › **Return to Omni** has every choice.
 - iOS may use the Home button for something else. Change that in iPhone Settings › General › Game Controller, or hold the button combination.
 - A new touch gesture applies the next time a game opens.
 
-## Windows and guide
+## Multitask Mode
 
 Needs iOS 16.1 or later.
 
-Settings › **Windows & Guide** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers the size and place of its window. Games with extra memory on always fill the screen.
+Settings › **Multitask Mode** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers the size and place of its window. Games with extra memory on always fill the screen.
 
-**The handle** is the small pill at the edge of a game that fills the screen. Drag it to another edge, or tap it. It moves aside for the on-screen controller:
+**The handle** is the small pill at the edge of a game that fills the screen. Drag it to another edge, or tap it. It moves aside for the in-game controller:
 
 | Button | What it does |
 | --- | --- |
@@ -137,11 +137,11 @@ Only the game in front is heard (its window has a teal edge); touch another wind
 
 Drag the bar to move the window and either lower corner to resize it; the game takes its new size when you let go. When you turn the iPhone, the window stays on the same spot of the screen at the same size, and the game inside turns (1.3 beta). Drag it to a side for half the screen (the bottom in portrait) or to the top for full size, or double-tap the bar.
 
-**Floating controller** (1.3 beta): turn it on in Settings › Windows & Guide. While a game is open in a window, a water drop floats at the edge; drag it anywhere. Tap it to show the controller.
+**Floating controller** (1.3 beta): turn it on in Settings › Multitask Mode. While a game is open in a window, a drop floats at the edge; drag it anywhere. Tap it to show the controller.
 
 | Tap | What it does |
 | --- | --- |
-| The drop | Shows or hides the controller. While it shows, the games' own on-screen controllers are hidden |
+| The drop | Shows or hides the controller. While it shows, the games' own in-game controllers are hidden |
 | A game window | That game now gets the controller |
 | A game icon in the bar | That game comes to the front |
 | Drag the bar | Moves it |
@@ -151,7 +151,9 @@ It plays only games that support game controllers. It sends controller buttons, 
 
 ## Controller
 
-**Three controllers, one editor.** Settings › Controller › **Controllers** shows the **Water drop** controller and the **On-screen** one side by side. A game whose controller you switch on (Game Design › **Controller**) starts as the On-screen one and follows it until you change it; from then on it is the game’s own, and the water drop uses it in that game. All three have the same settings page and editor. **Copy this to…** and **Keep both the same** match the first two.
+With the **floating controller** on, a game that runs inside Omni (Extra memory) draws it itself: tap the drop at the top to show or hide it. Such a game can’t open in a window.
+
+**Three controllers, one editor.** Settings › Controller › **Controllers** shows the **Floating** controller and the **In-game** one side by side. A game whose controller you switch on (Game Design › **Controller**) starts as the In-game one and follows it until you change it; from then on it is the game’s own, and the floating controller uses it in that game. All three have the same settings page and editor. **Copy this to…** and **Keep both the same** match the first two.
 
 | Button | In the console-style interfaces |
 | --- | --- |
@@ -181,7 +183,7 @@ Tap **Install**. Omni switches the VPN on by itself. SideStore asks once more an
 
 If **Keep games open** is off and a game is running, return to Omni before using a link.
 
-## On-screen controller
+## In-game controller
 
 Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In a game in a window, **•••** opens the same editor; hold it to put the controller away. A game that runs inside Omni is arranged from Omni.
 
@@ -234,13 +236,17 @@ Settings › **Storage** opens each game's page: romfs.img, shaders, pipelines, 
 
 Files you delete in the Files app from Omni's folder still take space. They show under **Recently deleted**, where **Delete for good** removes them.
 
-## Co-op Controller (beta)
+## Play with Friends
+
+One page, two ways, each shown as pictures: **One game** (their phone is your second controller; only you need the game) and **Each their own** (both have the game and use its multiplayer).
+
+### One game, two phones
 
 Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.0.0.0 or later, close together with Wi-Fi switched on. They do not have to be on the same network.
 
 **Pair once**
-1. Game phone: Settings › Controller › **Co-op Controller** › Game phone › **Allow controllers**. Read the four digits.
-2. Other phone: the same page › Controller › **Add a game phone**, tap the game phone, type the digits, tap **Pair**.
+1. Game phone: Settings › **Play with Friends** › One game › **Allow controllers**. Read the four digits.
+2. Other phone: the same page › **Or be the controller**, tap the game phone, type the digits, tap **Pair**.
 
 **One tap in a game.** The two-people button in the floating controller, or **Co-op** in the handle, turns it on or off. Once paired, nothing needs switching: Omni listens while a game is open.
 
@@ -262,9 +268,11 @@ Games made by NX2Apple (nxnative) show a landing screen before each start. In Se
 
 ## Playtime
 
+Playtime also shows the battery each game used, and a rate per hour after half an hour off the charger. iOS reports the battery in 5% steps, so treat it as a rough figure.
+
 Omni counts how long each game is on screen. See it in Settings › **Playtime**, beside the game's name, in the Playtime widget, or sort games by **Most played**. Swipe a game to reset it. Games opened outside Omni, such as iPhone apps, can't be counted.
 
-## Play Together
+## Play with Friends: each their own
 
 Open Settings › **Play Together** on two iPhones (it can also be a button), choose a game you both have and tap **Invite**. When the other person joins, it opens on both. Then start local multiplayer inside the game.
 

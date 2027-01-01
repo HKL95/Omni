@@ -42,7 +42,8 @@ enum StrataNXLandingLogic {
                 return [value, name]
             }
             return Row(env: env, kind: kind, label: label, section: (item["section"] as? String) ?? "Game",
-                       def: text(item["default"]) ?? "", options: options,
+                       // A slider's default is written as its saved values are: Apple reads 1.0 as 1.
+                       def: kind == .range ? number(item["default"]).map { String(format: "%g", $0) } ?? "" : text(item["default"]) ?? "", options: options,
                        min: number(item["min"]) ?? 0, max: number(item["max"]) ?? 1, step: number(item["step"]) ?? 0.05,
                        on: text(item["on"]) ?? "1", off: text(item["off"]) ?? "0")
         }

@@ -389,6 +389,8 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 @property(nonatomic) UIButton *handle;
 @property(nonatomic) UIImpactFeedbackGenerator *tap;
 @property(nonatomic) BOOL away;
+/// Stands in for Omni's floating controller: its handle is the water drop, and a tap shows or hides the buttons.
+@property(nonatomic) BOOL drop;
 /// Which way it was built for: each way has its own look.
 @property(nonatomic) NSString *built;
 /// Buttons whose steps are playing.
@@ -781,11 +783,19 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self touchesEnded:touches withEvent:event]; }
 
 // MARK: Arranging
+- (void)becomeDrop:(BOOL)shown {
+    self.drop = YES; self.away = !shown;
+    [self.handle setImage:[UIImage systemImageNamed:@"drop.fill"] forState:UIControlStateNormal];
+    self.handle.accessibilityLabel = @"Floating controller";
+    self.handle.alpha = 0.8;
+    [self setNeedsLayout];
+}
 /// The "…" button. Omni's own editor arranges the controller, the same one as everywhere else, and this game takes
 /// the change over as soon as it is saved. A game that runs inside Omni has no Omni to ask.
 - (void)handleTapped {
     if (self.away) { self.away = NO; [self setNeedsLayout]; return; }
     [self releaseAll];
+    if (self.drop) { self.away = YES; [self feel]; [self setNeedsLayout]; return; }
     if (StrataSharedFile) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR("com.strata.editpad"), NULL, NULL, true);
         return;
@@ -842,7 +852,7 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 - (void)tell:(NSString *)name { StrataTellPad(name); }
 - (void)controllersChanged {
     BOOL free = StrataPhysicalControllers().count == 0;
-    BOOL own = [self.view yes:@"on" other:NO] && free, shown = own && !StrataSharedOn;
+    BOOL own = (self.view.drop || [self.view yes:@"on" other:NO]) && free, shown = own && !StrataSharedOn;
     BOOL wanted = own || (StrataSharedOn && free);
     if (self.view.hidden == shown) {
         if (!shown) [self.view releaseAll];
@@ -870,18 +880,33 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 
 static StrataTouchPadHost *StrataOwnPad;
 
-void StrataStartTouchPad(NSString *group, NSString *key) {
-    if (!group || !key) return;
-    NSURL *root = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
+static NSURL *StrataPadFile(NSURL *root, NSString *key) {
     NSCharacterSet *other = [NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."].invertedSet;
     // One "_" for each character, as in StrataPadLayout.fileName.
     NSMutableString *name = [NSMutableString string];
     [key enumerateSubstringsInRange:NSMakeRange(0, key.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *part, NSRange range, NSRange around, BOOL *stop) {
         [name appendString:[part rangeOfCharacterFromSet:other].location == NSNotFound ? part : @"_"];
     }];
-    NSURL *file = [root URLByAppendingPathComponent:[NSString stringWithFormat:@"Library/StrataPads/%@.plist", name]];
-    NSDictionary *settings = file ? [NSDictionary dictionaryWithContentsOfURL:file error:nil] : nil;
-    if (![settings[@"on"] isKindOfClass:NSNumber.class] || ![settings[@"on"] boolValue]) return;
+    return [root URLByAppendingPathComponent:[NSString stringWithFormat:@"Library/StrataPads/%@.plist", name]];
+}
+static BOOL StrataPadFlag(NSDictionary *settings, NSString *name) { return [settings[name] isKindOfClass:NSNumber.class] && [settings[name] boolValue]; }
+
+void StrataStartTouchPad(NSString *group, NSString *key, BOOL inside) {
+    if (!group || !key) return;
+    NSURL *root = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
+    if (!root) return;
+    NSURL *file = StrataPadFile(root, key);
+    NSDictionary *settings = [NSDictionary dictionaryWithContentsOfURL:file error:nil];
+    BOOL on = StrataPadFlag(settings, @"on"), own = on && !StrataPadFlag(settings, @"follows");
+    // Omni's floating controller can't float over a game that took Omni's place, so the game draws it itself.
+    NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:group];
+    BOOL floats = inside && ![key isEqualToString:@"builtin:sidestore"] && [shared boolForKey:@"StrataSharedPad"];
+    if (floats && !own) {
+        NSURL *other = StrataPadFile(root, @"builtin:floating");
+        NSDictionary *look = [NSDictionary dictionaryWithContentsOfURL:other error:nil];
+        if (look) { file = other; settings = look; } else floats = NO;
+    }
+    if (!floats && !on) return;
     if (!dlopen("/System/Library/Frameworks/GameController.framework/GameController", RTLD_LAZY)) return;
     Class pads = NSClassFromString(@"GCController");
     Method controllers = class_getClassMethod(pads, @selector(controllers));
@@ -890,9 +915,12 @@ void StrataStartTouchPad(NSString *group, NSString *key) {
     StrataPadConnected = YES;
     StrataHook();
     if ([settings[@"style"] isKindOfClass:NSString.class] && (!settings[@"tell"] || [settings[@"tell"] boolValue])) StrataName(settings[@"style"]);
+    BOOL shown = [shared boolForKey:@"StrataSharedPadOpen"];
     dispatch_async(dispatch_get_main_queue(), ^{
         StrataOwnPad = [StrataTouchPadHost new];
-        StrataOwnPad.view = [[StrataTouchPadView alloc] initWithFile:file settings:settings];
+        StrataTouchPadView *view = [[StrataTouchPadView alloc] initWithFile:file settings:settings];
+        if (floats) [view becomeDrop:shown];
+        StrataOwnPad.view = view;
         [StrataOwnPad start];
     });
 }
@@ -1280,7 +1308,15 @@ void StrataStartCoop(NSString *group) {
         nw_parameters_set_include_peer_to_peer(parameters, true);
         StrataCoopListener = nw_listener_create(parameters);
         if (!StrataCoopListener) return;
-        nw_listener_set_advertise_descriptor(StrataCoopListener, nw_advertise_descriptor_create_bonjour_service(NULL, "_omnipad._tcp", NULL));
+        nw_advertise_descriptor_t advert = nw_advertise_descriptor_create_bonjour_service(NULL, "_omnipad._tcp", NULL);
+        // So that this iPhone never lists itself as a game phone.
+        NSData *mine = [[StrataCoopShared stringForKey:@"StrataPadSelf"] dataUsingEncoding:NSUTF8StringEncoding];
+        if (mine.length) {
+            nw_txt_record_t record = nw_txt_record_create_dictionary();
+            nw_txt_record_set_key(record, "o", mine.bytes, mine.length);
+            nw_advertise_descriptor_set_txt_record_object(advert, record);
+        }
+        nw_listener_set_advertise_descriptor(StrataCoopListener, advert);
         nw_listener_set_queue(StrataCoopListener, dispatch_get_main_queue());
         nw_listener_set_new_connection_handler(StrataCoopListener, ^(nw_connection_t link) { StrataCoopArrived(link); });
         nw_listener_start(StrataCoopListener);

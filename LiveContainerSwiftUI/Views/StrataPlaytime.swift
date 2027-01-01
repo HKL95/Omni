@@ -13,6 +13,7 @@ import UIKit
     var web: String?
     private var current: StrataPlaytimeLog.Stretch?
     private var counted = CACurrentMediaTime()
+    private var level: Float = -1
     private var saved = CACurrentMediaTime()
     private var timer: Timer?
 
@@ -41,9 +42,21 @@ import UIKit
         if let current, current.key != key { finish() }
         guard let key else { return }
         let time = Date().timeIntervalSince1970
-        if current == nil { current = .init(id: UUID().uuidString, key: key, start: time, updated: time, seconds: 0, done: false); saved = now; return }
+        if current == nil { current = .init(id: UUID().uuidString, key: key, start: time, updated: time, seconds: 0, done: false); saved = now; level = Self.battery(); return }
         current?.seconds += passed; current?.updated = time
+        let next = Self.battery()
+        if next >= 0, level >= 0 {
+            let used = (current?.battery ?? 0) + Double(max(0, level - next)) * 100, off = (current?.drained ?? 0) + passed
+            current?.battery = used; current?.drained = off
+        }
+        level = next
         if now - saved > 30 { saved = now; write() }
+    }
+    /// 0 to 1, or -1 while charging or unknown.
+    private static func battery() -> Float {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        return device.batteryState == .unplugged ? device.batteryLevel : -1
     }
     private func write() {
         guard let current, let folder = Self.folder, let data = try? JSONEncoder().encode(current) else { return }
@@ -152,7 +165,7 @@ struct StrataPlaytimeView: View {
                     value("In total", rows.reduce(0) { $0 + $1.seconds })
                 }.padding(.vertical, 4)
                 StrataWeekBars(week: week).frame(height: 120).padding(.vertical, 6)
-            }
+            } footer: { Text("Battery counts only while not charging. iOS reports it in 5% steps, so it is a rough figure.") }
             Section("Games") {
                 ForEach(rows) { row in line(row) }
                     .onDelete { offsets in offsets.map { rows[$0].id }.forEach { playtime.forget($0) } }
@@ -179,6 +192,10 @@ struct StrataPlaytimeView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: names.name(row.app)).lineLimit(1)
                 Text(Date(timeIntervalSince1970: row.last), style: .date).font(.caption).foregroundStyle(.secondary)
+                if let used = playtime.log.battery?[row.id], used > 0 {
+                    Label("\(Int(used.rounded()))% used" + (playtime.log.drain(row.id).map { " · \(Int($0.rounded()))% an hour" } ?? ""), systemImage: "battery.50")
+                        .font(.caption).foregroundStyle(.orange).lineLimit(1).minimumScaleFactor(0.7)
+                }
             }
             Spacer(minLength: 8)
             Text(StrataPlaytimeLog.text(row.seconds)).foregroundStyle(.secondary)

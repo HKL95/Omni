@@ -210,7 +210,7 @@ struct StrataPadView: View {
     @State private var writing: Task<Void, Never>?
     @Environment(\.scenePhase) private var phase
     private var key: String { app.map(liveBoardAppKey) ?? target ?? StrataPads.commonKey }
-    private var title: String { app != nil ? "Controller" : key == StrataPads.floatingKey ? "Water drop controller" : "On-screen controller" }
+    private var title: String { app != nil ? "Controller" : key == StrataPads.floatingKey ? "Floating controller" : "In-game controller" }
     private var note: String {
         if !ready { return "Checking this game…" }
         return unsupported ? "This game doesn’t seem to support controllers" : "Set up for this game automatically"
@@ -218,7 +218,7 @@ struct StrataPadView: View {
     var body: some View {
         Form {
             if app != nil {
-                Section { StrataNotedToggle(title: "On-screen controller", note: note, isOn: change(\.on)).disabled(!ready) }
+                Section { StrataNotedToggle(title: "In-game controller", note: note, isOn: change(\.on)).disabled(!ready) }
             }
             if app == nil || layout.on { designer }
             if app != nil {
@@ -257,7 +257,7 @@ struct StrataPadView: View {
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())
             }.buttonStyle(.strataPlain).listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 12, trailing: 10))
         } footer: {
-            Text(app != nil && layout.follows ? "This game uses the common on-screen controller. Change anything here and it gets its own."
+            Text(app != nil && layout.follows ? "This game uses the shared in-game layout. Change anything here and it gets its own."
                  : "Places and looks are kept separately for landscape and portrait.")
         }
         Section("Style") {
@@ -274,7 +274,7 @@ struct StrataPadView: View {
         if app == nil { shared }
         Section {
             if app != nil, StrataPads.load(StrataPads.commonKey) != nil, !layout.follows {
-                Button("Use the common on-screen controller") { following = true }
+                Button("Use the shared in-game layout") { following = true }
                     .confirmationDialog("This replaces this game’s own controller.", isPresented: $following, titleVisibility: .visible) {
                         Button("Replace", role: .destructive) { followCommon() }
                     }
@@ -287,7 +287,7 @@ struct StrataPadView: View {
     }
     /// For the floating controller and the common one: make them match, once or always.
     private var shared: some View {
-        let other = key == StrataPads.floatingKey ? "on-screen controller" : "water drop controller"
+        let other = key == StrataPads.floatingKey ? "in-game controller" : "floating controller"
         return Section {
             Button(copied ? "Copied" : "Copy this to the " + other) {
                 StrataPads.copy(layout, to: key == StrataPads.floatingKey ? StrataPads.commonKey : StrataPads.floatingKey)
@@ -295,7 +295,7 @@ struct StrataPadView: View {
             }
             Toggle("Keep both the same", isOn: Binding(get: { same }, set: { same = $0; StrataPads.same = $0; if $0 { save() } }))
         } header: { Text("Match the two") } footer: {
-            Text(key == StrataPads.floatingKey ? "Used by the water drop in every game that has no controller of its own."
+            Text(key == StrataPads.floatingKey ? "Used in every game that has no layout of its own."
                  : "Games use this one unless they have their own.")
         }
     }

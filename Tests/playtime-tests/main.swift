@@ -42,4 +42,12 @@ streak.days[StrataPlaytimeLog.day(noon, calendar)] = ["zelda": 30]
 precondition(streak.streak(today: noon, calendar: calendar) == 3)
 streak.days[StrataPlaytimeLog.day(noon, calendar)] = ["zelda": 90]
 precondition(streak.streak(today: noon, calendar: calendar) == 4 && StrataPlaytimeLog().streak(today: noon, calendar: calendar) == 0)
+var drain = StrataPlaytimeLog()
+drain.add(.init(id: "b1", key: "zelda", start: midnight, updated: midnight + 3600, seconds: 3600, done: true, battery: 20, drained: 3600), calendar: calendar)
+drain.add(.init(id: "b2", key: "zelda", start: midnight, updated: midnight + 600, seconds: 600, done: true), calendar: calendar)
+precondition(drain.battery?["zelda"] == 20 && drain.drain("zelda") == 20)
+let old = try! JSONDecoder().decode(StrataPlaytimeLog.self, from: Data(#"{"totals":{},"last":{},"days":{},"counted":[]}"#.utf8))
+precondition(old.battery == nil && old.drain("zelda") == nil)
+drain.forget("zelda")
+precondition(drain.battery?["zelda"] == nil)
 print("PASS: playtime and messages.")

@@ -3,7 +3,7 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     /// Four numbers. Each release raises the last one (1.4.0.0, 1.4.0.1 …); the third only when asked for.
-    static let marketing = "1.0.0.1"
+    static let marketing = "1.0.0.2"
     static let channel = "Release"
     static var display: String { marketing }
     static var full: String { display + " • " + channel }
@@ -62,6 +62,10 @@ struct StrataSettingsApp: View {
     private var arranges: Bool { [LiveBoardMode.ios, .cinematic, .bigPicture, .mine].contains { StrataInterfaceSplit.uses($0) } }
     private var allApps: [LCAppModel] { sharedModel.apps + sharedModel.hiddenApps }
 
+    private func friends(_ way: StrataFriendsWay) -> AnyView {
+        guard #available(iOS 16.0, *) else { return AnyView(EmptyView()) }
+        return AnyView(friendsPage(way))
+    }
     private var entries: [Entry] {
         [
             look(.interface, .teal, "choose interface sort order arrange rotation portrait landscape my interface create own"),
@@ -80,9 +84,9 @@ struct StrataSettingsApp: View {
             Entry(id: "saves", title: "Backup & Saves", symbol: "externaldrive.fill.badge.icloud", tint: .blue, section: "Playing", keywords: "saves backup restore sync icloud save manager history new iphone settings wallpapers music transfer") { AnyView(StrataSavesView()) },
             Entry(id: "playtime", title: "Playtime", symbol: "clock.fill", tint: .cyan, section: "Playing", keywords: "playtime hours played time tracking statistics week") { AnyView(StrataPlaytimeView(apps: allApps)) },
             Entry(id: "controllers", title: "Controllers", symbol: "gamecontroller.fill", tint: .blue, section: "Controller", keywords: "controllers connected players player 1 2 reassign remap keys bluetooth gamepad keyboard mouse magic ipad layout on-screen") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataControllersView()) } else { return AnyView(EmptyView()) } },
-            Entry(id: "coop", title: "Co-op Controller", symbol: "gamecontroller", tint: .green, section: "Controller", keywords: "co-op coop controller player 2 another phone friend pair code connect gamepad second phone") { () -> AnyView in if #available(iOS 16.0, *) { return AnyView(StrataCoopView()) } else { return AnyView(EmptyView()) } },
-            Entry(id: "together", title: "Play Together", symbol: "person.2.fill", tint: .orange, section: "Controller", keywords: "play together coop co-op nearby multiplayer friends local invite controllers") { AnyView(StrataPlayTogetherView(apps: sharedModel.apps, play: { playTogether($0) })) },
-            Entry(id: "windows", title: "Windows & Guide", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
+            Entry(id: "coop", title: "Play with Friends", symbol: "person.2.fill", tint: .green, section: "Controller", keywords: "play together co-op coop controller player 2 another phone friend pair code connect gamepad second phone nearby multiplayer invite") { friends(.share) },
+            Entry(id: "together", title: "Play Together", symbol: "envelope.fill", tint: .orange, section: "Controller", keywords: "") { friends(.each) },
+            Entry(id: "windows", title: "Multitask Mode", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "multitask mode windows and guide floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
@@ -120,7 +124,7 @@ struct StrataSettingsApp: View {
     private var matches: [Entry] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return entries }
-        return entries.filter { $0.title.localizedCaseInsensitiveContains(text) || $0.title.ui.localizedCaseInsensitiveContains(text) || $0.section.ui.localizedCaseInsensitiveContains(text) || $0.keywords.localizedCaseInsensitiveContains(text) || $0.section.localizedCaseInsensitiveContains(text) }
+        return entries.filter { $0.id != "together" }.filter { $0.title.localizedCaseInsensitiveContains(text) || $0.title.ui.localizedCaseInsensitiveContains(text) || $0.section.ui.localizedCaseInsensitiveContains(text) || $0.keywords.localizedCaseInsensitiveContains(text) || $0.section.localizedCaseInsensitiveContains(text) }
     }
 
     @State private var path: [String] = []
@@ -175,20 +179,62 @@ struct StrataSettingsApp: View {
                 Button("Edit") { open("quick") }.buttonStyle(.strataPlain).font(.subheadline.weight(.semibold)).foregroundStyle(.blue).accessibilityIdentifier("settings.quick.edit")
             }.textCase(nil)
         }
-        Section("Customize") { ForEach(StrataCustomizePage.allCases) { link($0.rawValue) }; link("categories"); if arranges { link("customize") } }
-        Section("Apps") {
-            actionRow("Manage Apps", symbol: "square.stack.3d.up", tint: .blue, id: "settings.manage") { openManagement() }
-            link("iphone"); link("nxlanding"); link("extensions"); link("sources"); link("tweaks")
+        tiles("Look & sound", StrataCustomizePage.allCases.map(\.rawValue) + (arranges ? ["customize"] : []) + ["language"])
+        tiles("My games", ["manage", "categories", "iphone", "sources", "tweaks", "extensions", "nxlanding"])
+        tiles("Controllers & friends", ["controllers", "coop", "return"])
+        tiles("Play & performance", ["windows", "framegen", "memory", "jit", "playtime"])
+        tiles("Data & system", ["saves", "storage", "refresh", "identity", "runtime", "advanced", "about"])
+    }
+
+    /// A group of pages as a grid of icons, so that everything is seen at a glance.
+    private func tiles(_ title: String, _ ids: [String]) -> some View {
+        Section {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 6, alignment: .top)], spacing: 14) {
+                ForEach(ids, id: \.self) { id in gridTile(id) }
+            }
+            .padding(.vertical, 6)
+            .listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
+        } header: { Text(title).textCase(nil) }
+    }
+    @ViewBuilder private func gridTile(_ id: String) -> some View {
+        if id == "manage" {
+            face("Manage Apps", "square.stack.3d.up", .blue, warns: false, id: "settings.manage") { openManagement() }
+        } else if let entry = entries.first(where: { $0.id == id }) {
+            let pick = { if id == "customize" { openCustomize() } else { open(id) } }
+            if #available(iOS 16.0, *) {
+                face(entry.title, entry.symbol, entry.tint, warns: note(id) != nil, id: "settings.row." + id, action: pick)
+            } else if id == "customize" {
+                face(entry.title, entry.symbol, entry.tint, warns: false, id: "settings.row." + id, action: pick)
+            } else {
+                NavigationLink { entry.destination().navigationTitle(entry.title.ui) } label: { faceLabel(entry.title, entry.symbol, entry.tint, warns: note(id) != nil) }
+                    .buttonStyle(.plain).accessibilityIdentifier("settings.row." + id)
+            }
         }
-        // The controllers come first: where the game's input is chosen and shared.
-        Section("Controller") { link("controllers"); link("coop"); link("together") }
-        Section("Playing") { link("return"); link("windows"); link("saves"); link("playtime") }
-        // Performance and system are one list: fewer headings, the same pages.
-        Section("System") { link("jit"); link("memory"); link("framegen"); link("storage"); link("language"); link("runtime"); link("refresh"); link("identity"); link("advanced"); link("about") }
+    }
+    private func face(_ title: String, _ symbol: String, _ tint: Color, warns: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { faceLabel(title, symbol, tint, warns: warns) }
+            .buttonStyle(.strataPlain).accessibilityIdentifier(id)
+    }
+    private func faceLabel(_ title: String, _ symbol: String, _ tint: Color, warns: Bool) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 52, height: 52)
+                .background(LinearGradient(colors: [tint, tint.opacity(0.72)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(alignment: .topTrailing) { if warns { Circle().fill(Color.orange).frame(width: 13, height: 13).overlay(Circle().strokeBorder(.white, lineWidth: 2)).offset(x: 4, y: -4) } }
+            Text(title.ui).font(.caption2).foregroundStyle(.primary).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, minHeight: 28, alignment: .top)
+        }.contentShape(Rectangle())
+    }
+
+    @available(iOS 16.0, *)
+    private func friendsPage(_ way: StrataFriendsWay) -> some View {
+        StrataFriendsView(way: way, apps: sharedModel.apps, play: { playTogether($0) })
     }
 
     @ViewBuilder private func destination(_ id: String) -> some View {
         if id == "quick" { quick(editing: true) }
+        else if id == "keys", #available(iOS 16.0, *) { StrataKeyMapView() }
+        else if id == "community" { StrataPadCommunityPage(done: {}) }
         else if let entry = entries.first(where: { $0.id == id }) {
             entry.destination().navigationTitle(entry.title.ui)
                 // Opened straight from an interface's button, so it also closes from here.

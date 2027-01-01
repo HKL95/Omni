@@ -1,41 +1,25 @@
 import SwiftUI
 
-/// Settings › Co-op Controller. One role at a time: the game phone accepts controllers, or the controller phone joins one.
+/// One game shared by two phones: this page holds both sides, so there is no role to choose first. The upper part is
+/// for the phone that runs the game, the lower for the phone that is the controller.
 /// Paired phones are listed, connect by themselves, and can be removed.
 @available(iOS 16.0, *)
 struct StrataCoopView: View {
-    enum Role: String, CaseIterable, Identifiable {
-        case game, controller
-        var id: String { rawValue }
-    }
-
+    var header: AnyView? = nil
     @AppStorage(StrataPadHost.onKey, store: LCUtils.appGroupUserDefault) private var allowing = false
     @ObservedObject private var host = StrataPadHost.shared
     @ObservedObject private var client = StrataPadClient.shared
-    @State private var role: Role = .controller
     @State private var picked: StrataPadClient.Host?
     @State private var typed = ""
 
     var body: some View {
         Form {
-            Section {
-                Picker("Role", selection: $role) {
-                    Text("Game phone").tag(Role.game)
-                    Text("Controller").tag(Role.controller)
-                }
-                .pickerStyle(.segmented)
-            } footer: {
-                Text(role == .game ? "This phone runs the game. Controllers play with it."
-                                   : "This phone plays a game that runs on another phone.")
-            }
-            if role == .game { gamePhone } else { controllerPhone }
+            if let header { header }
+            gamePhone
+            controllerPhone
         }
-        .navigationTitle("Co-op Controller").navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            let hasPairs = !host.trusted.isEmpty || allowing
-            role = (!hasPairs && !client.saved.isEmpty) ? .controller : (hasPairs ? .game : .controller)
-            client.browse()
-        }
+        .navigationTitle("Play with Friends").navigationBarTitleDisplayMode(.inline)
+        .onAppear { client.browse() }
         .onDisappear { client.stopBrowsing() }
         .onChange(of: allowing) { _ in host.apply() }
     }
@@ -45,6 +29,8 @@ struct StrataCoopView: View {
     @ViewBuilder private var gamePhone: some View {
         Section {
             Toggle(isOn: $allowing) { Label("Allow controllers", systemImage: "gamecontroller.fill") }
+        } header: {
+            Label("My game, a friend plays", systemImage: "iphone.gen3")
         } footer: {
             Text("Paired controllers connect by themselves. A new one needs the code below.")
         }
@@ -68,10 +54,7 @@ struct StrataCoopView: View {
                 Label("New controller", systemImage: "plus.circle")
             }
         }
-        Section {
-            if host.trusted.isEmpty {
-                Label("No controllers yet", systemImage: "person.slash").foregroundStyle(.secondary)
-            }
+        if !host.trusted.isEmpty { Section {
             ForEach(host.trusted) { phone in
                 HStack {
                     Label { Text(verbatim: phone.name) } icon: { Image(systemName: "gamecontroller") }
@@ -86,7 +69,7 @@ struct StrataCoopView: View {
             }
         } header: {
             Label("Paired controllers", systemImage: "link")
-        }
+        } }
     }
 
     // MARK: Controller phone
@@ -156,7 +139,7 @@ struct StrataCoopView: View {
                 Label("Couldn’t pair. Check the code, and that Allow controllers is on.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
         } header: {
-            Label("Add a game phone", systemImage: "plus.circle")
+            Label("Or be the controller", systemImage: "gamecontroller.fill")
         } footer: {
             Text("On the game phone, turn on Allow controllers and read its four digits. When pairing works, the controller screen opens.")
         }

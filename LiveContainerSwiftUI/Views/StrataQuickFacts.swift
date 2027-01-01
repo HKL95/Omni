@@ -1,3 +1,4 @@
+import GameController
 import SwiftUI
 
 /// What a Quick Settings tile says besides its name. A small tile has room for `value`, a medium one for `line`,
@@ -16,6 +17,16 @@ struct StrataQuickFact {
         case "saves": return saves
         case "refresh": return refresh
         case "playtime": return playtime
+        case "controllers":
+            let real = GCController.controllers().filter { !$0.isSnapshot && $0.vendorName != "Apple Touch Controller" }
+            return real.isEmpty ? .init(line: "None connected") : .init(value: "\(real.count)", line: count(real.count, "controller", "controllers"), more: real.compactMap { $0.vendorName }.joined(separator: ", "))
+        case "coop":
+            if #available(iOS 16.0, *) {
+                if StrataPadHost.shared.linked { return .init(value: "On", line: StrataPadHost.shared.linkedName + " is playing") }
+                let paired = StrataPadStore.trusted().count
+                return paired == 0 ? .init(line: "Not paired yet") : .init(value: "\(paired)", line: count(paired, "paired phone", "paired phones"))
+            }
+            return .init()
         case "storage":
             let reading = StrataReading.read(.storage)
             return reading.value == "—" ? .init() : .init(value: reading.value, line: reading.value + " free", more: "\(Int((reading.part * 100).rounded()))% used", warns: reading.part > 0.95)

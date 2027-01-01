@@ -117,17 +117,17 @@ struct StrataControllersView: View {
 
     /// The two controllers drawn on the screen, side by side: same page and same editor for both.
     private var screen: some View {
-        card("On-screen controllers", "hand.tap.fill", note: "On-screen is what a game starts with when you switch its controller on (game’s menu, Game Design, Controller). A game you changed keeps its own, and the water drop uses it there.") {
+        card("Touch controllers", "hand.tap.fill", note: "Floating: Omni draws it over your games. In-game: drawn by a game itself, once you switch it on (game’s menu, Game Design, Controller).") {
             HStack(spacing: 10) {
-                controller("Water drop", "drop.fill", StrataPads.floatingKey, floating)
-                controller("On-screen", "rectangle.inset.filled.and.person.filled", StrataPads.commonKey, common)
+                controller("Floating", "drop.fill", StrataPads.floatingKey, floating)
+                controller("In-game", "iphone.gen3", StrataPads.commonKey, common)
             }
             Toggle(isOn: Binding(get: { same }, set: { on in
                 if on { asked = true } else { same = false; StrataPads.same = false }
             })) { Label("Keep both the same", systemImage: "link") }
             .confirmationDialog("Which one should both be?", isPresented: $asked, titleVisibility: .visible) {
-                Button("Water drop’s layout") { match(floating, to: StrataPads.commonKey) }
-                Button("On-screen’s layout") { match(common, to: StrataPads.floatingKey) }
+                Button("The floating layout") { match(floating, to: StrataPads.commonKey) }
+                Button("The in-game layout") { match(common, to: StrataPads.floatingKey) }
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Show on screen").font(.subheadline)
@@ -138,7 +138,7 @@ struct StrataControllersView: View {
                 }.pickerStyle(.segmented)
                 Text(onScreen == "always" ? "Even with controllers connected. Reopen a game after changing."
                      : onScreen == "never" ? "Only when you ask for it from the handle."
-                     : "When a co-op controller joins with no other controller, or when you switch the water drop on.")
+                     : "When a co-op controller joins with no other controller, or when you switch the floating controller on.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -199,7 +199,7 @@ struct StrataControllersView: View {
                     Image(systemName: coop.linked ? "wifi" : "ellipsis").font(.title3).foregroundStyle(coop.linked ? Color.green : .secondary)
                     Image(systemName: "iphone.gen3").font(.largeTitle).foregroundStyle(coop.linked ? Color.primary : .secondary)
                     Spacer()
-                    Text("Co-op Controller").font(.subheadline.weight(.semibold))
+                    Text("Set it up").font(.subheadline.weight(.semibold))
                     Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)

@@ -78,6 +78,9 @@ struct StrataQuickSettings: View {
                     Task { await update.check(); if update.found != nil { updating = true } else { open("about") } }
                 },
                 item("vpn", "Connect VPN", "shield.fill", .green, vpn.text) { if vpn.state == .off, StrataVPN.automatic || StrataVPN.app == .localDevVPN { vpn.connect() } else { open("refresh") } },
+                item("editpad", "Edit floating controller", "slider.horizontal.3", .blue, "") { if #available(iOS 16.0, *) { StrataFloatingPad.shared.edit(StrataPads.floatingKey) } },
+                item("keys", "Keyboard keys", "keyboard", .indigo, "") { open("keys") },
+                item("community", "Community presets", "person.3.fill", .pink, "") { open("community") },
                 item("interface", "Choose Interface", "square.grid.3x3.fill", .indigo, "", openInterface)]
     }
     private var live: [StrataQuickItem] {

@@ -185,7 +185,7 @@ import UIKit
         host.toggle()
         if !host.on { say("Co-op off") }
         else if host.linked { say("Co-op on") }
-        else if StrataPadStore.trusted().isEmpty { say("Co-op on. On the other phone: Settings › Controller › Co-op Controller, then type \(host.code)") }
+        else if StrataPadStore.trusted().isEmpty { say("Co-op on. On the other phone: Settings › Play with Friends, then type \(host.code)") }
         else { say("Co-op on. Your paired controller joins by itself.") }
     }
     /// A short note over whatever is on screen.

@@ -52,6 +52,13 @@ enum StrataPadStore {
         defaults.set(Data(made), forKey: tokenKey)
         return made
     }
+    /// Marks this iPhone's own announcement, so it never lists itself. It says nothing else and opens nothing.
+    static func own() -> String {
+        if let saved = defaults.string(forKey: "StrataPadSelf") { return saved }
+        let made = UUID().uuidString
+        defaults.set(made, forKey: "StrataPadSelf")
+        return made
+    }
     static func hex(_ bytes: [UInt8]) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
 
     private static func load<T: Decodable>(_ key: String) -> [T] {
@@ -161,7 +168,7 @@ enum StrataPadStore {
     private func start() {
         do {
             let listener = try NWListener(using: StrataPadLinkWire.parameters)
-            listener.service = NWListener.Service(name: nil, type: StrataPadLinkWire.type)
+            listener.service = NWListener.Service(name: nil, type: StrataPadLinkWire.type, txtRecord: NWTXTRecord(["o": StrataPadStore.own()]))
             listener.newConnectionHandler = { [weak self] link in
                 MainActor.assumeIsolatedCompat { self?.arrived(link) }
             }
@@ -413,12 +420,14 @@ enum StrataPadStatus: Equatable {
 
     func browse() {
         guard browser == nil else { return }
-        let browser = NWBrowser(for: .bonjour(type: StrataPadLinkWire.type, domain: nil), using: StrataPadLinkWire.parameters)
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: StrataPadLinkWire.type, domain: nil), using: StrataPadLinkWire.parameters)
+        let own = StrataPadStore.own()
         browser.browseResultsChangedHandler = { [weak self] results, _ in
             MainActor.assumeIsolatedCompat {
                 guard let self else { return }
                 self.hosts = results.compactMap { result in
                     guard case let .service(name, _, _, _) = result.endpoint else { return nil }
+                    if case let .bonjour(record) = result.metadata, record.dictionary["o"] == own { return nil }
                     return Host(id: name, name: name, endpoint: result.endpoint)
                 }.sorted { $0.name < $1.name }
                 self.tick()
