@@ -46,8 +46,8 @@ import UIKit
         current?.seconds += passed; current?.updated = time
         let next = Self.battery()
         if next >= 0, level >= 0 {
-            current?.battery = (current?.battery ?? 0) + Double(max(0, level - next)) * 100
-            current?.drained = (current?.drained ?? 0) + passed
+            let used = (current?.battery ?? 0) + Double(max(0, level - next)) * 100, off = (current?.drained ?? 0) + passed
+            current?.battery = used; current?.drained = off
         }
         level = next
         if now - saved > 30 { saved = now; write() }
