@@ -72,6 +72,33 @@ enum StrataModWebLogic {
             return File(name: name, size: size, url: url, md5: (file["_sMd5Checksum"] as? String ?? "").lowercased(), note: file["_sDescription"] as? String ?? "")
         }
     }
+    // MARK: Cheats
+
+    /// HamletDuFromage/switch-cheats-db on GitHub: one file per game, codes by the game's exact version.
+    static func cheats(title: String) -> URL? {
+        guard StrataModLogic.isHex16(title) else { return nil }
+        return URL(string: "https://raw.githubusercontent.com/HamletDuFromage/switch-cheats-db/HEAD/cheats/\(title.uppercased()).json")
+    }
+    /// The codes for this version that aren't in `have` yet, as cheat file text. Only names and code words get through.
+    static func cheatText(_ data: Data, build: String, have: String) -> (text: String, count: Int) {
+        guard data.count < 3_000_000, let all = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let entry = (all[build.uppercased()] ?? all[build.lowercased()]) as? [String: String] else { return ("", 0) }
+        let known = Set(StrataModLogic.cheats(have).map(\.name))
+        var text = "", count = 0
+        for key in entry.keys.sorted() {
+            let lines = (entry[key] ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            let fine = lines.allSatisfy { line in
+                (line.hasPrefix("[") && line.hasSuffix("]")) || (line.hasPrefix("{") && line.hasSuffix("}")) ||
+                    line.split(separator: " ").allSatisfy { $0.count == 8 && $0.allSatisfy(\.isHexDigit) }
+            }
+            guard fine else { continue }
+            let found = StrataModLogic.cheats(lines.joined(separator: "\n"))
+            guard !found.isEmpty, found.allSatisfy({ !known.contains($0.name) }) else { continue }
+            text += lines.joined(separator: "\n") + "\n\n"; count += found.count
+        }
+        return (text, count)
+    }
+
     static func allowed(_ url: URL) -> Bool { url.scheme == "https" && hosts.contains(url.host?.lowercased() ?? "") && url.user == nil }
 
     enum Link: Equatable { case mod(Int), direct(URL), refused }

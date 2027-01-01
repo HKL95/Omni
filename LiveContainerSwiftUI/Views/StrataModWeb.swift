@@ -19,6 +19,19 @@ enum StrataModFetch {
         guard (reply as? HTTPURLResponse)?.statusCode == 200, data.count < 5_000_000 else { throw StrataModError("GameBanana didn’t answer. Try again later.") }
         return data
     }
+    /// Adds this version's cheats from the database, all switched off. Says how it went.
+    static func findCheats(for target: StrataModTarget) async throws -> String {
+        guard !target.buildID.isEmpty, let url = StrataModWebLogic.cheats(title: target.titleID), let folder = target.cheats else { throw StrataModError("Omni can’t tell which version of the game this is.") }
+        let (data, reply) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 25))
+        let status = (reply as? HTTPURLResponse)?.statusCode
+        if status == 404 { return "The cheat database has nothing for this game." }
+        guard status == 200 else { throw StrataModError("The cheat database didn’t answer. Try again later.") }
+        let have = (try? String(contentsOf: folder.appendingPathComponent(target.buildID + ".txt"), encoding: .utf8)) ?? ""
+        let found = StrataModWebLogic.cheatText(data, build: target.buildID, have: have)
+        guard found.count > 0 else { return have.isEmpty ? "No cheats for this version of the game." : "No new cheats for this version." }
+        try StrataMods.addCheats(found.text, to: target)
+        return "Added \(found.count) cheat\(found.count == 1 ? "" : "s"), all off. Back up your save before using them."
+    }
     /// Downloads into a folder of its own. `md5` empty: nothing to compare with.
     static func file(_ url: URL, named name: String, md5: String, fromGameBanana: Bool) async throws -> URL {
         let (temporary, reply) = try await URLSession.shared.download(for: URLRequest(url: url, timeoutInterval: 60), delegate: Guard(fromGameBanana))

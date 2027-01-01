@@ -39,6 +39,7 @@ struct StrataModsPage: View {
     @State private var busy = false
     @State private var failure: String?
     @State private var typing = false
+    @State private var found: String?
     @State private var codes = ""
     @State private var shared: Shared?
     private struct Shared: Identifiable { let id = UUID(); let file: URL }
@@ -77,7 +78,11 @@ struct StrataModsPage: View {
                     } header: { Label("Cheats", systemImage: "wand.and.stars") } footer: { Text("Cheats that change the game’s code can’t run on iPhone.") }
                 }
                 if !target.buildID.isEmpty {
-                    Section { Button { typing = true } label: { Label("Type or paste cheat codes", systemImage: "keyboard") } }
+                    Section {
+                        Button(action: findCheats) { Label("Find cheats online", systemImage: "magnifyingglass") }.disabled(busy)
+                        Button { typing = true } label: { Label("Type or paste cheat codes", systemImage: "keyboard") }
+                        if let found { Text(found).font(.footnote) }
+                    } footer: { Text("From the community cheat database on GitHub, for your exact version. Codes are plain text, not checked by anyone in particular.") }
                 }
             }
         }
@@ -114,6 +119,14 @@ struct StrataModsPage: View {
         }.navigationViewStyle(.stack)
     }
 
+    private func findCheats() {
+        busy = true; found = nil; failure = nil
+        Task { @MainActor in
+            do { found = try await StrataModFetch.findCheats(for: target) } catch { failure = error.localizedDescription }
+            busy = false
+            reload()
+        }
+    }
     private func reload() {
         mods = StrataMods.list(target)
         cheats = target.nx ? StrataMods.cheatFiles(target) : []

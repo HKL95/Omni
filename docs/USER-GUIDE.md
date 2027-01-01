@@ -277,6 +277,8 @@ Controller › **Feel** › **Gyro aim**: Off, While L2 is held, or Always. Tilt
 
 A game’s menu › **Mods** › **Get mods online**. Omni finds the game on GameBanana, or paste a mod’s link. Only files that passed GameBanana’s virus scan are offered, and their checksum is checked. A scan can’t promise a mod is harmless or works on iPhone, and you see what Omni found before anything is added. Other https links ask first, as they aren’t scanned.
 
+**Cheats:** on an NX2Apple game, **Find cheats online** adds the codes for your exact version from [switch-cheats-db](https://github.com/HamletDuFromage/switch-cheats-db), all switched off. Back up your save first; a wrong code can crash a game or spoil a save.
+
 ## Game Artwork
 
 Settings › **Game Artwork**: paste your free [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api), then **Get missing artwork**. Your own pictures are never replaced. Omni sends your games’ names to SteamGridDB.
