@@ -676,10 +676,9 @@ struct LiveBoardHomeScreen: View {
         }.allowsHitTesting(false)
     }
     @ViewBuilder private func appMenu(_ key: String, app: LCAppModel) -> some View {
-        let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { launch(app) },
-                                         performance: { searching = false; gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { searching = false; gameSheet = StrataGameSheet(app: app, page: .nx) },
-                                         design: { searching = false; gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
-                                         category: { searching = false; gameSheet = StrataGameSheet(app: app, page: .category) }, settings: { searching = false; manage(app) })
+        let items = StrataGameMenu.items(app, launch: { launch(app) },
+                                         performance: { searching = false; gameSheet = StrataGameSheet(app: app, page: .performance) }, controller: { searching = false; gameSheet = StrataGameSheet(app: app, page: .controller) },
+                                         design: { searching = false; gameSheet = StrataGameSheet(app: app) })
         ForEach(items) { item in
             Button(item.title.ui, systemImage: item.symbol, action: item.action).disabled(item.id == "Launch" && (app.isAppRunning || app.isSigningInProgress))
         }

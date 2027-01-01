@@ -11,7 +11,7 @@ enum StrataDockButton: String, CaseIterable, Identifiable {
         case .settings: return "Settings"
         case .interface: return "Choose Interface"
         case .add: return "Add Game"
-        case .design: return "Game Design"
+        case .design: return "Game Config"
         case .app: return "App Settings"
         case .together: return "Play Together"
         case .saves: return "Backup & Saves"

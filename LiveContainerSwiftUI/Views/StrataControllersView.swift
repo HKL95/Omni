@@ -117,7 +117,7 @@ struct StrataControllersView: View {
 
     /// The two controllers drawn on the screen, side by side: same page and same editor for both.
     private var screen: some View {
-        card("Touch controllers", "hand.tap.fill", note: "Floating: Omni draws it over your games. In-game: drawn by a game itself, once you switch it on (game’s menu, Game Design, Controller).") {
+        card("Touch controllers", "hand.tap.fill", note: "Floating: Omni draws it over your games. In-game: drawn by a game itself, once you switch it on (game’s menu, Controller).") {
             HStack(spacing: 10) {
                 controller("Floating", "drop.fill", StrataPads.floatingKey, floating)
                 controller("In-game", "iphone.gen3", StrataPads.commonKey, common)
