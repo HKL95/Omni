@@ -17,7 +17,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 ## A closer look
 
 <p align="center"><img src="screenshots/interfaces.jpg" width="900" alt="Illustration of Omni's interfaces: iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade, with Cover Flow, Wheel and Theater (beta) also available"></p>
-<p align="center"><img src="screenshots/features.jpg" width="900" alt="Illustration of game music search, the on-screen controller, the iCloud Drive backup folders and the external display"></p>
+<p align="center"><img src="screenshots/features.jpg" width="900" alt="Illustration of game music search, the in-game controller, the iCloud Drive backup folders and the external display"></p>
 <p align="center"><img src="screenshots/windows-1-4.jpg" width="900" alt="Illustration of playing in windows: the icon bar, the floating controller, sound that follows the game in front, and extra memory in windows"></p>
 <p align="center"><sub>Illustrations drawn for this page with made-up games. They are not screenshots, and details differ in the app.</sub></p>
 
@@ -73,12 +73,12 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 ### Playing
 
 - **Controller support** in the interfaces, menus and settings.
-- **One controller editor** for the floating controller, the on-screen controller and each game: landscape and portrait apart, PlayStation, Xbox and Switch styles, macros, turbo, your own button pictures, and presets you can share.
+- **One controller editor** for the floating controller, the in-game controller and each game: landscape and portrait apart, PlayStation, Xbox and Switch styles, macros, turbo, your own button pictures, and presets you can share.
 - **Return to Omni** from a game with a finger tap or the controller. Most games stay open behind it.
 - **Guide and Notes** over the game: a walkthrough, map or video beside what you play, remembered for each game.
 - **Windows**: move, resize and split games, and switch between open ones. A thin bar of game icons at the top switches games, and the arrange button is there too. Only the game in front is heard, and games in windows follow your sound settings. The on-screen controller follows the window's size and sits below the game in a tall window.
-- **Floating controller** (1.3 beta): a water drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it. A one-time hint explains the floating controller the first time it shows.
-- **Co-op Controller** (beta): with Omni on two nearby iPhones, Wi-Fi switched on (no router needed), another phone plays as player 2 next to your own controls and any Bluetooth controller. Pair once with a code, then tap **Play** for the controller screen, which shows the link’s status and reconnects by itself. Settings › **Controller** › Co-op Controller.
+- **Floating controller** (1.3 beta): a drop in a corner opens one controller for whichever game is in front. It stays in place while windows move, the games' own controllers hide while it is open, and a tap on a game's icon switches to it. A one-time hint explains the floating controller the first time it shows.
+- **Play with Friends** (beta): with Omni on two nearby iPhones, Wi-Fi switched on (no router needed), another phone plays as player 2 next to your own controls and any Bluetooth controller. Pair once with a code, then tap **Play** for the controller screen, which shows the link’s status and reconnects by itself. Settings › **Play with Friends**.
 - **NX2Apple games** (beta): games made by NX2Apple (nxnative) can skip their landing screen. Settings › NX2Apple Games sets each game’s choices, which Omni writes into the game’s own folder before it starts.
 - **Keyboard & mouse** (beta): a Magic Keyboard and mouse play the game in front, and take over from a controller as soon as you use them. Keys are set on a drawn keyboard, for all games or one game.
 - **Playtime** for every game.

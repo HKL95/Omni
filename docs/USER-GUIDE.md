@@ -61,7 +61,7 @@ Hold a game, or tap **...**:
 
 - **Launch**, or **Resume** if the game is still open.
 - **Performance:** switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD. See [Performance](#performance).
-- **Game Design:** its icon, backgrounds, covers, look, music, on-screen controller and links.
+- **Game Design:** its icon, backgrounds, covers, look, music, in-game controller and links.
 - **Favorite** and **Category:** the same in every interface.
 - **Open Game Folder:** its files in the Files app.
 - **App Settings:** language, data folders and more.
@@ -116,7 +116,7 @@ Needs iOS 16.1 or later.
 
 Settings › **Multitask Mode** › Open games: **Full screen** or **In a window**. For one game, use its App Settings. Each game remembers the size and place of its window. Games with extra memory on always fill the screen.
 
-**The handle** is the small pill at the edge of a game that fills the screen. Drag it to another edge, or tap it. It moves aside for the on-screen controller:
+**The handle** is the small pill at the edge of a game that fills the screen. Drag it to another edge, or tap it. It moves aside for the in-game controller:
 
 | Button | What it does |
 | --- | --- |

@@ -44,8 +44,8 @@ struct StrataSwitch: Identifiable {
         let playing: [StrataSwitch] = [
             plain("floating", "Floating controller", "drop.fill", .blue, "StrataSharedPad", false),
             plain("handle", "Game handle", "capsule.portrait.fill", .teal, "StrataPlayHandle", true),
-            StrataSwitch(id: "coop", title: "Allow a friend’s phone", symbol: "person.2.fill", tint: .green, get: { shared.bool(forKey: StrataPadHost.onKey) }, set: { on in
-                shared.set(on, forKey: StrataPadHost.onKey); if #available(iOS 16.0, *) { StrataPadHost.shared.apply() }
+            StrataSwitch(id: "coop", title: "Allow a friend’s phone", symbol: "person.2.fill", tint: .green, get: { shared.bool(forKey: "StrataPadHostOn") }, set: { on in
+                shared.set(on, forKey: "StrataPadHostOn"); if #available(iOS 16.0, *) { StrataPadHost.shared.apply() }
             }),
             StrataSwitch(id: "samepads", title: "Same controller layouts", symbol: "link", tint: .indigo, get: { StrataPads.same }, set: { StrataPads.same = $0 }),
             plain("windows", "Open in windows", "macwindow.on.rectangle", .teal, "LCLaunchInMultitaskMode", false, standard),
