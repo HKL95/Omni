@@ -2,6 +2,7 @@
 
 ## Next
 
+- **Omni refreshes itself** (new, beta): sign in with your Apple ID and pair once under Settings › Refresh › Apple Account, and Omni gets its new 7-day signature and installs it, with no SideStore or BariStore. Works with plain `Omni.ipa` too. Needs a VPN app.
 - **Cool, Balanced, Sharp:** one tap per NX2Apple game for heat or picture. Each uses only the settings that game has, and shows what it will set.
 
 ## 1.0.1.0

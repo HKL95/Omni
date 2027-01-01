@@ -343,6 +343,24 @@ Hold a game and choose **Performance**, or see all games in Settings › **Game 
 
 ## Refresh
 
+### Omni by itself (beta)
+
+No other app needed, in both `Omni.ipa` and `Omni+SideStore.ipa`.
+
+1. Settings › Refresh › **Apple Account**: sign in with the Apple ID that installed Omni.
+2. On the same page, **Pair this iPhone** (iOS 27), or import a pairing file under JIT.
+3. Install and connect a [VPN app](#vpn).
+4. Back on Refresh, tap **Refresh Now**.
+
+- Normally only the signature is renewed: a few seconds, nothing reinstalled.
+- If your certificate changed, a tap signs Omni again and it closes. Open it again.
+- Your password goes only to Apple and isn't stored. Too many failed sign-ins can lock an Apple ID.
+- WireGuard finishes a refresh on Wi-Fi only; LocalDevVPN also on mobile data.
+- Apple changes what it accepts from time to time, which can stop sign-in until Omni is updated.
+- The **Daily Shortcut** still uses SideStore.
+
+### With SideStore or BariStore
+
 With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. Open Settings › **Refresh**:
 
 - **Refresh and update with**: Automatic, SideStore or [BariStore](https://github.com/barismd/BariStore). Set BariStore up in the a-Shell app first. If it is already open there, tap Refresh all in it.
