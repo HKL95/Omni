@@ -47,15 +47,17 @@ enum StrataNXLanding {
     static func prepare(app: LCAppModel, documents: URL) -> String? {
         guard let found = find(app), let preset = presets()[found.id] else { return nil }
         let file = documents.appendingPathComponent("env.txt"), fm = FileManager.default
+        // The mods line is Omni's too, and is put back after this.
+        let written = try? String(contentsOf: file, encoding: .utf8), old = written.flatMap { StrataModLogic.env($0, overlay: nil) }
         do {
             if preset.show {
-                if fm.fileExists(atPath: file.path) { try keep(file, bundle: found.id) }
+                if old != nil { try keep(file, bundle: found.id) }
                 return nil
             }
             try fm.createDirectory(at: documents, withIntermediateDirectories: true)
             let text = StrataNXLandingLogic.envText(StrataNXLandingLogic.clean(found.rows, preset.values))
-            if let old = try? String(contentsOf: file, encoding: .utf8), old == text { return nil }
-            if fm.fileExists(atPath: file.path) { try keep(file, bundle: found.id) }
+            if old == text { return nil }
+            if old != nil { try keep(file, bundle: found.id) }
             try text.write(to: file, atomically: true, encoding: .utf8)
             return nil
         } catch {

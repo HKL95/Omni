@@ -64,6 +64,8 @@ check language         swiftc $V/StrataLanguage.swift Tests/language-tests/main.
 check phone-apps       swiftc LiveContainerSwiftUI/Models/StrataPhoneAppPolicy.swift Tests/phone-app-tests/main.swift
 check name-ink         swiftc $V/StrataInkShader.swift Tests/name-ink-tests/main.swift
 check nx-landing       swiftc $V/StrataNXLandingLogic.swift Tests/nx-landing-tests/main.swift
+check mods             swiftc $V/StrataModLogic.swift Tests/mod-tests/main.swift
+check save-share       swiftc $V/StrataSaveStore.swift $V/StrataSaveShare.swift Tests/save-share-tests/main.swift
 check keyboard-map     swiftc $V/StrataKeyboardMap.swift Tests/keyboard-map-tests/main.swift
 check controller-order swiftc $V/StrataControllerOrder.swift Tests/controller-order-tests/main.swift
 wait

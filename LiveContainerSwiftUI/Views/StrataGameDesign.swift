@@ -401,6 +401,7 @@ enum StrataGameMenu {
         if StrataPerformance.supports(app) { items.append(.init(title: "Performance", symbol: "speedometer", action: performance)) }
         // An NX2Apple game: its landing screen settings, one tap from the menu.
         if let nx, StrataNXLanding.find(app) != nil { items.append(.init(title: "NX2Apple Settings", symbol: "slider.horizontal.3", action: nx)) }
+        items.append(.init(title: "Mods", symbol: "wand.and.stars") { StrataModsPresenter.show(app) })
         items += [
             .init(title: "Game Design", symbol: "paintpalette.fill", action: design),
             .init(title: favorite ? "Remove Favorite" : "Add Favorite", symbol: favorite ? "star.slash" : "star", action: toggleFavorite),

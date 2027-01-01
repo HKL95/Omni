@@ -1,5 +1,14 @@
 # What's new in Omni
 
+## 1.0.1.0
+
+- **Game Mods** (new): add a downloaded mod to a game. Omni works out what it is: a game-files mod or cheat codes for NX2Apple games, or replacement files for other games (originals kept, switch off to undo).
+- **Cheat codes:** switch each one on or off, or type and paste your own. Code patches can't run on iPhone, and Omni says so.
+- **Share** (new): send a controller, an interface, a game save or a cheat file, with pictures showing how. Received files open straight into Omni.
+- **Community interfaces** join community controllers.
+
+These need testing on devices.
+
 ## 1.0.0.2
 
 - **Floating controller in Extra memory games:** the game draws it itself. Those games still can't open in a window; the prompt can now turn Extra memory off for good.
