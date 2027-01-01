@@ -35,6 +35,28 @@ enum StrataRefreshPolicy {
         let again = lastAttempt.map { $0.addingTimeInterval(pause(now: now, expiry: expiry)) } ?? now
         return max(due(expiry: expiry, lastSuccess: lastSuccess, daysLeft: daysLeft), again, now.addingTimeInterval(60))
     }
+    /// Never at night, and always earlier rather than later.
+    static func daytime(_ date: Date, calendar: Calendar) -> Date {
+        let hour = calendar.component(.hour, from: date)
+        guard hour < 9 || hour >= 22 else { return date }
+        let day = hour < 9 ? calendar.date(byAdding: .day, value: -1, to: date) ?? date : date
+        return calendar.date(bySettingHour: 20, minute: 0, second: 0, of: day) ?? date
+    }
+
+    // MARK: Mobile data
+
+    enum Step: Equatable { case install, needsMobileDataOff, needsVPN }
+    /// iOS takes a new profile only from its own address, and over mobile data refuses that connection, or leaves it
+    /// hanging, until mobile data is off for a moment. So it isn't even tried then.
+    static func installStep(mobileOnly: Bool, tunnelAnswers: Bool) -> Step {
+        mobileOnly ? .needsMobileDataOff : tunnelAnswers ? .install : .needsVPN
+    }
+    static let preparedLasts: TimeInterval = 12 * 3_600
+    /// A prepared refresh is only for the installed copy of Strata it was made for, and only while it is recent.
+    static func preparedIsUsable(made: Date, expires: Date, folder: String, installedFolder: String, installedExpiry: Date?, now: Date) -> Bool {
+        let age = now.timeIntervalSince(made)
+        return folder == installedFolder && age >= -300 && age < preparedLasts && expires > now && expires >= (installedExpiry ?? .distantPast).addingTimeInterval(-60)   // Apple gives the same one again for half a day
+    }
     static func left(_ expiry: Date, now: Date) -> String {
         let left = expiry.timeIntervalSince(now), days = Int(left / day)
         if left <= 0 { return "Expired" }
@@ -46,16 +68,18 @@ enum StrataRefreshPolicy {
 
 /// Who refreshes and updates Omni. Automatic takes the SideStore that is there, else BariStore.
 enum StrataRefresher: String, CaseIterable {
-    case automatic, sideStore, bariStore
+    case automatic, omni, sideStore, bariStore
     var title: String {
         switch self {
         case .automatic: return "Automatic"
+        case .omni: return "Omni itself"
         case .sideStore: return "SideStore"
         case .bariStore: return "BariStore"
         }
     }
-    static func resolve(chosen: String?, bundled: Bool, sideStoreApp: Bool) -> StrataRefresher {
+    static func resolve(chosen: String?, bundled: Bool, sideStoreApp: Bool, signedIn: Bool = false) -> StrataRefresher {
         if let own = chosen.flatMap({ StrataRefresher(rawValue: $0) }), own != .automatic { return own }
-        return bundled || sideStoreApp ? .sideStore : .bariStore
+        // Signed in and paired in Omni: no other app is needed.
+        return signedIn ? .omni : bundled || sideStoreApp ? .sideStore : .bariStore
     }
 }

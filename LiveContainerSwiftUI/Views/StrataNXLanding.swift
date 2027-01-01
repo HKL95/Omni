@@ -141,8 +141,44 @@ struct StrataNXGameLanding: View {
     }
     private func set(_ env: String, _ value: String) { preset.values[env] = value }
 
+    /// Three cards: one tap each, showing what this game gets.
+    @ViewBuilder private var profiles: some View {
+        let all = StrataNXLandingLogic.profiles(game.rows)
+        if !all.isEmpty {
+            Section {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(all) { card($0) }
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0)).listRowBackground(Color.clear)
+            } header: { Text("One tap") } footer: {
+                Text("Only settings this game has. Picking one skips the landing screen. Sharp runs warmer; if a game closes in it, use Balanced.")
+            }
+        }
+    }
+    private func card(_ profile: StrataNXLandingLogic.Profile) -> some View {
+        let on = !preset.show && StrataNXLandingLogic.matches(profile, game.rows, preset.values)
+        let look: (String, String, Color) = profile == .cool ? ("Cool", "snowflake", .blue) : profile == .balanced ? ("Balanced", "circle.lefthalf.filled", .green) : ("Sharp", "sparkles", .orange)
+        return Button {
+            preset.values = StrataNXLandingLogic.apply(profile, game.rows, to: preset.values)
+            preset.show = false
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: look.1).font(.title2)
+                Text(look.0).font(.subheadline.weight(.bold))
+                ForEach(StrataNXLandingLogic.summary(profile, game.rows), id: \.self) { Text($0).font(.caption2).multilineTextAlignment(.center).opacity(0.85) }
+            }
+            .foregroundStyle(on ? Color.white : Color.primary)
+            .padding(.vertical, 12).padding(.horizontal, 6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(on ? look.2 : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     var body: some View {
         Form {
+            profiles
             Section {
                 Toggle("Show the landing screen", isOn: Binding(get: { preset.show }, set: { preset.show = $0 }))
             } footer: {

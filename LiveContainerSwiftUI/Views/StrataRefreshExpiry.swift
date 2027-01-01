@@ -15,6 +15,8 @@ enum StrataRefreshExpiry {
         return decode(data)
     }()
     static func installedExpiry() -> Date? {
-        StrataRefreshPolicy.expiry(made: installed?.made, until: installed?.until, lastSuccess: LCUtils.appGroupUserDefault.object(forKey: "StrataRefreshLastSuccess") as? Date)
+        let guess = StrataRefreshPolicy.expiry(made: installed?.made, until: installed?.until, lastSuccess: LCUtils.appGroupUserDefault.object(forKey: "StrataRefreshLastSuccess") as? Date)
+        // Omni's own refresh knows the date of the signature it installed.
+        return StrataRenewedExpiry.current() ?? guess
     }
 }

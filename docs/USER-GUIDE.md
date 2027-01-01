@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.1.0. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.1.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -255,6 +255,16 @@ Code patches (exefs, .ips, .pchtxt) and code-writing cheats can’t run on iPhon
 
 Settings › **Share** sends a **controller**, **interface**, **game save** or **cheat file** through AirDrop or chat. To receive: tap the file, Share, choose **Omni** (or **Share › Or pick a file**). A save replaces yours only after you confirm, and the old one is kept. A save can hold account details, so send it only to people you trust. Controllers and interfaces can also be shared with everyone under **Community**.
 
+## Cool, Balanced, Sharp
+
+For NX2Apple games: the game’s menu › **NX2Apple Settings**.
+
+| Card | For | Sets, where the game has it |
+| --- | --- | --- |
+| **Cool** | Less heat and battery | 30 fps, smaller render scale, handheld, no HDR |
+| **Balanced** | Every day | Frame generation (30 drawn, 60 shown) where offered, slightly smaller render scale, handheld |
+| **Sharp** | Picture | Docked, MetalFX upscaling, full render scale. Runs warmer |
+
 ## Play with Friends
 
 One page, two ways, each shown as pictures: **One game** (their phone is your second controller; only you need the game) and **Each their own** (both have the game and use its multiplayer).
@@ -332,6 +342,24 @@ Hold a game and choose **Performance**, or see all games in Settings › **Game 
 - **Frame Generation** shows up to 4× the frames of a compatible Metal game, never more than the screen can show. Turn it on for the game; its options appear below the switches. If a game flickers or can't use it, turn it off for that game.
 
 ## Refresh
+
+### Omni by itself (beta)
+
+No other app needed, in both `Omni.ipa` and `Omni+SideStore.ipa`.
+
+1. Settings › Refresh › **Apple Account**: sign in with the Apple ID that installed Omni.
+2. On the same page, **Pair this iPhone** (iOS 27), or import a pairing file under JIT.
+3. Install and connect a [VPN app](#vpn).
+4. Back on Refresh, tap **Refresh Now**.
+
+- Normally only the signature is renewed: a few seconds, nothing reinstalled.
+- If your certificate changed, a tap signs Omni again and it closes. Open it again.
+- Your password goes only to Apple and isn't stored. Too many failed sign-ins can lock an Apple ID.
+- WireGuard finishes a refresh on Wi-Fi only; LocalDevVPN also on mobile data.
+- Apple changes what it accepts from time to time, which can stop sign-in until Omni is updated.
+- The **Daily Shortcut** still uses SideStore.
+
+### With SideStore or BariStore
 
 With a free Apple ID the app must be refreshed within 7 days. The status pill shows the days left. Open Settings › **Refresh**:
 

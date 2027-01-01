@@ -55,4 +55,26 @@ check(Logic.symbol(env: "DM_SOMETHING_NEW", kind: .toggle) == "switch.2", "unkno
 check(Logic.symbol(env: "DM_SOMETHING_NEW", kind: .range) == "slider.horizontal.3", "unknown range")
 check(Logic.symbol(env: "DM_SOMETHING_NEW", kind: .choice) == "list.bullet", "unknown choice")
 
+// Profiles only use what a game lists.
+let listed = Data("""
+{"settings":[
+{"env":"DM_FPS_TARGET","kind":"choice","label":"Frame rate","default":"60","options":[["30","30 fps"],["60","60 fps"]]},
+{"env":"DM_FRAMEGEN","kind":"toggle","label":"Frame generation","default":"0","on":"1","off":"0"},
+{"env":"DM_RENDER_SCALE","kind":"range","label":"Render scale","default":"1.0","min":0.5,"max":1.0,"step":0.05},
+{"env":"DM_LANG","kind":"choice","label":"Language","default":"en","options":[["en","English"],["fr","French"]]}
+]}
+""".utf8)
+let game = StrataNXLandingLogic.rows(listed)
+let cool = StrataNXLandingLogic.apply(.cool, game, to: ["DM_LANG": "fr"])
+precondition(cool == ["DM_LANG": "fr", "DM_FPS_TARGET": "30", "DM_FRAMEGEN": "0", "DM_RENDER_SCALE": "0.7"], "cool \(cool)")
+let sharp = StrataNXLandingLogic.apply(.sharp, game, to: cool)
+precondition(sharp == ["DM_LANG": "fr", "DM_RENDER_SCALE": "1"], "sharp \(sharp)")
+precondition(StrataNXLandingLogic.matches(.sharp, game, sharp) && !StrataNXLandingLogic.matches(.cool, game, sharp), "matches")
+precondition(StrataNXLandingLogic.profiles(game).count == 3, "profiles")
+let low = StrataNXLandingLogic.rows(Data(#"{"settings":[{"env":"DM_RENDER_SCALE","kind":"range","label":"Render scale","default":"0.6","min":0.5,"max":3,"step":0.05}]}"#.utf8))
+precondition(StrataNXLandingLogic.apply(.cool, low, to: [:]) == ["DM_RENDER_SCALE": "0.6"], "never raised")
+precondition(StrataNXLandingLogic.apply(.sharp, low, to: [:]) == ["DM_RENDER_SCALE": "1.5"], "held at 150")
+precondition(StrataNXLandingLogic.profiles(game.filter { $0.env == "DM_LANG" }).isEmpty, "nothing to tune")
+precondition(StrataNXLandingLogic.summary(.balanced, game) == ["30 fps", "Frame generation", "85% render scale"], "summary \(StrataNXLandingLogic.summary(.balanced, game))")
+
 print("PASS: NX landing logic.")
