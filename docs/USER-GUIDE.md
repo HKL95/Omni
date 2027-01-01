@@ -61,7 +61,7 @@ Hold a game, or tap **...**:
 
 - **Launch**, or **Resume** if the game is still open.
 - **Performance:** switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD. See [Performance](#performance).
-- **Game Design:** its icon, backgrounds, covers, look, music, in-game controller and links.
+- **Game Config:** its icon, backgrounds, covers, look, music, in-game controller and links.
 - **Favorite** and **Category:** the same in every interface.
 - **Open Game Folder:** its files in the Files app.
 - **App Settings:** language, data folders and more.
@@ -69,7 +69,7 @@ Hold a game, or tap **...**:
 
 On iOS Home the menu also has **Edit Home Screen** and adding or removing the icon. Drag icons to move them.
 
-## Game Design
+## Game Config
 
 Every picture is set once and used in all interfaces. Choose one from Photos or Files, paste a link, or search online with Bing, Google or DuckDuckGo. GIFs and videos work too. You can crop before saving. Turn on **Shuffle** for the landscape or portrait picture to keep several and see another at each visit. Online pictures belong to their owners and are saved only on your iPhone.
 
@@ -81,7 +81,7 @@ Omni looks for the theme in the game's own files, also inside romfs.img. A game 
 
 With an Apple Music subscription, iOS Home can play a mix of your games' songs or one of your playlists: Customize › Sound › Game music › **Plays**. These use your iPhone's own player and volume, and stay quiet while **Sync with silent mode** is on. Games' own music never needs a subscription.
 
-In Game Design › **Music**, type your own words under **Online** to search Apple, Deezer, Internet Archive and Openverse. Tap a track to hear it and **+** to add it to the game's list; then only that list plays, one after another or shuffled, each song blending into the next. Every track shows its artist and source, and its icon opens its page. Apple and Deezer give 30-second previews, the others whole tracks. The bin is for a track you never want to hear; **Restore** brings it back. You can also choose a file, paste a link or turn it off. Shuffle, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**; its volume is on the Sound page. Music from another app is never interrupted.
+In Game Config › **Music**, type your own words under **Online** to search Apple, Deezer, Internet Archive and Openverse. Tap a track to hear it and **+** to add it to the game's list; then only that list plays, one after another or shuffled, each song blending into the next. Every track shows its artist and source, and its icon opens its page. Apple and Deezer give 30-second previews, the others whole tracks. The bin is for a track you never want to hear; **Restore** brings it back. You can also choose a file, paste a link or turn it off. Shuffle, delay, how much of a track plays and what follows are in Customize › Sound › **Game music**; its volume is on the Sound page. Music from another app is never interrupted.
 
 ## Customize
 
@@ -153,7 +153,7 @@ It plays only games that support game controllers. It sends controller buttons, 
 
 With the **floating controller** on, a game that runs inside Omni (Extra memory) draws it itself: tap the drop at the top to show or hide it. Such a game can’t open in a window.
 
-**Three controllers, one editor.** Settings › Controller › **Controllers** shows the **Floating** controller and the **In-game** one side by side. A game whose controller you switch on (Game Design › **Controller**) starts as the In-game one and follows it until you change it; from then on it is the game’s own, and the floating controller uses it in that game. All three have the same settings page and editor. **Copy this to…** and **Keep both the same** match the first two.
+**Three controllers, one editor.** Settings › Controller › **Controllers** shows the **Floating** controller and the **In-game** one side by side. A game whose controller you switch on (Game Config › **Controller**) starts as the In-game one and follows it until you change it; from then on it is the game’s own, and the floating controller uses it in that game. All three have the same settings page and editor. **Copy this to…** and **Keep both the same** match the first two.
 
 | Button | In the console-style interfaces |
 | --- | --- |
@@ -185,7 +185,7 @@ If **Keep games open** is off and a game is running, return to Omni before using
 
 ## In-game controller
 
-Game Design › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In a game in a window, **•••** opens the same editor; hold it to put the controller away. A game that runs inside Omni is arranged from Omni.
+Game Config › **Controller** puts a controller on the screen of that one game. Omni looks at which buttons the game uses and arranges them. In a game in a window, **•••** opens the same editor; hold it to put the controller away. A game that runs inside Omni is arranged from Omni.
 
 - **Edit & try** opens it at full size. Drag a button, or tap it for its size, its exact place, **Mirror**, and **Icon & job**. **Try** lets you press the buttons. Buttons that overlap are marked orange.
 - **Landscape and portrait** are separate: places, style, opacity, colours and D-pad shape. Pick one at the top of the page, or turn the iPhone in the editor. **To portrait** / **To landscape** copies one to the other.
@@ -257,13 +257,29 @@ Settings › **Share** sends a **controller**, **interface**, **game save** or *
 
 ## Cool, Balanced, Sharp
 
-For NX2Apple games: the game’s menu › **NX2Apple Settings**.
+For NX2Apple games: the game’s menu › **Performance** › **Environment Setup**.
 
 | Card | For | Sets, where the game has it |
 | --- | --- | --- |
 | **Cool** | Less heat and battery | 30 fps, smaller render scale, handheld, no HDR |
 | **Balanced** | Every day | Frame generation (30 drawn, 60 shown) where offered, slightly smaller render scale, handheld |
 | **Sharp** | Picture | Docked, MetalFX upscaling, full render scale. Runs warmer |
+
+## Themes
+
+Settings › **Themes**: twelve animated scenes with their own accent colour, behind every interface. A theme stands in for the background while it is on; choose **No theme** to get yours back. With Reduce Motion it holds still.
+
+## Gyro aim
+
+Controller › **Feel** › **Gyro aim**: Off, While L2 is held, or Always. Tilting the iPhone then moves the right stick. Reopen the game after changing it.
+
+## Mods from the web
+
+A game’s menu › **Mods** › **Get mods online**. Omni finds the game on GameBanana, or paste a mod’s link. Only files that passed GameBanana’s virus scan are offered, and their checksum is checked. A scan can’t promise a mod is harmless or works on iPhone, and you see what Omni found before anything is added. Other https links ask first, as they aren’t scanned.
+
+## Game Artwork
+
+Settings › **Game Artwork**: paste your free [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api), then **Get missing artwork**. Your own pictures are never replaced. Omni sends your games’ names to SteamGridDB.
 
 ## Play with Friends
 
@@ -289,7 +305,7 @@ Settings › Controller › **Controllers** shows who plays as tiles. A tile’s
 
 ## Keyboard & Mouse (beta)
 
-Settings › Controller › **Controllers** › **Keys for all games**: choose a button at the top, then tap keys on the drawn keyboard, or press them on yours. Each key shows what it presses, and a button can have several. One game can have its own: Game Design › **Controller** › **Keyboard keys**.
+Settings › Controller › **Controllers** › **Keys for all games**: choose a button at the top, then tap keys on the drawn keyboard, or press them on yours. Each key shows what it presses, and a button can have several. One game can have its own: Game Config › **Controller** › **Keyboard keys**.
 
 ## NX2Apple games (beta)
 

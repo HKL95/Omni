@@ -1,5 +1,16 @@
 # What's new in Omni
 
+## Next
+
+- **Themes** (12): Spaceship, Blinking stars, Energy orbs, Shinobi night, Dino eggs, Donuts, Glass, Material, Deep sea, Synthwave, Sakura, Pixel arcade.
+- **Interface builder:** favorites, recently played, playtime chart, date, battery, storage, shapes and stickers; colours, lettering, corners; Dashboard and Magazine templates.
+- **Game menu:** Launch, Performance, Controller, Game Config, Mods, Open Game Folder. Favorite, category and app settings moved into Game Config (was Game Design); NX2Apple settings are now Performance › Environment Setup.
+- **Gyro aim:** tilt the iPhone to move the right stick, in both controllers.
+- **Mods from the web:** search GameBanana for the game or paste a link. Only virus-scanned files, checked after download.
+- **Game Artwork:** fill missing icons and backgrounds from SteamGridDB with your free key.
+
+These need testing on devices.
+
 ## 1.0.1.1
 
 - **Omni refreshes itself** (new, beta): sign in with your Apple ID and pair once under Settings › Refresh › Apple Account, and Omni gets its new 7-day signature and installs it, with no SideStore or BariStore. Works with plain `Omni.ipa` too. Needs a VPN app.
