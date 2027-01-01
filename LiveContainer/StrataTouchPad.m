@@ -37,6 +37,8 @@ static id<StrataTouchController> StrataPadController;
 static BOOL StrataPadConnected, StrataPadMaking;
 /// Omni's floating controller plays this game. It goes before the game's own on-screen controller, which steps aside.
 static BOOL StrataSharedOn;
+/// Set in a game that runs beside Omni, which speaks to it through this file.
+static NSString *StrataSharedFile;
 /// Whether setting a value already calls the game's handlers: a button's own, and the whole gamepad's. Asked once, of a
 /// controller nobody else sees. Many games, NX2Apple's among them, listen only to the gamepad's.
 static BOOL StrataPadCallsKeys, StrataPadCallsGamepad;
@@ -385,25 +387,23 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 @property(nonatomic) NSMapTable<UITouch *, NSString *> *holding;
 @property(nonatomic) NSMutableDictionary<NSString *, NSNumber *> *sent;
 @property(nonatomic) UIButton *handle;
-@property(nonatomic) UIStackView *tools;
-@property(nonatomic) UIVisualEffectView *bar;
 @property(nonatomic) UIImpactFeedbackGenerator *tap;
-@property(nonatomic) NSString *picked;
-@property(nonatomic) CGPoint grip;
-@property(nonatomic) BOOL editing, away;
+@property(nonatomic) BOOL away;
+/// Which way it was built for: each way has its own look.
+@property(nonatomic) NSString *built;
+/// Buttons whose steps are playing.
+@property(nonatomic) NSMutableDictionary<NSString *, NSNumber *> *running;
 /// Buttons that stay down until the next press, and those that repeat while held.
 @property(nonatomic) NSMutableSet<NSString *> *stuck, *firing;
 @property(nonatomic) NSTimer *turbo;
 @property(nonatomic) BOOL beat;
-@property(nonatomic) NSMutableArray<NSDictionary *> *past;
-@property(nonatomic) UIView *lineX, *lineY;
 /// Where a stick stands while a thumb holds it, when it starts under the thumb.
 @property(nonatomic) NSMutableDictionary<NSString *, NSValue *> *moved;
 /// When the file was last read or written here.
 @property(nonatomic) NSDate *stamp;
 @property(nonatomic) NSDate *touched;
 @property(nonatomic) BOOL idle;
-/// How the controller fits the game's window now, and where its uppermost button was when editing began.
+/// How the controller fits the game's window now, and where its uppermost button is.
 @property(nonatomic) StrataPadFit fit;
 @property(nonatomic) double highest;
 /// The game's own view, while it stands above the controller.
@@ -423,10 +423,11 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
     self.holding = [NSMapTable weakToStrongObjectsMapTable];
     self.sent = [NSMutableDictionary dictionary];
     self.tap = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
-    self.stuck = [NSMutableSet set]; self.firing = [NSMutableSet set]; self.past = [NSMutableArray array];
+    self.stuck = [NSMutableSet set]; self.firing = [NSMutableSet set]; self.running = [NSMutableDictionary dictionary];
     self.moved = [NSMutableDictionary dictionary]; self.touched = [NSDate date]; self.stamp = self.fileDate;
     [self build];
     self.handle = [self button:@"ellipsis" title:@"Edit the on-screen controller" action:@selector(handleTapped)];
+    [self.handle addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleHeld:)]];
     self.handle.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35]; self.handle.layer.cornerRadius = 13; self.handle.alpha = 0.5;
     [self addSubview:self.handle];
     return self;
@@ -434,22 +435,28 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 - (void)build {
     for (UIView *part in self.parts.allValues) [part removeFromSuperview];
     NSMutableDictionary *parts = [NSMutableDictionary dictionary];
-    NSString *cross = [@[@"round", @"separate"] containsObject:self.settings[@"cross"] ?: @""] ? self.settings[@"cross"] : @"cross";
+    self.built = self.side;
+    NSString *cross = [@[@"round", @"separate"] containsObject:[self look:@"cross"] ?: @""] ? [self look:@"cross"] : @"cross";
     for (NSString *name in @[@"leftStick", @"rightStick", @"dpad", @"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"]) {
         NSDictionary *pictures = [self.settings[@"pictures"] isKindOfClass:NSDictionary.class] ? self.settings[@"pictures"] : nil;
         NSString *picture = [pictures[name] isKindOfClass:NSString.class] ? [pictures[name] lastPathComponent] : nil;
         UIImage *image = picture ? [UIImage imageWithContentsOfFile:[[self.file URLByDeletingLastPathComponent] URLByAppendingPathComponent:[@"Pictures/" stringByAppendingString:picture]].path] : nil;
-        parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[self.settings[@"colors"] boolValue] picture:image label:[self text:@"labels" for:name] cross:cross];
+        parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[[self look:@"colors"] boolValue] picture:image label:[self text:@"labels" for:name] cross:cross];
         [self addSubview:parts[name]];
     }
     self.parts = parts;
     if (self.handle) [self bringSubviewToFront:self.handle];
 }
 - (NSDate *)fileDate { return [NSFileManager.defaultManager attributesOfItemAtPath:self.file.path error:nil].fileModificationDate; }
+/// Opacity, style, colours and D-pad shape: held upright they may be its own.
+- (id)look:(NSString *)name {
+    NSDictionary *tall = [self.side isEqualToString:@"portrait"] && [self.settings[@"tall"] isKindOfClass:NSDictionary.class] ? self.settings[@"tall"] : nil;
+    return tall[name] ?: self.settings[name];
+}
 - (BOOL)yes:(NSString *)name other:(BOOL)other { id value = self.settings[name]; return [value isKindOfClass:NSNumber.class] ? [value boolValue] : other; }
 /// Takes over what was changed in Omni while the game stayed open. Says whether anything did.
 - (BOOL)refresh {
-    if (self.editing || self.holding.count) return NO;
+    if (self.holding.count) return NO;
     NSDate *date = self.fileDate;
     if (!date || [date isEqualToDate:self.stamp ?: NSDate.distantPast]) return NO;
     self.stamp = date;
@@ -463,7 +470,7 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 }
 /// Almost gone after three seconds without a touch, if chosen.
 - (void)rest {
-    BOOL idle = [self yes:@"fades" other:NO] && !self.editing && !self.holding.count && -self.touched.timeIntervalSinceNow > 3;
+    BOOL idle = [self yes:@"fades" other:NO] && !self.holding.count && -self.touched.timeIntervalSinceNow > 3;
     if (idle == self.idle) return;
     self.idle = idle;
     [UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self setNeedsLayout]; [self layoutIfNeeded]; } completion:nil];
@@ -477,7 +484,7 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
     return button;
 }
 
-- (NSString *)style { id style = self.settings[@"style"]; return [style isKindOfClass:NSString.class] ? style : @"plain"; }
+- (NSString *)style { id style = [self look:@"style"]; return [style isKindOfClass:NSString.class] ? style : @"plain"; }
 - (NSString *)text:(NSString *)map for:(NSString *)name {
     NSDictionary *values = self.settings[map];
     id value = [values isKindOfClass:NSDictionary.class] ? values[name] : nil;
@@ -512,7 +519,7 @@ static BOOL StrataPlaysWide(void) {
     // The screen itself, however large the game's window is.
     CGSize whole = UIScreen.mainScreen.nativeBounds.size; CGFloat scale = MAX(1, UIScreen.mainScreen.nativeScale);
     double shorter = MIN(whole.width, whole.height) / scale, longer = MAX(whole.width, whole.height) / scale;
-    if (!self.editing || self.highest <= 0) {
+    {
         double highest = 1;
         for (NSString *name in self.parts) {
             NSDictionary *place = [self place:name];
@@ -550,18 +557,18 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
+    if (![self.built isEqualToString:self.side]) { [self releaseAll]; [self build]; }
     [self measure];
     [self placeGame];
     StrataPadFit fit = self.fit;
-    CGFloat opacity = MIN(1, MAX(0.15, StrataNumber(self.settings, @"opacity", 0.55)));
+    CGFloat opacity = MIN(1, MAX(0.15, ([[self look:@"opacity"] isKindOfClass:NSNumber.class] ? [[self look:@"opacity"] doubleValue] : 0.55)));
     CGRect room = self.bounds;
     UIEdgeInsets safe = self.window.safeAreaInsets;
     [self.parts enumerateKeysAndObjectsUsingBlock:^(NSString *name, StrataPadPart *part, BOOL *stop) {
         NSDictionary *place = [self place:name];
         BOOL hidden = !place || [place[@"hidden"] boolValue];
-        part.hidden = !self.editing && (hidden || self.away);
-        part.alpha = self.editing ? (hidden ? 0.25 : MAX(0.6, opacity)) : self.idle ? opacity * 0.25 : opacity;
-        part.chosen = self.editing && [name isEqualToString:self.picked];
+        part.hidden = hidden || self.away;
+        part.alpha = self.idle ? opacity * 0.25 : opacity;
         CGFloat scale = MIN(2, MAX(0.5, StrataNumber(place, @"scale", 1)));
         CGSize size = StrataPartSize(name);
         CGFloat x = StrataPadFitX(fit, StrataNumber(place, @"x", 0.5)), y = StrataPadFitY(fit, StrataNumber(place, @"y", 0.5), StrataIsHigh(name));
@@ -574,16 +581,11 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
         y = MIN(MAX(y, 4 + size.height / 2), room.size.height - MAX(4, safe.bottom * 0.5) - size.height / 2);
         part.bounds = (CGRect){CGPointZero, drawn};
         NSValue *held = self.moved[name];
-        part.center = held && !self.editing ? held.CGPointValue : CGPointMake(x, y);
+        part.center = held ? held.CGPointValue : CGPointMake(x, y);
     }];
     CGFloat top = MAX(6, safe.top);
     // Over the controller when it has its own place, else over the game.
     self.handle.frame = CGRectMake(CGRectGetMidX(room) - 22, fit.apart ? top + fit.gameHeight + 4 : top, 44, 26);
-    self.handle.hidden = self.editing;
-    CGSize wanted = [self.tools systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
-    self.bar.bounds = CGRectMake(0, 0, MIN(room.size.width - 16, wanted.width + 20), 48);
-    self.bar.center = CGPointMake(CGRectGetMidX(room), room.size.width > room.size.height ? CGRectGetMidY(room) : top + 60);
-    self.tools.frame = CGRectInset(self.bar.bounds, 10, 2);
 }
 
 // MARK: Sending
@@ -598,8 +600,42 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     if (second && second != first) [keys addObject:second];
     return keys;
 }
+/// A button with steps of its own plays them once each time it goes down. The bits are those of StrataSharedPad.h.
+- (NSArray *)steps:(NSString *)name {
+    NSDictionary *macros = [self.settings[@"macros"] isKindOfClass:NSDictionary.class] ? self.settings[@"macros"] : nil;
+    return [macros[name] isKindOfClass:NSArray.class] && [macros[name] count] ? macros[name] : nil;
+}
+- (void)hold:(uint32_t)mask {
+    NSArray *buttons = @[@"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"];
+    for (NSUInteger i = 0; i < buttons.count; i++) if (mask & (1u << i)) StrataSendKey(StrataKeyNamed(buttons[i]), YES);
+    if (mask & (0xFu << 12)) StrataSendWay(StrataPadController.extendedGamepad.dpad, CGPointMake((int)((mask >> 15) & 1) - (int)((mask >> 14) & 1), (int)((mask >> 13) & 1) - (int)((mask >> 12) & 1)));
+}
+- (void)drop:(uint32_t)mask {
+    NSArray *buttons = @[@"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"];
+    for (NSUInteger i = 0; i < buttons.count; i++) if (mask & (1u << i)) StrataSendKey(StrataKeyNamed(buttons[i]), NO);
+    if (mask & (0xFu << 12)) StrataSendWay(StrataPadController.extendedGamepad.dpad, CGPointZero);
+}
+- (void)play:(NSString *)name step:(NSUInteger)index of:(NSArray *)steps {
+    if (index >= steps.count || index >= 12) { [self.running removeObjectForKey:name]; return; }
+    NSDictionary *step = [steps[index] isKindOfClass:NSDictionary.class] ? steps[index] : @{};
+    uint32_t mask = [step[@"b"] unsignedIntValue] & 0xffff;
+    double time = MIN(2000, MAX(30, StrataNumber(step, @"t", 100))) / 1000;
+    [self hold:mask];
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(time * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf drop:mask];
+        // A moment between steps, so that the same button twice is two presses.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 40), dispatch_get_main_queue(), ^{ [weakSelf play:name step:index + 1 of:steps]; });
+    });
+}
 /// A finger went down or up on a button.
 - (void)press:(NSString *)name down:(BOOL)down {
+    NSArray *steps = [self steps:name];
+    if (steps) {
+        self.parts[name].lit = down;
+        if (down && !self.running[name]) { [self feel]; self.running[name] = @YES; [self play:name step:0 of:steps]; }
+        return;
+    }
     NSString *mode = [self text:@"modes" for:name];
     if ([mode isEqualToString:@"hold"]) {
         if (!down) return;
@@ -661,7 +697,7 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     for (StrataPadPart *part in self.parts.allValues) {
         if (part.hidden || (only && part.kind != StrataPartButton)) continue;
         // A stick that starts under the thumb is found from further away.
-        CGFloat around = part.kind == StrataPartStick && [self yes:@"floating" other:NO] && !self.editing ? part.frame.size.width * 0.35 : 7 + (1 - self.fit.scale) * 8;
+        CGFloat around = part.kind == StrataPartStick && [self yes:@"floating" other:NO] ? part.frame.size.width * 0.35 : 7 + (1 - self.fit.scale) * 8;
         CGRect area = CGRectInset(part.frame, -around, -around);
         CGFloat distance = hypot(point.x - part.center.x, point.y - part.center.y);
         if (CGRectContainsPoint(area, point) && distance < nearest) { nearest = distance; best = part.name; }
@@ -670,7 +706,6 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 }
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if (self.hidden) return nil;
-    if (self.editing) return [super hitTest:point withEvent:event] ?: self;
     if (CGRectContainsPoint(CGRectInset(self.handle.frame, -4, -4), point)) return self.handle;
     // Everything beside the buttons belongs to the game.
     return [self partAt:point buttonsOnly:NO] ? self : nil;
@@ -704,12 +739,6 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     for (UITouch *touch in touches) {
         CGPoint point = [touch locationInView:self];
         NSString *name = [self partAt:point buttonsOnly:NO];
-        if (self.editing) {
-            self.picked = name;
-            if (name) [self remember];
-            if (name) { CGPoint center = self.parts[name].center; self.grip = CGPointMake(center.x - point.x, center.y - point.y); [self.holding setObject:name forKey:touch]; }
-            [self setNeedsLayout]; continue;
-        }
         if (!name) continue;
         [self.holding setObject:name forKey:touch];
         StrataPadPart *part = self.parts[name];
@@ -722,10 +751,6 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
         NSString *name = [self.holding objectForKey:touch];
         if (!name) continue;
         CGPoint point = [touch locationInView:self];
-        if (self.editing) {
-            [self drag:name to:CGPointMake(point.x + self.grip.x, point.y + self.grip.y)];
-            continue;
-        }
         StrataPadPart *part = self.parts[name];
         if (part.kind != StrataPartButton) { [self steer:touch part:part]; continue; }
         // Sliding onto the next button presses it instead.
@@ -750,165 +775,36 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     for (UITouch *touch in touches) {
         NSString *name = [self.holding objectForKey:touch];
         [self.holding removeObjectForKey:touch];
-        if (self.editing) { self.lineX.hidden = self.lineY.hidden = YES; }
-        if (name && !self.editing) [self let:name go:touch];
+        if (name) [self let:name go:touch];
     }
 }
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [self touchesEnded:touches withEvent:event]; }
 
-// MARK: Editing
-/// The buttons that move together with this one. The same groups are in StrataPadLayout.
-- (NSArray<NSString *> *)mates:(NSString *)name {
-    if (self.settings[@"linked"] && ![self.settings[@"linked"] boolValue]) return @[name];
-    for (NSArray *group in @[@[@"a", @"b", @"x", @"y"], @[@"l1", @"l2"], @[@"r1", @"r2"]]) if ([group containsObject:name]) return group;
-    return @[name];
-}
-- (void)drag:(NSString *)name to:(CGPoint)point {
-    CGSize room = self.bounds.size;
-    NSArray *mates = [self mates:name];
-    CGFloat snapX = -1, snapY = -1, nearX = 7, nearY = 7;
-    for (NSString *other in [self.parts.allKeys arrayByAddingObject:@""]) {
-        if ([mates containsObject:other] || (other.length && self.parts[other].alpha < 0.3)) continue;
-        CGPoint there = other.length ? self.parts[other].center : CGPointMake(room.width / 2, room.height / 2);
-        for (NSNumber *x in @[@(there.x), @(room.width - there.x)]) if (fabs(x.doubleValue - point.x) < nearX) { nearX = fabs(x.doubleValue - point.x); snapX = x.doubleValue; }
-        if (fabs(there.y - point.y) < nearY) { nearY = fabs(there.y - point.y); snapY = there.y; }
-    }
-    if (snapX >= 0) point.x = snapX;
-    if (snapY >= 0) point.y = snapY;
-    CGPoint from = self.parts[name].center;
-    CGFloat dx = point.x - from.x, dy = point.y - from.y;
-    // The whole group stops at the edge, so its shape stays.
-    for (NSString *mate in mates) {
-        if (self.parts[mate].hidden) continue;
-        CGRect frame = self.parts[mate].frame;
-        dx = MIN(MAX(dx, -frame.origin.x), room.width - CGRectGetMaxX(frame)); dy = MIN(MAX(dy, -frame.origin.y), room.height - CGRectGetMaxY(frame));
-    }
-    for (NSString *mate in mates) {
-        CGPoint center = self.parts[mate].center;
-        NSMutableDictionary *place = [self place:mate];
-        place[@"x"] = @(StrataPadFitShareX(self.fit, center.x + dx)); place[@"y"] = @(StrataPadFitShareY(self.fit, center.y + dy, StrataIsHigh(mate)));
-    }
-    if (!self.lineX) {
-        self.lineX = [UIView new]; self.lineY = [UIView new];
-        for (UIView *line in @[self.lineX, self.lineY]) { line.backgroundColor = UIColor.systemYellowColor; line.userInteractionEnabled = NO; [self addSubview:line]; }
-    }
-    self.lineX.hidden = snapX < 0; self.lineY.hidden = snapY < 0;
-    self.lineX.frame = CGRectMake(point.x - 0.5, 0, 1, room.height); self.lineY.frame = CGRectMake(0, point.y - 0.5, room.width, 1);
-    [self setNeedsLayout];
-}
-static id StrataDeepCopy(id value) { return value ? CFBridgingRelease(CFPropertyListCreateDeepCopy(NULL, (__bridge CFPropertyListRef)value, kCFPropertyListMutableContainers)) : nil; }
-- (void)remember {
-    NSDictionary *side = StrataDeepCopy(self.settings[self.side]);
-    if (side) [self.past addObject:@{@"side": self.side, @"places": side}];
-    if (self.past.count > 30) [self.past removeObjectAtIndex:0];
-}
-- (void)undo {
-    NSDictionary *last = self.past.lastObject;
-    if (!last) return;
-    [self.past removeLastObject];
-    self.settings[last[@"side"]] = StrataDeepCopy(last[@"places"]);
-    [self setNeedsLayout];
-}
-/// A, B, X and Y in an even diamond, around where they are now.
-- (void)align {
-    CGSize room = CGSizeMake(self.fit.screenWidth, self.fit.screenHeight);
-    [self remember];
-    double x = 0, y = 0, scale = 0;
-    for (NSString *name in @[@"a", @"b", @"x", @"y"]) { NSDictionary *place = [self place:name]; x += StrataNumber(place, @"x", 0.5) / 4; y += StrataNumber(place, @"y", 0.5) / 4; scale += StrataNumber(place, @"scale", 1) / 4; }
-    double reach = 54 * scale * 0.84;
-    x = MIN(MAX(x * room.width, reach + 27 * scale), room.width - reach - 27 * scale); y = MIN(MAX(y * room.height, reach + 27 * scale), room.height - reach - 27 * scale);
-    NSDictionary *ways = @{@"a": @[@0, @1], @"b": @[@1, @0], @"x": @[@-1, @0], @"y": @[@0, @-1]};
-    for (NSString *name in ways) {
-        NSMutableDictionary *place = [self place:name];
-        place[@"x"] = @((x + reach * [ways[name][0] doubleValue]) / room.width); place[@"y"] = @((y + reach * [ways[name][1] doubleValue]) / room.height); place[@"scale"] = @(scale);
-    }
-    [self setNeedsLayout];
-}
-- (void)link {
-    BOOL linked = !self.settings[@"linked"] || [self.settings[@"linked"] boolValue];
-    self.settings[@"linked"] = @(!linked);
-    for (UIButton *button in self.tools.arrangedSubviews) if (button.tag == 7) [button setImage:[UIImage systemImageNamed:linked ? @"personalhotspot.slash" : @"link"] ?: [UIImage systemImageNamed:@"link"] forState:UIControlStateNormal];
-    for (UIButton *button in self.tools.arrangedSubviews) if (button.tag == 7) button.alpha = linked ? 0.45 : 1;
-}
+// MARK: Arranging
+/// The "…" button. Omni's own editor arranges the controller, the same one as everywhere else, and this game takes
+/// the change over as soon as it is saved. A game that runs inside Omni has no Omni to ask.
 - (void)handleTapped {
     if (self.away) { self.away = NO; [self setNeedsLayout]; return; }
     [self releaseAll];
-    self.editing = YES; self.picked = nil;
-    self.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
-    self.bar = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterialDark]];
-    self.bar.layer.cornerRadius = 24; self.bar.clipsToBounds = YES;
-    UIButton *done = [self button:@"checkmark" title:@"Done" action:@selector(done)];
-    done.tintColor = UIColor.systemYellowColor;
-    [self.past removeAllObjects];
-    UIButton *link = [self button:@"link" title:@"Move groups together" action:@selector(link)];
-    link.tag = 7; link.alpha = self.settings[@"linked"] && ![self.settings[@"linked"] boolValue] ? 0.45 : 1;
-    self.tools = [[UIStackView alloc] initWithArrangedSubviews:@[
-        [self button:@"arrow.uturn.backward" title:@"Undo" action:@selector(undo)], link, [self button:@"circle.grid.cross" title:@"Align A, B, X and Y" action:@selector(align)],
-        [self button:@"minus.magnifyingglass" title:@"Smaller" action:@selector(smaller)], [self button:@"plus.magnifyingglass" title:@"Larger" action:@selector(larger)],
-        [self button:@"eye" title:@"Show or hide this button" action:@selector(toggle)], [self button:@"circle.lefthalf.filled" title:@"Opacity" action:@selector(fade)],
-        [self button:@"arrow.counterclockwise" title:@"Reset" action:@selector(reset)], [self button:@"rectangle.split.1x2" title:@"Controller below the game" action:@selector(part)], [self button:@"chevron.down" title:@"Put the controller away for now" action:@selector(putAway)], done]];
-    CGFloat width = MIN(44, (self.bounds.size.width - 40) / self.tools.arrangedSubviews.count);
-    for (UIView *view in self.tools.arrangedSubviews) [view.widthAnchor constraintEqualToConstant:width].active = YES;
-    [self.bar.contentView addSubview:self.tools];
-    [self addSubview:self.bar];
-    [self setNeedsLayout];
-}
-/// The chosen part with its group, or all of them. A group grows from its middle.
-- (void)resize:(double)factor {
-    [self remember];
-    NSArray *names = self.picked ? [self mates:self.picked] : self.parts.allKeys;
-    double x = 0, y = 0;
-    for (NSString *name in names) { NSDictionary *place = [self place:name]; x += StrataNumber(place, @"x", 0.5) / names.count; y += StrataNumber(place, @"y", 0.5) / names.count; }
-    for (NSString *name in names) {
-        NSMutableDictionary *place = [self place:name];
-        double old = StrataNumber(place, @"scale", 1), next = MIN(2, MAX(0.5, old * factor));
-        place[@"scale"] = @(next);
-        if (!self.picked) continue;
-        place[@"x"] = @(MIN(1, MAX(0, x + (StrataNumber(place, @"x", 0.5) - x) * next / old))); place[@"y"] = @(MIN(1, MAX(0, y + (StrataNumber(place, @"y", 0.5) - y) * next / old)));
+    if (StrataSharedFile) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR("com.strata.editpad"), NULL, NULL, true);
+        return;
     }
-    [self setNeedsLayout];
+    UILabel *note = [UILabel new];
+    note.text = @"Arrange this in Omni: the game’s Game Design › Controller";
+    note.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]; note.textColor = UIColor.whiteColor;
+    note.textAlignment = NSTextAlignmentCenter; note.numberOfLines = 0;
+    note.backgroundColor = [UIColor colorWithWhite:0 alpha:0.8]; note.layer.cornerRadius = 12; note.clipsToBounds = YES;
+    note.frame = CGRectMake(MAX(12, CGRectGetMidX(self.bounds) - 160), CGRectGetMaxY(self.handle.frame) + 8, MIN(320, self.bounds.size.width - 24), 52);
+    [self addSubview:note];
+    [UIView animateWithDuration:0.4 delay:4 options:0 animations:^{ note.alpha = 0; } completion:^(BOOL finished) { [note removeFromSuperview]; }];
 }
-- (void)smaller { [self resize:1 / 1.1]; }
-- (void)larger { [self resize:1.1]; }
-- (void)toggle {
-    if (!self.picked) return;
-    [self remember];
-    NSMutableDictionary *place = [self place:self.picked];
-    place[@"hidden"] = @(![place[@"hidden"] boolValue]);
-    [self setNeedsLayout];
-}
-- (void)fade {
-    double now = StrataNumber(self.settings, @"opacity", 0.55), next = 0.25;
-    for (NSNumber *step in @[@0.4, @0.55, @0.75, @1]) if (step.doubleValue > now + 0.01) { next = step.doubleValue; break; }
-    self.settings[@"opacity"] = @(next);
-    // Seen as it will be in the game.
-    [self setNeedsLayout]; [self layoutIfNeeded];
-    for (StrataPadPart *part in self.parts.allValues) if (part.alpha > 0.3) part.alpha = next;
-}
-- (void)reset {
-    NSDictionary *defaults = self.settings[@"defaults"];
-    id side = [defaults isKindOfClass:NSDictionary.class] ? defaults[self.side] : nil;
-    if (![side isKindOfClass:NSDictionary.class]) return;
-    [self remember];
-    self.settings[self.side] = CFBridgingRelease(CFPropertyListCreateDeepCopy(NULL, (__bridge CFDictionaryRef)side, kCFPropertyListMutableContainers));
-    self.picked = nil;
-    [self setNeedsLayout];
-}
-/// Game above and controller below, or the controller over the game.
-- (void)part {
-    self.settings[@"apart"] = @(![self yes:@"apart" other:YES]);
-    [self setNeedsLayout];
-}
-- (void)putAway { self.away = YES; [self done]; }
-- (void)done {
-    self.editing = NO; self.picked = nil; self.backgroundColor = nil;
-    [self.holding removeAllObjects];
-    [self.bar removeFromSuperview]; self.bar = nil; self.tools = nil;
-    self.settings[@"custom"] = @YES;
-    NSData *data = [NSPropertyListSerialization dataWithPropertyList:self.settings format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
-    [data writeToURL:self.file options:NSDataWritingAtomic error:nil];
-    self.stamp = self.fileDate; [self wake];
-    [self setNeedsLayout];
+/// Held for a moment, "…" puts the controller away for now.
+- (void)handleHeld:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    [self releaseAll];
+    self.away = !self.away;
+    [self feel]; [self setNeedsLayout];
 }
 @end
 
@@ -1003,7 +899,6 @@ void StrataStartTouchPad(NSString *group, NSString *key) {
 
 // MARK: - The floating controller
 
-static NSString *StrataSharedFile;
 static void *StrataSharedMap;
 static uint32_t StrataSharedSeen;
 static StrataSharedInput StrataSharedLast;

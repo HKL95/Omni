@@ -234,7 +234,7 @@ Files you delete in the Files app from Omni's folder still take space. They show
 
 ## Co-op Controller (beta)
 
-Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.4.0.0 or later and the same Wi-Fi.
+Another iPhone with Omni plays as **player 2**. Your games stay on the game phone; the other phone only needs Omni. Both need 1.0.0.0 or later, close together with Wi-Fi switched on. They do not have to be on the same network.
 
 **Pair once**
 1. Game phone: Settings › Controller › **Co-op Controller** › Game phone › **Allow controllers**. Read the four digits.

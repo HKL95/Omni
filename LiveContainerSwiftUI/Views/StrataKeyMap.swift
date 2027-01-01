@@ -1,174 +1,151 @@
 import SwiftUI
 
-/// The keyboard's keys, shown on a controller: tap a button, then press the key that should press it.
-/// `game` nil is for all games; else this game's own keys, which start as the ones of all games.
+/// The keyboard's keys: choose a controller button, then tap the keys that press it on the drawn keyboard, or press
+/// them on a real one. `game` nil is for all games; else this game's own keys, which start as the ones of all games.
 @available(iOS 16.0, *)
 struct StrataKeyMapView: View {
     var game: String? = nil
     @ObservedObject private var keyboard = StrataKeyboardInput.shared
     @State private var map: [String: StrataKeyboardMap.Bit] = [:]
-    @State private var waiting: StrataKeyboardMap.Bit?
+    @State private var chosen = StrataKeyboardMap.Bit.a
 
-    private struct Spot: Identifiable {
+    private struct Target: Identifiable {
         let bit: StrataKeyboardMap.Bit
-        let title: String
-        /// Where it is on the drawing, 0 to 1 both ways.
-        let x: CGFloat, y: CGFloat
-        var color = Color.white
+        let sign: String
+        let color: Color
         var id: UInt32 { bit.rawValue }
     }
-    private static let spots: [Spot] = [
-        Spot(bit: .l2, title: "L2", x: 0.17, y: 0.07), Spot(bit: .r2, title: "R2", x: 0.83, y: 0.07),
-        Spot(bit: .l1, title: "L1", x: 0.17, y: 0.22), Spot(bit: .r1, title: "R1", x: 0.83, y: 0.22),
-        Spot(bit: .up, title: "▲", x: 0.2, y: 0.43), Spot(bit: .left, title: "◀", x: 0.085, y: 0.59),
-        Spot(bit: .right, title: "▶", x: 0.315, y: 0.59), Spot(bit: .down, title: "▼", x: 0.2, y: 0.75),
-        Spot(bit: .y, title: "Y", x: 0.8, y: 0.43, color: .yellow), Spot(bit: .x, title: "X", x: 0.685, y: 0.59, color: .blue),
-        Spot(bit: .b, title: "B", x: 0.915, y: 0.59, color: .red), Spot(bit: .a, title: "A", x: 0.8, y: 0.75, color: .green),
-        Spot(bit: .options, title: "−", x: 0.41, y: 0.4), Spot(bit: .menu, title: "+", x: 0.59, y: 0.4),
+    private static let arrows = Color.cyan, shoulders = Color.purple, system = Color.gray
+    private struct ButtonGroup: Identifiable { let id: String; let targets: [Target] }
+    /// The buttons, grouped as on a controller.
+    private static let groups: [ButtonGroup] = [
+        ButtonGroup(id: "Move", targets: [Target(bit: .up, sign: "▲", color: arrows), Target(bit: .down, sign: "▼", color: arrows),
+                  Target(bit: .left, sign: "◀", color: arrows), Target(bit: .right, sign: "▶", color: arrows)]),
+        ButtonGroup(id: "Buttons", targets: [Target(bit: .a, sign: "A", color: .green), Target(bit: .b, sign: "B", color: .red),
+                     Target(bit: .x, sign: "X", color: .blue), Target(bit: .y, sign: "Y", color: .orange)]),
+        ButtonGroup(id: "Shoulders", targets: [Target(bit: .l1, sign: "L1", color: shoulders), Target(bit: .r1, sign: "R1", color: shoulders),
+                       Target(bit: .l2, sign: "L2", color: shoulders), Target(bit: .r2, sign: "R2", color: shoulders)]),
+        ButtonGroup(id: "Menu", targets: [Target(bit: .options, sign: "−", color: system), Target(bit: .menu, sign: "+", color: system),
+                  Target(bit: .l3, sign: "L3", color: system), Target(bit: .r3, sign: "R3", color: system)]),
+    ]
+    private static func target(_ bit: StrataKeyboardMap.Bit?) -> Target? {
+        groups.flatMap { $0.targets }.first { $0.bit == bit }
+    }
+
+    private struct Cap { let key: String; let sign: String; var width: CGFloat = 1 }
+    private static func letters(_ text: String) -> [Cap] { text.map { Cap(key: String($0), sign: String($0).uppercased()) } }
+    /// A small keyboard. Widths are in keys.
+    private static let rows: [[Cap]] = [
+        [Cap(key: "escape", sign: "esc", width: 1.5)] + letters("1234567890") + [Cap(key: "delete", sign: "⌫", width: 1.5)],
+        [Cap(key: "tab", sign: "⇥", width: 1.5)] + letters("qwertyuiop") + [Cap(key: "backslash", sign: "\\", width: 1.5)],
+        [Cap(key: "capsLock", sign: "⇪", width: 1.75)] + letters("asdfghjkl") + [Cap(key: "semicolon", sign: ";"), Cap(key: "returnOrEnter", sign: "⏎", width: 2.25)],
+        [Cap(key: "leftShift", sign: "⇧", width: 2.25)] + letters("zxcvbnm") + [Cap(key: "comma", sign: ","), Cap(key: "period", sign: "."), Cap(key: "slash", sign: "/"), Cap(key: "rightShift", sign: "⇧", width: 1.75)],
+        [Cap(key: "leftControl", sign: "⌃"), Cap(key: "leftOption", sign: "⌥"), Cap(key: "leftCommand", sign: "⌘", width: 1.25), Cap(key: "spacebar", sign: "space", width: 4.5),
+         Cap(key: "rightCommand", sign: "⌘", width: 1.25), Cap(key: "leftArrow", sign: "←"), Cap(key: "upArrow", sign: "↑"), Cap(key: "downArrow", sign: "↓"), Cap(key: "rightArrow", sign: "→")],
     ]
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                Label(hint, systemImage: waiting == nil ? "hand.tap" : "keyboard")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(waiting == nil ? Color.secondary : Color.accentColor)
-                    .multilineTextAlignment(.center)
-                picture
-                if let game, StrataKeyboardInput.gameKeys[game] != nil {
-                    Button("Use the keys of all games") { reset() }.buttonStyle(.bordered)
-                } else if game == nil {
-                    Button("Use the usual keys", role: .destructive) { reset() }.buttonStyle(.bordered)
-                } else {
-                    Text("Same as all games until you change one.").font(.footnote).foregroundStyle(.secondary)
+            VStack(spacing: 16) {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(Self.groups) { group in buttons(group.id, group.targets) }
                 }
-            }.padding(16)
+                Label(hint, systemImage: keyboard.keyboardConnected ? "keyboard" : "hand.tap")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Self.target(chosen)?.color ?? .accentColor)
+                    .multilineTextAlignment(.center)
+                board
+                HStack(spacing: 10) {
+                    Button("Clear \(Self.target(chosen)?.sign ?? "")") { save(StrataKeyboardMap.clear(chosen, in: map)) }.buttonStyle(.bordered)
+                    if let game, StrataKeyboardInput.gameKeys[game] != nil {
+                        Button("Use the keys of all games") { reset() }.buttonStyle(.bordered)
+                    } else if game == nil {
+                        Button("Usual keys", role: .destructive) { reset() }.buttonStyle(.bordered)
+                    }
+                }
+                if let game, StrataKeyboardInput.gameKeys[game] == nil { Text("Same as all games until you change one.").font(.footnote).foregroundStyle(.secondary) }
+            }.padding(14).frame(maxWidth: 700).frame(maxWidth: .infinity)
         }
         .navigationTitle(game == nil ? "Keyboard keys" : "Keys for this game").navigationBarTitleDisplayMode(.inline)
-        .onAppear { load() }
+        .onAppear { map = StrataKeyboardMap.map(saved: StrataKeyboardInput.saved(for: game)); listen() }
         .onDisappear { keyboard.capture = nil }
     }
 
     private var hint: String {
-        if !keyboard.keyboardConnected { return "Connect a keyboard to change keys" }
-        guard let waiting, let spot = Self.spots.first(where: { $0.bit == waiting }) else { return "Tap a button, then press a key" }
-        return "Press the key for \(spot.title)"
+        let sign = Self.target(chosen)?.sign ?? ""
+        return keyboard.keyboardConnected ? "Press or tap the keys for \(sign)" : "Tap the keys for \(sign)"
     }
 
-    private var picture: some View {
-        GeometryReader { area in
-            let side = min(area.size.width * 0.135, 62)
-            ZStack {
-                RoundedRectangle(cornerRadius: area.size.height * 0.34, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(white: 0.26), Color(white: 0.1)], startPoint: .top, endPoint: .bottom))
-                    .overlay(RoundedRectangle(cornerRadius: area.size.height * 0.34, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.35), radius: 16, y: 10)
-                    .padding(.top, area.size.height * 0.28).padding(.bottom, area.size.height * 0.06)
-                ForEach(Self.spots) { spot in
-                    cap(spot, side: side).position(x: spot.x * area.size.width, y: spot.y * area.size.height + side * 0.12)
+    private func buttons(_ title: String, _ targets: [Target]) -> some View {
+        VStack(spacing: 6) {
+            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)], spacing: 4) {
+                ForEach(targets) { target in
+                    let on = chosen == target.bit, set = map.values.contains(target.bit)
+                    Button { chosen = target.bit; listen() } label: {
+                        Text(target.sign).font(.system(size: 14, weight: .heavy, design: .rounded))
+                            .frame(maxWidth: .infinity).frame(height: 34)
+                            .foregroundStyle(on ? Color.white : target.color)
+                            .background(on ? target.color : target.color.opacity(set ? 0.16 : 0.04), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(target.color.opacity(set ? 0 : 0.5), style: StrokeStyle(lineWidth: 1, dash: [3])))
+                    }.buttonStyle(.plain)
                 }
             }
-        }
-        .aspectRatio(1.18, contentMode: .fit)
-        .frame(maxWidth: 560)
+        }.frame(maxWidth: .infinity)
     }
 
-    private func cap(_ spot: Spot, side: CGFloat) -> some View {
-        let chosen = waiting == spot.bit, shoulder = spot.y < 0.3
-        let shape = RoundedRectangle(cornerRadius: shoulder ? 10 : side / 2, style: .continuous)
-        return Button { listen(for: spot.bit) } label: {
-            VStack(spacing: 0) {
-                Text(spot.title).font(.system(size: side * 0.3, weight: .heavy, design: .rounded)).foregroundStyle(spot.color)
-                Text(chosen ? "…" : keys(for: spot.bit)).font(.system(size: side * 0.2, weight: .semibold)).foregroundStyle(.white.opacity(0.75))
-                    .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 3)
-            }
-            .frame(width: shoulder ? side * 1.6 : side, height: shoulder ? side * 0.72 : side)
-            .background(shape.fill(chosen ? Color.accentColor : Color.black.opacity(0.55)))
-            .overlay(shape.strokeBorder(chosen ? Color.white : spot.color.opacity(0.55), lineWidth: chosen ? 2.5 : 1.5))
-            .shadow(color: chosen ? Color.accentColor.opacity(0.9) : .black.opacity(0.4), radius: chosen ? 12 : 4, y: chosen ? 0 : 3)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(spot.title): \(keys(for: spot.bit))")
-    }
-
-    /// The keys that press a button, the short way.
-    private func keys(for bit: StrataKeyboardMap.Bit) -> String {
-        let short = ["upArrow": "↑", "downArrow": "↓", "leftArrow": "←", "rightArrow": "→", "returnOrEnter": "⏎", "keypadEnter": "⌤", "escape": "Esc",
-                     "spacebar": "Space", "delete": "⌫", "tab": "⇥", "leftShift": "⇧", "rightShift": "⇧", "leftCommand": "⌘", "rightCommand": "⌘",
-                     "leftOption": "⌥", "rightOption": "⌥", "leftControl": "⌃", "rightControl": "⌃"]
-        let names = map.filter { $0.value == bit }.keys.sorted()
-        if names.isEmpty { return "–" }
-        return names.prefix(2).map { short[$0] ?? ($0.count == 1 ? $0.uppercased() : $0) }.joined(separator: " ")
-    }
-
-    private func load() { map = StrataKeyboardMap.map(saved: StrataKeyboardInput.saved(for: game)) }
-    private func reset() { StrataKeyboardInput.save(nil, for: game); waiting = nil; keyboard.capture = nil; load() }
-    private func listen(for bit: StrataKeyboardMap.Bit) {
-        waiting = bit
-        keyboard.capture = { key in
-            map = StrataKeyboardMap.bind(key, to: bit, in: map)
-            StrataKeyboardInput.save(map.mapValues { Int($0.rawValue) }, for: game)
-            waiting = nil
-        }
-    }
-}
-
-/// The on-screen controller of all games: the floating controller's, also on a co-op controller's screen.
-@available(iOS 16.0, *)
-struct StrataCommonLayoutView: View {
-    @StateObject private var artwork = LiveBoardArtworkStore()
-    @State private var layout = StrataPadLayout()
-    @State private var pictures: [StrataPadLayout.Part: UIImage] = [:]
-    @State private var editing = false
-    private let parts = Set(StrataPadLayout.Part.allCases).subtracting([.l3, .r3])
-    private var key: String { StrataFloatingPad.layoutKey }
-
-    var body: some View {
-        Form {
-            Section {
-                Button { editing = true } label: {
-                    VStack(spacing: 10) {
-                        StrataPadPair(layout: layout, pictures: pictures).strataUnturned()
-                        Label("Arrange & try", systemImage: "hand.draw.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.strataPlain)
-            } footer: {
-                Text("Every game uses this one, unless a game has its own controller switched on: then that game’s layout is used.")
-            }
-            Section("Style") {
-                ForEach([StrataPadLayout.Style.playstation, .xbox, .nintendo], id: \.self) { style in
-                    Button {
-                        layout.apply(style, on: StrataPads.screen); save()
-                    } label: {
-                        HStack {
-                            Text(style == .nintendo ? "Switch" : style.title).foregroundStyle(.primary)
-                            Spacer()
-                            if layout.preset == style { Image(systemName: "checkmark").foregroundStyle(.blue) }
-                        }
+    /// Each key is one sign, in the colour of the button it presses.
+    private var board: some View {
+        GeometryReader { area in
+            let widest = Self.rows.map { $0.reduce(0) { $0 + $1.width } }.max() ?? 13
+            let unit = (area.size.width - 8) / widest
+            VStack(spacing: 4) {
+                ForEach(Array(Self.rows.enumerated()), id: \.offset) { _, row in
+                    let total = row.reduce(0) { $0 + $1.width }
+                    HStack(spacing: 0) {
+                        ForEach(row, id: \.key) { cap in key(cap, width: cap.width * unit * widest / total, height: min(44, unit * 1.35)) }
                     }
                 }
-            }
-            Section {
-                HStack(spacing: 12) { Text("Opacity"); Slider(value: Binding(get: { layout.opacity }, set: { layout.opacity = $0; save() }), in: 0.15...1) }
-                Button("Reset", role: .destructive) { layout = standard; pictures = [:]; save() }
-            }
+            }.padding(4).frame(width: area.size.width)
         }
-        .navigationTitle("On-screen layout").navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            layout = StrataPads.load(key) ?? standard
-            pictures = StrataPads.pictures(layout)
-        }
-        .fullScreenCover(isPresented: $editing) {
-            StrataPadEditor(app: nil, artwork: artwork, shown: parts, layout: $layout, pictures: $pictures, save: save).strataUnturned()
-        }
+        .aspectRatio(13.0 / 6.8, contentMode: .fit)
+        .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private var standard: StrataPadLayout {
-        var fresh = StrataPadLayout.standard(.plain, parts, StrataPads.screen)
-        fresh.on = true
-        return fresh
+    private func key(_ cap: Cap, width: CGFloat, height: CGFloat) -> some View {
+        let target = Self.target(map[cap.key]), mine = map[cap.key] == chosen
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        return Button {
+            var next = map
+            if mine { next[cap.key] = nil } else { next = StrataKeyboardMap.add(cap.key, to: chosen, in: map) }
+            save(next)
+        } label: {
+            VStack(spacing: 1) {
+                Text(cap.sign).font(.system(size: 13, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+                if let target { Text(target.sign).font(.system(size: 9, weight: .heavy, design: .rounded)).foregroundStyle(mine ? Color.white : target.color) }
+            }
+            .foregroundStyle(.white)
+            .frame(width: max(0, width - 3), height: height)
+            .background(shape.fill(mine ? (target?.color ?? .accentColor) : target.map { $0.color.opacity(0.28) } ?? Color(white: 0.24)))
+            .overlay(shape.strokeBorder(target?.color ?? .white.opacity(0.08), lineWidth: target == nil ? 0.5 : 1.2))
+            .frame(width: width)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(cap.sign + (target.map { ": " + $0.sign } ?? ""))
     }
-    private func save() {
-        layout.on = true
-        StrataPads.save(layout, parts: parts, for: key)
+
+    private func save(_ next: [String: StrataKeyboardMap.Bit]) {
+        map = next
+        StrataKeyboardInput.save(map.mapValues { Int($0.rawValue) }, for: game)
+    }
+    private func reset() {
+        StrataKeyboardInput.save(nil, for: game)
+        map = StrataKeyboardMap.map(saved: StrataKeyboardInput.saved(for: game))
+    }
+    /// A key pressed on a real keyboard is added to the chosen button.
+    private func listen() {
+        keyboard.capture = { name in
+            save(StrataKeyboardMap.add(name, to: chosen, in: map))
+            listen()
+        }
     }
 }

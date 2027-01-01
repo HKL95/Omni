@@ -8,6 +8,8 @@ import UIKit
 @MainActor final class StrataFloatingPad {
     static let shared = StrataFloatingPad()
     static let key = "StrataSharedPad", openKey = "StrataSharedPadOpen", dropKey = "StrataSharedPadDrop", layoutKey = "builtin:floating"
+    /// The editor is open over the games.
+    private var editor: UIWindow?
     private static var defaults: UserDefaults { LCUtils.appGroupUserDefault }
 
     private var timer: Timer?
@@ -45,12 +47,17 @@ import UIKit
     private func watch() {
         guard !watching else { return }
         watching = true
+        // The "…" button of a game's own on-screen controller asks for the editor.
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { if #available(iOS 16.0, *) { StrataFloatingPad.shared.editFromGame() } }
+        }, "com.strata.editpad" as CFString, nil, .deliverImmediately)
         NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { StrataFloatingPad.shared.view?.releaseAll() }
         }
     }
     private func look() {
         let manager = MultitaskDockManager.shared
+        guard editor == nil else { return }
         // With a real controller in hand there is nothing to draw.
         let real = GCController.controllers().contains { !$0.isSnapshot && $0.vendorName != "Apple Touch Controller" }
         // The controller screen for another phone's game: it stays open, connected or not, until Exit.
@@ -92,6 +99,25 @@ import UIKit
         // Opened once; closing it by hand is respected.
         if friend, !openedForFriend { openedForFriend = true; view.openPad() }
         view.show(games: manager.apps.filter { $0.view != nil }, front: front.gameUUID ?? "")
+    }
+    private func editFromGame() {
+        guard UIApplication.shared.applicationState == .active, let front = MultitaskDockManager.shared.gameInFront else { return }
+        edit(MultitaskDockManager.shared.key(front.gameUUID ?? ""))
+    }
+    /// Omni's one controller editor, over whatever is on screen.
+    func edit(_ key: String) {
+        guard editor == nil, let window = MultitaskDockManager.shared.keyWindow, let scene = window.windowScene else { return }
+        hide()
+        let over = UIWindow(windowScene: scene)
+        over.windowLevel = .normal + 5
+        let app = DataManager.shared.model.apps.first { liveBoardAppKey($0) == key }
+        over.rootViewController = UIHostingController(rootView: StrataPadEditorHost(app: app, key: key) { [weak self, weak window] in
+            self?.editor?.isHidden = true
+            self?.editor = nil
+            window?.makeKey()
+        })
+        editor = over
+        over.makeKeyAndVisible()
     }
     private func hide() {
         guard let view else { return }
@@ -247,7 +273,7 @@ private final class StrataFloatingPadLook: ObservableObject {
     @Published var spots: [StrataPadLayout.Part: (center: CGPoint, scale: Double)] = [:]
     @Published var lit: Set<StrataPadLayout.Part> = []
     @Published var push: [StrataPadLayout.Part: CGSize] = [:]
-    @Published var arranging = false
+    @Published var wide = true
 }
 @available(iOS 16.0, *)
 private struct StrataFloatingPadArt: View {
@@ -256,12 +282,12 @@ private struct StrataFloatingPadArt: View {
         ZStack {
             ForEach(StrataPadLayout.Part.allCases, id: \.self) { part in
                 if let spot = look.spots[part] {
-                    StrataPadPartView(part: part, layout: look.layout, scale: spot.scale, chosen: look.arranging, lit: look.lit.contains(part), push: look.push[part] ?? .zero)
+                    StrataPadPartView(part: part, layout: look.layout.oriented(look.wide), scale: spot.scale, lit: look.lit.contains(part), push: look.push[part] ?? .zero)
                         .position(spot.center)
                 }
             }
         }
-        .opacity(look.arranging ? 0.9 : look.solid ? 1 : look.layout.opacity)
+        .opacity(look.solid ? 1 : look.layout.look(look.wide).opacity)
         .ignoresSafeArea()
     }
 }
@@ -358,39 +384,49 @@ final class StrataFloatingPadView: UIView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private static var shownParts: Set<StrataPadLayout.Part> { Set(StrataPadLayout.Part.allCases).subtracting([.l3, .r3]) }
-    private static var standard: StrataPadLayout {
-        var layout = StrataPadLayout.standard(.plain, shownParts, StrataPads.screen)
-        layout.on = true
-        return layout
-    }
+    private static var standard: StrataPadLayout { StrataPads.plain() }
 
     func openPad() { if !open { set(open: true) } }
     /// Which saved layout is drawn: this game's own when it has one switched on, else the one of all games.
     private var layoutName = StrataFloatingPad.layoutKey
+    private var layoutDate: Date?
     func use(game: String) {
-        guard !look.arranging else { return }
-        use(layout: StrataPads.load(game)?.on == true ? game : StrataFloatingPad.layoutKey)
+        let own = StrataPads.load(game)
+        use(layout: own?.on == true && own?.follows == false ? game : StrataFloatingPad.layoutKey)
     }
     private func use(layout name: String) {
-        guard name != layoutName else { return }
+        // Read again each time the name or the file changes, so that an edit shows at once.
+        let date = StrataPads.changed(name)
+        guard name != layoutName || date != layoutDate else { return }
         releaseAll()
-        layoutName = name
+        layoutName = name; layoutDate = date
         look.layout = StrataPads.load(name) ?? Self.standard
         setNeedsLayout()
     }
     private func set(open: Bool, quietly: Bool = false) {
         self.open = open
-        if !open { releaseAll(); finishArranging() }
+        if !open { releaseAll() }
         art.view.isHidden = !open; bar.isHidden = !open || linkedNow
         drop.active = open
         setNeedsLayout()
         if !quietly { owner.opened(open) }
     }
+    /// Buttons that stay down until the next tap, macros playing, and the turbo beat.
+    private var stuck: Set<StrataPadLayout.Part> = []
+    private var playing: [StrataPadLayout.Part: (id: UUID, mask: UInt32)] = [:]
+    private var turbo: Timer?
+    private var beat = false
     var state: StrataFloatingPadState {
         var state = StrataFloatingPadState()
-        let bits: [StrataPadLayout.Part: Int] = [.a: StrataSharedA, .b: StrataSharedB, .x: StrataSharedX, .y: StrataSharedY, .l1: StrataSharedL1, .r1: StrataSharedR1, .l2: StrataSharedL2, .r2: StrataSharedR2, .l3: StrataSharedL3, .r3: StrataSharedR3, .menu: StrataSharedMenu, .options: StrataSharedOptions]
-        for part in holding.values { if let bit = bits[part] { state.buttons |= UInt32(1) << bit } }
+        // What a button presses: its own or another's, and maybe a second one, as in a game's own controller.
+        for part in Set(holding.values).union(stuck) where part.isButton && look.layout.macros[part] == nil {
+            if look.layout.modes[part] == .turbo, !beat { continue }
+            if look.layout.modes[part] == .hold, !stuck.contains(part) { continue }
+            for one in [look.layout.sends[part] ?? part, look.layout.also[part]] {
+                if let bit = one.flatMap(StrataPadLayout.bit) { state.buttons |= UInt32(1) << bit }
+            }
+        }
+        for one in playing.values { state.buttons |= one.mask }
         if dpad.y < 0 { state.buttons |= UInt32(1) << StrataSharedUp }
         if dpad.y > 0 { state.buttons |= UInt32(1) << StrataSharedDown }
         if dpad.x < 0 { state.buttons |= UInt32(1) << StrataSharedLeft }
@@ -400,12 +436,46 @@ final class StrataFloatingPadView: UIView {
         return state
     }
     private func changed() {
-        look.lit = Set(holding.values.filter { $0.isButton })
+        look.lit = Set(holding.values.filter { $0.isButton }).union(stuck)
         owner.send(state)
     }
+    /// A finger came onto a button.
+    private func pressed(_ part: StrataPadLayout.Part) {
+        if look.layout.haptics { feel.impactOccurred() }
+        if let steps = look.layout.macros[part] {
+            if playing[part] == nil { let id = UUID(); playing[part] = (id, 0); play(part, id, steps, 0) }
+        } else if look.layout.modes[part] == .hold {
+            if stuck.remove(part) == nil { stuck.insert(part) }
+        } else if look.layout.modes[part] == .turbo {
+            beat = true
+            if turbo == nil {
+                let timer = Timer(timeInterval: 0.5 / min(30, max(2, look.layout.turbo)), repeats: true) { [weak self] timer in
+                    MainActor.assumeIsolated {
+                        guard let self, self.holding.values.contains(where: { self.look.layout.modes[$0] == .turbo }) else { timer.invalidate(); self?.turbo = nil; return }
+                        self.beat.toggle(); self.changed()
+                    }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+                turbo = timer
+            }
+        }
+        changed()
+    }
+    private func play(_ part: StrataPadLayout.Part, _ id: UUID, _ steps: [StrataPadLayout.Step], _ index: Int) {
+        guard playing[part]?.id == id else { return }
+        guard index < steps.count else { playing[part] = nil; changed(); return }
+        playing[part] = (id, steps[index].mask); changed()
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(steps[index].ms)) { [weak self] in
+            guard let self, self.playing[part]?.id == id else { return }
+            // A moment between steps, so that the same button twice is two presses.
+            self.playing[part] = (id, 0); self.changed()
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(25)) { self.play(part, id, steps, index + 1) }
+        }
+    }
     func releaseAll() {
-        guard !holding.isEmpty || !sticks.isEmpty || dpad != .zero else { return }
-        holding = [:]; sticks = [:]; dpad = .zero
+        guard !holding.isEmpty || !sticks.isEmpty || dpad != .zero || !stuck.isEmpty || !playing.isEmpty else { return }
+        holding = [:]; sticks = [:]; dpad = .zero; stuck = []; playing = [:]
+        turbo?.invalidate(); turbo = nil
         look.push = [:]
         changed()
     }
@@ -446,6 +516,7 @@ final class StrataFloatingPadView: UIView {
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
     private func place() {
         let wide = bounds.width > bounds.height, safe = safeAreaInsets
+        if look.wide != wide { look.wide = wide }
         var spots: [StrataPadLayout.Part: (center: CGPoint, scale: Double)] = [:]
         if open, bounds.width > 1, bounds.height > 1 {
             let across = Double(bounds.width), down = Double(bounds.height)
@@ -513,7 +584,7 @@ final class StrataFloatingPadView: UIView {
         bringSubviewToFront(header)
     }
 
-    // MARK: The bar: other games, and arranging
+    // MARK: The bar: other games, and editing
 
     func show(games all: [DockAppModel], front: String) {
         let ids = all.map(\.appUUID)
@@ -524,47 +595,32 @@ final class StrataFloatingPadView: UIView {
     }
     private func fill(_ all: [DockAppModel]) {
         row.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        if look.arranging {
-            row.addArrangedSubview(button("arrow.counterclockwise", "Reset") { [weak self] in
-                guard let self else { return }
-                self.look.layout = Self.standard; self.place()
-            })
-            row.addArrangedSubview(button("checkmark", "Done") { [weak self] in self?.finishArranging() })
-        } else {
-            let dark = LCUtils.appGroupUserDefault.bool(forKey: "darkModeIcon")
-            // A tap on a game's icon makes it the one that is played.
-            for game in all.suffix(6) {
-                let icon = UIButton(type: .custom, primaryAction: UIAction { [weak self] _ in self?.owner.go(to: game.appUUID) })
-                icon.setImage(game.appInfo?.iconIsDarkIcon(dark) ?? UIImage(systemName: "gamecontroller.fill"), for: .normal)
-                icon.tintColor = .white
-                icon.imageView?.contentMode = .scaleAspectFit
-                icon.contentHorizontalAlignment = .fill; icon.contentVerticalAlignment = .fill
-                icon.layer.cornerRadius = 8; icon.layer.cornerCurve = .continuous; icon.clipsToBounds = true
-                icon.alpha = game.appUUID == front ? 1 : 0.7
-                icon.transform = game.appUUID == front ? .identity : CGAffineTransform(scaleX: 0.84, y: 0.84)
-                icon.accessibilityLabel = game.appName
-                if game.appUUID == front { icon.accessibilityTraits.insert(.selected) }
-                icon.widthAnchor.constraint(equalToConstant: 30).isActive = true
-                icon.heightAnchor.constraint(equalToConstant: 30).isActive = true
-                row.addArrangedSubview(icon)
-            }
-            row.addArrangedSubview(button("arrow.up.and.down.and.arrow.left.and.right", "Arrange") { [weak self] in
-                guard let self else { return }
-                self.releaseAll(); self.look.arranging = true; self.refill()
-            })
-            // Another phone as player two: one tap, green once it is connected.
-            let friend = button("person.2.fill", "Co-op controller") { [weak self] in self?.owner.coopSwitch() }
-            friend.tintColor = coop == 2 ? .systemGreen : coop == 1 ? .systemTeal : .white
-            row.addArrangedSubview(friend)
+        let dark = LCUtils.appGroupUserDefault.bool(forKey: "darkModeIcon")
+        // A tap on a game's icon makes it the one that is played.
+        for game in all.suffix(6) {
+            let icon = UIButton(type: .custom, primaryAction: UIAction { [weak self] _ in self?.owner.go(to: game.appUUID) })
+            icon.setImage(game.appInfo?.iconIsDarkIcon(dark) ?? UIImage(systemName: "gamecontroller.fill"), for: .normal)
+            icon.tintColor = .white
+            icon.imageView?.contentMode = .scaleAspectFit
+            icon.contentHorizontalAlignment = .fill; icon.contentVerticalAlignment = .fill
+            icon.layer.cornerRadius = 8; icon.layer.cornerCurve = .continuous; icon.clipsToBounds = true
+            icon.alpha = game.appUUID == front ? 1 : 0.7
+            icon.transform = game.appUUID == front ? .identity : CGAffineTransform(scaleX: 0.84, y: 0.84)
+            icon.accessibilityLabel = game.appName
+            if game.appUUID == front { icon.accessibilityTraits.insert(.selected) }
+            icon.widthAnchor.constraint(equalToConstant: 30).isActive = true
+            icon.heightAnchor.constraint(equalToConstant: 30).isActive = true
+            row.addArrangedSubview(icon)
         }
+        row.addArrangedSubview(button("slider.horizontal.3", "Edit controller") { [weak self] in
+            guard let self else { return }
+            self.owner.edit(self.layoutName)
+        })
+        // Another phone as player two: one tap, green once it is connected.
+        let friend = button("person.2.fill", "Co-op controller") { [weak self] in self?.owner.coopSwitch() }
+        friend.tintColor = coop == 2 ? .systemGreen : coop == 1 ? .systemTeal : .white
+        row.addArrangedSubview(friend)
         placeBar()
-    }
-    private func refill() { fill(MultitaskDockManager.shared.apps.filter { $0.view != nil }) }
-    private func finishArranging() {
-        guard look.arranging else { return }
-        look.arranging = false; holding = [:]
-        StrataPads.save(look.layout, parts: Self.shownParts, for: layoutName)
-        refill()
     }
     private func button(_ symbol: String, _ title: String, _ action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system, primaryAction: UIAction { _ in action() })
@@ -642,11 +698,15 @@ final class StrataFloatingPadView: UIView {
             if length >= 0.25 {
                 let across = x / length, down = y / length
                 way = CGPoint(x: abs(across) > 0.38 ? (across > 0 ? 1 : -1) : 0, y: abs(down) > 0.38 ? (down > 0 ? 1 : -1) : 0)
+                // Only one way at a time, if chosen.
+                if !look.layout.diagonals, way.x != 0, way.y != 0 { if abs(across) >= abs(down) { way.y = 0 } else { way.x = 0 } }
             }
             guard way != dpad else { return }
             dpad = way
-            if way != .zero { feel.impactOccurred() }
+            if way != .zero, look.layout.haptics { feel.impactOccurred() }
         } else {
+            let sense = min(2, max(0.5, look.layout.sense))
+            x *= sense; y *= sense; length *= sense
             if length > 1 { x /= length; y /= length; length = 1 }
             let dead = look.layout.dead, share = length <= dead || length == 0 ? 0 : (length - dead) / (1 - dead) / length
             sticks[part] = CGPoint(x: x * share, y: y * share)
@@ -658,24 +718,18 @@ final class StrataFloatingPadView: UIView {
         for touch in touches {
             guard let part = part(at: touch.location(in: self)) else { continue }
             holding[touch] = part
-            if look.arranging { continue }
-            if part.isButton { feel.impactOccurred(); changed() } else { steer(touch, part) }
+            if part.isButton { pressed(part) } else { steer(touch, part) }
         }
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
             guard let held = holding[touch] else { continue }
             let point = touch.location(in: self)
-            if look.arranging {
-                let wide = bounds.width > bounds.height
-                let across = max(1, Double(bounds.width)), down = max(1, Double(bounds.height))
-                look.layout.move(held, x: Double(point.x) / across, y: Double(point.y) / down, wide: wide, room: (width: across, height: down))
-                place()
-            } else if !held.isButton {
+            if !held.isButton {
                 steer(touch, held)
             } else if let next = part(at: point, buttonsOnly: true), next != held {
                 // Sliding onto the next button presses it instead.
-                holding[touch] = next; feel.impactOccurred(); changed()
+                holding[touch] = next; pressed(next)
             }
         }
     }
@@ -687,7 +741,7 @@ final class StrataFloatingPadView: UIView {
             if part == .dpad { dpad = .zero }
             else if !part.isButton { sticks[part] = nil; look.push[part] = nil }
         }
-        if any, !look.arranging { changed() }
+        if any { changed() }
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchesEnded(touches, with: event) }
 }

@@ -99,7 +99,30 @@ struct StrataPadLayout: Equatable {
         let face = face(part, style)
         return face.hasPrefix("#") || part == .leftStick || part == .rightStick ? part.title : face
     }
+    /// How it looks. Held on its side and held upright can each have their own.
+    struct Look: Equatable {
+        var opacity = 0.55
+        var style = Style.plain
+        var cross = Cross.cross
+        var colors = false
+        var preset: Style?
+    }
+    /// One step of a macro: which buttons are down (bits as in LiveContainer/StrataSharedPad.h) and for how long.
+    struct Step: Equatable { var mask: UInt32; var ms: Int }
+    static let macroKeys = ["A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "Menu", "Options", "▲", "▼", "◀", "▶"]
+    static let mostSteps = 12
+    /// A button's own bit in those.
+    static func bit(_ part: Part) -> Int? {
+        [Part.a, .b, .x, .y, .l1, .r1, .l2, .r2, .l3, .r3, .menu, .options].firstIndex(of: part)
+    }
+
     var on = false
+    /// A game's controller that is the same as the common one, and changes with it.
+    var follows = false
+    /// A button that plays these steps when pressed.
+    var macros: [Part: [Step]] = [:]
+    /// The look held upright, once it differs from the one on the side.
+    var tall: Look?
     var style = Style.plain
     var cross = Cross.cross
     /// The user's own signs: an SF Symbol after "#", or a few letters.
@@ -136,6 +159,26 @@ struct StrataPadLayout: Equatable {
     var landscape: [Part: Place] = [:]
     var portrait: [Part: Place] = [:]
 
+    // MARK: Looks for each way of holding it
+    private var base: Look {
+        get { Look(opacity: opacity, style: style, cross: cross, colors: colors, preset: preset) }
+        set { opacity = newValue.opacity; style = newValue.style; cross = newValue.cross; colors = newValue.colors; preset = newValue.preset }
+    }
+    func look(_ wide: Bool) -> Look { wide ? base : tall ?? base }
+    /// Changes one orientation's look and leaves the other as it is.
+    mutating func editLook(wide: Bool, _ work: (inout Look) -> Void) {
+        var upright = tall ?? base
+        if wide { var side = base; work(&side); base = side } else { work(&upright) }
+        tall = upright == base ? nil : upright
+        custom = true
+    }
+    /// As it is drawn held this way.
+    func oriented(_ wide: Bool) -> StrataPadLayout {
+        var layout = self
+        layout.base = look(wide)
+        return layout
+    }
+
     // MARK: Automatic
     static func automatic(_ parts: Set<Part>) -> StrataPadLayout {
         var layout = StrataPadLayout()
@@ -166,12 +209,15 @@ struct StrataPadLayout: Equatable {
     /// What "Reset" goes back to.
     func fresh(_ parts: Set<Part>, _ screen: Screen) -> StrataPadLayout { preset.map { Self.standard($0, parts, screen) } ?? .automatic(parts) }
     /// The places of a real controller, sized for this screen. Buttons that were hidden stay hidden.
-    mutating func apply(_ style: Style, on upright: Screen) {
+    /// `wide` nil: both ways of holding it.
+    mutating func apply(_ style: Style, on upright: Screen, wide: Bool? = nil) {
         let screens = Self.screens(upright)
-        self.style = style; preset = style; custom = true
-        cross = style == .playstation ? .separate : style == .xbox ? .round : .cross
+        let change = { (look: inout Look) in look.style = style; look.preset = style; look.cross = style == .playstation ? .separate : style == .xbox ? .round : .cross }
+        if let wide { editLook(wide: wide, change) } else { var look = base; change(&look); base = look; tall = nil }
+        custom = true
         labels = [:]
-        put(style, screens.wide, wide: true); put(style, screens.tall, wide: false)
+        if wide != false { put(style, screens.wide, wide: true) }
+        if wide != true { put(style, screens.tall, wide: false) }
     }
     private mutating func put(_ style: Style, _ screen: Screen, wide: Bool) {
         let width = screen.width, height = screen.height
@@ -316,6 +362,7 @@ struct StrataPadLayout: Equatable {
     }
     /// What was changed about a button's work, in a few words.
     func job(_ part: Part) -> String? {
+        if let steps = macros[part], !steps.isEmpty { return "Macro: \(steps.count) steps" }
         var words: [String] = []
         if let other = sends[part] { words.append("Works as " + Self.name(other, style)) }
         if let other = also[part] { words.append("with " + Self.name(other, style)) }
@@ -327,7 +374,20 @@ struct StrataPadLayout: Equatable {
         let kept = (on, pictures)
         self = other
         (on, pictures) = kept
+        follows = false
         custom = true
+    }
+    /// Alike in everything a person can set.
+    func same(as other: StrataPadLayout) -> Bool {
+        var one = self, two = other
+        one.on = false; two.on = false; one.follows = false; two.follows = false; one.custom = false; two.custom = false
+        return one == two
+    }
+    /// Places and look of one way of holding it, taken over by the other.
+    mutating func copy(fromWide wide: Bool) {
+        let look = look(wide)
+        if wide { portrait = landscape } else { landscape = portrait }
+        editLook(wide: !wide) { $0 = look }
     }
     /// Both sides of the screen exchanged, for the other hand.
     mutating func flip(wide: Bool) { for part in Part.allCases { change(wide, part) { $0.x = 1 - $0.x } } }
@@ -354,6 +414,13 @@ struct StrataPadLayout: Equatable {
     func data(defaults: StrataPadLayout) throws -> Data {
         var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades, "apart": apart]
         if let preset { values["preset"] = preset.rawValue }
+        values["follows"] = follows
+        values["macros"] = Dictionary(uniqueKeysWithValues: macros.filter { !$0.value.isEmpty }.map { item in (item.key.rawValue, item.value.map { ["b": Int($0.mask), "t": $0.ms] }) })
+        if let tall {
+            var look: [String: Any] = ["opacity": tall.opacity, "style": tall.style.rawValue, "cross": tall.cross.rawValue, "colors": tall.colors]
+            if let preset = tall.preset { look["preset"] = preset.rawValue }
+            values["tall"] = look
+        }
         values["labels"] = Dictionary(uniqueKeysWithValues: labels.map { ($0.key.rawValue, $0.value) })
         values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
         values["also"] = Dictionary(uniqueKeysWithValues: also.map { ($0.key.rawValue, $0.value.rawValue) })
@@ -374,6 +441,20 @@ struct StrataPadLayout: Equatable {
         sense = min(2, max(0.5, values["sense"] as? Double ?? 1)); turbo = min(30, max(2, values["turbo"] as? Double ?? 10))
         cross = (values["cross"] as? String).flatMap { Cross(rawValue: $0) } ?? .cross
         preset = (values["preset"] as? String).flatMap { Style(rawValue: $0) }
+        follows = values["follows"] as? Bool ?? false
+        for (name, list) in values["macros"] as? [String: [[String: Int]]] ?? [:] {
+            guard let part = Part(rawValue: name), part.isButton else { continue }
+            let steps = list.prefix(Self.mostSteps).compactMap { step -> Step? in
+                guard let mask = step["b"], let ms = step["t"] else { return nil }
+                return Step(mask: UInt32(truncatingIfNeeded: mask) & 0xffff, ms: min(2000, max(30, ms)))
+            }
+            if !steps.isEmpty { macros[part] = steps }
+        }
+        if let look = values["tall"] as? [String: Any] {
+            tall = Look(opacity: min(1, max(0.15, look["opacity"] as? Double ?? opacity)), style: (look["style"] as? String).flatMap { Style(rawValue: $0) } ?? style,
+                        cross: (look["cross"] as? String).flatMap { Cross(rawValue: $0) } ?? cross, colors: look["colors"] as? Bool ?? colors,
+                        preset: (look["preset"] as? String).flatMap { Style(rawValue: $0) })
+        }
         for (name, value) in values["labels"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), !value.isEmpty { labels[part] = String(value.prefix(40)) } }
         for (name, value) in values["sends"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value) { sends[part] = other } }
         for (name, value) in values["also"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value), other.isButton { also[part] = other } }

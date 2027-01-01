@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # A change to documentation alone doesn't need a new app.
-    paths-ignore: ['**.md', 'docs/**', 'screenshots/**', 'Tests/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/checks.yml', 'RELEASE.json']
+    paths-ignore: ['**.md', 'docs/**', 'screenshots/**', 'Tests/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/checks.yml', 'RELEASE.json', 'community/**']
   workflow_dispatch:
     inputs:
       runner:
