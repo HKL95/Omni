@@ -255,6 +255,16 @@ Code patches (exefs, .ips, .pchtxt) and code-writing cheats can’t run on iPhon
 
 Settings › **Share** sends a **controller**, **interface**, **game save** or **cheat file** through AirDrop or chat. To receive: tap the file, Share, choose **Omni** (or **Share › Or pick a file**). A save replaces yours only after you confirm, and the old one is kept. A save can hold account details, so send it only to people you trust. Controllers and interfaces can also be shared with everyone under **Community**.
 
+## Cool, Balanced, Sharp
+
+For NX2Apple games: the game’s menu › **NX2Apple Settings**.
+
+| Card | For | Sets, where the game has it |
+| --- | --- | --- |
+| **Cool** | Less heat and battery | 30 fps, smaller render scale, handheld, no HDR |
+| **Balanced** | Every day | Frame generation (30 drawn, 60 shown) where offered, slightly smaller render scale, handheld |
+| **Sharp** | Picture | Docked, MetalFX upscaling, full render scale. Runs warmer |
+
 ## Play with Friends
 
 One page, two ways, each shown as pictures: **One game** (their phone is your second controller; only you need the game) and **Each their own** (both have the game and use its multiplayer).

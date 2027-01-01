@@ -1,5 +1,9 @@
 # What's new in Omni
 
+## Next
+
+- **Cool, Balanced, Sharp:** one tap per NX2Apple game for heat or picture. Each uses only the settings that game has, and shows what it will set.
+
 ## 1.0.1.0
 
 - **Game Mods** (new): add a downloaded mod to a game. Omni works out what it is: a game-files mod or cheat codes for NX2Apple games, or replacement files for other games (originals kept, switch off to undo).
