@@ -340,12 +340,19 @@ struct StrataPadView: View {
                 HStack(spacing: 12) { Text("Speed"); Slider(value: slide(\.sense), in: 0.5...2) }
                 HStack(spacing: 12) { Text("Dead zone"); Slider(value: slide(\.dead), in: 0...0.4) }
             }
+            Section {
+                StrataPicker("Gyro aim", selection: change(\.gyro), options: [0, 1, 2]) { $0 == 0 ? "Off" : $0 == 1 ? "While L2 is held" : "Always" }
+                if layout.gyro != 0 {
+                    HStack(spacing: 12) { Text("Speed"); Slider(value: slide(\.gyroSpeed), in: 0.25...3) }
+                    Toggle("Flip up and down", isOn: change(\.gyroFlip))
+                }
+            } header: { Text("Tilt to aim") } footer: { Text("Tilting the iPhone moves the right stick. Reopen the game after changing it.") }
             Section("D-pad") { StrataNotedToggle(title: "Diagonals", note: layout.diagonals ? "Eight ways" : "Up, down, left and right only", isOn: change(\.diagonals)) }
             Section("Buttons") {
                 Toggle("Vibrate", isOn: change(\.haptics))
                 StrataPicker("Turbo", selection: change(\.turbo), options: [5, 10, 15, 20, 30]) { "\(Int($0)) a second" }
             }
-            Section { Button("Standard feel") { layout.floating = false; layout.sense = 1; layout.dead = 0.08; layout.diagonals = true; layout.haptics = true; layout.turbo = 10; save() } }
+            Section { Button("Standard feel") { layout.floating = false; layout.sense = 1; layout.dead = 0.08; layout.diagonals = true; layout.haptics = true; layout.turbo = 10; layout.gyro = 0; layout.gyroSpeed = 1; layout.gyroFlip = false; save() } }
         }.navigationTitle("Feel").navigationBarTitleDisplayMode(.inline)
     }
     private var partList: some View {

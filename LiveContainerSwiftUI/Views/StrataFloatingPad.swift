@@ -1,4 +1,5 @@
 import GameController
+import CoreMotion
 import SwiftUI
 import UIKit
 
@@ -316,6 +317,9 @@ final class StrataFloatingPadView: UIView {
     private var holding: [UITouch: StrataPadLayout.Part] = [:]
     private var sticks: [StrataPadLayout.Part: CGPoint] = [:]
     private var dpad = CGPoint.zero
+    /// What tilting the iPhone adds to the right stick.
+    private var tilt = CGPoint.zero
+    private let motion = CMMotionManager()
     private var games: [String] = [], front = ""
     /// The co-op switch: off, on and waiting, or a controller connected.
     private var coop = 0
@@ -433,6 +437,10 @@ final class StrataFloatingPadView: UIView {
         if dpad.x > 0 { state.buttons |= UInt32(1) << StrataSharedRight }
         state.left = sticks[.leftStick] ?? .zero
         state.right = sticks[.rightStick] ?? .zero
+        if tilt != .zero {
+            let x = state.right.x + tilt.x, y = state.right.y + tilt.y, length = max(1, hypot(x, y))
+            state.right = CGPoint(x: x / length, y: y / length)
+        }
         return state
     }
     private func changed() {
@@ -484,6 +492,7 @@ final class StrataFloatingPadView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        watchTilt()
         if bounds.size != size { size = bounds.size; releaseAll() }
         art.view.frame = bounds
         backdrop.frame = bounds
@@ -664,6 +673,37 @@ final class StrataFloatingPadView: UIView {
         UIView.animate(withDuration: 0.5, delay: 0.35, options: .allowUserInteraction, animations: { glow.alpha = 0 }) { _ in glow.removeFromSuperview() }
     }
 
+    // MARK: Gyro aim
+
+    private var wantsTilt: Bool { window != nil && (open || linkedNow) && look.layout.gyro != 0 }
+    /// Starts and stops the gyroscope with the controller; nothing runs while it isn't wanted.
+    private func watchTilt() {
+        guard wantsTilt != motion.isDeviceMotionActive else { return }
+        guard wantsTilt, motion.isDeviceMotionAvailable else { motion.stopDeviceMotionUpdates(); if tilt != .zero { tilt = .zero; changed() }; return }
+        motion.deviceMotionUpdateInterval = 1 / 60
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            MainActor.assumeIsolated {
+                guard let self, let rate = data?.rotationRate else { return }
+                guard self.wantsTilt else { self.watchTilt(); return }
+                var next = CGPoint.zero
+                if self.look.layout.gyro == 2 || self.holding.values.contains(.l2) {
+                    // Turning about what is upright on the screen, and about what lies across it.
+                    let way = self.window?.windowScene?.interfaceOrientation ?? .landscapeRight
+                    let turn: Double, nod: Double
+                    switch way {
+                    case .landscapeLeft: turn = rate.x; nod = -rate.y
+                    case .portrait: turn = -rate.y; nod = -rate.x
+                    case .portraitUpsideDown: turn = rate.y; nod = rate.x
+                    default: turn = -rate.x; nod = rate.y
+                    }
+                    let point = StrataGyro.stick(turn: turn, nod: nod, speed: self.look.layout.gyroSpeed, flip: self.look.layout.gyroFlip)
+                    next = CGPoint(x: point.x, y: point.y)
+                }
+                if next != self.tilt { self.tilt = next; self.changed() }
+            }
+        }
+    }
+
     // MARK: Touches
 
     private func part(at point: CGPoint, buttonsOnly: Bool = false) -> StrataPadLayout.Part? {
@@ -715,6 +755,7 @@ final class StrataFloatingPadView: UIView {
         changed()
     }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        watchTilt()
         for touch in touches {
             guard let part = part(at: touch.location(in: self)) else { continue }
             holding[touch] = part

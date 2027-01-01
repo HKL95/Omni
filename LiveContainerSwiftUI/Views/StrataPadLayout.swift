@@ -135,6 +135,10 @@ struct StrataPadLayout: Equatable {
     var linked = true
     var sense = 1.0
     var turbo = 10.0
+    /// Tilting the iPhone moves the right stick: 0 off, 1 while L2 is held, 2 always.
+    var gyro = 0
+    var gyroSpeed = 1.0
+    var gyroFlip = false
     /// What a button does instead of its own.
     var sends: [Part: Part] = [:]
     var modes: [Part: Mode] = [:]
@@ -412,7 +416,7 @@ struct StrataPadLayout: Equatable {
     }
     /// `defaults` is what "Reset" inside the game goes back to.
     func data(defaults: StrataPadLayout) throws -> Data {
-        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades, "apart": apart]
+        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades, "apart": apart, "gyro": gyro, "gyroSpeed": gyroSpeed, "gyroFlip": gyroFlip]
         if let preset { values["preset"] = preset.rawValue }
         values["follows"] = follows
         values["macros"] = Dictionary(uniqueKeysWithValues: macros.filter { !$0.value.isEmpty }.map { item in (item.key.rawValue, item.value.map { ["b": Int($0.mask), "t": $0.ms] }) })
@@ -460,6 +464,8 @@ struct StrataPadLayout: Equatable {
         for (name, value) in values["also"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let other = Part(rawValue: value), other.isButton { also[part] = other } }
         floating = values["floating"] as? Bool ?? false; diagonals = values["diagonals"] as? Bool ?? true; fades = values["fades"] as? Bool ?? false; apart = values["apart"] as? Bool ?? true
         dead = min(0.4, max(0, values["dead"] as? Double ?? 0.08))
+        gyro = min(2, max(0, values["gyro"] as? Int ?? 0)); gyroSpeed = min(3, max(0.25, values["gyroSpeed"] as? Double ?? 1))
+        gyroFlip = values["gyroFlip"] as? Bool ?? false
         for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
         for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }
         landscape = Self.unpack(values["landscape"]); portrait = Self.unpack(values["portrait"])
