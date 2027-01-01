@@ -7,6 +7,7 @@
 - **Game menu:** Launch, Performance, Controller, Game Config, Mods, Open Game Folder. Favorite, category and app settings moved into Game Config (was Game Design); NX2Apple settings are now Performance › Environment Setup.
 - **Gyro aim:** tilt the iPhone to move the right stick, in both controllers.
 - **Mods from the web:** search GameBanana for the game or paste a link. Only virus-scanned files, checked after download.
+- **Mod sources:** switch the built-in ones on or off, and add or remove your own (GitHub releases, mod list, cheat files).
 - **Find cheats online:** NX2Apple games get codes for their exact version from a community database, all switched off.
 - **Game Artwork:** fill missing icons and backgrounds from SteamGridDB with your free key.
 

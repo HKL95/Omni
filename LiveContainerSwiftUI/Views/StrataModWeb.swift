@@ -19,18 +19,33 @@ enum StrataModFetch {
         guard (reply as? HTTPURLResponse)?.statusCode == 200, data.count < 5_000_000 else { throw StrataModError("GameBanana didn’t answer. Try again later.") }
         return data
     }
-    /// Adds this version's cheats from the database, all switched off. Says how it went.
+    static var sources: [StrataModSource] {
+        get { StrataModSource.decode(LCUtils.appGroupUserDefault.string(forKey: "StrataModSources") ?? "") }
+        set { LCUtils.appGroupUserDefault.set(StrataModSource.encode(newValue), forKey: "StrataModSources") }
+    }
+    /// A person's own address: https only, whatever it redirects to.
+    static func open(_ url: URL) async throws -> (Data, Int) {
+        var request = URLRequest(url: url, timeoutInterval: 25)
+        request.setValue("Omni", forHTTPHeaderField: "User-Agent")
+        let (data, reply) = try await URLSession.shared.data(for: request, delegate: Guard(false))
+        return (data, (reply as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+    /// Adds this version's cheats from every source that is on, all switched off. Says how it went.
     static func findCheats(for target: StrataModTarget) async throws -> String {
-        guard !target.buildID.isEmpty, let url = StrataModWebLogic.cheats(title: target.titleID), let folder = target.cheats else { throw StrataModError("Omni can’t tell which version of the game this is.") }
-        let (data, reply) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 25))
-        let status = (reply as? HTTPURLResponse)?.statusCode
-        if status == 404 { return "The cheat database has nothing for this game." }
-        guard status == 200 else { throw StrataModError("The cheat database didn’t answer. Try again later.") }
-        let have = (try? String(contentsOf: folder.appendingPathComponent(target.buildID + ".txt"), encoding: .utf8)) ?? ""
-        let found = StrataModWebLogic.cheatText(data, build: target.buildID, have: have)
-        guard found.count > 0 else { return have.isEmpty ? "No cheats for this version of the game." : "No new cheats for this version." }
-        try StrataMods.addCheats(found.text, to: target)
-        return "Added \(found.count) cheat\(found.count == 1 ? "" : "s"), all off. Back up your save before using them."
+        guard !target.buildID.isEmpty, let folder = target.cheats else { throw StrataModError("Omni can’t tell which version of the game this is.") }
+        let on = sources.filter { $0.on && ($0.kind == .cheatDatabase || $0.kind == .cheats) }
+        guard !on.isEmpty else { return "No cheat source is switched on. See Sources." }
+        var added = 0, reached = false
+        for source in on {
+            guard let url = StrataModSource.cheatAddress(source.address, title: target.titleID), let (data, status) = try? await open(url) else { continue }
+            if status == 200 || status == 404 { reached = true }
+            guard status == 200 else { continue }
+            let have = (try? String(contentsOf: folder.appendingPathComponent(target.buildID + ".txt"), encoding: .utf8)) ?? ""
+            let found = StrataModWebLogic.cheatText(data, build: target.buildID, have: have)
+            if found.count > 0 { try StrataMods.addCheats(found.text, to: target); added += found.count }
+        }
+        guard reached else { throw StrataModError("No cheat source answered. Try again later.") }
+        return added == 0 ? "No new cheats for this version of the game." : "Added \(added) cheat\(added == 1 ? "" : "s"), all off. Back up your save before using them."
     }
     /// Downloads into a folder of its own. `md5` empty: nothing to compare with.
     static func file(_ url: URL, named name: String, md5: String, fromGameBanana: Bool) async throws -> URL {
@@ -57,6 +72,7 @@ enum StrataModFetch {
 /// Finding mods for one game on GameBanana, or from a pasted link.
 struct StrataModWebView: View {
     let game: String
+    var title = ""
     /// The downloaded file, to be looked through before anything changes.
     let downloaded: (URL) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -70,6 +86,10 @@ struct StrataModWebView: View {
     @State private var busy = false
     @State private var note: String?
     @State private var unchecked: URL?
+    @State private var uncheckedFile: StrataModSource.Offer?
+    /// What the person's own sources offer, by source.
+    @State private var own: [(source: StrataModSource, offers: [StrataModSource.Offer])] = []
+    private var bananaOn: Bool { StrataModFetch.sources.contains { $0.kind == .gameBanana && $0.on } }
 
     var body: some View {
         NavigationView {
@@ -81,6 +101,21 @@ struct StrataModWebView: View {
                     }
                     if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
                     if let note { Label(note, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
+                }
+                ForEach(own, id: \.source.id) { entry in
+                    Section(entry.source.name) {
+                        ForEach(entry.offers) { offer in
+                            Button { uncheckedFile = offer } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(offer.name).foregroundStyle(.primary).lineLimit(2)
+                                    if !offer.note.isEmpty { Text(offer.note).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                                }
+                            }.disabled(busy)
+                        }
+                    }
+                }
+                Section {
+                    NavigationLink { StrataModSourcesPage() } label: { Label("Sources", systemImage: "list.bullet.rectangle") }
                 }
                 if !games.isEmpty {
                     Section("Game on GameBanana") {
@@ -122,9 +157,14 @@ struct StrataModWebView: View {
                 Button("Download") { if let url = unchecked { fetch(url, url.lastPathComponent, "", false) }; unchecked = nil }
                 Button("Cancel", role: .cancel) { unchecked = nil }
             } message: { Text("It is not from GameBanana. Only download from people you trust: \(unchecked?.host ?? "")") }
+            .alert("This file isn’t virus-checked", isPresented: Binding(get: { uncheckedFile != nil }, set: { if !$0 { uncheckedFile = nil } })) {
+                Button("Download") { if let offer = uncheckedFile { fetch(offer.url, offer.url.lastPathComponent, offer.md5, false) }; uncheckedFile = nil }
+                Button("Cancel", role: .cancel) { uncheckedFile = nil }
+            } message: { Text("It comes from a source you added: \(uncheckedFile?.url.host ?? ""). Only download from people you trust.") }
         }
         .navigationViewStyle(.stack)
         .task { await findGame() }
+        .task { await loadOwn() }
     }
 
     private func run(_ work: @escaping () async throws -> Void) {
@@ -134,7 +174,17 @@ struct StrataModWebView: View {
             busy = false
         }
     }
+    private func loadOwn() async {
+        var result: [(source: StrataModSource, offers: [StrataModSource.Offer])] = []
+        for source in StrataModFetch.sources where source.on && (source.kind == .list || source.kind == .github) {
+            guard let url = URL(string: source.address), let (data, status) = try? await StrataModFetch.open(url), status == 200 else { continue }
+            let offers = source.kind == .list ? StrataModSource.offers(list: data, game: game, title: title) : StrataModSource.offers(releases: data)
+            if !offers.isEmpty { result.append((source: source, offers: Array(offers.prefix(30)))) }
+        }
+        own = result
+    }
     private func findGame() async {
+        guard bananaOn else { games = []; mods = []; chosen = nil; return }
         guard games.isEmpty, let url = StrataModWebLogic.gameSearch(StrataModWebLogic.searchName(game)) else { return }
         do {
             games = StrataModWebLogic.games(try await StrataModFetch.data(url))
@@ -171,4 +221,48 @@ struct StrataModWebView: View {
             downloaded(file)
         }
     }
+}
+
+/// Sources: switch any on or off, add your own, remove them.
+struct StrataModSourcesPage: View {
+    @State private var sources = StrataModFetch.sources
+    @State private var address = ""
+    @State private var problem = false
+
+    var body: some View {
+        Form {
+            Section("Built in") {
+                ForEach(sources.filter(\.builtIn)) { row($0) }
+            }
+            Section {
+                ForEach(sources.filter { !$0.builtIn }) { source in
+                    row(source).swipeActions { Button(role: .destructive) { sources.removeAll { $0.id == source.id }; save() } label: { Label("Remove", systemImage: "trash") } }
+                }
+                HStack {
+                    TextField("Add an address", text: $address).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit(add)
+                    Button("Add", action: add).disabled(address.isEmpty || sources.filter { !$0.builtIn }.count >= StrataModSource.mostOwn)
+                }
+                if problem { Text("Omni can’t read that address.").font(.footnote).foregroundStyle(.red) }
+            } header: { Text("Yours") } footer: {
+                Text("• A GitHub repository: github.com/owner/name\n• A mod list: a https link ending in .json\n• Cheat files: a link with {TITLE_ID} in it\nSwipe to remove. Your sources aren’t virus-scanned.")
+            }
+        }
+        .navigationTitle("Sources").navigationBarTitleDisplayMode(.inline)
+    }
+    private func row(_ source: StrataModSource) -> some View {
+        Toggle(isOn: Binding(get: { source.on }, set: { on in
+            if let index = sources.firstIndex(where: { $0.id == source.id }) { sources[index].on = on; save() }
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(source.name)
+                if !source.builtIn { Text(source.address).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+            }
+        }
+    }
+    private func add() {
+        guard let source = StrataModSource.make(address) else { problem = true; return }
+        if !sources.contains(where: { $0.address == source.address }) { sources.append(source); save() }
+        address = ""; problem = false
+    }
+    private func save() { StrataModFetch.sources = sources }
 }

@@ -279,6 +279,12 @@ A game’s menu › **Mods** › **Get mods online**. Omni finds the game on Gam
 
 **Cheats:** on an NX2Apple game, **Find cheats online** adds the codes for your exact version from [switch-cheats-db](https://github.com/HamletDuFromage/switch-cheats-db), all switched off. Back up your save first; a wrong code can crash a game or spoil a save.
 
+**Sources:** Mods › **Sources**. Switch GameBanana or the cheat database off, or add your own: a GitHub repository, a `.json` mod list, or cheat files at a link containing `{TITLE_ID}`. Swipe to remove yours. Yours aren’t virus-scanned, so Omni asks before each download.
+
+```json
+{"mods": [{"name": "60 FPS textures", "url": "https://example.org/mod.zip", "game": "0100000000010000", "md5": "", "note": "v2"}]}
+```
+
 ## Game Artwork
 
 Settings › **Game Artwork**: paste your free [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api), then **Get missing artwork**. Your own pictures are never replaced. Omni sends your games’ names to SteamGridDB.

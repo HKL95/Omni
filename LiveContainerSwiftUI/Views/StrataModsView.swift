@@ -23,6 +23,7 @@ struct StrataModsList: View {
             } footer: {
                 Label("NX2Apple games take mods and cheats. Other games: swapping files only.", systemImage: "wand.and.stars")
             }
+            Section { NavigationLink { StrataModSourcesPage() } label: { Label("Sources", systemImage: "list.bullet.rectangle") } }
         }
         .navigationTitle("Game Mods").navigationBarTitleDisplayMode(.inline)
         .onAppear { targets = StrataMods.targets(apps) }
@@ -101,7 +102,7 @@ struct StrataModsPage: View {
         }
         .sheet(isPresented: $typing) { editor }
         .sheet(isPresented: $online) {
-            StrataModWebView(game: target.name) { file in
+            StrataModWebView(game: target.name, title: target.titleID) { file in
                 work({ defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }; return try StrataMods.open(file, for: target) }) { incoming = $0 }
             }
         }
