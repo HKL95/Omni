@@ -27,8 +27,8 @@ struct LCTabView: View {
         LiveBoardRootView().id(language.revision)
         .modifier(StrataPlayScreenBars())
         .modifier(StrataRefreshBanner())
-        .alert("Interface", isPresented: Binding(get: { sharedInterface != nil }, set: { if !$0 { sharedInterface = nil } })) {
-            Button("Choose Interface") { sharedInterface = nil; NotificationCenter.default.post(name: .strataOpenInterface, object: nil) }
+        .alert("Received", isPresented: Binding(get: { sharedInterface != nil }, set: { if !$0 { sharedInterface = nil } })) {
+            if sharedInterface?.contains("Choose it") == true { Button("Choose Interface") { sharedInterface = nil; NotificationCenter.default.post(name: .strataOpenInterface, object: nil) } }
             Button("OK", role: .cancel) { sharedInterface = nil }
         } message: { Text(sharedInterface ?? "") }
         .downloadAlert(helper: downloadHelper)
@@ -98,8 +98,8 @@ struct LCTabView: View {
     
     func dispatchURL(url: URL) {
         repeat {
-            if url.isFileURL, url.pathExtension.lowercased() == StrataOwnDesign.ending {
-                sharedInterface = StrataOwnFile.take(url)
+            if url.isFileURL, StrataIncoming.endings.contains(url.pathExtension.lowercased()) {
+                StrataIncoming.take(url, apps: sharedModel.apps) { sharedInterface = $0 }
                 return
             }
             if url.isFileURL {

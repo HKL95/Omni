@@ -236,6 +236,25 @@ Settings › **Storage** opens each game's page: romfs.img, shaders, pipelines, 
 
 Files you delete in the Files app from Omni's folder still take space. They show under **Recently deleted**, where **Delete for good** removes them.
 
+## Game Mods
+
+Settings › **Game Mods**, or a game’s menu › **Mods**. Open the game once first, and close it before adding.
+
+1. Download a mod (a .zip, .7z, folder or cheat .txt).
+2. **Add a mod**, pick it, and check what Omni found.
+3. Switch it on and play.
+
+| Game | What works |
+| --- | --- |
+| Made by NX2Apple | Game-file mods (graphics, data) and data cheat codes. The game must be built with an NX2Apple that reads mods; Omni checks. |
+| Any other | Swapping files whose names match the game’s. Originals are kept. |
+
+Code patches (exefs, .ips, .pchtxt) and code-writing cheats can’t run on iPhone. A mod made for another game is left out.
+
+## Share
+
+Settings › **Share** sends a **controller**, **interface**, **game save** or **cheat file** through AirDrop or chat. To receive: tap the file, Share, choose **Omni** (or **Share › Or pick a file**). A save replaces yours only after you confirm, and the old one is kept. A save can hold account details, so send it only to people you trust. Controllers and interfaces can also be shared with everyone under **Community**.
+
 ## Play with Friends
 
 One page, two ways, each shown as pictures: **One game** (their phone is your second controller; only you need the game) and **Each their own** (both have the game and use its multiplayer).

@@ -1,0 +1,42 @@
+import Foundation
+
+var failed = false
+func check(_ ok: Bool, _ what: String) { if !ok { print("FAIL: " + what); failed = true } }
+
+var nx = StrataModLogic.Game(); nx.nx = true; nx.titleID = "0100000000000001"; nx.buildID = "ABCDEF0123456789"
+
+let atmosphere = StrataModLogic.plan(["Pack/atmosphere/contents/0100000000000001/romfs/a/b.bin", "Pack/atmosphere/contents/0100000000000001/cheats/abcdef0123456789.txt", "Pack/readme.txt", "__MACOSX/x"], name: "Pack", game: nx)
+check(atmosphere.parts.map(\.kind) == [.gameFiles, .cheats], "atmosphere layout")
+check(atmosphere.parts[0].copies[0].destination == "a/b.bin", "romfs path")
+check(atmosphere.parts[1].copies[0].destination == "ABCDEF0123456789.txt", "cheat name")
+check(atmosphere.notes.isEmpty, "no notes: \(atmosphere.notes)")
+
+let choices = StrataModLogic.plan(["x/30fps/romfs/f", "x/60fps/romfs/f"], name: "FPS", game: nx)
+check(choices.parts.map(\.name) == ["FPS - 30fps", "FPS - 60fps"], "choices: \(choices.parts.map(\.name))")
+
+let wrong = StrataModLogic.plan(["contents/0100000000000002/romfs/f"], name: "Other", game: nx)
+check(wrong.isEmpty && !wrong.notes.isEmpty, "another game's mod")
+
+let code = StrataModLogic.plan(["mod/exefs/main.pchtxt"], name: "Code", game: nx)
+check(code.isEmpty && code.notes.count == 1, "code only")
+
+let loose = StrataModLogic.plan(["Tex/UI/a.bntx", "Tex/UI/b.bntx", "Tex/preview.png"], name: "Tex", game: nx)
+check(loose.parts.first?.copies.map(\.destination) == ["a.bntx", "b.bntx"], "loose folder: \(loose.parts.first?.copies.map(\.destination) ?? [])")
+
+check(StrataModLogic.plan(["../evil/romfs/x"], name: "Evil", game: nx).isEmpty, "path escape")
+
+var app = StrataModLogic.Game()
+app.files = ["app/Data/tex/hero.png", "app/Data/ui/hero.png", "app/Data/one.bin", "app/Info.plist"]
+let swap = StrataModLogic.plan(["m/tex/hero.png", "m/one.bin", "m/hero.png", "m/Info.plist", "m/none.dat", "m/x.dylib"], name: "Skin", game: app)
+check(swap.parts.first?.copies.map(\.destination).sorted() == ["app/Data/one.bin", "app/Data/tex/hero.png"], "replace: \(swap.parts.first?.copies.map(\.destination) ?? [])")
+check(swap.notes.count == 3, "replace notes: \(swap.notes)")
+
+let text = "{Master}\n04000000 00000000 00000000\n[Max money]\n04000000 00000000 0000FFFF\n[Label only]\n[Max money]\n08000000 00000000 00000000\n"
+check(StrataModLogic.cheats(text).map(\.id) == ["Max money", "Max money #2"], "cheats: \(StrataModLogic.cheats(text).map(\.id))")
+
+check(StrataModLogic.env(nil, overlay: nil) == nil, "no env")
+check(StrataModLogic.env("A=1\nDM_ROMFS_OVERLAY=/old\n", overlay: "/new") == "A=1\nDM_ROMFS_OVERLAY=/new\n", "env replace")
+check(StrataModLogic.env("DM_ROMFS_OVERLAY=/old\n", overlay: nil) == nil, "env cleared")
+
+if failed { exit(1) }
+print("PASS: mod logic.")
