@@ -87,6 +87,7 @@ struct StrataSettingsApp: View {
             Entry(id: "coop", title: "Play with Friends", symbol: "person.2.fill", tint: .green, section: "Controller", keywords: "play together co-op coop controller player 2 another phone friend pair code connect gamepad second phone nearby multiplayer invite") { friends(.share) },
             Entry(id: "together", title: "Play Together", symbol: "envelope.fill", tint: .orange, section: "Controller", keywords: "") { friends(.each) },
             Entry(id: "windows", title: "Multitask Mode", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "multitask mode windows and guide floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
+            Entry(id: "themes", title: "Themes", symbol: "paintbrush.fill", tint: .orange, section: "Customize", keywords: "theme themes scene animated spaceship stars orbs shinobi ninja dinosaur eggs donuts glass material ocean synthwave sakura arcade") { AnyView(StrataThemesPage()) },
             Entry(id: "mods", title: "Game Mods", symbol: "wand.and.stars", tint: .pink, section: "Apps", keywords: "mods mod cheats cheat codes graphics texture skin romfs patch nx2apple") { AnyView(StrataModsList(apps: sharedModel.apps)) },
             Entry(id: "share", title: "Share", symbol: "square.and.arrow.up.fill", tint: .teal, section: "Apps", keywords: "share send receive friend community controller interface save cheat airdrop file omnipad omnilayout omnisave") { AnyView(StrataShareView(apps: sharedModel.apps)) },
             Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
@@ -181,7 +182,7 @@ struct StrataSettingsApp: View {
                 Button("Edit") { open("quick") }.buttonStyle(.strataPlain).font(.subheadline.weight(.semibold)).foregroundStyle(.blue).accessibilityIdentifier("settings.quick.edit")
             }.textCase(nil)
         }
-        tiles("Look & sound", StrataCustomizePage.allCases.map(\.rawValue) + (arranges ? ["customize"] : []) + ["language"])
+        tiles("Look & sound", ["themes"] + StrataCustomizePage.allCases.map(\.rawValue) + (arranges ? ["customize"] : []) + ["language"])
         tiles("My games", ["manage", "mods", "share", "categories", "iphone", "sources", "tweaks", "extensions", "nxlanding"])
         tiles("Controllers & friends", ["controllers", "coop", "return"])
         tiles("Play & performance", ["windows", "framegen", "memory", "jit", "playtime"])
