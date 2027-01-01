@@ -155,6 +155,21 @@ struct StrataModPreview: View {
     var body: some View {
         NavigationView {
             List {
+                Section {
+                    ForEach(package.checks) { check in
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(check.title)
+                                Text(check.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: check.level == .passed ? "checkmark.shield.fill" : check.level == .warning ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
+                                .foregroundStyle(check.level == .passed ? Color.green : check.level == .warning ? .orange : .red)
+                        }
+                    }
+                } header: { Text(package.blocked ? "Safety check: blocked" : "Safety check") } footer: {
+                    Text("Omni’s own checks of what is inside. They aren’t an antivirus.")
+                }
                 Section("Found") {
                     ForEach(Array(package.plan.parts.enumerated()), id: \.offset) { _, part in
                         Label {
@@ -173,7 +188,7 @@ struct StrataModPreview: View {
             .navigationTitle(game).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { answer(false) } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add") { answer(true) }.disabled(package.plan.parts.isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button("Add") { answer(true) }.disabled(package.plan.parts.isEmpty || package.blocked) }
             }
         }
         .navigationViewStyle(.stack)

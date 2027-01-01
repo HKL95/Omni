@@ -244,6 +244,8 @@ Settings › **Game Mods**, or a game’s menu › **Mods**. Open the game once 
 2. **Add a mod**, pick it, and check what Omni found.
 3. Switch it on and play.
 
+Before anything is added, Omni **scans** the unpacked files and shows the result: programs hidden inside, risky file types, paths that point elsewhere, archives within, and unreasonable size. A blocked result can’t be added. These are Omni’s own checks, not an antivirus.
+
 | Game | What works |
 | --- | --- |
 | Made by NX2Apple | Game-file mods (graphics, data) and data cheat codes. The game must be built with an NX2Apple that reads mods; Omni checks. |

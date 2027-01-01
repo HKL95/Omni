@@ -38,5 +38,15 @@ check(StrataModLogic.env(nil, overlay: nil) == nil, "no env")
 check(StrataModLogic.env("A=1\nDM_ROMFS_OVERLAY=/old\n", overlay: "/new") == "A=1\nDM_ROMFS_OVERLAY=/new\n", "env replace")
 check(StrataModLogic.env("DM_ROMFS_OVERLAY=/old\n", overlay: nil) == nil, "env cleared")
 
+// Safety scan.
+typealias Item = StrataModScan.Item
+func level(_ items: [Item], packed: Int64 = 1000) -> StrataModScan.Level { StrataModScan.level(StrataModScan.scan(items, packed: packed)) }
+check(level([Item(path: "romfs/a.bntx", size: 10, head: [0x42, 0x4e, 0x54, 0x58])]) == .passed, "clean")
+check(level([Item(path: "romfs/a.bin", size: 10, head: [0xcf, 0xfa, 0xed, 0xfe])]) == .blocked, "hidden program")
+check(level([Item(path: "x/run.exe", size: 10, head: [0x4d, 0x5a])]) == .blocked, "windows program")
+check(level([Item(path: "a/inner.zip", size: 10, head: [0x50, 0x4b])]) == .warning, "archive inside")
+check(level([Item(path: "../up", size: 1, head: [])]) == .blocked, "escape")
+check(level([Item(path: "big.bin", size: 900_000_000, head: [])], packed: 100_000) == .blocked, "bomb")
+
 if failed { exit(1) }
 print("PASS: mod logic.")
