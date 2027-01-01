@@ -270,6 +270,12 @@ class LCAppModel: ObservableObject, Hashable {
                 StrataGameSounds.shared.hush("launch", false)
             }
         }
+        // A game that takes Omni's place draws the floating controller itself, and needs its layout on disk.
+        await MainActor.run {
+            if LCUtils.appGroupUserDefault.bool(forKey: "StrataSharedPad"), StrataPads.load(StrataPads.floatingKey) == nil {
+                StrataPads.save(StrataPads.plain(), parts: StrataPads.commonParts, for: StrataPads.floatingKey)
+            }
+        }
         // An NX2Apple game's preset goes into its env.txt before it starts, which skips its landing screen.
         let target = uiContainers.first { $0.folderName == currentDataFolder } ?? uiSelectedContainer
         if let target, let problem = StrataNXLanding.prepare(app: self, documents: target.containerURL.appendingPathComponent("Documents")) { throw problem }
@@ -292,8 +298,9 @@ class LCAppModel: ObservableObject, Hashable {
         var controller = false
         if #available(iOS 16.0, *) { controller = await MainActor.run { StrataPadHost.shared.linked } }
         if #available(iOS 16.0, *), helpersInWindow, multitask ?? shouldLaunchInMultitaskMode {
-            guard let without = await StrataExtraMemoryWindow.ask(name: appInfo.displayName(), controller: false) else { return }
-            if without { helpersInWindow = false } else { asked = false }
+            guard let choice = await StrataExtraMemoryWindow.ask(name: appInfo.displayName(), controller: false) else { return }
+            if choice == .full { asked = false } else { helpersInWindow = false }
+            if choice == .windowAlways { await MainActor.run { uiHelperProcessesSupport = false } }
         }
         let path = StrataLaunchPath.choose(asked: asked, builtInJIT: builtInJIT, hostJITChosen: hostOptions[hostKey] == true,
             helpers: helpersInWindow, classic: classicMode != 0, windowed: shouldLaunchInMultitaskMode,

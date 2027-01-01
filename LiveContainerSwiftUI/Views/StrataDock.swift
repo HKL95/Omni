@@ -156,7 +156,7 @@ struct StrataGameTags: View {
                 tag("internaldrive.fill", ByteCountFormatter.string(fromByteCount: size, countStyle: .file), tint: .cyan, spoken: "Size")
             }
             if let backup { tag("arrow.up.doc.fill", Self.ago(backup), tint: .green, spoken: "Saves backed up") }
-            if padKey == key { tag("gamecontroller.fill", nil, tint: .purple, spoken: "On-screen controller") }
+            if padKey == key { tag("gamecontroller.fill", nil, tint: .purple, spoken: "In-game controller") }
             StrataPerformanceIcons(app: app)
             if let title = music.title { tag("music.note", title, tint: .pink, spoken: "Playing").layoutPriority(-1) }
         }

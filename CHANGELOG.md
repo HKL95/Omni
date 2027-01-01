@@ -1,5 +1,17 @@
 # What's new in Omni
 
+## Next
+
+- **Floating controller in Extra memory games:** the game draws it itself. Those games still can't open in a window; the prompt can now turn Extra memory off for good.
+- **Clearer names:** Floating controller and In-game controller.
+- **Play with Friends:** Co-op Controller and Play Together are one illustrated page, with no role to pick. Your own iPhone no longer appears in its list.
+- **Settings as icon grids**, grouped by what they are for.
+- **Multitask Mode** (was Windows & Guide), with pictures and switches.
+- **More Quick Settings:** floating controller, handle, friend's phone, same layouts, edit controller, keyboard keys, community presets.
+- **Playtime** also records battery used.
+
+These need testing on devices.
+
 ## 1.0.0.1
 
 - **One controller editor** for the water drop, the on-screen controller and each game, also from a game’s •••.

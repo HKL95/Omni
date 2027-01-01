@@ -1,24 +1,26 @@
 import UIKit
 
-/// A game with Extra memory asked for a window, or a co-op controller is connected. Extra memory works only inside
-/// Omni, where there is no window and no controller link, so this asks how to open it.
+/// A game with Extra memory asked for a window, or a co-op controller is connected. Extra memory borrows from helper
+/// processes, which works only inside Omni, where there is no window, so this asks how to open it.
 @available(iOS 16.0, *)
 @MainActor enum StrataExtraMemoryWindow {
-    /// true: without Extra memory, this time. false: full screen, with Extra memory. nil: cancelled.
-    static func ask(name: String, controller: Bool) async -> Bool? {
+    enum Choice { case window, windowAlways, full }
+    /// nil: cancelled.
+    static func ask(name: String, controller: Bool) async -> Choice? {
         await withCheckedContinuation { continuation in
             var answered = false
-            func finish(_ value: Bool?) {
+            func finish(_ value: Choice?) {
                 guard !answered else { return }
                 answered = true
                 continuation.resume(returning: value)
             }
-            let message = controller
-                ? "With Extra memory the game runs inside Omni, which disconnects the co-op controller. Its setting stays the same either way."
-                : "Extra memory works only when the game runs full screen inside Omni. Its setting stays the same either way."
+            let message = "Extra memory only works full screen inside Omni. Only some emulators need it; a game in a window already gets iOS’s higher memory limit when Omni is signed with it."
+                + (controller ? " Full screen also ends the co-op link for a moment." : "")
+                + " The floating controller works either way."
             let alert = UIAlertController(title: "\(name) uses Extra memory", message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: controller ? "Keep the controller, this time" : "Window without it, this time", style: .default) { _ in finish(true) })
-            alert.addAction(UIAlertAction(title: "Full screen with Extra memory", style: .default) { _ in finish(false) })
+            alert.addAction(UIAlertAction(title: "Window, turn Extra memory off", style: .default) { _ in finish(.windowAlways) })
+            alert.addAction(UIAlertAction(title: "Window, just this time", style: .default) { _ in finish(.window) })
+            alert.addAction(UIAlertAction(title: "Full screen with Extra memory", style: .default) { _ in finish(.full) })
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in finish(nil) })
             MultitaskDockManager.shared.show(alert)
         }

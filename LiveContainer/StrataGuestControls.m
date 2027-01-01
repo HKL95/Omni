@@ -157,6 +157,16 @@ void StrataWatchReturnButtons(BOOL (^active)(void), void (^pressed)(void)) {
 }
 @end
 
+/// The battery, 0 to 1, or -1 while charging or unknown. The game's own setting for watching the battery is put back.
+static float StrataBatteryLevel(void) {
+    UIDevice *device = UIDevice.currentDevice;
+    BOOL was = device.batteryMonitoringEnabled;
+    if (!was) device.batteryMonitoringEnabled = YES;
+    float level = device.batteryState == UIDeviceBatteryStateUnplugged ? device.batteryLevel : -1;
+    if (!was) device.batteryMonitoringEnabled = NO;
+    return level;
+}
+
 /// Counts how long an app that shares Omni's process is played, in a small file Omni adds up later.
 /// Apps in their own process are counted by Omni itself. Only listens; nothing in the app is changed.
 static void StrataCountPlaytime(NSString *group, NSString *key) {
@@ -167,10 +177,18 @@ static void StrataCountPlaytime(NSString *group, NSString *key) {
     __block NSString *identifier = nil;
     __block CFTimeInterval began = 0;
     __block NSTimeInterval start = 0;
+    // Battery used while not charging, and for how long that was.
+    __block float level = -1;
+    __block double used = 0, drained = 0;
+    __block CFTimeInterval sampled = 0;
     void (^save)(BOOL) = ^(BOOL done) {
         if (!identifier) return;
+        float now = StrataBatteryLevel();
+        if (now >= 0 && level >= 0) { used += MAX(0, level - now) * 100; drained += CACurrentMediaTime() - sampled; }
+        level = now; sampled = CACurrentMediaTime();
         NSDictionary *stretch = @{@"id": identifier, @"key": key, @"start": @(start), @"updated": @(NSDate.date.timeIntervalSince1970),
-                                  @"seconds": @(CACurrentMediaTime() - began), @"done": @(done)};
+                                  @"seconds": @(CACurrentMediaTime() - began), @"done": @(done),
+                                  @"battery": @(used), @"drained": @(drained)};
         NSData *data = [NSJSONSerialization dataWithJSONObject:stretch options:0 error:nil];
         [data writeToURL:[folder URLByAppendingPathComponent:[identifier stringByAppendingString:@".json"]] options:NSDataWritingAtomic error:nil];
         if (done) identifier = nil;
@@ -178,6 +196,7 @@ static void StrataCountPlaytime(NSString *group, NSString *key) {
     void (^begin)(void) = ^{
         if (identifier) return;
         identifier = NSUUID.UUID.UUIDString; began = CACurrentMediaTime(); start = NSDate.date.timeIntervalSince1970;
+        level = StrataBatteryLevel(); sampled = began; used = 0; drained = 0;
     };
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { begin(); }];
@@ -189,8 +208,8 @@ static void StrataCountPlaytime(NSString *group, NSString *key) {
 }
 
 void StrataStartGuestControlsWithIdentity(NSString *group, NSString *appName, BOOL separateProcess, NSString *key) {
-    // Off unless the person turned it on for this very game.
-    StrataStartTouchPad(group, key);
+    // Off unless the person turned it on for this very game, or turned on the floating controller.
+    StrataStartTouchPad(group, key, !separateProcess);
     // Only a game in its own process can be played from Omni.
     if (separateProcess) StrataStartSharedPad(group);
     if (![key isEqualToString:@"builtin:sidestore"]) {

@@ -26,7 +26,7 @@ let json = """
 let rows = Logic.rows(Data(json.utf8))
 check(rows.count == 3, "only the three well-formed rows: \(rows.count)")
 check(rows[0].options == [["30", "30 fps"], ["60", "60 fps"]], "choice options")
-check(rows[1].kind == .range && rows[1].def == "1.0" && rows[1].step == 0.05, "range row: default kept as written")
+check(rows[1].kind == .range && rows[1].def == "1" && rows[1].step == 0.05, "range row: default written like its values")
 check(rows[2].section == "Performance" && rows[2].on == "on", "toggle row")
 check(rows[0].section == "Game" && Logic.rows(Data("junk".utf8)).isEmpty, "bad files give no rows")
 
@@ -36,7 +36,7 @@ check(cleaned["DM_FPS_TARGET"] == "60", "a valid choice is kept")
 check(cleaned["DM_RENDER_SCALE"] == "1", "a range is held at its top: \(cleaned["DM_RENDER_SCALE"] ?? "nil")")
 check(cleaned["DM_FPS_HOLD"] == "on", "an invalid toggle falls back to the default")
 check(Logic.clean(rows, ["DM_FPS_TARGET": "999"])["DM_FPS_TARGET"] == "30", "an unknown choice falls back to the default")
-check(Logic.clean(rows, ["DM_RENDER_SCALE": "nan"])["DM_RENDER_SCALE"] == "1.0", "not a number falls back")
+check(Logic.clean(rows, ["DM_RENDER_SCALE": "nan"])["DM_RENDER_SCALE"] == "1", "not a number falls back")
 check(Logic.clean(rows, ["DM_RENDER_SCALE": "0.2"])["DM_RENDER_SCALE"] == "0.5", "a small range is held at its bottom")
 
 // The file: sorted, one line each, and the landing screen switched off last.

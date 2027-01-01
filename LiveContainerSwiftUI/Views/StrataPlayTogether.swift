@@ -176,6 +176,7 @@ struct StrataPlayTogetherView: View {
     let apps: [LCAppModel]
     /// Closes Settings, then opens the game.
     let play: (LCAppModel) -> Void
+    var header: AnyView? = nil
     @StateObject private var room = StrataPlayTogether()
     @ObservedObject private var names = LiveBoardAppCustomization.shared
     @AppStorage("StrataPlayerName", store: LCUtils.appGroupUserDefault) private var player = ""
@@ -192,6 +193,7 @@ struct StrataPlayTogetherView: View {
 
     var body: some View {
         List {
+            if let header { header }
             Section { HStack { Text("Your name"); TextField("Player", text: $player).multilineTextAlignment(.trailing).submitLabel(.done).onSubmit(connect) } }
             nearby
             Section("Controllers on this iPhone") {
@@ -199,7 +201,7 @@ struct StrataPlayTogetherView: View {
                 if pads.isEmpty { Text("None connected").foregroundStyle(.secondary) }
             }
         }
-        .navigationTitle("Play Together").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Play with Friends").navigationBarTitleDisplayMode(.inline)
         .onAppear {
             pads = GCController.controllers()
             room.agreed = { game in if let app = app(game) { play(app) } }
