@@ -167,6 +167,7 @@ struct StrataArtworkFillPage: View {
                 catch { if !Task.isCancelled { self.error = error.localizedDescription }; break }
             }
             running = false
+            NotificationCenter.default.post(name: LiveBoardArtworkStore.filled, object: nil)
         }
     }
     @MainActor private func fill(_ app: LCAppModel, _ store: LiveBoardArtworkStore) async throws -> (String, Bool) {
