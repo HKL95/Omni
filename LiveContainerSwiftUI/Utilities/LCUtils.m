@@ -299,6 +299,22 @@
 #pragma mark Code signing
 
 
++ (NSDictionary<NSString *, NSData *> *)strataCertificateRequest {
+    NSError *error = nil;
+    [self loadStoreFrameworksWithError2:&error];
+    return error ? nil : [NSClassFromString(@"ZSigner") strataCertificateRequestNamed:@"Omni"];
+}
++ (NSData *)strataAppleReadableP12:(NSData *)data password:(NSString *)password {
+    NSError *error = nil;
+    [self loadStoreFrameworksWithError2:&error];
+    return error ? nil : [NSClassFromString(@"ZSigner") strataAppleReadableP12:data password:password name:@"Omni"];
+}
++ (NSData *)strataP12WithCertificate:(NSData *)der privateKey:(NSData *)key password:(NSString *)password {
+    NSError *error = nil;
+    [self loadStoreFrameworksWithError2:&error];
+    return error ? nil : [NSClassFromString(@"ZSigner") strataP12WithCertificate:der privateKey:key password:password name:@"Omni"];
+}
+
 + (void)loadStoreFrameworksWithError2:(NSError **)error {
     // too lazy to use dispatch_once
     static BOOL loaded = NO;

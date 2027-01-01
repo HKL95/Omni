@@ -16,6 +16,7 @@ import Network
     @Published var banner = false
     private var token: UUID?
     private var watchdog: Task<Void, Never>?
+    private var own: Task<Void, Never>?
     private var starting: Task<Void, Never>?
     private var backgroundTask: BGTask?
     private let network = NWPathMonitor()
@@ -23,8 +24,11 @@ import Network
     private static let running = "Refreshing…", sent = "Sent to BariStore"
     var way: StrataRefresher {
         StrataRefresher.resolve(chosen: defaults.string(forKey: Self.withKey), bundled: UserDefaults.sideStoreExist(),
-                                sideStoreApp: URL(string: "sidestore://").map { UIApplication.shared.canOpenURL($0) } ?? false)
+                                sideStoreApp: URL(string: "sidestore://").map { UIApplication.shared.canOpenURL($0) } ?? false,
+                                signedIn: StrataSavedSession.load() != nil && FileManager.default.fileExists(atPath: LiveBoardBuiltInJIT.pairingURL.path))
     }
+    /// Omni can do it by itself, either way.
+    private var able: Bool { way == .omni || (way == .sideStore && UserDefaults.sideStoreExist()) }
     var installedExpiry: Date? { StrataRefreshExpiry.installedExpiry() }
     var enabled: Bool { defaults.object(forKey: Self.enabledKey) as? Bool ?? true }
     var inBackground: Bool { defaults.object(forKey: Self.backgroundKey) as? Bool ?? true }
@@ -64,9 +68,9 @@ import Network
         schedule()
     }
     /// iOS chooses when, usually while the iPhone charges or rests.
-    private func schedule() {
+    func schedule() {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.identifier)
-        guard enabled, inBackground, UserDefaults.sideStoreExist(), way == .sideStore else { return }
+        guard enabled, inBackground, able else { return }
         let request = BGProcessingTaskRequest(identifier: Self.identifier)
         request.requiresNetworkConnectivity = true
         request.earliestBeginDate = StrataRefreshPolicy.background(now: Date(), expiry: installedExpiry, lastSuccess: lastSuccess, lastAttempt: lastAttempt, daysLeft: daysLeft)
@@ -77,10 +81,10 @@ import Network
         guard wanted, !busy, StrataVPN.connected else { task.setTaskCompleted(success: false); schedule(); return }
         backgroundTask = task
         task.expirationHandler = { Task { @MainActor in StrataAutoRefresh.shared.cancel(message: "iOS stopped the refresh in the background.") } }
-        begin()
+        if way == .omni { beginOwn(interactive: false) } else { begin() }
     }
     private var wanted: Bool {
-        enabled && UserDefaults.sideStoreExist() && way == .sideStore && StrataRefreshPolicy.wants(now: Date(), expiry: installedExpiry, lastSuccess: lastSuccess, lastAttempt: lastAttempt, daysLeft: daysLeft)
+        enabled && able && StrataRefreshPolicy.wants(now: Date(), expiry: installedExpiry, lastSuccess: lastSuccess, lastAttempt: lastAttempt, daysLeft: daysLeft)
             && defaults.double(forKey: "StrataShortcutRefreshRunningUntil") < Date().timeIntervalSince1970
     }
     /// Whenever Omni comes to the front.
@@ -98,7 +102,8 @@ import Network
                 defaults.set(Date(), forKey: "StrataRefreshLastAttempt")
                 finish("Switch the VPN on, then refresh."); show(); return
             }
-            show(); begin()
+            show()
+            if way == .omni { beginOwn(interactive: false) } else { begin() }
         }
     }
     func settingsChanged() {
@@ -119,7 +124,8 @@ import Network
     // MARK: Refreshing
     func refreshNow() {
         guard !busy else { return }
-        if way == .bariStore { handOver(StrataBariStore.refresh, failed: "BariStore didn’t open. Is a-Shell installed?", done: Self.sent) }
+        if way == .omni { beginOwn(interactive: true) }
+        else if way == .bariStore { handOver(StrataBariStore.refresh, failed: "BariStore didn’t open. Is a-Shell installed?", done: Self.sent) }
         else if UserDefaults.sideStoreExist() { begin() }
         else { handOver(URL(string: "sidestore://"), failed: "SideStore didn’t open. Is it installed?", done: "") }
     }
@@ -133,6 +139,61 @@ import Network
             setStatus(opened ? done : failed)
             if !opened { show() }
         }
+    }
+    /// Omni's own refresh. Only a tap may sign Omni again, which closes it.
+    private func beginOwn(interactive: Bool) {
+        defaults.set(Date(), forKey: "StrataRefreshLastAttempt")
+        if waitsForWiFi { finish("Waiting for Wi-Fi. Mobile data is off below."); return }
+        let current = UUID(); token = current
+        busy = true; result = .none
+        setStatus(Self.running)
+        own = Task {
+            do {
+                let message = try await StrataAppleAccount.shared.runRefresh(interactive: interactive)
+                guard token == current else { return }
+                finish(nil, done: message)
+            } catch {
+                guard token == current else { return }
+                finish(error.localizedDescription)
+            }
+        }
+    }
+    func run() { if !busy { beginOwn(interactive: true) } }
+    var mobileOnly: Bool { path.map { $0.usesInterfaceType(.cellular) && !$0.usesInterfaceType(.wifi) && !$0.usesInterfaceType(.wiredEthernet) } ?? false }
+    /// Waits up to two seconds for the first news about the network, which an app that was just started doesn't have.
+    func networkKnown() async {
+        for _ in 0..<20 where path == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+    }
+    static func tunnelAnswers(within seconds: Double) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        repeat {
+            if await tunnelReachable() { return true }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        } while Date() < end && !Task.isCancelled
+        return false
+    }
+    /// Whether something answers at the iPhone's own address, which only the VPN makes reachable.
+    static func tunnelReachable() async -> Bool {
+        await StrataVPN.ready()
+        let defaults = LCUtils.appGroupUserDefault
+        let address = (defaults.string(forKey: "StrataJITDeviceAddress") ?? "10.7.0.1").components(separatedBy: "/")[0]
+        let port = UInt16(defaults.string(forKey: "StrataJITRemotePairPort") ?? "") ?? 49152
+        let connection = NWConnection(host: NWEndpoint.Host(address), port: NWEndpoint.Port(rawValue: port) ?? 49152, using: .tcp)
+        let answer = AsyncStream<Bool> { stream in
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready: stream.yield(true); stream.finish()
+                case .failed, .cancelled: stream.yield(false); stream.finish()
+                default: break   // "waiting" also means not reachable yet; the time limit below ends it
+                }
+            }
+            connection.start(queue: DispatchQueue(label: "Strata.Refresh.Tunnel"))
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { stream.yield(false); stream.finish() }
+        }
+        var reachable = false
+        for await value in answer { reachable = value; break }
+        connection.stateUpdateHandler = nil; connection.cancel()
+        return reachable
     }
     private var waitsForWiFi: Bool { !defaults.bool(forKey: Self.cellularKey) && path?.usesInterfaceType(.cellular) == true }
     private func begin() {
@@ -165,16 +226,18 @@ import Network
         guard busy else { return }
         // Clear our token before cancellation can deliver a late completion.
         let began = watchdog != nil
+        own?.cancel(); own = nil
         finish(message)
         if began { LCUtils.strataCancelSideStoreRefresh() }
     }
-    private func finish(_ error: String?) {
+    private func finish(_ error: String?, done: String = "Refreshed") {
         token = nil; watchdog?.cancel(); watchdog = nil; busy = false
         defaults.removeObject(forKey: "StrataNativeRefreshRunningUntil")
         defaults.removeObject(forKey: "StrataRefreshExpiryBefore")
-        if error == nil { defaults.set(Date(), forKey: "StrataRefreshLastSuccess") }
+        // A re-signed Omni counts only once it is the one running.
+        if error == nil, !done.contains("signed again") { defaults.set(Date(), forKey: "StrataRefreshLastSuccess") }
         result = error == nil ? .done : .failed
-        setStatus(error ?? "Refreshed")
+        setStatus(error ?? done)
         let task = backgroundTask; backgroundTask = nil
         task?.expirationHandler = nil
         task?.setTaskCompleted(success: error == nil)
@@ -234,9 +297,13 @@ struct StrataAutoRefreshSettings: View {
                 StrataPicker("Refresh and update with", selection: $with, options: StrataRefresher.allCases.map(\.rawValue)) { StrataRefresher(rawValue: $0)?.title ?? $0 }
             } footer: {
                 if refresh.way == .bariStore { Text("BariStore runs in the a-Shell app and shows the result there. If it is already open, tap Refresh all in it.") }
+                else if refresh.way == .omni { Text("Omni gets the new signature from Apple and installs it, through your VPN app.") }
                 else if !UserDefaults.sideStoreExist() { Text("Refresh Now opens the SideStore app.") }
             }
-            if refresh.way == .sideStore, UserDefaults.sideStoreExist() { Section {
+            Section {
+                StrataPageLink { StrataAppleAccountView() } label: { Label("Apple Account", systemImage: "person.badge.key") }
+            } footer: { Text("Sign in and pair here to let Omni refresh itself.") }
+            if refresh.way == .omni || (refresh.way == .sideStore && UserDefaults.sideStoreExist()) { Section {
                 StrataNotedToggle(title: "Auto Refresh", note: "When you open Omni", isOn: $enabled)
                 if enabled {
                     StrataPicker("When", selection: $left, options: StrataRefreshPolicy.choices) { $0 == 1 ? "1 day is left" : "\($0) days are left" }

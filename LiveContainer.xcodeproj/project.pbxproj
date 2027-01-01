@@ -41,6 +41,8 @@
 		A15000000000000000000011 /* StosSign_Auth in Frameworks */ = {isa = PBXBuildFile; productRef = A15000000000000000000021 /* StosSign_Auth */; };
 		A15000000000000000000012 /* StosSign_Anisette in Frameworks */ = {isa = PBXBuildFile; productRef = A15000000000000000000022 /* StosSign_Anisette */; };
 		A15000000000000000000013 /* StosSign_Common in Frameworks */ = {isa = PBXBuildFile; productRef = A15000000000000000000023 /* StosSign_Common */; };
+		A15000000000000000000016 /* AppleDevice in Frameworks */ = {isa = PBXBuildFile; productRef = A15000000000000000000026 /* AppleDevice */; };
+		A15000000000000000000015 /* StosSign_CodeSign in Frameworks */ = {isa = PBXBuildFile; productRef = A15000000000000000000025 /* StosSign_CodeSign */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -355,6 +357,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A15000000000000000000013 /* StosSign_Common in Frameworks */,
+				A15000000000000000000015 /* StosSign_CodeSign in Frameworks */,
+				A15000000000000000000016 /* AppleDevice in Frameworks */,
 				A15000000000000000000012 /* StosSign_Anisette in Frameworks */,
 				A15000000000000000000011 /* StosSign_Auth in Frameworks */,
 				A15000000000000000000010 /* StosSign_API in Frameworks */,
@@ -597,6 +601,8 @@
 			name = LiveContainerSwiftUI;
 			packageProductDependencies = (
 				A15000000000000000000023 /* StosSign_Common */,
+				A15000000000000000000025 /* StosSign_CodeSign */,
+				A15000000000000000000026 /* AppleDevice */,
 				A15000000000000000000022 /* StosSign_Anisette */,
 				A15000000000000000000021 /* StosSign_Auth */,
 				A15000000000000000000020 /* StosSign_API */,
@@ -880,6 +886,7 @@
 			mainGroup = 17DCE9942C7067EC00731D42;
 			packageReferences = (
 				A15000000000000000000000 /* StosSign */,
+				A15000000000000000000001 /* AppleDevice */,
 			);
 			preferredProjectObjectVersion = 56;
 			productRefGroup = 17DCE99E2C7067EC00731D42 /* Products */;
@@ -1107,12 +1114,15 @@
 
 /* Begin XCLocalSwiftPackageReference section */
         A15000000000000000000000 /* StosSign */ = {isa = XCLocalSwiftPackageReference; relativePath = Vendor/StosSign; };
+        A15000000000000000000001 /* AppleDevice */ = {isa = XCLocalSwiftPackageReference; relativePath = Vendor/AppleDevice; };
 /* End XCLocalSwiftPackageReference section */
 /* Begin XCSwiftPackageProductDependency section */
 		A15000000000000000000020 /* StosSign_API */ = {isa = XCSwiftPackageProductDependency; package = A15000000000000000000000; productName = StosSign_API; };
 		A15000000000000000000021 /* StosSign_Auth */ = {isa = XCSwiftPackageProductDependency; package = A15000000000000000000000; productName = StosSign_Auth; };
 		A15000000000000000000022 /* StosSign_Anisette */ = {isa = XCSwiftPackageProductDependency; package = A15000000000000000000000; productName = StosSign_Anisette; };
 		A15000000000000000000023 /* StosSign_Common */ = {isa = XCSwiftPackageProductDependency; package = A15000000000000000000000; productName = StosSign_Common; };
+		A15000000000000000000026 /* AppleDevice */ = {isa = XCSwiftPackageProductDependency; package = A15000000000000000000001; productName = AppleDevice; };
+		A15000000000000000000025 /* StosSign_CodeSign */ = {isa = XCSwiftPackageProductDependency; package = A15000000000000000000000; productName = StosSign_CodeSign; };
 /* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */

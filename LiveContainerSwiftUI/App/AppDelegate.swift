@@ -19,6 +19,7 @@ import AVFoundation
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         // iOS tells how the iPhone is held only to those who ask.
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        StrataAppleAccount.finishReinstall()
         StrataAutoRefresh.shared.register()
         Task { @MainActor in StrataExternalDisplay.shared.register() }
         // Catch the external display even if iOS connects its scene without asking for our delegate.

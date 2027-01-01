@@ -45,6 +45,8 @@ enum StrataVPNApp: String, CaseIterable {
         return nil
     }
     static var connected: Bool { tunnel != nil }
+    static var usesWireGuard: Bool { app == .wireGuard }
+    static var name: String { app == .wireGuard ? "WireGuard" : app == .localDevVPN ? "LocalDevVPN" : "your VPN" }
     /// WireGuard only encrypts; Omni itself is the other end. Called whenever Omni comes to the front.
     static func listen() {
         if app == .wireGuard || tunnel == StrataTunnel.wireGuard { StrataLoopback.shared.start() }

@@ -31,4 +31,7 @@ precondition(StrataRefresher.resolve(chosen: "automatic", bundled: false, sideSt
 precondition(StrataRefresher.resolve(chosen: nil, bundled: false, sideStoreApp: false) == .bariStore)
 precondition(StrataRefresher.resolve(chosen: "bariStore", bundled: true, sideStoreApp: true) == .bariStore)
 precondition(StrataRefresher.resolve(chosen: "sideStore", bundled: false, sideStoreApp: false) == .sideStore)
+precondition(StrataRefresher.resolve(chosen: nil, bundled: true, sideStoreApp: false, signedIn: true) == .omni)
+precondition(StrataRefresher.resolve(chosen: "sideStore", bundled: false, sideStoreApp: false, signedIn: true) == .sideStore)
+precondition(StrataRefreshPolicy.installStep(mobileOnly: false, tunnelAnswers: false) == .needsVPN)
 print("PASS: the refresher is chosen.")
