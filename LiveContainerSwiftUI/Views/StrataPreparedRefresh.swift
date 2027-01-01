@@ -3,7 +3,7 @@ import Foundation
 
 /// Mobile data is the only connection, and iOS doesn't accept the new profiles while it is on.
 struct StrataMobileDataError: LocalizedError {
-    var errorDescription: String? { "Almost done: Apple's new signature is ready. Now turn mobile data off for a few seconds and leave \(StrataVPN.name) on. Omni finishes by itself, then turn mobile data on again. Wi-Fi works too." }
+    var errorDescription: String? { "Almost done: Apple's new signature is ready. Now turn mobile data off for a few seconds and leave your VPN on. Omni finishes by itself, then turn mobile data on again. Wi-Fi works too." }
 }
 
 /// The same with WireGuard, where turning mobile data off doesn't help: without any connection WireGuard pauses.
