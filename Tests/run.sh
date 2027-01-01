@@ -65,6 +65,7 @@ check phone-apps       swiftc LiveContainerSwiftUI/Models/StrataPhoneAppPolicy.s
 check name-ink         swiftc $V/StrataInkShader.swift Tests/name-ink-tests/main.swift
 check nx-landing       swiftc $V/StrataNXLandingLogic.swift Tests/nx-landing-tests/main.swift
 check mods             swiftc $V/StrataModLogic.swift Tests/mod-tests/main.swift
+check mod-web          swiftc $V/StrataModWebLogic.swift Tests/mod-web-tests/main.swift
 check gyro             swiftc $V/StrataGyro.swift Tests/gyro-tests/main.swift
 check save-share       swiftc $V/StrataSaveStore.swift $V/StrataSaveShare.swift Tests/save-share-tests/main.swift
 check keyboard-map     swiftc $V/StrataKeyboardMap.swift Tests/keyboard-map-tests/main.swift

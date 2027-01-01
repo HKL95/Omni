@@ -34,6 +34,7 @@ struct StrataModsPage: View {
     @State private var mods: [StrataMod] = []
     @State private var cheats: [StrataMods.CheatFile] = []
     @State private var importing = false
+    @State private var online = false
     @State private var incoming: StrataMods.Incoming?
     @State private var busy = false
     @State private var failure: String?
@@ -46,6 +47,7 @@ struct StrataModsPage: View {
         Form {
             Section {
                 Button { importing = true } label: { Label("Add a mod", systemImage: "plus.circle.fill").font(.headline) }.disabled(busy)
+                Button { online = true } label: { Label("Get mods online", systemImage: "globe").font(.headline) }.disabled(busy)
                 if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
             } footer: {
@@ -93,6 +95,11 @@ struct StrataModsPage: View {
             }
         }
         .sheet(isPresented: $typing) { editor }
+        .sheet(isPresented: $online) {
+            StrataModWebView(game: target.name) { file in
+                work({ defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }; return try StrataMods.open(file, for: target) }) { incoming = $0 }
+            }
+        }
         .sheet(item: $shared) { StrataShareSheet(items: [$0.file]) }
     }
 

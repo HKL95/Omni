@@ -1,0 +1,93 @@
+import Foundation
+
+/// Reading GameBanana's public answers and deciding what is safe to fetch. Pure, so Tests/mod-web-tests compiles it alone.
+/// Field names are GameBanana's API v11.
+enum StrataModWebLogic {
+    static let api = "https://gamebanana.com/apiv11"
+    static let hosts: Set<String> = ["gamebanana.com", "files.gamebanana.com"]
+    static let mostBytes: Int64 = 500_000_000
+
+    struct Game: Equatable, Identifiable { let id: Int; let name: String }
+    struct Mod: Equatable, Identifiable {
+        let id: Int
+        let name: String
+        let author: String
+        let likes: Int
+        let picture: URL?
+    }
+    struct File: Equatable, Identifiable {
+        var id: String { url.absoluteString }
+        let name: String
+        let size: Int64
+        let url: URL
+        let md5: String
+        let note: String
+    }
+
+    private static func encoded(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")) ?? "" }
+    static func gameSearch(_ name: String) -> URL? { URL(string: "\(api)/Util/Search/Results?_sModelName=Game&_sSearchString=\(encoded(String(name.prefix(60))))") }
+    static func mods(game: Int, search: String, page: Int) -> URL? {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.utf8.count >= 2 { return URL(string: "\(api)/Util/Search/Results?_sModelName=Mod&_sOrder=best_match&_idGameRow=\(game)&_sSearchString=\(encoded(String(text.prefix(60))))&_nPage=\(page)") }
+        return URL(string: "\(api)/Mod/Index?_nPage=\(page)&_nPerpage=30&_aFilters%5BGeneric_Game%5D=\(game)&_sSort=Generic_MostDownloaded")
+    }
+    static func files(mod: Int) -> URL? { URL(string: "\(api)/Mod/\(mod)?_csvProperties=_aFiles,_bIsWithheld,_bIsTrashed,_bIsPrivate") }
+
+    /// A game's name as people search for it: without version tags and brackets.
+    static func searchName(_ name: String) -> String {
+        var text = name.replacingOccurrences(of: "[\\(\\[].*?[\\)\\]]", with: " ", options: .regularExpression)
+        for mark in ["™", "®", "©", ":", "–", "—", "_"] { text = text.replacingOccurrences(of: mark, with: " ") }
+        return text.split(separator: " ").joined(separator: " ")
+    }
+
+    private static func records(_ data: Data) -> [[String: Any]] {
+        ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["_aRecords"] as? [[String: Any]] ?? []
+    }
+    static func games(_ data: Data) -> [Game] {
+        records(data).compactMap { item in
+            guard item["_sModelName"] as? String == "Game", let id = item["_idRow"] as? Int, let name = item["_sName"] as? String else { return nil }
+            return Game(id: id, name: name)
+        }
+    }
+    static func mods(_ data: Data) -> [Mod] {
+        records(data).compactMap { item in
+            // Anything rated for adults or held back is left out.
+            guard item["_sModelName"] as? String == "Mod", let id = item["_idRow"] as? Int, let name = item["_sName"] as? String,
+                  item["_bHasContentRatings"] as? Bool != true, (item["_sInitialVisibility"] as? String ?? "show") == "show", item["_bHasFiles"] as? Bool != false else { return nil }
+            let image = ((item["_aPreviewMedia"] as? [String: Any])?["_aImages"] as? [[String: Any]])?.first
+            var picture: URL?
+            if let base = image?["_sBaseUrl"] as? String, let file = (image?["_sFile220"] ?? image?["_sFile"]) as? String,
+               let url = URL(string: base + "/" + file), url.scheme == "https", url.host == "images.gamebanana.com" { picture = url }
+            return Mod(id: id, name: name, author: (item["_aSubmitter"] as? [String: Any])?["_sName"] as? String ?? "", likes: item["_nLikeCount"] as? Int ?? 0, picture: picture)
+        }
+    }
+    /// Only files GameBanana's virus scan finished and passed.
+    static func cleanFiles(_ data: Data) -> [File] {
+        guard let item = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              item["_bIsWithheld"] as? Bool != true, item["_bIsTrashed"] as? Bool != true, item["_bIsPrivate"] as? Bool != true else { return [] }
+        return (item["_aFiles"] as? [[String: Any]] ?? []).compactMap { file in
+            guard file["_sAvResult"] as? String == "clean", (file["_sAvState"] as? String ?? "done") == "done",
+                  let name = file["_sFile"] as? String, let text = file["_sDownloadUrl"] as? String, let url = URL(string: text), allowed(url),
+                  let size = (file["_nFilesize"] as? NSNumber)?.int64Value, size > 0, size <= mostBytes else { return nil }
+            return File(name: name, size: size, url: url, md5: (file["_sMd5Checksum"] as? String ?? "").lowercased(), note: file["_sDescription"] as? String ?? "")
+        }
+    }
+    static func allowed(_ url: URL) -> Bool { url.scheme == "https" && hosts.contains(url.host?.lowercased() ?? "") && url.user == nil }
+
+    enum Link: Equatable { case mod(Int), direct(URL), refused }
+    /// What a pasted address is.
+    static func link(_ text: String) -> Link {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.contains("://") { text = "https://" + text }
+        guard let url = URL(string: text), url.scheme == "https", let host = url.host?.lowercased(), host.contains("."), url.user == nil else { return .refused }
+        let parts = url.path.split(separator: "/")
+        if host == "gamebanana.com" || host == "www.gamebanana.com", parts.count >= 2, parts[0] == "mods", let id = Int(parts[1]) { return .mod(id) }
+        return ["zip", "7z", "rar", "txt"].contains(url.pathExtension.lowercased()) ? .direct(url) : .refused
+    }
+    /// A file name that stays in its folder, with its ending.
+    static func safeFile(_ name: String) -> String {
+        let last = (name as NSString).lastPathComponent
+        let kept = String(last.map { $0.isLetter || $0.isNumber || " -_.".contains($0) ? $0 : "-" }.suffix(60))
+        return kept.hasPrefix(".") || kept.isEmpty ? "mod" + kept : kept
+    }
+}
