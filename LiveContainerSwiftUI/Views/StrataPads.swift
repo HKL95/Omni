@@ -239,7 +239,7 @@ struct StrataPadView: View {
             else if ready, let latest = StrataPads.load(key), latest != layout { layout = latest; pictures = StrataPads.pictures(latest) }
         }
         .fullScreenCover(isPresented: $editing) {
-            StrataPadEditor(app: app, key: key, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures, save: save).strataUnturned()
+            StrataPadEditor(app: app, key: key, artwork: artwork, shown: shown, layout: $layout, pictures: $pictures, save: save, wanted: wide).strataUnturned()
         }
     }
     @ViewBuilder private var designer: some View {
@@ -361,7 +361,7 @@ struct StrataPadView: View {
                 HStack(spacing: 12) {
                     StrataPageLink { StrataPadPartPage(part: part, layout: $layout, pictures: $pictures, key: key, save: save) } label: {
                         HStack(spacing: 12) {
-                            StrataPadPartView(part: part, layout: layout.oriented(wide), scale: 32 / max(part.size.width, part.size.height), picture: pictures[part]).frame(width: 36)
+                            StrataPadPartView(part: part, layout: layout.oriented(wide), scale: 32 / max(layout.size(part).width, layout.size(part).height), picture: pictures[part]).frame(width: 36)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(StrataPadLayout.name(part, layout.style))
                                 if let job = layout.job(part) { Text(job).font(.caption).foregroundStyle(.secondary) }

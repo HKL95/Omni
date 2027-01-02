@@ -9,10 +9,23 @@ python3 .github/stamp_sdk.py Payload/LiveContainer.app 27.2 || exit 1
 
 # copy lc
 # built from a pinned commit so it runs on Intel and Apple Silicon runners
-git clone -q https://github.com/LiveContainer/dylibify dylibify-src
+# GitHub's Macs sometimes can't reach github.com for a moment, which used to fail or hang a whole release
+retry() {
+    for attempt in 1 2 3 4 5 6 7 8; do
+        "$@" && return 0
+        echo "attempt $attempt failed: $*"
+        sleep $((attempt * 15))
+    done
+    return 1
+}
+retry sh -c 'rm -rf dylibify-src && git clone -q https://github.com/LiveContainer/dylibify dylibify-src' || exit 1
 git -C dylibify-src checkout -q 5daf713df9fb07724510490c88aa8e00061be14a || exit 1
 clang dylibify-src/main.m -framework Foundation -fobjc-arc -o dylibify || exit 1
-brew install ldid
+# an Intel Mac builds ldid and what it needs from source (about 25 minutes); the workflow keeps the result
+if ! command -v ldid >/dev/null; then
+    if [ -d "$(brew --cellar)/ldid" ]; then brew link --overwrite openssl@3 libplist ldid; fi
+    command -v ldid >/dev/null || retry brew install ldid || exit 1
+fi
 
 
 # temporarily move sidestore support framrwork to tmp before zip
@@ -50,7 +63,7 @@ mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 
 # download SideStore
 cd tmp
-wget https://github.com/LiveContainer/SideStore/releases/download/nightly/SideStore.ipa
+retry wget --timeout=60 --tries=2 -O SideStore.ipa https://github.com/LiveContainer/SideStore/releases/download/nightly/SideStore.ipa || exit 1
 unzip SideStore.ipa
 cd ..
 

@@ -1,5 +1,16 @@
 # What's new in Omni
 
+## 1.0.2.2
+
+- **GameBanana downloads fixed:** they failed because GameBanana passes them to numbered mirror servers, which Omni refused. Failures now say why. The source is called GameBanana (safe).
+- **Editing a layout turns the screen:** choose landscape while holding the iPhone upright and it says so and turns, or the other way round. A button in the editor switches.
+- **L1, L2, R1 and R2 move freely.** Tie them again, stack them or put them in a row with one tap.
+- **Button shapes:** usual, circle, pill, rounded or square, with width, height, see-through and colour for each button. Use one button’s shape for all, or reset one.
+- **Sticks:** Classic, Ring, Middle only, Crosshair or Glass dish, with the size of the middle. Your picture can cover the middle or the whole stick.
+- **Fit your picture:** drag and size the part you want before it goes on a button.
+- **Your pictures now show on the floating controller too.**
+- **Themes:** speed, amount, darkness, the game’s picture showing through, button colour, another theme sideways, or a new one each day.
+
 ## 1.0.2.1
 
 - **Apple sign-in fixes** (from Strata 5.1.0): the sign-in data is renewed while you type the code, spaces in the Apple ID or code are ignored, and errors show Apple’s number.

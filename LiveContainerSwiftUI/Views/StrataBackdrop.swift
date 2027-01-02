@@ -637,6 +637,7 @@ struct StrataGameBackdrop: View {
     @ObservedObject private var screen = StrataPlayScreen.shared
     @AppStorage(StrataTheme.key, store: LCUtils.appGroupUserDefault) private var themeName = StrataTheme.none.rawValue
     private var theme: StrataTheme { StrataTheme(rawValue: themeName) ?? .none }
+    @AppStorage(StrataThemeOptions.key, store: LCUtils.appGroupUserDefault) private var themeOptions = ""
     private var moves: Bool { playing && !screen.busy }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage: Stage?
@@ -671,6 +672,9 @@ struct StrataGameBackdrop: View {
                     // A theme stands in for the game's picture or effect; the name stays on top.
                     if theme != .none {
                         StrataThemeScene(theme: theme, playing: moves)
+                        // The game's own picture over the theme, as strong as chosen.
+                        let art = StrataThemeOptions.decode(themeOptions).art
+                        if art > 0, let image = wanted?.image { Image(uiImage: image).resizable().scaledToFill().opacity(art) }
                         if let name { StrataNameScene(name: name, tint: stage?.tint, picture: nil, pictureID: "", shade: 0, playing: moves && showsName) }
                     } else if let stage {
                         if metal || stage.effect { effect(stage).opacity(stage.effect || stage.image != nil ? 1 : 0).transition(picture.image == nil ? .opacity : .identity) }

@@ -59,8 +59,41 @@ enum StrataTheme: String, CaseIterable, Identifiable {
         case .arcade: return [c(0.02, 0.02, 0.05), c(0.08, 0.05, 0.16)]
         }
     }
-    static var current: StrataTheme {
-        LCUtils.appGroupUserDefault.string(forKey: key).flatMap(StrataTheme.init(rawValue:)) ?? .none
+}
+
+/// How the chosen theme behaves.
+struct StrataThemeOptions: Codable, Equatable {
+    static let key = "StrataThemeOptions"
+    var speed = 1.0
+    /// How much there is of everything that moves.
+    var amount = 1.0
+    var dim = 0.0
+    /// The game's own picture showing through, 0 not at all.
+    var art = 0.0
+    /// A colour of one's own for buttons and marks; empty: the theme's.
+    var accent = ""
+    /// Another theme while held sideways; empty: the same.
+    var sideways = ""
+    var daily = false
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func read<Value: Decodable>(_ key: CodingKeys, _ usual: Value) -> Value { (try? values.decode(Value.self, forKey: key)) ?? usual }
+        speed = min(2, max(0, read(.speed, 1))); amount = min(2, max(0.25, read(.amount, 1))); dim = min(0.7, max(0, read(.dim, 0)))
+        art = min(1, max(0, read(.art, 0))); accent = read(.accent, ""); sideways = read(.sideways, ""); daily = read(.daily, false)
+    }
+    static func decode(_ text: String) -> StrataThemeOptions { (try? JSONDecoder().decode(Self.self, from: Data(text.utf8))) ?? .init() }
+    var encoded: String { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
+
+    /// The theme to draw now.
+    func theme(_ chosen: StrataTheme, wide: Bool, date: Date = Date()) -> StrataTheme {
+        guard chosen != .none else { return .none }
+        if daily {
+            let all = StrataTheme.allCases.filter { $0 != .none }
+            return all[(Calendar.current.ordinality(of: .day, in: .era, for: date) ?? 0) % all.count]
+        }
+        return wide ? StrataTheme(rawValue: sideways).flatMap { $0 == .none ? nil : $0 } ?? chosen : chosen
     }
 }
 
@@ -68,15 +101,24 @@ enum StrataTheme: String, CaseIterable, Identifiable {
 struct StrataThemeScene: View {
     let theme: StrataTheme
     var playing = true
+    /// A small sample of exactly this theme, whatever the options say about which one shows.
+    var sample = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(StrataThemeOptions.key, store: LCUtils.appGroupUserDefault) private var saved = ""
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || reduceMotion)) { time in
-            Canvas { context, size in
-                StrataThemePainter(theme: theme, size: size, time: reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))
-                    .paint(&context)
+        let options = StrataThemeOptions.decode(saved)
+        GeometryReader { geo in
+            let shown = sample ? theme : options.theme(theme, wide: geo.size.width > geo.size.height)
+            let still = reduceMotion || options.speed == 0
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || still)) { time in
+                Canvas { context, size in
+                    StrataThemePainter(theme: shown, size: size, time: still ? 0 : (time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)) * options.speed, amount: options.amount)
+                        .paint(&context)
+                }
             }
+            .background(LinearGradient(colors: shown.sky, startPoint: .top, endPoint: .bottom))
+            .overlay(Color.black.opacity(sample ? 0 : options.dim))
         }
-        .background(LinearGradient(colors: theme.sky, startPoint: .top, endPoint: .bottom))
         .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
@@ -85,6 +127,9 @@ private struct StrataThemePainter {
     let theme: StrataTheme
     let size: CGSize
     let time: Double
+    var amount = 1.0
+    /// How many of something, by the chosen amount.
+    private func many(_ count: Int) -> Range<Int> { 0..<max(1, Int((Double(count) * amount).rounded())) }
     private var unit: CGFloat { max(1, min(size.width, size.height) / 100) }
 
     /// The same number for the same piece every time, 0 to 1.
@@ -104,7 +149,7 @@ private struct StrataThemePainter {
         context.fill(dot(at, radius), with: .radialGradient(Gradient(colors: [color, color.opacity(0)]), center: at, startRadius: 0, endRadius: radius))
     }
     private func stars(_ context: inout GraphicsContext, count: Int, twinkle: Bool) {
-        for i in 0..<count {
+        for i in many(count) {
             let at = CGPoint(x: random(i, 11) * size.width, y: random(i, 12) * size.height)
             let light = twinkle ? 0.15 + 0.85 * abs(sin(time * (0.4 + random(i, 13)) + random(i, 14) * 6)) : 0.35 + random(i, 13) * 0.4
             context.fill(dot(at, unit * (0.15 + random(i, 15) * 0.35)), with: .color(.white.opacity(light)))
@@ -126,7 +171,7 @@ private struct StrataThemePainter {
                 glow(&context, at, long, theme.accent.opacity(0.5 * light))
             }
         case .spaceship:
-            for i in 0..<90 {
+            for i in many(90) {
                 let at = place(i, speed: 0.22)
                 var streak = Path(); streak.move(to: at); streak.addLine(to: CGPoint(x: at.x, y: at.y - unit * (1 + random(i, 5) * 5)))
                 context.stroke(streak, with: .color(.white.opacity(0.2 + random(i, 6) * 0.6)), lineWidth: unit * 0.25)
@@ -139,7 +184,7 @@ private struct StrataThemePainter {
             context.fill(Path(ellipseIn: CGRect(x: x - s * 0.16, y: y - s * 0.45, width: s * 0.32, height: s * 0.6)), with: .color(theme.accent))
         case .orbs:
             stars(&context, count: 50, twinkle: false)
-            for i in 0..<7 {
+            for i in many(7) {
                 let turn = time * (0.12 + random(i, 31) * 0.1) + Double(i) * 0.9
                 let at = CGPoint(x: size.width * (0.5 + 0.42 * cos(turn)), y: size.height * (0.15 + random(i, 32) * 0.72) + CGFloat(sin(turn * 2)) * unit * 4)
                 let r = unit * (3 + random(i, 33) * 4)
@@ -160,7 +205,7 @@ private struct StrataThemePainter {
             }
             roofs.addLine(to: CGPoint(x: size.width, y: size.height)); roofs.closeSubpath()
             context.fill(roofs, with: .color(.black.opacity(0.75)))
-            for i in 0..<26 { leaf(&context, i, Color(red: 0.75, green: 0.18, blue: 0.15)) }
+            for i in many(26) { leaf(&context, i, Color(red: 0.75, green: 0.18, blue: 0.15)) }
             for i in 0..<3 {
                 let phase = (time * 0.25 + random(i, 42)).truncatingRemainder(dividingBy: 1)
                 let at = CGPoint(x: size.width * CGFloat(phase * 1.3 - 0.15), y: size.height * (0.25 + random(i, 43) * 0.4))
@@ -173,7 +218,7 @@ private struct StrataThemePainter {
                 star.closeSubpath(); context.fill(star, with: .color(Color(white: 0.8)))
             }
         case .dino:
-            for i in 0..<24 { leaf(&context, i, Color(red: 0.35, green: 0.65, blue: 0.25)) }
+            for i in many(24) { leaf(&context, i, Color(red: 0.35, green: 0.65, blue: 0.25)) }
             let shells: [Color] = [Color(red: 0.95, green: 0.90, blue: 0.75), Color(red: 0.70, green: 0.88, blue: 0.80), Color(red: 0.96, green: 0.76, blue: 0.55)]
             for i in 0..<7 {
                 let w = unit * (9 + random(i, 51) * 5), x = size.width * (0.08 + 0.14 * CGFloat(i)), y = size.height * (0.90 - random(i, 52) * 0.05)
@@ -186,7 +231,7 @@ private struct StrataThemePainter {
             }
         case .donuts:
             let icing: [Color] = [theme.accent, Color(red: 0.55, green: 0.32, blue: 0.20), Color(red: 0.55, green: 0.85, blue: 0.90), Color(red: 1, green: 0.85, blue: 0.35)]
-            for i in 0..<14 {
+            for i in many(14) {
                 var at = place(i, speed: 0.035, sway: 0.02)
                 at.x = random(i, 1) * size.width
                 let r = unit * (5 + random(i, 61) * 5)
@@ -204,14 +249,14 @@ private struct StrataThemePainter {
                 let at = CGPoint(x: size.width * (random(i, 71) + 0.08 * sin(time * 0.21 + Double(i))), y: size.height * (random(i, 72) + 0.07 * cos(time * 0.17 + Double(i))))
                 glow(&context, at, unit * (24 + random(i, 73) * 20), tints[i % 4].opacity(0.55))
             }
-            for i in 0..<5 {
+            for i in many(5) {
                 let r = unit * (8 + random(i, 74) * 9), at = place(i, speed: -0.02, sway: 0.03)
                 context.fill(dot(at, r), with: .color(.white.opacity(0.07)))
                 context.stroke(dot(at, r), with: .color(.white.opacity(0.22)), lineWidth: unit * 0.3)
             }
         case .material:
             let tints: [Color] = [theme.accent, Color(red: 0.55, green: 0.72, blue: 1), Color(red: 0.98, green: 0.78, blue: 0.45), Color(red: 0.85, green: 0.62, blue: 0.95)]
-            for i in 0..<12 {
+            for i in many(12) {
                 var shape = context
                 let at = place(i, speed: -0.018, sway: 0.015), s = unit * (9 + random(i, 81) * 12)
                 shape.translateBy(x: at.x, y: at.y); shape.rotate(by: .radians(time * 0.08 * (random(i, 82) - 0.5) * 4 + Double(i)))
@@ -225,7 +270,7 @@ private struct StrataThemePainter {
                 ray.move(to: CGPoint(x: x, y: 0)); ray.addLine(to: CGPoint(x: x + unit * 7, y: 0)); ray.addLine(to: CGPoint(x: x + unit * 22, y: size.height)); ray.addLine(to: CGPoint(x: x + unit * 4, y: size.height)); ray.closeSubpath()
                 context.fill(ray, with: .linearGradient(Gradient(colors: [.white.opacity(0.10), .clear]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height * 0.8)))
             }
-            for i in 0..<45 {
+            for i in many(45) {
                 let at = place(i, speed: -0.05, sway: 0.012), r = unit * (0.5 + random(i, 91) * 1.8)
                 context.stroke(dot(at, r), with: .color(.white.opacity(0.35)), lineWidth: unit * 0.22)
             }
@@ -244,11 +289,11 @@ private struct StrataThemePainter {
             context.stroke(grid, with: .color(theme.accent.opacity(0.65)), lineWidth: unit * 0.25)
         case .sakura:
             glow(&context, CGPoint(x: size.width * 0.2, y: size.height * 0.15), unit * 35, Color.white.opacity(0.22))
-            for i in 0..<48 { leaf(&context, i, i % 3 == 0 ? .white.opacity(0.85) : theme.accent) }
+            for i in many(48) { leaf(&context, i, i % 3 == 0 ? .white.opacity(0.85) : theme.accent) }
         case .arcade:
             let cell = unit * 2.4
             let shades: [Color] = [theme.accent, Color(red: 0.3, green: 0.9, blue: 1), Color(red: 1, green: 0.35, blue: 0.5), Color(red: 0.5, green: 1, blue: 0.45)]
-            for i in 0..<70 {
+            for i in many(70) {
                 let at = place(i, speed: 0.06)
                 context.fill(Path(CGRect(x: (at.x / cell).rounded() * cell, y: (at.y / cell).rounded() * cell, width: cell * 0.8, height: cell * 0.8)), with: .color(shades[i % 4].opacity(0.25 + random(i, 95) * 0.5)))
             }
@@ -273,8 +318,58 @@ struct StrataThemesPage: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 170), spacing: 12)], spacing: 16) {
                 ForEach(StrataTheme.allCases) { theme in tile(theme) }
             }.padding(16)
+            if chosen != StrataTheme.none.rawValue { controls.padding(.horizontal, 16).padding(.bottom, 24) }
         }
         .navigationTitle("Themes").navigationBarTitleDisplayMode(.inline)
+    }
+    @AppStorage(StrataThemeOptions.key, store: LCUtils.appGroupUserDefault) private var saved = ""
+    private func option<Value>(_ path: WritableKeyPath<StrataThemeOptions, Value>) -> Binding<Value> {
+        Binding(get: { StrataThemeOptions.decode(saved)[keyPath: path] }, set: { var next = StrataThemeOptions.decode(saved); next[keyPath: path] = $0; saved = next.encoded })
+    }
+    /// Everything that can be changed about the theme in use.
+    private var controls: some View {
+        let options = StrataThemeOptions.decode(saved)
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Make it yours").font(.title3.weight(.semibold))
+            slider("Speed", "gauge", option(\.speed), 0...2)
+            slider("Amount", "circle.grid.3x3.fill", option(\.amount), 0.25...2)
+            slider("Darken", "moon.fill", option(\.dim), 0...0.7)
+            slider("Game picture", "photo.fill", option(\.art), 0...1)
+            Text("Button colour").font(.subheadline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach([""] + StrataPadLayout.colorNames.filter { $0 != "black" }, id: \.self) { name in
+                        let on = options.accent == name
+                        Button { option(\.accent).wrappedValue = name } label: {
+                            Group {
+                                if let hue = StrataOwnDesign.Hue(rawValue: name) { Circle().fill(hue.paint) }
+                                else { Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center)) }
+                            }.frame(width: 30, height: 30).overlay(Circle().strokeBorder(Color.primary.opacity(on ? 1 : 0.25), lineWidth: on ? 3 : 1))
+                        }.buttonStyle(.plain).accessibilityLabel(name.isEmpty ? "The theme’s colour" : name.capitalized)
+                    }
+                }.padding(.vertical, 2)
+            }
+            Toggle("A new theme every day", isOn: option(\.daily))
+            if !options.daily {
+                HStack {
+                    Text("Held sideways")
+                    Spacer()
+                    Picker("Held sideways", selection: option(\.sideways)) {
+                        Text("Same theme").tag("")
+                        ForEach(StrataTheme.allCases.filter { $0 != .none }) { Text($0.title).tag($0.rawValue) }
+                    }.pickerStyle(.menu)
+                }
+            }
+            Button("Usual settings", role: .destructive) { saved = "" }
+        }
+        .padding(14).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+    private func slider(_ title: String, _ symbol: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).frame(width: 22).foregroundStyle(.secondary)
+            Text(title).font(.subheadline).frame(width: 96, alignment: .leading)
+            Slider(value: value, in: range).accessibilityLabel(title)
+        }
     }
     private func tile(_ theme: StrataTheme) -> some View {
         let on = chosen == theme.rawValue, shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -283,7 +378,7 @@ struct StrataThemesPage: View {
                 Color(.tertiarySystemFill).aspectRatio(0.62, contentMode: .fit)
                     .overlay {
                         if theme == .none { Image(systemName: "circle.slash").font(.largeTitle).foregroundStyle(.secondary) }
-                        else { StrataThemeScene(theme: theme) }
+                        else { StrataThemeScene(theme: theme, sample: true) }
                     }
                     .clipShape(shape)
                     .overlay(shape.strokeBorder(on ? theme.accent : Color.primary.opacity(0.12), lineWidth: on ? 3 : 1))
@@ -299,8 +394,9 @@ struct StrataThemesPage: View {
 /// The theme's accent colour over the whole launcher.
 struct StrataThemeTint: ViewModifier {
     @AppStorage(StrataTheme.key, store: LCUtils.appGroupUserDefault) private var chosen = StrataTheme.none.rawValue
+    @AppStorage(StrataThemeOptions.key, store: LCUtils.appGroupUserDefault) private var saved = ""
     func body(content: Content) -> some View {
-        let theme = StrataTheme(rawValue: chosen) ?? .none
-        content.tint(theme == .none ? nil : theme.accent)
+        let options = StrataThemeOptions.decode(saved), theme = options.theme(StrataTheme(rawValue: chosen) ?? .none, wide: false)
+        content.tint(theme == .none ? nil : StrataOwnDesign.Hue(rawValue: options.accent)?.paint ?? theme.accent)
     }
 }

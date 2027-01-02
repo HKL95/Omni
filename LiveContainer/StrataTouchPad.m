@@ -232,6 +232,12 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
 @property(nonatomic) BOOL lit, chosen;
 /// The D-pad's shape, and its arrows: up, down, left, right.
 @property(nonatomic) NSString *cross;
+/// A button's outline, a stick's style and the share of its middle; `whole`: the picture covers the whole stick.
+@property(nonatomic) NSString *outline, *stickLook;
+@property(nonatomic) CGFloat knobShare;
+@property(nonatomic) BOOL whole;
+@property(nonatomic) UIImageView *base;
+@property(nonatomic) CAShapeLayer *hairs;
 @property(nonatomic) NSArray<UIView *> *arms;
 @property(nonatomic) CAShapeLayer *plus;
 @end
@@ -250,26 +256,39 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
     return own[name] ?: UIColor.whiteColor;
 }
 @implementation StrataPadPart
-- (instancetype)initWithName:(NSString *)name style:(NSString *)style colors:(BOOL)colors picture:(UIImage *)picture label:(NSString *)label cross:(NSString *)cross {
+- (instancetype)initWithName:(NSString *)name style:(NSString *)style colors:(BOOL)colors picture:(UIImage *)picture label:(NSString *)label cross:(NSString *)cross
+                     outline:(NSString *)outline hue:(NSString *)hue stick:(NSString *)stick knob:(CGFloat)knob whole:(BOOL)whole {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     self.name = name;
     self.kind = [name hasSuffix:@"Stick"] ? StrataPartStick : [name isEqualToString:@"dpad"] ? StrataPartDpad : StrataPartButton;
     self.userInteractionEnabled = NO;
     self.picture = picture;
-    self.tint = colors ? StrataTint(name, style) : UIColor.whiteColor;
+    NSDictionary *hues = @{@"white": UIColor.whiteColor, @"black": UIColor.blackColor, @"red": UIColor.systemRedColor, @"orange": UIColor.systemOrangeColor, @"yellow": UIColor.systemYellowColor,
+                           @"green": UIColor.systemGreenColor, @"blue": UIColor.systemBlueColor, @"purple": UIColor.systemPurpleColor, @"pink": UIColor.systemPinkColor};
+    self.tint = hues[hue ?: @""] ?: (colors ? StrataTint(name, style) : UIColor.whiteColor);
     self.cross = cross;
+    self.outline = outline; self.stickLook = stick ?: @"classic"; self.knobShare = knob; self.whole = whole && picture && self.kind == StrataPartStick;
     UIView *content;
     if (self.kind == StrataPartDpad && !picture) {
         content = [UIView new];
         if ([cross isEqualToString:@"cross"]) { self.plus = [CAShapeLayer layer]; [content.layer addSublayer:self.plus]; }
-    } else if (picture) {
+    } else if (picture && !self.whole) {
         // On a stick, the picture is its top.
         UIImageView *image = [[UIImageView alloc] initWithImage:picture];
         image.contentMode = UIViewContentModeScaleAspectFill; image.clipsToBounds = YES;
         content = image;
     } else if (self.kind == StrataPartStick) {
         content = [UIView new];
-        content.backgroundColor = [UIColor colorWithWhite:1 alpha:0.7];
+        content.backgroundColor = [UIColor colorWithWhite:1 alpha:self.whole ? 0.4 : 0.7];
+        if (self.whole) {
+            self.base = [[UIImageView alloc] initWithImage:picture];
+            self.base.contentMode = UIViewContentModeScaleAspectFill; self.base.clipsToBounds = YES;
+            [self addSubview:self.base];
+        } else if ([self.stickLook isEqualToString:@"cross"]) {
+            self.hairs = [CAShapeLayer layer];
+            self.hairs.strokeColor = [self.tint colorWithAlphaComponent:0.5].CGColor; self.hairs.lineWidth = 1.5;
+            [self.layer addSublayer:self.hairs];
+        }
     } else {
         NSString *face = label ?: StrataFace(name, style);
         UIImageConfiguration *bold = [UIImageSymbolConfiguration configurationWithWeight:UIImageSymbolWeightBold];
@@ -319,6 +338,20 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
         return;
     }
     BOOL bare = self.picture && self.kind != StrataPartStick;
+    if (self.kind == StrataPartStick) {
+        NSString *look = self.whole ? @"whole" : self.stickLook;
+        CGFloat edge = 1.5;
+        UIColor *fill = [UIColor colorWithWhite:0 alpha:0.45], *line = [self.tint colorWithAlphaComponent:0.75];
+        if ([look isEqualToString:@"whole"] || [look isEqualToString:@"knob"]) { fill = nil; edge = 0; }
+        else if ([look isEqualToString:@"ring"]) { fill = nil; edge = self.bounds.size.width * 0.045; }
+        else if ([look isEqualToString:@"cross"]) fill = [UIColor colorWithWhite:0 alpha:0.25];
+        else if ([look isEqualToString:@"dish"]) { fill = [self.tint colorWithAlphaComponent:0.22]; line = [self.tint colorWithAlphaComponent:0.5]; }
+        if (self.lit) fill = [UIColor colorWithWhite:1 alpha:0.35];
+        self.backgroundColor = fill;
+        self.layer.borderColor = (self.chosen ? UIColor.systemYellowColor : line).CGColor;
+        self.layer.borderWidth = self.chosen ? 3 : edge;
+        return;
+    }
     self.backgroundColor = bare ? nil : self.lit ? [UIColor colorWithWhite:1 alpha:0.45] : [UIColor colorWithWhite:0 alpha:0.45];
     self.knob.alpha = bare && self.lit ? 0.6 : 1;
     self.layer.borderColor = (self.chosen ? UIColor.systemYellowColor : [self.tint colorWithAlphaComponent:0.75]).CGColor;
@@ -343,7 +376,8 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGSize size = self.bounds.size;
-    self.layer.cornerRadius = MIN(size.width, size.height) / 2;
+    CGFloat least = MIN(size.width, size.height);
+    self.layer.cornerRadius = self.kind != StrataPartButton ? least / 2 : [self.outline isEqualToString:@"rounded"] ? least * 0.3 : [self.outline isEqualToString:@"square"] ? least * 0.1 : least / 2;
     if (self.kind == StrataPartDpad) {
         CGFloat side = size.width; BOOL apart = [self.cross isEqualToString:@"separate"], round = [self.cross isEqualToString:@"round"];
         self.knob.frame = self.bounds; self.knob.layer.cornerRadius = self.picture ? self.layer.cornerRadius : 0;
@@ -365,7 +399,19 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
             self.plus.frame = self.bounds; self.plus.path = path; CGPathRelease(path);
         }
     }
-    else if (self.kind == StrataPartStick) { self.knob.layer.cornerRadius = size.width * 0.22; [self push:CGPointZero]; }
+    else if (self.kind == StrataPartStick) {
+        self.knob.layer.cornerRadius = size.width * self.knobShare / 2;
+        if (self.picture && !self.whole) self.knob.clipsToBounds = YES;
+        self.base.frame = self.bounds; self.base.layer.cornerRadius = size.width / 2;
+        if (self.hairs) {
+            UIBezierPath *path = [UIBezierPath bezierPath];
+            [path moveToPoint:CGPointMake(size.width * 0.07, size.height / 2)]; [path addLineToPoint:CGPointMake(size.width * 0.93, size.height / 2)];
+            [path moveToPoint:CGPointMake(size.width / 2, size.height * 0.07)]; [path addLineToPoint:CGPointMake(size.width / 2, size.height * 0.93)];
+            self.hairs.path = path.CGPath;
+        }
+        [self paint];
+        [self push:CGPointZero];
+    }
     else if (self.picture) { self.knob.frame = self.bounds; self.knob.layer.cornerRadius = self.layer.cornerRadius; }
     else {
         CGFloat edge = self.name.length == 1 && [self.knob isKindOfClass:UIImageView.class] ? size.width * 0.27 : 8;
@@ -376,7 +422,7 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 - (void)push:(CGPoint)way {
     if (self.kind != StrataPartStick) return;
     CGFloat side = self.bounds.size.width, reach = side * 0.28;
-    self.knob.bounds = CGRectMake(0, 0, side * 0.44, side * 0.44);
+    self.knob.bounds = CGRectMake(0, 0, side * self.knobShare, side * self.knobShare);
     self.knob.center = CGPointMake(side / 2 + way.x * reach, side / 2 + way.y * reach);
 }
 @end
@@ -447,7 +493,12 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
         NSDictionary *pictures = [self.settings[@"pictures"] isKindOfClass:NSDictionary.class] ? self.settings[@"pictures"] : nil;
         NSString *picture = [pictures[name] isKindOfClass:NSString.class] ? [pictures[name] lastPathComponent] : nil;
         UIImage *image = picture ? [UIImage imageWithContentsOfFile:[[self.file URLByDeletingLastPathComponent] URLByAppendingPathComponent:[@"Pictures/" stringByAppendingString:picture]].path] : nil;
-        parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[[self look:@"colors"] boolValue] picture:image label:[self text:@"labels" for:name] cross:cross];
+        NSDictionary *knobs = [self.settings[@"knobs"] isKindOfClass:NSDictionary.class] ? self.settings[@"knobs"] : nil;
+        NSString *stick = [self text:@"sticks" for:name];
+        NSArray *covered = [self.settings[@"wholePicture"] isKindOfClass:NSArray.class] ? self.settings[@"wholePicture"] : nil;
+        double knob = knobs[name] ? MIN(0.8, MAX(0.25, StrataNumber(knobs, name, 0.44))) : [stick isEqualToString:@"knob"] ? 0.6 : 0.44;
+        parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[[self look:@"colors"] boolValue] picture:image label:[self text:@"labels" for:name] cross:cross
+                                                  outline:[self text:@"outlines" for:name] hue:[self text:@"hues" for:name] stick:stick knob:knob whole:[covered containsObject:name]];
         [self addSubview:parts[name]];
     }
     self.parts = parts;
@@ -531,12 +582,25 @@ static BOOL StrataPlaysWide(void) {
         for (NSString *name in self.parts) {
             NSDictionary *place = [self place:name];
             if (!place || [place[@"hidden"] boolValue]) continue;
-            highest = MIN(highest, StrataNumber(place, @"y", 0.5) - StrataPartSize(name).height * StrataNumber(place, @"scale", 1) / 2 / MAX(1, longer));
+            highest = MIN(highest, StrataNumber(place, @"y", 0.5) - [self sizeOf:name].height * StrataNumber(place, @"scale", 1) / 2 / MAX(1, longer));
         }
         self.highest = highest;
     }
     self.fit = StrataPadFitMake(self.bounds.size.width, self.bounds.size.height, shorter, longer, self.highest, self.window.safeAreaInsets.top,
                                 StrataPlaysWide() && [self yes:@"apart" other:YES] && !self.away && !self.hidden);
+}
+/// A button's own width and height against the usual, and circle or square made even. The same as StrataPadLayout.size.
+- (CGSize)sizeOf:(NSString *)name {
+    CGSize usual = StrataPartSize(name);
+    if ([name hasSuffix:@"Stick"] || [name isEqualToString:@"dpad"]) return usual;
+    double (^stretch)(NSString *) = ^double(NSString *key) {
+        NSDictionary *map = [self.settings[key] isKindOfClass:NSDictionary.class] ? self.settings[key] : nil;
+        return map[name] ? MIN(2, MAX(0.6, StrataNumber(map, name, 1))) : 1;
+    };
+    CGSize size = CGSizeMake(usual.width * stretch(@"widths"), usual.height * stretch(@"heights"));
+    NSString *outline = [self text:@"outlines" for:name];
+    if ([outline isEqualToString:@"circle"] || [outline isEqualToString:@"square"]) size.width = size.height = MIN(usual.width, usual.height) * stretch(@"widths");
+    return size;
 }
 static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"] || [name isEqualToString:@"options"]; }
 /// In a tall window the game gets the upper part, so that no button lies on it. It is told its new size like after any turn of the screen.
@@ -575,9 +639,10 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
         NSDictionary *place = [self place:name];
         BOOL hidden = !place || [place[@"hidden"] boolValue];
         part.hidden = hidden || self.away;
-        part.alpha = self.idle ? opacity * 0.25 : opacity;
+        NSDictionary *alphas = [self.settings[@"alphas"] isKindOfClass:NSDictionary.class] ? self.settings[@"alphas"] : nil;
+        part.alpha = (self.idle ? opacity * 0.25 : opacity) * (alphas[name] ? MIN(1, MAX(0.15, StrataNumber(alphas, name, 1))) : 1);
         CGFloat scale = MIN(2, MAX(0.5, StrataNumber(place, @"scale", 1)));
-        CGSize size = StrataPartSize(name);
+        CGSize size = [self sizeOf:name];
         CGFloat x = StrataPadFitX(fit, StrataNumber(place, @"x", 0.5)), y = StrataPadFitY(fit, StrataNumber(place, @"y", 0.5), StrataIsHigh(name));
         // Drawn smaller as a whole, so letters and lines shrink with the button.
         part.transform = CGAffineTransformMakeScale(fit.scale, fit.scale);

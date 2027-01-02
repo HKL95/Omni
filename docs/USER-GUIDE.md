@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.2.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.2.2. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -269,7 +269,15 @@ For NX2Apple games: the game’s menu › **Performance** › **Environment Setu
 
 ## Themes
 
-Settings › **Themes**: twelve animated scenes with their own accent colour, behind every interface. A theme stands in for the background while it is on; choose **No theme** to get yours back. With Reduce Motion it holds still.
+Settings › **Themes**: twelve animated scenes with their own accent colour, behind every interface. Under **Make it yours**: speed, amount, darkness, the game’s picture showing through, button colour, another theme sideways, or a new theme every day. A theme stands in for the background while it is on; choose **No theme** to get yours back. With Reduce Motion it holds still.
+
+## Shaping the controller
+
+Controller › **Edit & try**. The screen turns to the layout you are editing; the rotate button switches.
+
+- Tap a button: its shape, width, height, and nudges are on the panel; **Look & job** has colour, see-through, picture, stick style and macros.
+- **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
+- A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
 
 ## Gyro aim
 

@@ -271,6 +271,8 @@ private final class StrataFloatingPadLook: ObservableObject {
     /// The controller screen shows the buttons fully.
     @Published var solid = false
     @Published var layout = StrataPadLayout()
+    /// The person's own button pictures.
+    @Published var pictures: [StrataPadLayout.Part: UIImage] = [:]
     @Published var spots: [StrataPadLayout.Part: (center: CGPoint, scale: Double)] = [:]
     @Published var lit: Set<StrataPadLayout.Part> = []
     @Published var push: [StrataPadLayout.Part: CGSize] = [:]
@@ -283,7 +285,7 @@ private struct StrataFloatingPadArt: View {
         ZStack {
             ForEach(StrataPadLayout.Part.allCases, id: \.self) { part in
                 if let spot = look.spots[part] {
-                    StrataPadPartView(part: part, layout: look.layout.oriented(look.wide), scale: spot.scale, lit: look.lit.contains(part), push: look.push[part] ?? .zero)
+                    StrataPadPartView(part: part, layout: look.layout.oriented(look.wide), scale: spot.scale, picture: look.pictures[part], lit: look.lit.contains(part), push: look.push[part] ?? .zero)
                         .position(spot.center)
                 }
             }
@@ -333,6 +335,7 @@ final class StrataFloatingPadView: UIView {
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
         isMultipleTouchEnabled = true
         look.layout = StrataPads.load(StrataFloatingPad.layoutKey) ?? Self.standard
+        look.pictures = StrataPads.pictures(look.layout)
         art.view.backgroundColor = .clear
         art.view.isUserInteractionEnabled = false
         art.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -405,6 +408,7 @@ final class StrataFloatingPadView: UIView {
         releaseAll()
         layoutName = name; layoutDate = date
         look.layout = StrataPads.load(name) ?? Self.standard
+        look.pictures = StrataPads.pictures(look.layout)
         setNeedsLayout()
     }
     private func set(open: Bool, quietly: Bool = false) {
@@ -531,7 +535,7 @@ final class StrataFloatingPadView: UIView {
             let across = Double(bounds.width), down = Double(bounds.height)
             let left = max(4.0, Double(safe.left) * 0.6), right = max(4.0, Double(safe.right) * 0.6), bottom = max(4.0, Double(safe.bottom) * 0.5)
             for (part, place) in look.layout.places(wide) where !place.hidden {
-                let scale = min(2, max(0.5, place.scale)), width = part.size.width * scale, height = part.size.height * scale
+                let scale = min(2, max(0.5, place.scale)), width = look.layout.size(part).width * scale, height = look.layout.size(part).height * scale
                 let x: Double = min(max(place.x * across, left + width / 2), across - right - width / 2)
                 let y: Double = min(max(place.y * down, 4 + height / 2), down - bottom - height / 2)
                 spots[part] = (CGPoint(x: x, y: y), scale)
@@ -548,7 +552,7 @@ final class StrataFloatingPadView: UIView {
                 pads[part] = view
                 return view
             }()
-            pad.bounds = CGRect(x: 0, y: 0, width: part.size.width * spot.scale + 8, height: part.size.height * spot.scale + 8)
+            pad.bounds = CGRect(x: 0, y: 0, width: look.layout.size(part).width * spot.scale + 8, height: look.layout.size(part).height * spot.scale + 8)
             pad.center = spot.center
             pad.layer.cornerRadius = min(pad.bounds.width, pad.bounds.height) / 2
         }
@@ -709,7 +713,7 @@ final class StrataFloatingPadView: UIView {
     private func part(at point: CGPoint, buttonsOnly: Bool = false) -> StrataPadLayout.Part? {
         var best: StrataPadLayout.Part?, nearest = CGFloat.greatestFiniteMagnitude
         for (part, spot) in look.spots where !buttonsOnly || part.isButton {
-            let width = part.size.width * spot.scale + 14, height = part.size.height * spot.scale + 14
+            let width = look.layout.size(part).width * spot.scale + 14, height = look.layout.size(part).height * spot.scale + 14
             let area = CGRect(x: spot.center.x - width / 2, y: spot.center.y - height / 2, width: width, height: height)
             let distance = hypot(point.x - spot.center.x, point.y - spot.center.y)
             if area.contains(point), distance < nearest { nearest = distance; best = part }
@@ -729,7 +733,7 @@ final class StrataFloatingPadView: UIView {
     }
     private func steer(_ touch: UITouch, _ part: StrataPadLayout.Part) {
         guard let spot = look.spots[part] else { return }
-        let point = touch.location(in: self), width = part.size.width * spot.scale
+        let point = touch.location(in: self), width = look.layout.size(part).width * spot.scale
         let reach = width * (part == .dpad ? 0.5 : 0.36)
         var x = Double(point.x - spot.center.x) / reach, y = Double(point.y - spot.center.y) / reach
         var length = hypot(x, y)

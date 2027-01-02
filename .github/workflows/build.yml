@@ -72,6 +72,16 @@ jobs:
         with:
           name: ${{ env.archive_path }}.xcarchive.tar
           path: ${{ env.archive_path }}.xcarchive.tar
+      - name: Keep the signing tool an Intel Mac built
+        if: runner.arch == 'X64'
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/Cellar/ldid
+            /usr/local/Cellar/libplist
+            /usr/local/Cellar/openssl@3
+          key: ldid-intel-v1
+
       - name: Create IPA
         # under a minute on Apple silicon; an Intel Mac has to build ldid's OpenSSL itself, about 25 minutes
         timeout-minutes: 45
