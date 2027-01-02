@@ -85,6 +85,7 @@ struct StrataDockEditor: View {
     private var places: [String] { [StrataDockButton.everywhere] + LiveBoardMode.allCases.filter { $0 != .ios }.map(\.rawValue) }
     var body: some View {
         List {
+            Section { preview.listRowInsets(EdgeInsets()) }
             Section {
                 StrataPicker("For", selection: $place, options: places) { LiveBoardMode(rawValue: $0)?.title ?? "All interfaces" }
                 if place != StrataDockButton.everywhere {
@@ -115,6 +116,26 @@ struct StrataDockEditor: View {
                 if place == StrataDockButton.everywhere, shown != StrataDockButton.usual { Section { Button("Reset") { store(StrataDockButton.usual) } } }
             }
         }.navigationTitle("Buttons").navigationBarTitleDisplayMode(.inline)
+    }
+    /// The buttons as they stand in a corner of the chosen interface.
+    private var preview: some View {
+        ZStack(alignment: .topTrailing) {
+            LinearGradient(colors: [Color(red: 0.14, green: 0.2, blue: 0.42), Color(red: 0.04, green: 0.04, blue: 0.1)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(0..<4, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(index == 0 ? 0.3 : 0.12)).frame(width: index == 0 ? 58 : 46, height: index == 0 ? 58 : 46)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(16)
+            HStack(spacing: 10) {
+                ForEach(shown) { button in
+                    Image(systemName: button.filled).font(.system(size: 16, weight: .semibold)).foregroundStyle(button.tint)
+                        .frame(width: 40, height: 40).background(.black.opacity(0.4), in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                }
+            }.padding(14)
+        }
+        .frame(height: 150)
+        .animation(.easeInOut(duration: 0.25), value: shown.map(\.rawValue))
+        .accessibilityElement(children: .ignore).accessibilityLabel("Preview: " + shown.map(\.title).joined(separator: ", "))
     }
     private func row(_ button: StrataDockButton, index: Int) -> some View {
         HStack(spacing: 14) {
