@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with nine interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.0.3.3</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.0.3.4</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 <p align="center"><a href="https://buymeacoffee.com/ninnx"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy Me a Coffee"></a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
@@ -102,6 +102,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Performance page for each game**: switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
 - **Extra memory** also works for games in windows.
 - **Memory overlay** (detailed: what holds each Omni process’s memory) **and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games.
+- **Several devices** (1.0.3.4): shared game saves, separate settings for each device.
 - **Macro buttons** (1.0.3.3): record your play on up to six extra buttons and repeat it.
 - **Smart keyboard and mouse** (1.0.3.2): layouts by kind of game, WASD on the stick, mouse aim.
 - **Home name:** five designs, a place, a colour, size, strength and gentle movement.

@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.3.3. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.3.4. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -280,6 +280,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - Tap a button: its shape, width, height, and nudges are on the panel; **Look & job** has colour, see-through, picture, stick style and macros.
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
+
+## Several devices
+
+Choose the same main folder on each. Saves in **Games** are shared; each device's settings, pictures and layouts are in **Devices**. **Copy settings from another device** is in Backup & Saves. With both "Back up saves after playing" and "Get newer saves from my other devices" on, you are asked only when a save changed on both.
 
 ## Macro buttons
 

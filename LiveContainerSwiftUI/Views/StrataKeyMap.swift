@@ -118,6 +118,7 @@ struct StrataKeyMapView: View {
             Label("Mouse", systemImage: "computermouse").font(.subheadline.weight(.semibold))
             Toggle("Moving it aims (right stick)", isOn: Binding(get: { mouse.aims }, set: { set("aims", $0) }))
             if mouse.aims {
+                Text("In a game the pointer is hidden and the mouse turns the view. Hold Control to use the pointer.").font(.caption).foregroundStyle(.secondary)
                 HStack { Text("Aim speed"); Slider(value: Binding(get: { mouse.speed }, set: { set("speed", $0) }), in: 0.25...4) }
             }
             ForEach(["left", "middle", "right"], id: \.self) { button in

@@ -13,6 +13,13 @@ check(W.cleanFiles(Data(#"{"_bIsTrashed":true,"_aFiles":[]}"#.utf8)).isEmpty, "t
 
 for good in ["gamebanana.com", "files.gamebanana.com", "filecache1.gamebanana.com", "filecache07.gamebanana.com"] { check(W.allowed(URL(string: "https://\(good)/x.zip")!), "mirror \(good)") }
 for bad in ["filecache.gamebanana.com", "filecache07x.gamebanana.com", "filecache1234.gamebanana.com", "gamebanana.com.evil.net", "evilgamebanana.com"] { check(!W.allowed(URL(string: "https://\(bad)/x.zip")!), "not \(bad)") }
+let page = W.details(Data("""
+{"_sName":"Skin","_sText":"<p>Hello &amp; welcome</p><ul><li>one</li></ul><script>bad()</script>","_aSubmitter":{"_sName":"Ann"},"_nDownloadCount":7,
+ "_aPreviewMedia":{"_aImages":[{"_sBaseUrl":"https://images.gamebanana.com/img/ss/mods","_sFile":"a.jpg","_sFile530":"530_a.jpg"},{"_sBaseUrl":"https://evil.example/x","_sFile":"b.jpg"}]}}
+""".utf8))
+check(page.name == "Skin" && page.author == "Ann" && page.downloads == 7, "preview facts")
+check(page.text == "Hello & welcome\n\n• one" || page.text == "Hello & welcome\n• one", "plain text: \(page.text.debugDescription)")
+check(page.pictures.map(\.absoluteString) == ["https://images.gamebanana.com/img/ss/mods/530_a.jpg"], "only GameBanana pictures")
 check(W.link("gamebanana.com/mods/12345") == .mod(12345), "page link")
 check(W.link("https://example.org/a.zip") == .direct(URL(string: "https://example.org/a.zip")!), "direct")
 check(W.link("http://example.org/a.zip") == .refused && W.link("https://example.org/page") == .refused, "refused")

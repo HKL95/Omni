@@ -178,6 +178,36 @@ struct StrataPadLayout: Equatable {
     var wholePicture: Set<Part> = []
     static let stretchRange = 0.6...2.0, knobRange = 0.25...0.8
 
+    /// Partners that can be given one look.
+    static let families: [[Part]] = [[.l1, .r1], [.l2, .r2], [.l3, .r3], [.leftStick, .rightStick], [.options, .menu], [.a, .b, .x, .y], Part.macroButtons]
+    static func family(_ part: Part) -> [Part]? { families.first { $0.contains(part) } }
+    /// Families that look the same, by their first button's name.
+    var matched: Set<String> = []
+    /// Buttons whose picture is drawn mirrored.
+    var flipped: Set<Part> = []
+    /// Pictures of the D-pad's arrows: 0 up, 1 down, 2 left, 3 right. Only 0: it is turned for the others.
+    var arms: [Int: String] = [:]
+    func isMatched(_ part: Part) -> Bool { Self.family(part).map { matched.contains($0[0].rawValue) } ?? false }
+    /// Gives this button's shape, size, colour and picture to its partners, if they are to look the same.
+    mutating func spread(_ part: Part) {
+        guard let family = Self.family(part), matched.contains(family[0].rawValue) else { return }
+        for other in family where other != part {
+            outlines[other] = outlines[part]; widths[other] = widths[part]; heights[other] = heights[part]; alphas[other] = alphas[part]; hues[other] = hues[part]
+            stickLooks[other] = stickLooks[part]; knobs[other] = knobs[part]; pictures[other] = pictures[part]
+            if wholePicture.contains(part) { wholePicture.insert(other) } else { wholePicture.remove(other) }
+            if let scale = landscape[part]?.scale { landscape[other]?.scale = scale }
+            if let scale = portrait[part]?.scale { portrait[other]?.scale = scale }
+        }
+        custom = true
+    }
+    /// The partner on the other side shows the picture the other way round.
+    func mirrored(_ part: Part) -> Bool { Self.family(part).map { $0.count == 2 && flipped.contains($0[1]) } ?? false }
+    mutating func mirror(pictureOf part: Part, _ on: Bool) {
+        guard let family = Self.family(part), family.count == 2 else { return }
+        if on { flipped.insert(family[1]) } else { flipped.remove(family[1]) }
+        custom = true
+    }
+
     /// In points before scaling, as this person shaped it. The same in StrataTouchPad.m.
     func size(_ part: Part) -> (width: Double, height: Double) {
         let usual = part.size
@@ -190,7 +220,8 @@ struct StrataPadLayout: Equatable {
     /// Back to the usual for one button.
     mutating func plain(_ part: Part) {
         outlines[part] = nil; widths[part] = nil; heights[part] = nil; alphas[part] = nil; hues[part] = nil; stickLooks[part] = nil; knobs[part] = nil
-        wholePicture.remove(part); labels[part] = nil; custom = true
+        wholePicture.remove(part); labels[part] = nil; flipped.remove(part); custom = true
+        if part == .dpad { arms = [:] }
     }
     /// One button's shape, size and look, given to every button.
     mutating func shapeAll(like part: Part) {
@@ -558,6 +589,8 @@ struct StrataPadLayout: Equatable {
         values["alphas"] = named(alphas); values["hues"] = named(hues); values["sticks"] = named(stickLooks.mapValues(\.rawValue)); values["knobs"] = named(knobs)
         values["wholePicture"] = wholePicture.map(\.rawValue).sorted()
         if let groups { values["groups"] = groups.map { $0.map(\.rawValue) } }
+        values["matched"] = matched.sorted(); values["flipped"] = flipped.map(\.rawValue).sorted()
+        values["arms"] = Dictionary(uniqueKeysWithValues: arms.map { (String($0.key), $0.value) })
         values["labels"] = Dictionary(uniqueKeysWithValues: labels.map { ($0.key.rawValue, $0.value) })
         values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
         values["also"] = Dictionary(uniqueKeysWithValues: also.map { ($0.key.rawValue, $0.value.rawValue) })
@@ -609,6 +642,9 @@ struct StrataPadLayout: Equatable {
         alphas = read("alphas", within(0.15...1)); hues = read("hues") { ($0 as? String).flatMap { Self.colorNames.contains($0) ? $0 : nil } }
         stickLooks = read("sticks") { ($0 as? String).flatMap(StickLook.init(rawValue:)) }; knobs = read("knobs", within(Self.knobRange))
         wholePicture = Set((values["wholePicture"] as? [String] ?? []).compactMap(Part.init(rawValue:)))
+        matched = Set(values["matched"] as? [String] ?? [])
+        flipped = Set((values["flipped"] as? [String] ?? []).compactMap(Part.init(rawValue:)))
+        for (name, file) in values["arms"] as? [String: String] ?? [:] { if let index = Int(name), (0..<4).contains(index) { arms[index] = file } }
         groups = (values["groups"] as? [[String]]).map { all in all.map { $0.compactMap(Part.init(rawValue:)) }.filter { $0.count > 1 } }
         for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
         for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }

@@ -36,7 +36,7 @@ struct StrataPadPartView: View {
     private var outline: StrataPadOutline { StrataPadOutline(outline: isStick ? .circle : layout.outlines[part] ?? .auto) }
     var body: some View {
         Group {
-            if part == .dpad, picture == nil { StrataPadCross(cross: layout.cross, side: size.width, chosen: chosen || lit) }
+            if part == .dpad, picture == nil { StrataPadCross(cross: layout.cross, side: size.width, chosen: chosen || lit, arms: layout.arms.isEmpty ? [] : StrataPads.armPictures(layout)) }
             else if isStick { stick }
             else { button }
         }
@@ -62,7 +62,7 @@ struct StrataPadPartView: View {
     @ViewBuilder private var face: some View {
         let text = layout.face(part), side = min(size.width, size.height)
         if let picture {
-            Image(uiImage: picture).resizable().scaledToFill().frame(width: size.width, height: size.height).clipShape(outline)
+            Image(uiImage: picture).resizable().scaledToFill().frame(width: size.width, height: size.height).clipShape(outline).scaleEffect(x: layout.mirrored(part) && layout.flipped.contains(part) ? -1 : 1, y: 1)
         } else if text.hasPrefix("#") {
             let edge = StrataPadLayout.faces.contains(part) ? side * 0.27 : 8
             Image(systemName: String(text.dropFirst())).resizable().scaledToFit().font(.body.weight(.bold)).foregroundStyle(tint).padding(edge)
@@ -120,6 +120,13 @@ struct StrataPadCross: View {
     let cross: StrataPadLayout.Cross
     let side: Double
     var chosen = false
+    var arms: [UIImage?] = []
+    /// The arrow's own picture, or the "up" one turned its way.
+    private func picture(_ index: Int) -> (image: UIImage, angle: Double)? {
+        guard arms.count == 4 else { return nil }
+        if let own = arms[index] { return (own, 0) }
+        return arms[0].map { ($0, [0, 180, -90, 90][index]) }
+    }
     private var line: Color { chosen ? .yellow : .white.opacity(0.75) }
     private var width: Double { chosen ? 3 : 1.5 }
     var body: some View {
@@ -130,7 +137,8 @@ struct StrataPadCross: View {
                 let arm = StrataPadLayout.arm(index, cross)
                 ZStack {
                     if cross == .separate { Circle().fill(Color.black.opacity(0.45)); Circle().strokeBorder(line, lineWidth: width) }
-                    Image(systemName: StrataPadLayout.arrows[index]).resizable().scaledToFit().foregroundStyle(.white).padding(side * arm.side * 0.28)
+                    if let own = picture(index) { Image(uiImage: own.image).resizable().scaledToFill().frame(width: side * arm.side, height: side * arm.side).clipShape(Circle()).rotationEffect(.degrees(own.angle)) }
+                    else { Image(systemName: StrataPadLayout.arrows[index]).resizable().scaledToFit().foregroundStyle(.white).padding(side * arm.side * 0.28) }
                 }.frame(width: side * arm.side, height: side * arm.side).position(x: side * arm.x, y: side * arm.y)
             }
         }.frame(width: side, height: side)
@@ -474,7 +482,7 @@ struct StrataPadEditor: View {
             if part.isButton {
                 HStack(spacing: 0) {
                     ForEach(StrataPadLayout.Outline.allCases, id: \.self) { outline in
-                        Button { change { layout.outlines[part] = outline == .auto ? nil : outline; layout.custom = true } } label: {
+                        Button { change { layout.outlines[part] = outline == .auto ? nil : outline; layout.custom = true; layout.spread(part) } } label: {
                             StrataPadOutline(outline: outline).stroke((layout.outlines[part] ?? .auto) == outline ? Color.yellow : .white.opacity(0.7), lineWidth: 2)
                                 .frame(width: outline == .circle || outline == .square ? 18 : 30, height: 18).frame(maxWidth: .infinity, minHeight: 30).contentShape(Rectangle())
                         }.buttonStyle(.strataPlain).accessibilityLabel(outline.title + " shape")
@@ -485,7 +493,7 @@ struct StrataPadEditor: View {
             }
             HStack(spacing: 8) {
                 Image(systemName: "minus.magnifyingglass").foregroundStyle(.secondary)
-                Slider(value: Binding(get: { place.scale }, set: { layout.resize(part, to: $0, wide: wide) }), in: 0.5...2) { began in if began { remember() } else { save() } }
+                Slider(value: Binding(get: { place.scale }, set: { layout.resize(part, to: $0, wide: wide); layout.spread(part) }), in: 0.5...2) { began in if began { remember() } else { save() } }
                 Image(systemName: "plus.magnifyingglass").foregroundStyle(.secondary)
             }.font(.footnote)
             HStack(spacing: 0) {
@@ -497,7 +505,7 @@ struct StrataPadEditor: View {
     private func stretch(_ symbol: String, _ label: String, _ path: WritableKeyPath<StrataPadLayout, [StrataPadLayout.Part: Double]>, _ part: StrataPadLayout.Part) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).foregroundStyle(.secondary)
-            Slider(value: Binding(get: { layout[keyPath: path][part] ?? 1 }, set: { layout[keyPath: path][part] = $0; layout.custom = true }), in: StrataPadLayout.stretchRange) { began in if began { remember() } else { save() } }
+            Slider(value: Binding(get: { layout[keyPath: path][part] ?? 1 }, set: { layout[keyPath: path][part] = $0; layout.custom = true; layout.spread(part) }), in: StrataPadLayout.stretchRange) { began in if began { remember() } else { save() } }
                 .accessibilityLabel(label)
         }.font(.footnote)
     }
@@ -539,6 +547,31 @@ struct StrataPadPartPage: View {
     /// The frame a picture has to fill.
     private var cropRatio: CGFloat { isButton ? CGFloat(layout.size(part).width / max(1, layout.size(part).height)) : 1 }
     private var cropOutline: StrataPadLayout.Outline { isButton ? layout.outlines[part] ?? .auto : part == .dpad ? .rounded : .circle }
+    private var matchSection: some View {
+        let family = StrataPadLayout.family(part) ?? []
+        let names = family.count == 2 ? family.map { StrataPadLayout.name($0, layout.style) }.joined(separator: " and ") : part.isMacro ? "All macro buttons" : "A, B, X and Y"
+        return Section {
+            Toggle(names + " look the same", isOn: Binding(get: { layout.isMatched(part) }, set: { on in
+                if on { layout.matched.insert(family[0].rawValue); layout.spread(part) } else { layout.matched.remove(family[0].rawValue); if family.count == 2 { layout.flipped.remove(family[1]) } }
+                pictures = StrataPads.pictures(layout); keep()
+            }))
+            if layout.isMatched(part), family.count == 2, !layout.pictures.isEmpty {
+                Toggle("Mirror the picture on the other side", isOn: Binding(get: { layout.mirrored(part) }, set: { layout.mirror(pictureOf: part, $0); keep() }))
+            }
+        } footer: { Text("Shape, size, colour and picture then change together. Off, each is its own.") }
+    }
+    @State private var arm: Int?
+    private var armSection: some View {
+        Section {
+            ForEach(Array(["Up", "Down", "Left", "Right"].enumerated()), id: \.offset) { index, title in
+                HStack {
+                    Button { arm = index; choosing = true } label: { Label(title + " picture", systemImage: "photo") }
+                    Spacer()
+                    if layout.arms[index] != nil { Button(role: .destructive) { StrataPads.setArm(nil, index, &layout, key); save() } label: { Image(systemName: "trash") }.buttonStyle(.borderless) }
+                }
+            }
+        } header: { Text("Arrow pictures") } footer: { Text("Choose only Up and it is turned for the other three. Give a direction its own to make it different.") }
+    }
     private var stickSection: some View {
         Section("Stick style") {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -594,11 +627,11 @@ struct StrataPadPartPage: View {
     private func slider(_ title: String, _ path: WritableKeyPath<StrataPadLayout, [StrataPadLayout.Part: Double]>, _ usual: Double, _ range: ClosedRange<Double>) -> some View {
         HStack {
             Text(title)
-            Slider(value: Binding(get: { layout[keyPath: path][part] ?? usual }, set: { layout[keyPath: path][part] = $0; layout.custom = true }), in: range) { began in if !began { save() } }
+            Slider(value: Binding(get: { layout[keyPath: path][part] ?? usual }, set: { layout[keyPath: path][part] = $0; layout.custom = true; layout.spread(part) }), in: range) { began in if !began { save() } }
                 .accessibilityLabel(title)
         }
     }
-    private func keep() { layout.custom = true; save() }
+    private func keep() { layout.custom = true; layout.spread(part); pictures = StrataPads.pictures(layout); save() }
     private var second: Binding<StrataPadLayout.Part?> { Binding(get: { layout.also[part] }, set: { layout.also[part] = $0; layout.custom = true; save() }) }
     private var seconds: [StrataPadLayout.Part?] { [nil] + buttons.filter { $0 != part }.map { Optional($0) } }
     private var buttons: [StrataPadLayout.Part] { StrataPadLayout.Part.allCases.filter { $0.isButton && !$0.isMacro } }
@@ -608,13 +641,15 @@ struct StrataPadPartPage: View {
                 HStack { Spacer(); StrataPadPartView(part: part, layout: layout, scale: 1.2, picture: pictures[part]); Spacer() }.padding(.vertical, 10)
                 if part == .dpad { StrataPicker("Shape", selection: Binding(get: { layout.cross }, set: { layout.cross = $0; layout.custom = true; save() }), options: StrataPadLayout.Cross.allCases) { $0.title } }
             }
+            if StrataPadLayout.family(part) != nil { matchSection }
+            if part == .dpad { armSection }
             if part == .leftStick || part == .rightStick { stickSection }
             shapeSection
             if isButton { Section("Icon") { signs } }
             Section("Your own picture") {
                 Button { choosing = true } label: { Label("Picture from Photos", systemImage: "photo") }
                 Button { importing = true } label: { Label("Picture from Files", systemImage: "folder") }
-                if pictures[part] != nil { Button(role: .destructive) { StrataPads.setPicture(nil, part, &layout, key); pictures[part] = nil; save() } label: { Label("Remove picture", systemImage: "trash") } }
+                if pictures[part] != nil { Button(role: .destructive) { StrataPads.setPicture(nil, part, &layout, key); layout.spread(part); pictures = StrataPads.pictures(layout); save() } label: { Label("Remove picture", systemImage: "trash") } }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
             }
             if part.isMacro { Section { Text("In the game: tap to record if it is empty, tap again to stop. Tap to play. Hold it to record anew.").font(.footnote) } }
@@ -628,9 +663,13 @@ struct StrataPadPartPage: View {
         }
         .navigationTitle(StrataPadLayout.name(part, layout.style)).navigationBarTitleDisplayMode(.inline)
         .onAppear { if let own = layout.labels[part], !own.hasPrefix("#") { letters = own } }
-        .sheet(isPresented: $choosing, onDismiss: { toCrop = picked; picked = nil }) { LiveBoardWallpaperPicker { image in picked = image.map { Picked(image: $0) }; choosing = false } }
+        .sheet(isPresented: $choosing, onDismiss: { toCrop = picked; picked = nil; if toCrop == nil { arm = nil } }) { LiveBoardWallpaperPicker { image in picked = image.map { Picked(image: $0) }; choosing = false } }
         .sheet(item: $toCrop) { item in
-            StrataPadCropView(image: item.image, ratio: cropRatio, outline: cropOutline) { cut in toCrop = nil; if let cut { use(cut) } }
+            StrataPadCropView(image: item.image, ratio: arm == nil ? cropRatio : 1, outline: arm == nil ? cropOutline : .circle) { cut in
+                toCrop = nil
+                if let cut { if let arm { if !StrataPads.setArm(cut, arm, &layout, key) { failure = "That picture can’t be saved." }; save() } else { use(cut) } }
+                arm = nil
+            }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.image]) { result in
             guard let url = try? result.get() else { return }
@@ -664,7 +703,7 @@ struct StrataPadPartPage: View {
     }
     private func use(_ image: UIImage) {
         guard let small = StrataPads.setPicture(image, part, &layout, key) else { failure = "That picture can’t be saved."; return }
-        failure = nil; pictures[part] = small; save()
+        failure = nil; pictures[part] = small; layout.spread(part); pictures = StrataPads.pictures(layout); save()
     }
 }
 

@@ -165,16 +165,34 @@ import UIKit
             let name = String(StrataPadLayout.fileName(key).dropLast(6)) + "-" + part.rawValue + "-" + String(UUID().uuidString.prefix(6)) + ".png"
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             guard let data = small.pngData(), (try? data.write(to: folder.appendingPathComponent(name), options: .atomic)) != nil else { return nil }
-            if let old = layout.pictures[part] { remove(picture: old, of: key) }
+            let old = layout.pictures[part]
             layout.pictures[part] = name; made = small
-        } else if let old = layout.pictures.removeValue(forKey: part) { remove(picture: old, of: key) }
+            // Partners may show the same file.
+            if let old, !layout.pictures.values.contains(old) { remove(picture: old, of: key) }
+        } else if let old = layout.pictures.removeValue(forKey: part), !layout.pictures.values.contains(old) { remove(picture: old, of: key) }
         layout.custom = true
         return made
+    }
+    /// A picture for one D-pad arrow; nil takes it away.
+    @discardableResult static func setArm(_ image: UIImage?, _ index: Int, _ layout: inout StrataPadLayout, _ key: String) -> Bool {
+        var spare = layout
+        spare.pictures = [:]
+        if image != nil, setPicture(image, .dpad, &spare, key) == nil { return false }
+        if let old = layout.arms[index] { remove(picture: old, of: key) }
+        layout.arms[index] = image == nil ? nil : spare.pictures[.dpad]
+        layout.custom = true
+        return true
+    }
+    static func armPictures(_ layout: StrataPadLayout) -> [UIImage?] {
+        (0..<4).map { index in
+            guard let folder, let name = layout.arms[index] else { return nil }
+            return UIImage(contentsOfFile: folder.appendingPathComponent("Pictures/" + (name as NSString).lastPathComponent).path)
+        }
     }
     /// The picture files a layout shows, so that discarding an edit can bring them back.
     static func pictureData(_ layout: StrataPadLayout) -> [String: Data] {
         guard let folder else { return [:] }
-        return layout.pictures.values.reduce(into: [:]) { $0[$1] = try? Data(contentsOf: folder.appendingPathComponent("Pictures/" + ($1 as NSString).lastPathComponent)) }
+        return (Array(layout.pictures.values) + Array(layout.arms.values)).reduce(into: [:]) { $0[$1] = try? Data(contentsOf: folder.appendingPathComponent("Pictures/" + ($1 as NSString).lastPathComponent)) }
     }
     static func restore(_ files: [String: Data]) {
         guard let folder else { return }

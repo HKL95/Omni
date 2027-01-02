@@ -40,6 +40,7 @@ struct StrataModsPage: View {
     @State private var incoming: StrataMods.Incoming?
     @State private var busy = false
     @State private var failure: String?
+    @State private var added: String?
     @State private var typing = false
     @State private var found: String?
     @State private var codes = ""
@@ -51,7 +52,8 @@ struct StrataModsPage: View {
             Section {
                 Button { importing = true } label: { Label("Add a mod", systemImage: "plus.circle.fill").font(.headline) }.disabled(busy)
                 Button { online = true } label: { Label("Get mods online", systemImage: "globe").font(.headline) }.disabled(busy)
-                if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
+                if busy { HStack(spacing: 10) { ProgressView(); Text("Unpacking and checking…").foregroundStyle(.secondary) } }
+                if let added { Label(added, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(.green) }
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
             } footer: {
                 Text(target.nx ? "Pick a .zip, .7z, folder or cheat .txt. Omni sorts it out." : "Pick a .zip or folder. Files go where their names match, or as laid out in Documents, Library or Game.app folders. Switching off undoes it.")
@@ -109,7 +111,7 @@ struct StrataModsPage: View {
         .sheet(item: $incoming) { package in
             StrataModPreview(package: package, game: target.name) { add in
                 incoming = nil
-                if add { work({ try StrataMods.install(package, into: target) }) { _ in } }
+                if add { work({ try StrataMods.install(package, into: target) }) { _ in added = "Added “\(package.name)”. It is listed below: check that it is switched on, then start the game." } }
                 else { try? FileManager.default.removeItem(at: package.folder) }
             }
         }
@@ -158,7 +160,7 @@ struct StrataModsPage: View {
         reload()
     }
     @MainActor private func work<T: Sendable>(_ action: @escaping @Sendable () throws -> T, done: @escaping (T) -> Void) {
-        busy = true; failure = nil
+        busy = true; failure = nil; added = nil
         Task {
             do { done(try await Task.detached(priority: .userInitiated, operation: action).value) } catch { failure = error.localizedDescription }
             busy = false

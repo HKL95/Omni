@@ -23,13 +23,13 @@ enum StrataKeyProfiles {
     }
 
     static let all: [Profile] = [
-        make("shooter", "Shooter", ["spacebar": .a, "leftShift": .l3, "leftControl": .b, "c": .b, "r": .x, "e": .x, "f": .y, "q": .l1, "g": .r1, "v": .r3, "tab": .options, "1": .left, "2": .right, "3": .up, "4": .down],
+        make("shooter", "Shooter", ["spacebar": .a, "leftShift": .l3, "c": .b, "r": .x, "e": .x, "f": .y, "q": .l1, "g": .r1, "v": .r3, "tab": .options, "1": .left, "2": .right, "3": .up, "4": .down],
              ["left": .r2, "right": .l2, "middle": .r3], aims: true),
-        make("action", "Action adventure", ["spacebar": .a, "leftShift": .r2, "leftControl": .b, "c": .b, "e": .y, "f": .x, "r": .r1, "q": .l1, "v": .r3, "z": .l3, "tab": .options, "1": .left, "2": .right, "3": .up, "4": .down],
+        make("action", "Action adventure", ["spacebar": .a, "leftShift": .r2, "c": .b, "e": .y, "f": .x, "r": .r1, "q": .l1, "v": .r3, "z": .l3, "tab": .options, "1": .left, "2": .right, "3": .up, "4": .down],
              ["left": .x, "right": .l2, "middle": .r3], aims: true),
         make("souls", "Souls-like", ["spacebar": .b, "leftShift": .b, "f": .a, "e": .y, "r": .x, "q": .r3, "v": .l3, "c": .l2, "x": .r2, "tab": .options, "1": .up, "2": .left, "3": .right, "4": .down],
              ["left": .r1, "right": .l1, "middle": .r3], aims: true),
-        make("sandbox", "Building and survival", ["spacebar": .a, "leftControl": .l3, "leftShift": .r3, "e": .y, "q": .b, "f": .x, "z": .l1, "x": .r1, "tab": .options],
+        make("sandbox", "Building and survival", ["spacebar": .a, "v": .l3, "leftShift": .r3, "e": .y, "q": .b, "f": .x, "z": .l1, "x": .r1, "tab": .options],
              ["left": .r2, "right": .l2, "middle": .x], aims: true),
         make("platformer", "Platformer", ["spacebar": .a, "z": .a, "j": .a, "x": .x, "k": .x, "c": .b, "l": .b, "v": .y, "leftShift": .r2, "q": .l1, "e": .r1,
              "w": .up, "s": .down, "a": .left, "d": .right]),
@@ -43,9 +43,9 @@ enum StrataKeyProfiles {
         make("strategy", "Strategy and management", ["spacebar": .menu, "q": .l1, "e": .r1, "z": .l2, "x": .r2, "f": .x, "r": .y, "delete": .b, "tab": .options,
              "upArrow": .lookUp, "downArrow": .lookDown, "leftArrow": .lookLeft, "rightArrow": .lookRight], ["left": .a, "right": .b, "middle": .x], aims: true),
         // Nintendo's own games: confirm is the right button, jumping and running differ from other consoles.
-        make("zelda", "Zelda (open world)", ["spacebar": .y, "leftShift": .a, "leftControl": .l3, "c": .l3, "e": .b, "f": .l2, "q": .l1, "r": .r2, "g": .r1, "v": .r3, "tab": .menu, "m": .options,
+        make("zelda", "Zelda (open world)", ["spacebar": .y, "leftShift": .a, "c": .l3, "e": .b, "f": .l2, "q": .l1, "r": .r2, "g": .r1, "v": .r3, "tab": .menu, "m": .options,
              "1": .left, "2": .right, "3": .up, "4": .down], ["left": .x, "right": .l2, "middle": .r3], aims: true),
-        make("mario", "Mario-style", ["spacebar": .a, "k": .b, "leftShift": .x, "j": .x, "l": .y, "leftControl": .l2, "c": .l2, "e": .r1, "q": .l1, "r": .r2],
+        make("mario", "Mario-style", ["spacebar": .a, "k": .b, "leftShift": .x, "j": .x, "l": .y, "c": .l2, "e": .r1, "q": .l1, "r": .r2],
              ["left": .x, "right": .a], aims: true),
         make("pokemon", "Pokémon", ["spacebar": .b, "returnOrEnter": .b, "z": .b, "x": .a, "delete": .a, "c": .y, "v": .x, "leftShift": .a, "q": .l1, "e": .r1, "f": .l2, "r": .r2, "escape": .menu],
              ["left": .b, "right": .a], aims: true),

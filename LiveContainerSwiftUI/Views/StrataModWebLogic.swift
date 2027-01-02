@@ -31,7 +31,44 @@ enum StrataModWebLogic {
         if text.utf8.count >= 2 { return URL(string: "\(api)/Util/Search/Results?_sModelName=Mod&_sOrder=best_match&_idGameRow=\(game)&_sSearchString=\(encoded(String(text.prefix(60))))&_nPage=\(page)") }
         return URL(string: "\(api)/Mod/Index?_nPage=\(page)&_nPerpage=30&_aFilters%5BGeneric_Game%5D=\(game)&_sSort=Generic_MostDownloaded")
     }
-    static func files(mod: Int) -> URL? { URL(string: "\(api)/Mod/\(mod)?_csvProperties=_aFiles,_bIsWithheld,_bIsTrashed,_bIsPrivate") }
+    static func files(mod: Int) -> URL? { URL(string: "\(api)/Mod/\(mod)?_csvProperties=_sName,_sText,_sDescription,_sVersion,_aSubmitter,_aPreviewMedia,_nLikeCount,_nDownloadCount,_bHasContentRatings,_aFiles,_bIsWithheld,_bIsTrashed,_bIsPrivate") }
+
+    /// What a mod's page says about it, to look at before downloading.
+    struct Details: Equatable {
+        var name = "", author = "", version = "", summary = "", text = ""
+        var likes = 0, downloads = 0
+        var pictures: [URL] = []
+        var files: [File] = []
+    }
+    static func details(_ data: Data) -> Details {
+        var details = Details()
+        details.files = cleanFiles(data)
+        guard let item = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return details }
+        details.name = item["_sName"] as? String ?? ""
+        details.author = (item["_aSubmitter"] as? [String: Any])?["_sName"] as? String ?? ""
+        details.version = item["_sVersion"] as? String ?? ""
+        details.summary = plain(item["_sDescription"] as? String ?? "")
+        details.text = plain(item["_sText"] as? String ?? "")
+        details.likes = item["_nLikeCount"] as? Int ?? 0
+        details.downloads = item["_nDownloadCount"] as? Int ?? 0
+        // Pictures of anything rated for adults are left out.
+        if item["_bHasContentRatings"] as? Bool != true {
+            for image in ((item["_aPreviewMedia"] as? [String: Any])?["_aImages"] as? [[String: Any]] ?? []).prefix(10) {
+                if let base = image["_sBaseUrl"] as? String, let file = (image["_sFile800"] ?? image["_sFile530"] ?? image["_sFile"]) as? String,
+                   let url = URL(string: base + "/" + file), url.scheme == "https", url.host == "images.gamebanana.com" { details.pictures.append(url) }
+            }
+        }
+        return details
+    }
+    /// A description's HTML as plain lines. Nothing in it is loaded or run.
+    static func plain(_ html: String) -> String {
+        var text = String(html.prefix(20_000))
+        for (pattern, new) in [("(?is)<(script|style)[^>]*>.*?</\\1>", ""), ("(?i)<br\\s*/?>|</p>|</div>|</h[1-6]>|</ul>", "\n"), ("(?i)<li[^>]*>", "\n• "), ("<[^>]*>", "")] {
+            text = text.replacingOccurrences(of: pattern, with: new, options: .regularExpression)
+        }
+        for (entity, sign) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "’"), ("&amp;", "&")] { text = text.replacingOccurrences(of: entity, with: sign) }
+        return text.replacingOccurrences(of: "[ \t]*\n\\s*\n\\s*", with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     /// A game's name as people search for it: without version tags and brackets.
     static func searchName(_ name: String) -> String {

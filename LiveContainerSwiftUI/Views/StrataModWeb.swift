@@ -51,11 +51,12 @@ enum StrataModFetch {
         return added == 0 ? "No new cheats for this version of the game." : "Added \(added) cheat\(added == 1 ? "" : "s"), all off. Back up your save before using them."
     }
     /// Downloads into a folder of its own. `md5` empty: nothing to compare with.
-    static func file(_ url: URL, named name: String, md5: String, fromGameBanana: Bool) async throws -> URL {
+    /// `progress` hears the bytes that arrived and how many there are in all, or 0 when that isn't known.
+    static func file(_ url: URL, named name: String, md5: String, fromGameBanana: Bool, progress: @escaping @Sendable (Int64, Int64) -> Void = { _, _ in }) async throws -> URL {
         var request = URLRequest(url: url, timeoutInterval: 60)
         request.setValue("Omni/" + StrataVersion.marketing + " (iOS)", forHTTPHeaderField: "User-Agent")
         let watch = Guard(fromGameBanana)
-        let (temporary, reply) = try await URLSession.shared.download(for: request, delegate: watch)
+        let (temporary, reply) = try await download(request, watch, progress)
         defer { try? FileManager.default.removeItem(at: temporary) }
         let status = (reply as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
@@ -79,6 +80,47 @@ enum StrataModFetch {
     }
 }
 
+extension StrataModFetch {
+    /// A download that says how far it is.
+    fileprivate static func download(_ request: URLRequest, _ delegate: URLSessionTaskDelegate, _ progress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> (URL, URLResponse) {
+        var watching: NSKeyValueObservation?
+        defer { watching?.invalidate() }
+        // Cancelling stops the download and iOS throws away what had arrived.
+        let running = StrataRunningDownload()
+        return try await withTaskCancellationHandler { try await withCheckedThrowingContinuation { continuation in
+            let task = URLSession.shared.downloadTask(with: request) { file, reply, error in
+                guard let file, let reply else { continuation.resume(throwing: error ?? URLError(.unknown)); return }
+                // The file is gone once this returns, so it is moved first.
+                let kept = FileManager.default.temporaryDirectory.appendingPathComponent("web-part-" + UUID().uuidString)
+                do { try FileManager.default.moveItem(at: file, to: kept); continuation.resume(returning: (kept, reply)) }
+                catch { continuation.resume(throwing: error) }
+            }
+            task.delegate = delegate
+            watching = task.progress.observe(\.fractionCompleted) { [weak task] _, _ in
+                if let task { progress(task.countOfBytesReceived, max(0, task.countOfBytesExpectedToReceive)) }
+            }
+            running.start(task)
+        } } onCancel: { running.cancel() }
+    }
+}
+/// The one download under way, so that it can be stopped from outside.
+private final class StrataRunningDownload: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionTask?
+    private var stopped = false
+    func start(_ next: URLSessionTask) {
+        lock.lock(); defer { lock.unlock() }
+        task = next
+        next.resume()
+        if stopped { next.cancel() }
+    }
+    func cancel() {
+        lock.lock(); defer { lock.unlock() }
+        stopped = true
+        task?.cancel()
+    }
+}
+
 /// Finding mods for one game on GameBanana, or from a pasted link.
 struct StrataModWebView: View {
     let game: String
@@ -92,9 +134,13 @@ struct StrataModWebView: View {
     @State private var mods: [StrataModWebLogic.Mod] = []
     @State private var search = ""
     @State private var link = ""
-    @State private var files: [StrataModWebLogic.File] = []
-    @State private var picking = false
+    /// The mod being looked at, before anything is downloaded.
+    @State private var preview: Preview?
+    private struct Preview: Identifiable { let id = UUID(); let details: StrataModWebLogic.Details }
     @State private var busy = false
+    /// While a file downloads: the bytes that arrived, and how many there are in all.
+    @State private var arrived: (got: Int64, of: Int64)?
+    @State private var working: Task<Void, Never>?
     @State private var note: String?
     @State private var unchecked: URL?
     @State private var uncheckedFile: StrataModSource.Offer?
@@ -111,7 +157,8 @@ struct StrataModWebView: View {
                         Button("Get", action: open).disabled(link.isEmpty || busy)
                     }
                     if !nx { Text("Omni didn’t recognise this as an NX2Apple game. If it is one, say so on its Mods page first.").font(.footnote).foregroundStyle(.secondary) }
-                    if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
+                    if let arrived { downloadBar(arrived) }
+                    else if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
                     if let note { Label(note, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
                 }
                 ForEach(own, id: \.source.id) { entry in
@@ -159,11 +206,9 @@ struct StrataModWebView: View {
                 }
             }
             .navigationTitle("Get mods").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .confirmationDialog("Which file?", isPresented: $picking, titleVisibility: .visible) {
-                ForEach(files.prefix(8)) { file in
-                    Button("\(file.note.isEmpty ? file.name : file.note) · \(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))") { fetch(file.url, file.name, file.md5, true) }
-                }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { working?.cancel(); dismiss() } } }
+            .sheet(item: $preview) { shown in
+                StrataModPreviewPage(details: shown.details, close: { preview = nil }) { file in preview = nil; fetch(file.url, file.name, file.md5, true, size: file.size) }
             }
             .alert("This file isn’t virus-checked", isPresented: Binding(get: { unchecked != nil }, set: { if !$0 { unchecked = nil } })) {
                 Button("Download") { if let url = unchecked { fetch(url, url.lastPathComponent, "", false) }; unchecked = nil }
@@ -175,15 +220,32 @@ struct StrataModWebView: View {
             } message: { Text("It comes from a source you added: \(uncheckedFile?.url.host ?? ""). Only download from people you trust.") }
         }
         .navigationViewStyle(.stack)
+        // Swiping the window away stops a download too.
+        .onDisappear { if arrived != nil { working?.cancel() } }
         .task { await findGame() }
         .task { await loadOwn() }
     }
 
+    private func downloadBar(_ state: (got: Int64, of: Int64)) -> some View {
+        func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+        let share = state.of > 0 ? min(1, Double(state.got) / Double(state.of)) : nil
+        return VStack(alignment: .leading, spacing: 4) {
+            if let share { ProgressView(value: share) } else { ProgressView().progressViewStyle(.linear) }
+            HStack {
+                Text(share.map { "Downloading… \(Int($0 * 100)) % · \(size(state.got)) of \(size(state.of))" } ?? "Downloading… \(size(state.got))")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel", role: .destructive) { working?.cancel() }.font(.subheadline.weight(.semibold)).buttonStyle(.borderless)
+            }
+        }
+    }
     private func run(_ work: @escaping () async throws -> Void) {
         busy = true; note = nil
-        Task {
-            do { try await work() } catch { note = error.localizedDescription }
+        working = Task {
+            do { try await work() }
+            catch { note = Task.isCancelled ? "Download cancelled. Nothing was kept." : error.localizedDescription }
             busy = false
+            arrived = nil
         }
     }
     private func loadOwn() async {
@@ -215,9 +277,8 @@ struct StrataModWebView: View {
     private func choose(_ id: Int) {
         guard let url = StrataModWebLogic.files(mod: id) else { return }
         run {
-            files = StrataModWebLogic.cleanFiles(try await StrataModFetch.data(url))
-            if files.isEmpty { note = "This mod has no file that passed the virus scan." }
-            else { picking = true }
+            let details = StrataModWebLogic.details(try await StrataModFetch.data(url))
+            preview = Preview(details: details)
         }
     }
     private func open() {
@@ -227,12 +288,64 @@ struct StrataModWebView: View {
         case .refused: note = "Use a GameBanana mod page, or an https link to a .zip, .7z, .rar or cheat .txt."
         }
     }
-    private func fetch(_ url: URL, _ name: String, _ md5: String, _ checked: Bool) {
+    private func fetch(_ url: URL, _ name: String, _ md5: String, _ checked: Bool, size: Int64 = 0) {
+        arrived = (0, size)
         run {
-            let file = try await StrataModFetch.file(url, named: name, md5: md5, fromGameBanana: checked)
+            let file = try await StrataModFetch.file(url, named: name, md5: md5, fromGameBanana: checked) { got, of in
+                Task { @MainActor in if arrived != nil { arrived = (got, of > 0 ? of : size) } }
+            }
             dismiss()
             downloaded(file)
         }
+    }
+}
+
+/// A mod's pictures and description. Nothing is downloaded until a file is chosen here.
+struct StrataModPreviewPage: View {
+    let details: StrataModWebLogic.Details
+    let close: () -> Void
+    let download: (StrataModWebLogic.File) -> Void
+
+    var body: some View {
+        NavigationView {
+            List {
+                if !details.pictures.isEmpty {
+                    Section {
+                        TabView {
+                            ForEach(details.pictures, id: \.self) { url in
+                                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
+                            }
+                        }
+                        .tabViewStyle(.page).frame(height: 240).background(Color.black).listRowInsets(EdgeInsets())
+                    } footer: { if details.pictures.count > 1 { Text("Swipe for \(details.pictures.count) pictures from the creator.") } }
+                }
+                Section {
+                    Text(details.name).font(.headline)
+                    Text([details.author, details.version.isEmpty ? "" : "v" + details.version, "♥ \(details.likes)", "↓ \(details.downloads)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                    if !details.summary.isEmpty { Text(details.summary).font(.subheadline) }
+                }
+                if !details.text.isEmpty { Section("Description") { Text(details.text).font(.footnote).textSelection(.enabled) } }
+                Section {
+                    ForEach(details.files) { file in
+                        Button { download(file) } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(file.note.isEmpty ? file.name : file.note).foregroundStyle(.primary).lineLimit(2)
+                                    Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Label("Download", systemImage: "arrow.down.circle.fill").font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
+                    if details.files.isEmpty { Text("This mod has no file that passed the virus scan.").foregroundStyle(.secondary) }
+                } header: { Text("Files") } footer: { Text("Omni shows you what is inside before anything is added to the game.") }
+            }
+            .navigationTitle("Preview").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back", action: close) } }
+        }
+        .navigationViewStyle(.stack)
     }
 }
 

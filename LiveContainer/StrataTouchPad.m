@@ -235,6 +235,10 @@ typedef NS_ENUM(NSInteger, StrataPartKind) { StrataPartButton, StrataPartStick, 
 @property(nonatomic) NSString *cross;
 /// A button's outline, a stick's style and the share of its middle; `whole`: the picture covers the whole stick.
 @property(nonatomic) NSString *outline, *stickLook;
+/// Pictures for the D-pad's arrows (up, down, left, right), with NSNull where there is none.
+@property(nonatomic) NSArray *armPictures;
+/// A partner's picture drawn the other way round.
+@property(nonatomic) BOOL mirrored;
 @property(nonatomic) CGFloat knobShare;
 @property(nonatomic) BOOL whole;
 @property(nonatomic) UIImageView *base;
@@ -258,8 +262,9 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 }
 @implementation StrataPadPart
 - (instancetype)initWithName:(NSString *)name style:(NSString *)style colors:(BOOL)colors picture:(UIImage *)picture label:(NSString *)label cross:(NSString *)cross
-                     outline:(NSString *)outline hue:(NSString *)hue stick:(NSString *)stick knob:(CGFloat)knob whole:(BOOL)whole {
+                     outline:(NSString *)outline hue:(NSString *)hue stick:(NSString *)stick knob:(CGFloat)knob whole:(BOOL)whole arms:(NSArray *)armPictures mirrored:(BOOL)mirrored {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
+    self.armPictures = armPictures; self.mirrored = mirrored;
     self.name = name;
     self.kind = [name hasSuffix:@"Stick"] ? StrataPartStick : [name isEqualToString:@"dpad"] ? StrataPartDpad : StrataPartButton;
     self.userInteractionEnabled = NO;
@@ -277,6 +282,7 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
         // On a stick, the picture is its top.
         UIImageView *image = [[UIImageView alloc] initWithImage:picture];
         image.contentMode = UIViewContentModeScaleAspectFill; image.clipsToBounds = YES;
+        if (self.mirrored) image.layer.transform = CATransform3DMakeScale(-1, 1, 1);
         content = image;
     } else if (self.kind == StrataPartStick) {
         content = [UIView new];
@@ -313,8 +319,15 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
         for (NSString *symbol in @[@"arrowtriangle.up.fill", @"arrowtriangle.down.fill", @"arrowtriangle.left.fill", @"arrowtriangle.right.fill"]) {
             UIView *arm = [UIView new];
             if (!picture) {
-                UIImageView *arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]];
-                arrow.contentMode = UIViewContentModeScaleAspectFit; arrow.tintColor = UIColor.whiteColor;
+                // The arrow's own picture, or the "up" one turned its way.
+                NSUInteger at = arms.count;
+                id own = self.armPictures.count == 4 ? self.armPictures[at] : NSNull.null, up = self.armPictures.count == 4 ? self.armPictures[0] : NSNull.null;
+                UIImage *image = [own isKindOfClass:UIImage.class] ? own : [up isKindOfClass:UIImage.class] ? up : nil;
+                UIImageView *arrow = [[UIImageView alloc] initWithImage:image ?: [UIImage systemImageNamed:symbol]];
+                arrow.contentMode = image ? UIViewContentModeScaleAspectFill : UIViewContentModeScaleAspectFit; arrow.tintColor = UIColor.whiteColor;
+                arrow.tag = image ? 1 : 0;
+                if (image && ![own isKindOfClass:UIImage.class]) { static const CGFloat turns[4] = {0, M_PI, -M_PI_2, M_PI_2}; arrow.transform = CGAffineTransformMakeRotation(turns[at]); }
+                arrow.clipsToBounds = YES;
                 [arm addSubview:arrow];
             }
             [self addSubview:arm]; [arms addObject:arm];
@@ -388,7 +401,11 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
             CGFloat away = side * (round ? 0.3 : 0.33), wide = side * (apart ? 0.36 : round ? 0.3 : 0.34);
             arm.bounds = CGRectMake(0, 0, wide, wide); arm.center = CGPointMake(side / 2 + ways[i][0] * away, side / 2 + ways[i][1] * away);
             arm.layer.cornerRadius = apart || round || self.picture ? wide / 2 : side * 0.06;
-            ((UIView *)arm.subviews.firstObject).frame = CGRectInset(arm.bounds, wide * 0.28, wide * 0.28);
+            // Bounds and centre, since a turned arrow has no meaningful frame.
+            UIView *arrow = arm.subviews.firstObject;
+            CGFloat shown = arrow.tag ? wide : wide * 0.44;
+            arrow.bounds = CGRectMake(0, 0, shown, shown); arrow.center = CGPointMake(wide / 2, wide / 2);
+            arrow.layer.cornerRadius = arrow.tag ? wide / 2 : 0;
         }
         if (self.plus) {
             CGFloat near = side * 0.33, far = side * 0.67, bend = side * 0.06;
@@ -698,8 +715,18 @@ void StrataMacroSetup(NSString *group, NSString *key) {
         NSString *stick = [self text:@"sticks" for:name];
         NSArray *covered = [self.settings[@"wholePicture"] isKindOfClass:NSArray.class] ? self.settings[@"wholePicture"] : nil;
         double knob = knobs[name] ? MIN(0.8, MAX(0.25, StrataNumber(knobs, name, 0.44))) : [stick isEqualToString:@"knob"] ? 0.6 : 0.44;
+        NSMutableArray *armPictures = nil;
+        if ([name isEqualToString:@"dpad"] && [self.settings[@"arms"] isKindOfClass:NSDictionary.class] && [self.settings[@"arms"] count]) {
+            armPictures = [NSMutableArray array];
+            for (int i = 0; i < 4; i++) {
+                id file = self.settings[@"arms"][[NSString stringWithFormat:@"%d", i]];
+                UIImage *arm = [file isKindOfClass:NSString.class] ? [UIImage imageWithContentsOfFile:[[self.file URLByDeletingLastPathComponent] URLByAppendingPathComponent:[@"Pictures/" stringByAppendingString:[file lastPathComponent]]].path] : nil;
+                [armPictures addObject:arm ?: NSNull.null];
+            }
+        }
+        NSArray *flipped = [self.settings[@"flipped"] isKindOfClass:NSArray.class] ? self.settings[@"flipped"] : nil;
         parts[name] = [[StrataPadPart alloc] initWithName:name style:self.style colors:[[self look:@"colors"] boolValue] picture:image label:[self text:@"labels" for:name] cross:cross
-                                                  outline:[self text:@"outlines" for:name] hue:[self text:@"hues" for:name] stick:stick knob:knob whole:[covered containsObject:name]];
+                                                  outline:[self text:@"outlines" for:name] hue:[self text:@"hues" for:name] stick:stick knob:knob whole:[covered containsObject:name] arms:armPictures mirrored:[flipped containsObject:name]];
         [self addSubview:parts[name]];
     }
     self.parts = parts;
@@ -1457,6 +1484,25 @@ static id StrataClassValue(NSString *name, NSString *selector) {
 }
 static BOOL StrataDown(id button) { return [[button valueForKey:@"pressed"] boolValue]; }
 
+/// Hides the pointer and lets the mouse turn without end while it aims. iPadOS does this only for a full-screen app.
+static BOOL StrataKeysLocked;
+static BOOL StrataLockPointer(id self, SEL _cmd) { return StrataKeysLocked; }
+static id StrataLockChild(id self, SEL _cmd) { return nil; }
+static void StrataKeysLock(BOOL on) {
+    if (on == StrataKeysLocked) return;
+    UIViewController *root = nil;
+    for (UIWindow *window in UIApplication.sharedApplication.windows) if (window.isKeyWindow) root = window.rootViewController;
+    if (!root) return;
+    StrataKeysLocked = on;
+    static Class done;
+    if (on && done != root.class) {
+        done = root.class;
+        class_replaceMethod(done, NSSelectorFromString(@"prefersPointerLocked"), (IMP)StrataLockPointer, "B@:");
+        class_replaceMethod(done, NSSelectorFromString(@"childViewControllerForPointerLock"), (IMP)StrataLockChild, "@@:");
+    }
+    [root setNeedsUpdateOfPrefersPointerLocked];
+}
+
 static void StrataKeysTick(void) {
     // The keyboard's key numbers are those of USB. StrataKeyboardMap.swift has the same table.
     static NSDictionary<NSString *, NSNumber *> *codes; static dispatch_once_t once;
@@ -1482,13 +1528,20 @@ static void StrataKeysTick(void) {
         for (NSString *name in StrataKeysMap) {
             NSNumber *code = codes[name];
             int bit = StrataKeysMap[name].intValue;
+            if (StrataKeysAims && (code.integerValue == 224 || code.integerValue == 228)) continue;
             if (code && bit >= 0 && bit < 30 && StrataDown(button(input, byCode, code.integerValue))) bits |= 1u << bit;
         }
+    }
+    // While the mouse aims, holding Control gives the pointer back: it then moves and clicks as usual.
+    BOOL freed = NO;
+    if (StrataKeysAims && [input respondsToSelector:byCode]) {
+        id (*held)(id, SEL, NSInteger) = (id (*)(id, SEL, NSInteger))[input methodForSelector:byCode];
+        freed = StrataDown(held(input, byCode, 224)) || StrataDown(held(input, byCode, 228));
     }
     id mouse = [StrataClassValue(@"GCMouse", @"current") valueForKey:@"mouseInput"];
     for (NSString *name in StrataKeysMouse) {
         int bit = StrataKeysMouse[name].intValue;
-        if (bit >= 0 && bit < 24 && StrataDown([mouse valueForKey:[name stringByAppendingString:@"Button"]])) bits |= 1u << bit;
+        if (!freed && bit >= 0 && bit < 24 && StrataDown([mouse valueForKey:[name stringByAppendingString:@"Button"]])) bits |= 1u << bit;
     }
     // Moving the mouse aims. A game that listens to the mouse itself is left alone.
     static __weak id heard;
@@ -1507,10 +1560,11 @@ static void StrataKeysTick(void) {
     }
     double dx = StrataMouseX, dy = StrataMouseY, moved = hypot(dx, dy);
     StrataMouseX = StrataMouseY = 0;
-    if (StrataKeysAims && moved > 0.01) {
+    if (StrataKeysAims && !freed && moved > 0.01) {
         double push = MIN(1, 0.18 + moved * StrataKeysSpeed / 22);
         ways[2] = dx / moved * push; ways[3] = -dy / moved * push;
     }
+    StrataKeysLock(StrataKeysAims && !freed && mouse && mouse == heard && UIApplication.sharedApplication.applicationState == UIApplicationStateActive);
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (bits) StrataKeysAt = now;
     NSArray *real = StrataOnlyPhysical(StrataClassValue(@"GCController", @"controllers") ?: @[]);
@@ -1551,6 +1605,7 @@ void StrataStartKeys(NSString *group, NSString *key) {
     StrataKeysMap = saved.count ? saved : @{@"upArrow": @12, @"downArrow": @13, @"leftArrow": @14, @"rightArrow": @15, @"w": @16, @"s": @17, @"a": @18, @"d": @19,
         @"z": @0, @"j": @0, @"x": @1, @"k": @1, @"c": @2, @"u": @2, @"v": @3, @"i": @3, @"q": @4, @"e": @5, @"tab": @6, @"r": @7, @"returnOrEnter": @10, @"keypadEnter": @10, @"escape": @10, @"delete": @11, @"spacebar": @0};
     StrataKeysMouse = @{@"left": @0, @"right": @1};
+    StrataKeysAims = YES;
     // The layout Omni worked out for this game, when it did.
     NSDictionary *use = key ? [shared dictionaryForKey:@"StrataKeyboardResolved"][key] : nil;
     if ([use isKindOfClass:NSDictionary.class]) {

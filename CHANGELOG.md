@@ -1,5 +1,15 @@
 # What's new in Omni
 
+## 1.0.3.4
+
+- **Mod downloads** show a progress bar with size and a **Cancel** button, then say what happened.
+- **Mod preview:** tapping an online mod shows the creator's pictures, description and file sizes first. Nothing downloads until you tap **Download**.
+- **Matching looks:** L1/R1, L2/R2, L3/R3, the sticks, Menu/Options, ABXY and macro buttons can each be set to look the same, with the picture mirrored on the other side, or stay individual.
+- **D-pad arrow pictures:** one picture turned for all four, or one per direction.
+- **Mouse look** is on in every game on iPad: the pointer hides and the mouse turns the view. Hold **Control** to use the pointer. Omni's own screens keep the normal pointer.
+- **Advanced settings** no longer show an empty bar above the page.
+- **Several devices, one folder:** each device keeps its own settings and layouts (Devices/), so they no longer ask which backup to keep. Game saves stay shared, and a newer save from another device is fetched by itself when nothing changed here. You can copy settings from another device.
+
 ## 1.0.3.3
 
 - **Controller editor:** **Close** asks to save or discard everything, pictures included. The crowded row of grouping buttons is gone: drag a button against another and tap **Move with…** to join them; double-tap to separate. Dragged buttons snap edge to edge into rows and stacks. Other tools fold into one **Tools** list with headings.

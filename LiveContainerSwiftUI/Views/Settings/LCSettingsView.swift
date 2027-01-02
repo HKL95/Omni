@@ -73,14 +73,16 @@ struct LCSettingsView: View {
     @State private var isViewAppeared = false
     
     let storeName = LCUtils.getStoreName()
+    /// Inside Omni's Settings, which has the navigation already.
+    var embedded = false
     
-    init() {
+    init(embedded: Bool = false) {
+        self.embedded = embedded
         _certificateDataFound = State(initialValue: LCSharedUtils.certificatePassword() != nil)
         _store = State(initialValue: LCUtils.store())
     }
     
-    var body: some View {
-        NavigationView {
+    private var form: some View {
             Form {
                 if sharedModel.multiLCStatus != 2 {
                     Section{
@@ -353,8 +355,11 @@ struct LCSettingsView: View {
                     certificateImportPasswordAlert.show = false
                 }
             )
+    }
+    var body: some View {
+        Group {
+            if embedded { form } else { NavigationView { form }.navigationViewStyle(StackNavigationViewStyle()) }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
         .onAppear() {
             if !isViewAppeared {
                 guard sharedModel.selectedTab == .settings, let link = sharedModel.deepLink else { return }

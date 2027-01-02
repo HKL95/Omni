@@ -47,7 +47,7 @@ import UIKit
         guard let group = LCSharedUtils.appGroupPath() else { throw StrataSaveError("Omni’s shared folder is unavailable.") }
         let state = group.appendingPathComponent("Library/StrataSaves", isDirectory: true)
         guard url.lastPathComponent != "Saves" else { throw StrataSaveError("Choose the folder that holds Saves, not Saves itself.") }
-        let store = try StrataSaveStore(root: url.appendingPathComponent("Games", isDirectory: true), state: state, device: UIDevice.current.name, old: url.appendingPathComponent("Saves", isDirectory: true))
+        let store = try StrataSaveStore(root: url.appendingPathComponent("Games", isDirectory: true), state: state, device: StrataDevice.folder, old: url.appendingPathComponent("Saves", isDirectory: true))
         root?.stopAccessingSecurityScopedResource()
         root = url; self.store = store; folder = url.lastPathComponent
         return store
@@ -274,7 +274,8 @@ import UIKit
             }
         }
         if ready { perform(nil, { $0.tidy(games) }) { _ in self.afterPlaying() } }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in Task { @MainActor in StrataSaves.shared.afterPlaying() } }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in Task { @MainActor in StrataSaves.shared.afterPlaying(); StrataSaves.shared.pullNewer() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { Task { @MainActor in self.pullNewer() } }
     }
     /// The game needs a moment to let go of its data.
     func gameClosed() {
@@ -299,6 +300,27 @@ import UIKit
             return count
         }) { result in if let count = try? result.get(), count > 0, !self.rows.isEmpty { self.refresh() } }
     }
+    static let pullKey = "StrataSavesPull"
+    /// Brings saves played on another device, where nothing changed here since the last sync, so that no choice is
+    /// needed. The save it replaces goes to the backup first, as with any restore.
+    func pullNewer() {
+        guard started, automatic, ready, busy == nil, defaults.object(forKey: Self.pullKey) as? Bool ?? true else { return }
+        let rows = current().filter { !running($0) }, games = current().map { $0.game }, wanted = rows.map { $0.game }
+        guard !wanted.isEmpty else { return }
+        perform(nil, { store -> [String] in
+            var brought: [String] = []
+            // Only games synced here before: a first meeting of two saves is the person's choice.
+            for game in wanted where store.baseline(game) != nil {
+                do {
+                    let report = try store.report(game, shelves: try store.shelves(), games: games)
+                    guard report.state == .older, let latest = report.latest else { continue }
+                    try Self.restore(latest, game, games, store)
+                    brought.append(game.name)
+                } catch { NSLog("[Omni] newer save: %@", error.localizedDescription) }
+            }
+            return brought
+        }) { result in if let brought = try? result.get(), !brought.isEmpty { NSLog("[Omni] newer saves: %@", brought.joined(separator: ", ")); if !self.rows.isEmpty { self.refresh() } } }
+    }
     func show() { if store == nil, ready { _ = try? open() }; refresh() }
 }
 
@@ -307,6 +329,7 @@ struct StrataSavesView: View {
     @ObservedObject private var names = LiveBoardAppCustomization.shared
     @AppStorage(StrataSaves.autoKey, store: LCUtils.appGroupUserDefault) private var automatic = true
     @AppStorage(StrataSaves.latestKey, store: LCUtils.appGroupUserDefault) private var latestOnly = false
+    @AppStorage(StrataSaves.pullKey, store: LCUtils.appGroupUserDefault) private var pulls = true
     @State private var limiting = false
     @State private var choosing = false
     @State private var confirming = false
@@ -354,6 +377,7 @@ struct StrataSavesView: View {
         StrataBackupSection()
         Section {
             Toggle("Back up saves after playing", isOn: $automatic)
+            if automatic { Toggle("Get newer saves from my other devices", isOn: $pulls) }
             Toggle("Keep only the latest save", isOn: Binding(get: { latestOnly }, set: { on in if on { limiting = true } else { latestOnly = false } }))
         } footer: { Text("Automatic after a game’s first backup.") }
         if !go.isEmpty { Section { Button("Sync now") { confirming = true }.disabled(saves.busy != nil) } }

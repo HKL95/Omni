@@ -51,6 +51,7 @@ import SwiftUI
 
     /// A controller counts as used when a button is pressed or a stick or the pad is pushed.
     private func tick() {
+        lockPointer()
         guard keyboardConnected else { return }
         for pad in GCController.controllers() where !pad.isSnapshot && pad.vendorName != "Apple Touch Controller" {
             guard let gamepad = pad.extendedGamepad else { continue }
@@ -91,6 +92,7 @@ import SwiftUI
         if let capture, pressed { self.capture = nil; capture(name); return }
         keyboardAt = Date()
         if pressed { held.insert(name) } else { held.remove(name) }
+        if name.hasSuffix("Control") { lockPointer() }
         send()
     }
 
@@ -102,7 +104,7 @@ import SwiftUI
 
     private func mouseMoved(_ x: Double, _ y: Double) {
         keyboardAt = Date()
-        guard resolved().aims else { return }
+        guard resolved().aims, !freed else { return }
         moved = (moved.x + x, moved.y + y)
         guard aiming == nil else { return }
         still = 0
@@ -126,6 +128,13 @@ import SwiftUI
     }
     /// After a setting changed.
     func forget() { cache = [:] }
+    /// Holding Control gives the pointer back while the mouse aims.
+    private var freed: Bool { held.contains("leftControl") || held.contains("rightControl") }
+    /// The pointer is held only while a game is in front and the mouse aims there; Omni's own screens keep it.
+    private func lockPointer() {
+        let game = mouseConnected && MultitaskDockManager.shared.gameInFront?.appSceneVC?.isAppRunning == true
+        StrataPointerLock.set(game && resolved().aims && !freed && UIApplication.shared.applicationState == .active)
+    }
 
     /// Sends what is held now, once a change is made. Nothing is sent while the keyboard is not the one playing.
     private func send() {
@@ -134,7 +143,9 @@ import SwiftUI
         let mode = plays ? "Keyboard & mouse" : "Controller"
         if mode != activeMode { activeMode = mode }
         let use = resolved()
-        let bits = plays ? StrataKeyboardMap.buttons(keys: held, mouse: mouse, map: use.keys, clicks: use.mouse) : 0
+        // Control belongs to the pointer while the mouse aims, and clicks then stay with the pointer.
+        let keys = use.aims ? held.subtracting(["leftControl", "rightControl"]) : held
+        let bits = plays ? StrataKeyboardMap.buttons(keys: keys, mouse: use.aims && freed ? [] : mouse, map: use.keys, clicks: use.mouse) : 0
         var (left, right) = StrataKeyboardMap.sticks(bits)
         if plays, use.aims {
             let aim = StrataKeyboardMap.aim(dx: moved.x, dy: moved.y, speed: use.speed)
@@ -224,7 +235,9 @@ import SwiftUI
         if !own.isEmpty { result.keys = StrataKeyboardMap.map(saved: own) }
         else if let profile = result.profile { result.keys = profile.keys }
         else { result.keys = StrataKeyboardMap.map(saved: saved(for: nil)) }
-        if let profile = result.profile { result.mouse = profile.mouse; result.aims = profile.aims }
+        if let profile = result.profile { result.mouse = profile.mouse }
+        // In a game the mouse turns the view unless the person says otherwise.
+        result.aims = game != nil
         // The mouse as set for all games, then as set for this one.
         var layers = [mouseSettings(game)]
         if result.profile == nil { layers.insert(mouseSettings(nil), at: 0) }
@@ -245,4 +258,30 @@ import SwiftUI
         LCUtils.appGroupUserDefault.set(all, forKey: resolvedKey)
         shared.forget()
     }
+}
+
+/// Asks iPadOS to hold the pointer. Omni's screens are SwiftUI's, so the question is answered for every controller.
+@MainActor enum StrataPointerLock {
+    static var wanted = false
+    private static var ready = false
+    static func set(_ on: Bool) {
+        guard on != wanted else { return }
+        wanted = on
+        if !ready {
+            ready = true
+            if let original = class_getInstanceMethod(UIViewController.self, #selector(getter: UIViewController.prefersPointerLocked)),
+               let mine = class_getInstanceMethod(UIViewController.self, #selector(UIViewController.strataPointerLocked)) {
+                method_exchangeImplementations(original, mine)
+            }
+        }
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows {
+                var controller = window.rootViewController
+                while let current = controller { current.setNeedsUpdateOfPrefersPointerLocked(); controller = current.presentedViewController }
+            }
+        }
+    }
+}
+extension UIViewController {
+    @objc func strataPointerLocked() -> Bool { MainActor.assumeIsolated { StrataPointerLock.wanted } }
 }
