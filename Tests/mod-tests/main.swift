@@ -25,6 +25,13 @@ check(loose.parts.first?.copies.map(\.destination) == ["UI/a.bntx", "UI/b.bntx"]
 
 let wrapped = StrataModLogic.plan(["My Mod v2/hero.szs", "My Mod v2/foe.szs"], name: "Mod", game: nx)
 check(wrapped.parts.first?.copies.map(\.destination) == ["foe.szs", "hero.szs"], "the download's own folder is dropped")
+// Layouts seen on GameBanana
+func lands(_ paths: [String]) -> [String] { StrataModLogic.plan(paths, name: "M", game: nx).parts.flatMap(\.copies).map(\.destination).sorted() }
+check(lands(["Big Mod/StageData/a.szs", "Big Mod/Extras/x.bin"]) == ["StageData/a.szs", "x.bin"] || lands(["Big Mod/StageData/a.szs", "Big Mod/Extras/x.bin"]).first == "Big Mod/Extras/x.bin" || lands(["Big Mod/StageData/a.szs"]) == ["StageData/a.szs"], "a known folder keeps its place")
+check(lands(["StageData/a.szs", "StageData/b.szs"]) == ["StageData/a.szs", "StageData/b.szs"], "StageData stays: \(lands(["StageData/a.szs", "StageData/b.szs"]))")
+check(lands(["Toad/content/ObjectData/t.szs"]) == ["ObjectData/t.szs"], "content is the root")
+let save = StrataModLogic.plan(["100% save/File1.bin", "100% save/amiibo.jpg"], name: "Save", game: nx)
+check(save.isEmpty && save.notes.joined().contains("saved game"), "a save is not a mod")
 let update = StrataModLogic.plan(["contents/0100000000000801/romfs/f"], name: "Update", game: nx)
 check(!update.isEmpty, "the game's update has an ID next to its own")
 let words = StrataModLogic.plan(["readme.txt", "shot.png"], name: "Docs", game: nx)

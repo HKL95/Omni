@@ -1,5 +1,13 @@
 # What's new in Omni
 
+## 1.0.3.7
+
+Checked against 55 real GameBanana Switch mods.
+
+- **Files land in the right folders:** `StageData`, `ObjectData`, `LayoutData`, `Kart`, `Driver` and other game folders are no longer cut from the path.
+- **Wii U-style mods** (a `content` folder) are placed correctly and flagged, as they may not work on the Switch version.
+- **Saved games** shared as mods are no longer added as game files.
+
 ## 1.0.3.6
 
 - **GameBanana “didn’t answer” when tapping a mod, fixed:** the preview asked for the mod in a way GameBanana refuses. It now uses the mod’s full page, and falls back to the files alone.

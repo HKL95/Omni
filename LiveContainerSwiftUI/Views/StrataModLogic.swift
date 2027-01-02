@@ -87,10 +87,17 @@ enum StrataModLogic {
         }
         // With no romfs folder anywhere, the folder itself holds the game files, as NX2Apple reads it.
         if roots.isEmpty && cheats.isEmpty && !code {
-            let data = loose.filter { !["txt", "md", "url", "html", "pdf"].contains(($0 as NSString).pathExtension.lowercased()) && !isPicture($0) }
+            var data = loose.filter { !["txt", "md", "url", "html", "pdf", "ini", "json"].contains(($0 as NSString).pathExtension.lowercased()) && !isPicture($0) }
+            if data.contains(where: isSave) {
+                data.removeAll(where: isSave)
+                plan.notes.append("This holds a saved game, not a mod. Omni’s Backup & Saves handles saves; a mod can’t add one.")
+            }
             if !data.isEmpty {
-                let top = wrapper(data)
-                roots[""] = data.map { Copy(source: $0, destination: String($0.dropFirst(top.count))) }
+                if data.contains(where: { $0.lowercased().split(separator: "/").contains("content") }) {
+                    plan.notes.append("This looks made for the Wii U version of the game, so it may do nothing or stop the game. Switch it off if so.")
+                }
+                let top = wrapper(data.filter { place($0) == nil })
+                roots[""] = data.map { Copy(source: $0, destination: place($0) ?? String($0.dropFirst(top.count))) }
             }
         }
         for (root, copies) in roots.sorted(by: { $0.key < $1.key }) {
@@ -109,13 +116,25 @@ enum StrataModLogic {
     }
 
     /// Folder names games keep their files under, so they are part of the path and not just the download's own folder.
-    private static let gameFolders: Set<String> = ["actor", "aoc", "audio", "camera", "data", "effect", "event", "font", "layout", "layoutdata", "map", "message", "model", "movie", "pack", "physics", "region_common", "romfs", "shader", "sound", "stage", "stream", "streamingassets", "system", "terrain", "texture", "textures", "ui"]
-    /// What to cut from the front of loose files: the folders they all share, up to the first one a game would know.
-    static func wrapper(_ paths: [String]) -> String {
-        let shared = common(paths).split(separator: "/").map(String.init)
-        let kept = shared.firstIndex { gameFolders.contains($0.lowercased()) } ?? shared.count
-        return kept == 0 ? "" : shared[0..<kept].joined(separator: "/") + "/"
+    private static let gameFolders: Set<String> = ["actor", "aoc", "audio", "camera", "course", "cubemaptexturedata", "data", "debugdata", "driver", "drivertex", "effect", "effectdata", "event", "font", "item", "kart",
+        "layout", "layoutdata", "localizeddata", "mals", "map", "mapobj", "message", "model", "movie", "moviedata", "objectdata", "pack", "physics", "racecommon", "regioneu", "regionjp", "regionus", "region_common", "romfs",
+        "shader", "sound", "sounddata", "stage", "stagedata", "stream", "streamingassets", "system", "systemdata", "terrain", "textogo", "texture", "textures", "ui", "voice"]
+    /// A loose file's place from the first folder a game would know, or after "content", which is the Wii U's name for
+    /// the same root. Nil when there is no such folder.
+    static func place(_ path: String) -> String? {
+        let parts = path.split(separator: "/").map(String.init)
+        if let at = parts.firstIndex(where: { $0.lowercased() == "content" }), at + 1 < parts.count { return parts[(at + 1)...].joined(separator: "/") }
+        guard let at = parts.dropLast().firstIndex(where: { gameFolders.contains($0.lowercased()) }) else { return nil }
+        return parts[at...].joined(separator: "/")
     }
+    /// The folders that files without a known one all share: the download's own.
+    static func wrapper(_ paths: [String]) -> String { common(paths) }
+    /// Saved games people share on mod sites. The game never reads them from its files.
+    static func isSave(_ path: String) -> Bool {
+        let name = (path as NSString).lastPathComponent.lowercased()
+        return name.range(of: "^(file[0-9]+\\.bin|sg[0-9]+\\.dat|.*\\.sav|game_data\\.bin|userdata\\.dat|rp[0-9a-f]{10,}\\.dat|ghostlist\\.dat)$", options: .regularExpression) != nil
+    }
+
     static func isPicture(_ path: String) -> Bool { ["jpg", "jpeg", "png", "gif", "webp"].contains((path as NSString).pathExtension.lowercased()) }
 
     /// The folders every path shares, with the closing slash.
