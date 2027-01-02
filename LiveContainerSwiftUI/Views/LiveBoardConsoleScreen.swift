@@ -327,10 +327,9 @@ struct LiveBoardConsoleScreen: View {
                         .buttonStyle(StrataTileStyle())
                         .strataReorderable(liveBoardAppKey(app), all: apps, lift: tileLift(tile, selected: index == selectedIndex))
                         .contextMenu {
-                            let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { navigation.selectedIndex = index; activate(app) },
-                                                             performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .nx) },
-                                                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) }, category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
-                                                             settings: { controller.stop(); manage(app) })
+                            let items = StrataGameMenu.items(app, launch: { navigation.selectedIndex = index; activate(app) },
+                                                             performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, controller: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .controller) },
+                                                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) })
                             ForEach(items) { item in Button(item.title.ui, systemImage: item.symbol, action: item.action) }
                         }
                         .accessibilityLabel(appCustomization.name(app))
@@ -672,10 +671,9 @@ struct LiveBoardConsoleScreen: View {
         }.accessibilityAddTraits(.isModal)
     }
     private func detailItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
-        StrataGameMenu.items(app, favorite: favoriteKeys.contains(liveBoardAppKey(app)), launch: { activate(app) },
-                             performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .nx) },
-                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { favorite(app) }, category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
-                             settings: { controller.stop(); manage(app) })
+        StrataGameMenu.items(app, launch: { activate(app) },
+                             performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, controller: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .controller) },
+                             design: { controller.stop(); gameSheet = StrataGameSheet(app: app) })
     }
     private var searchSheet: some View {
         NavigationView {

@@ -37,6 +37,7 @@ struct LiveBoardHomeScreen: View {
     @AppStorage("LiveBoardLargeIcons", store: LCUtils.appGroupUserDefault) private var largeIcons = false
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkIcons = false
     @AppStorage("LiveBoardWallpaperStyle", store: LCUtils.appGroupUserDefault) private var wallpaperStyle = "red"
+    @AppStorage(StrataTheme.key, store: LCUtils.appGroupUserDefault) private var themeName = StrataTheme.none.rawValue
     @AppStorage("LiveBoardWallpaperFit", store: LCUtils.appGroupUserDefault) private var wallpaperFit = false
     @AppStorage("LiveBoardWallpaperDim", store: LCUtils.appGroupUserDefault) private var wallpaperDim = 0.1
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -274,7 +275,9 @@ struct LiveBoardHomeScreen: View {
         GeometryReader { geometry in
             ZStack {
                 Color.black
-                if let item = wallpapers.items.first(where: { $0.id == selectedWallpaper }), wallpaperStyle == "catalogue" || wallpaperStyle == "photo" {
+                if let theme = StrataTheme(rawValue: themeName), theme != .none {
+                    StrataThemeScene(theme: theme, playing: animate && scenePhase == .active && (preview || !customizing) && !searching && expandedCategory == nil)
+                } else if let item = wallpapers.items.first(where: { $0.id == selectedWallpaper }), wallpaperStyle == "catalogue" || wallpaperStyle == "photo" {
                     if item.live && animate { StrataLiveWallpaper(url: wallpapers.url(item), playing: scenePhase == .active && !reduceMotion && (preview || !customizing) && !searching && expandedCategory == nil, fit: wallpaperFit).allowsHitTesting(false) }
                     else if let image = wallpapers.image(item), !item.live, let movement = StrataLook.Style(rawValue: wallpaperMovement), movement != .artwork, movement != .smart {
                         StrataBackdropView(look: movingLook(movement), colors: movingLook(movement).palette.colors, playing: animate && scenePhase == .active && (preview || !customizing) && !searching,
@@ -673,10 +676,9 @@ struct LiveBoardHomeScreen: View {
         }.allowsHitTesting(false)
     }
     @ViewBuilder private func appMenu(_ key: String, app: LCAppModel) -> some View {
-        let items = StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { launch(app) },
-                                         performance: { searching = false; gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { searching = false; gameSheet = StrataGameSheet(app: app, page: .nx) },
-                                         design: { searching = false; gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
-                                         category: { searching = false; gameSheet = StrataGameSheet(app: app, page: .category) }, settings: { searching = false; manage(app) })
+        let items = StrataGameMenu.items(app, launch: { launch(app) },
+                                         performance: { searching = false; gameSheet = StrataGameSheet(app: app, page: .performance) }, controller: { searching = false; gameSheet = StrataGameSheet(app: app, page: .controller) },
+                                         design: { searching = false; gameSheet = StrataGameSheet(app: app) })
         ForEach(items) { item in
             Button(item.title.ui, systemImage: item.symbol, action: item.action).disabled(item.id == "Launch" && (app.isAppRunning || app.isSigningInProgress))
         }

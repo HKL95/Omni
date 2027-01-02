@@ -72,7 +72,14 @@ import AVFoundation
             legacyDirectory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("LiveBoard/Artwork", isDirectory: true))
     }
     private var round = 0
-    init() { StrataMorePictures.start(); cache.totalCostLimit = 64 * 1024 * 1024; reloadFromDisk(); unifyIcons() }
+    static let filled = Notification.Name("StrataArtworkFilled")
+    private var watching: NSObjectProtocol?
+    init() {
+        StrataMorePictures.start(); cache.totalCostLimit = 64 * 1024 * 1024; reloadFromDisk(); unifyIcons()
+        // Pictures fetched on the Game Artwork page show on the screens behind it.
+        watching = NotificationCenter.default.addObserver(forName: Self.filled, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.reloadFromDisk() } }
+    }
+    deinit { if let watching { NotificationCenter.default.removeObserver(watching) } }
     func reloadFromDisk() {
         // Coming back to Strata with nothing changed keeps the decoded images, so nothing reloads or flickers.
         let previous = mappingCache

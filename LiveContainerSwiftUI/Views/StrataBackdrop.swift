@@ -635,6 +635,8 @@ struct StrataGameBackdrop: View {
     var changed: ((Stage) -> Void)? = nil
     @ObservedObject private var looks = StrataLooks.shared
     @ObservedObject private var screen = StrataPlayScreen.shared
+    @AppStorage(StrataTheme.key, store: LCUtils.appGroupUserDefault) private var themeName = StrataTheme.none.rawValue
+    private var theme: StrataTheme { StrataTheme(rawValue: themeName) ?? .none }
     private var moves: Bool { playing && !screen.busy }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage: Stage?
@@ -666,7 +668,11 @@ struct StrataGameBackdrop: View {
         Color.clear
             .overlay {
                 ZStack {
-                    if let stage {
+                    // A theme stands in for the game's picture or effect; the name stays on top.
+                    if theme != .none {
+                        StrataThemeScene(theme: theme, playing: moves)
+                        if let name { StrataNameScene(name: name, tint: stage?.tint, picture: nil, pictureID: "", shade: 0, playing: moves && showsName) }
+                    } else if let stage {
                         if metal || stage.effect { effect(stage).opacity(stage.effect || stage.image != nil ? 1 : 0).transition(picture.image == nil ? .opacity : .identity) }
                         LiveBoardCrossfadeImage(image: picture.image, id: picture.id, animated: picture.fades && !reduceMotion)
                             .opacity(stage.effect || stage.image == nil ? 0 : 1)

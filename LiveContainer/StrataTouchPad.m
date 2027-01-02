@@ -6,6 +6,7 @@
 #import <Network/Network.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
+#import <CoreMotion/CoreMotion.h>
 #import <unistd.h>
 
 // The controller is an ordinary snapshot made by GameController (iOS 13 and later), whose values may be set from here.
@@ -398,6 +399,9 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 /// Buttons that stay down until the next press, and those that repeat while held.
 @property(nonatomic) NSMutableSet<NSString *> *stuck, *firing;
 @property(nonatomic) NSTimer *turbo;
+/// Gyro aim: what tilting adds to the right stick, and what the thumb holds it at.
+@property(nonatomic) CMMotionManager *motion;
+@property(nonatomic) CGPoint tilt, thumb;
 @property(nonatomic) BOOL beat;
 /// Where a stick stands while a thumb holds it, when it starts under the thumb.
 @property(nonatomic) NSMutableDictionary<NSString *, NSValue *> *moved;
@@ -472,12 +476,13 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 }
 /// Almost gone after three seconds without a touch, if chosen.
 - (void)rest {
+    [self watchTilt];
     BOOL idle = [self yes:@"fades" other:NO] && !self.holding.count && -self.touched.timeIntervalSinceNow > 3;
     if (idle == self.idle) return;
     self.idle = idle;
     [UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self setNeedsLayout]; [self layoutIfNeeded]; } completion:nil];
 }
-- (void)wake { self.touched = [NSDate date]; if (self.idle) { self.idle = NO; [self setNeedsLayout]; } }
+- (void)wake { [self watchTilt]; self.touched = [NSDate date]; if (self.idle) { self.idle = NO; [self setNeedsLayout]; } }
 - (UIButton *)button:(NSString *)symbol title:(NSString *)title action:(SEL)action {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setImage:[UIImage systemImageNamed:symbol] forState:UIControlStateNormal];
@@ -676,6 +681,50 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     for (NSString *other in self.sent) if (!down && ![other isEqualToString:name] && [self.sent[other] boolValue] && self.parts[other].kind == StrataPartButton && [[self keys:other] indexOfObjectIdenticalTo:key] != NSNotFound) return;
     StrataSendKey(key, down);
 }
+/// Starts and stops the gyroscope with the controller; nothing runs unless the person switched gyro aim on.
+- (void)watchTilt {
+    BOOL wanted = self.window && !self.hidden && !self.away && StrataNumber(self.settings, @"gyro", 0) > 0;
+    if (wanted == self.motion.deviceMotionActive) return;
+    if (!wanted) { [self.motion stopDeviceMotionUpdates]; if (!CGPointEqualToPoint(self.tilt, CGPointZero)) { self.tilt = CGPointZero; [self sendRight]; } return; }
+    if (!self.motion) {
+        // Looked up by name, so that a game loads nothing it didn't ask for.
+        dlopen("/System/Library/Frameworks/CoreMotion.framework/CoreMotion", RTLD_LAZY);
+        self.motion = [NSClassFromString(@"CMMotionManager") new];
+    }
+    if (!self.motion.deviceMotionAvailable) return;
+    self.motion.deviceMotionUpdateInterval = 1.0 / 60;
+    __weak typeof(self) weakSelf = self;
+    [self.motion startDeviceMotionUpdatesToQueue:NSOperationQueue.mainQueue withHandler:^(CMDeviceMotion *data, NSError *error) {
+        typeof(self) pad = weakSelf;
+        if (pad && data) [pad tilted:data.rotationRate];
+    }];
+}
+- (void)tilted:(CMRotationRate)rate {
+    if (!self.window || self.hidden || self.away) { [self watchTilt]; return; }
+    CGPoint next = CGPointZero;
+    double mode = StrataNumber(self.settings, @"gyro", 0);
+    if (mode >= 2 || (mode >= 1 && [self.sent[@"l2"] boolValue])) {
+        double turn, nod;
+        switch (self.window.windowScene.interfaceOrientation) {
+            case UIInterfaceOrientationLandscapeLeft: turn = rate.x; nod = -rate.y; break;
+            case UIInterfaceOrientationPortrait: turn = -rate.y; nod = -rate.x; break;
+            case UIInterfaceOrientationPortraitUpsideDown: turn = rate.y; nod = rate.x; break;
+            default: turn = -rate.x; nod = rate.y; break;
+        }
+        double speed = MIN(3, MAX(0.25, StrataNumber(self.settings, @"gyroSpeed", 1)));
+        double x = turn * speed / 2.5, y = nod * speed / 2.5 * ([self.settings[@"gyroFlip"] boolValue] ? -1 : 1), length = hypot(x, y);
+        if (length > 0.03) { double out = MIN(1, 0.12 + 0.88 * length); next = CGPointMake(x * out / length, y * out / length); }
+    }
+    if (CGPointEqualToPoint(next, self.tilt)) return;
+    self.tilt = next;
+    [self sendRight];
+}
+- (void)sendRight {
+    CGPoint way = CGPointMake(self.thumb.x + self.tilt.x, self.thumb.y + self.tilt.y);
+    CGFloat length = MAX(1, hypot(way.x, way.y));
+    StrataSendWay(StrataPadController.extendedGamepad.rightThumbstick, CGPointMake(way.x / length, way.y / length));
+}
+
 /// `way` is -1 to 1 both ways, up is negative.
 - (void)aim:(NSString *)name way:(CGPoint)way {
     StrataPadPart *part = self.parts[name];
@@ -683,6 +732,7 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
     part.lit = way.x != 0 || way.y != 0;
     id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
     id<StrataTouchDirection> direction = [name isEqualToString:@"dpad"] ? pad.dpad : [name isEqualToString:@"leftStick"] ? pad.leftThumbstick : pad.rightThumbstick;
+    if ([name isEqualToString:@"rightStick"]) { self.thumb = way; [self sendRight]; return; }
     StrataSendWay(direction, way);
 }
 - (void)releaseAll {

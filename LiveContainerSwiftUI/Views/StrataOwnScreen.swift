@@ -262,7 +262,29 @@ struct StrataOwnTools: View {
     }
     @ViewBuilder private func choices(_ block: StrataOwnDesign.Block) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if block.kind == .text { Button { words = block.text; typing = true } label: { action("Edit text", "character.cursor.ibeam") } }
+            if block.kind == .text || block.kind == .sticker { Button { words = block.text; typing = true } label: { action(block.kind == .sticker ? "Change emoji" : "Edit text", "character.cursor.ibeam") } }
+            if block.kind.tints {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(StrataOwnDesign.Hue.allCases, id: \.self) { hue in
+                            Button { editor.edit { $0.color = hue } } label: {
+                                Circle().fill(hue == .usual ? AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center)) : AnyShapeStyle(hue.paint))
+                                    .frame(width: 30, height: 30)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: block.color == hue ? 3 : 0.5))
+                            }.accessibilityLabel(hue == .usual ? "Usual colour" : hue.rawValue.capitalized)
+                        }
+                    }.padding(.vertical, 2)
+                }
+            }
+            if block.kind.lettered {
+                Picker("Lettering", selection: bind(\.face, block.face)) { ForEach(StrataOwnDesign.Face.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+            }
+            if block.kind == .shape {
+                Picker("Shape", selection: bind(\.form, block.form)) { ForEach(StrataOwnDesign.Form.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
+            }
+            if block.kind == .panel || (block.kind == .shape && block.form == .box) {
+                HStack(spacing: 10) { Text("Corners"); Slider(value: bind(\.round, block.round), in: 0...1).accessibilityLabel("Corners") }.font(.subheadline)
+            }
             if block.kind.aligns {
                 Picker("Align", selection: bind(\.align, block.align)) { ForEach(StrataOwnDesign.Align.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
             }
@@ -518,6 +540,14 @@ struct StrataOwnPicture: View {
         case .clock: Text("9:41").font(.system(size: max(6, size.height * 0.6), weight: .light)).lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(.white)
         case .text: bar(size.width * 0.6, 3, 0.7)
         case .panel: RoundedRectangle(cornerRadius: 3).fill(block.tone == .dark ? Color.black.opacity(0.4) : .white.opacity(0.14)).frame(width: size.width, height: size.height)
+        case .favorites, .recent:
+            let side = max(3, size.height * 0.8)
+            HStack(spacing: side * 0.16) { ForEach(0..<min(8, Int(size.width / (side * 1.16)) + 1), id: \.self) { icon($0 + 2, side) } }.fixedSize()
+        case .week:
+            HStack(alignment: .bottom, spacing: 2) { ForEach(0..<7, id: \.self) { bar(max(2, size.width / 10), max(2, size.height * [0.4, 0.7, 0.3, 0.9, 0.55, 0.8, 0.5][$0]), 0.7) } }
+        case .date, .battery, .storage: Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2).frame(width: min(size.width, size.height), height: min(size.width, size.height))
+        case .shape: StrataOwnShape(block: block).frame(width: size.width, height: size.height)
+        case .sticker: Text(verbatim: block.text).font(.system(size: max(6, min(size.width, size.height) * 0.8)))
         }
     }
     private func bar(_ width: CGFloat, _ height: CGFloat, _ strength: Double) -> some View { Capsule().fill(.white.opacity(strength)).frame(width: max(2, width), height: max(2, height)) }
@@ -525,5 +555,46 @@ struct StrataOwnPicture: View {
         let shape = RoundedRectangle(cornerRadius: side * 0.18, style: .continuous)
         if apps.isEmpty { shape.fill(Color(hue: Double((index * 37) % 100) / 100, saturation: 0.5, brightness: 0.8)).frame(width: side, height: side) }
         else { LiveBoardIconImage(app: apps[index % apps.count], dark: false).frame(width: side, height: side).clipShape(shape) }
+    }
+}
+
+extension StrataOwnDesign.Hue {
+    var paint: Color {
+        switch self {
+        case .usual, .white: return .white
+        case .black: return .black
+        case .red: return .red
+        case .orange: return .orange
+        case .yellow: return .yellow
+        case .green: return .green
+        case .blue: return .blue
+        case .purple: return .purple
+        case .pink: return .pink
+        }
+    }
+}
+extension StrataOwnDesign.Face {
+    var design: Font.Design {
+        switch self {
+        case .standard: return .default
+        case .rounded: return .rounded
+        case .serif: return .serif
+        case .mono: return .monospaced
+        }
+    }
+}
+/// A decoration: a box, circle, pill or line.
+struct StrataOwnShape: View {
+    let block: StrataOwnDesign.Block
+    var body: some View {
+        GeometryReader { geo in
+            let color = block.color == .usual ? Color.white.opacity(0.35) : block.color.paint
+            switch block.form {
+            case .box: RoundedRectangle(cornerRadius: min(geo.size.width, geo.size.height) / 2 * block.round, style: .continuous).fill(color)
+            case .circle: Circle().fill(color)
+            case .pill: Capsule().fill(color)
+            case .line: Capsule().fill(color).frame(height: 3).frame(maxHeight: .infinity, alignment: .center)
+            }
+        }
     }
 }

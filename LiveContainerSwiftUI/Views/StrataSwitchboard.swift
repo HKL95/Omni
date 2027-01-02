@@ -137,11 +137,9 @@ struct StrataSwitchboard: View {
     }
     private func gameItems(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         let key = liveBoardAppKey(app)
-        return StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { activate(app) },
-                                    performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .nx) },
-                                    design: { controller.stop(); gameSheet = StrataGameSheet(app: app) }, toggleFavorite: { toggleFavorite(key) },
-                                    category: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
-                                    settings: { controller.stop(); manage(app) })
+        return StrataGameMenu.items(app, launch: { activate(app) },
+                                    performance: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, controller: { controller.stop(); gameSheet = StrataGameSheet(app: app, page: .controller) },
+                                    design: { controller.stop(); gameSheet = StrataGameSheet(app: app) })
     }
     private var favoriteKeys: [String] { (try? JSONDecoder().decode([String].self, from: Data(favorites.utf8))) ?? [] }
     private func toggleFavorite(_ key: String) {

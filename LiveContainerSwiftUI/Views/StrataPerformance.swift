@@ -88,7 +88,7 @@ import SwiftUI
     }
 }
 
-/// Performance: one switch for each thing. Opened from a game's menu, above Game Design.
+/// Performance: one switch for each thing. Opened from a game's menu, above Game Config.
 struct StrataPerformanceView: View {
     @ObservedObject var app: LCAppModel
     @State private var revision = 0
@@ -101,6 +101,11 @@ struct StrataPerformanceView: View {
                 row(.helpers, "For games that borrow memory. Runs inside Omni, full screen; returning closes the game").disabled(app.uiIs32bit)
                 row(.hud, "Apple's own display of frame rate and memory")
             } footer: { Text("Changes count from the next time the game opens.") }
+            if StrataNXLanding.find(app) != nil {
+                Section {
+                    NavigationLink { StrataNXGameSheetPage(app: app) } label: { Label("Environment Setup", systemImage: "slider.horizontal.3") }
+                } footer: { Text("Cool, Balanced or Sharp, and the game’s own settings.") }
+            }
             if StrataPerformance.isOn(.frames, app) {
                 Section { NavigationLink { StrataFrameGenAppOptions(app: app) } label: { Text("Frame generation options") } }
             }

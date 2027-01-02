@@ -35,6 +35,6 @@ Omni can be the other end of a tunnel in the WireGuard app on the same iPhone. L
 
 ## Strata 5
 
-Omni's own refresh (Apple sign-in, new profiles, signing and installing: `StrataAppleAccount.swift`, `StrataNativeRefresh.swift`, `StrataPreparedRefresh.swift`, `StrataOnDeviceAnisette.swift`, `StrataAnisetteSettings.swift`, `StrataSelfRefresh.m/.h`, the certificate helpers in `LCUtils.m` and `ZSign/zsign.mm`, and changes under `Vendor/StosSign`) is taken from Strata 5.0.3, https://github.com/huzaifahshahid71-ops/Strata, licensed under the GNU Affero General Public License v3.0, the same licence as Omni.
+Omni's own refresh (Apple sign-in, new profiles, signing and installing: `StrataAppleAccount.swift`, `StrataNativeRefresh.swift`, `StrataPreparedRefresh.swift`, `StrataOnDeviceAnisette.swift`, `StrataAnisetteSettings.swift`, `StrataSelfRefresh.m/.h`, the SteamGridDB client in `StrataSteamGridDB.swift`, the certificate helpers in `LCUtils.m` and `ZSign/zsign.mm`, and changes under `Vendor/StosSign`) is taken from Strata 5.0.3, https://github.com/huzaifahshahid71-ops/Strata, licensed under the GNU Affero General Public License v3.0, the same licence as Omni.
 
 `Vendor/AppleDevice` comes with it: apple-auth (MIT, `LICENSE-apple-auth.txt`) and parts of Mbed TLS 3.6.2 (Apache-2.0 or GPL-2.0-or-later, `LICENSE-mbedtls.txt`).

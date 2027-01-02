@@ -23,6 +23,7 @@ struct StrataModsList: View {
             } footer: {
                 Label("NX2Apple games take mods and cheats. Other games: swapping files only.", systemImage: "wand.and.stars")
             }
+            Section { NavigationLink { StrataModSourcesPage() } label: { Label("Sources", systemImage: "list.bullet.rectangle") } }
         }
         .navigationTitle("Game Mods").navigationBarTitleDisplayMode(.inline)
         .onAppear { targets = StrataMods.targets(apps) }
@@ -34,10 +35,12 @@ struct StrataModsPage: View {
     @State private var mods: [StrataMod] = []
     @State private var cheats: [StrataMods.CheatFile] = []
     @State private var importing = false
+    @State private var online = false
     @State private var incoming: StrataMods.Incoming?
     @State private var busy = false
     @State private var failure: String?
     @State private var typing = false
+    @State private var found: String?
     @State private var codes = ""
     @State private var shared: Shared?
     private struct Shared: Identifiable { let id = UUID(); let file: URL }
@@ -46,6 +49,7 @@ struct StrataModsPage: View {
         Form {
             Section {
                 Button { importing = true } label: { Label("Add a mod", systemImage: "plus.circle.fill").font(.headline) }.disabled(busy)
+                Button { online = true } label: { Label("Get mods online", systemImage: "globe").font(.headline) }.disabled(busy)
                 if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
             } footer: {
@@ -75,7 +79,11 @@ struct StrataModsPage: View {
                     } header: { Label("Cheats", systemImage: "wand.and.stars") } footer: { Text("Cheats that change the game’s code can’t run on iPhone.") }
                 }
                 if !target.buildID.isEmpty {
-                    Section { Button { typing = true } label: { Label("Type or paste cheat codes", systemImage: "keyboard") } }
+                    Section {
+                        Button(action: findCheats) { Label("Find cheats online", systemImage: "magnifyingglass") }.disabled(busy)
+                        Button { typing = true } label: { Label("Type or paste cheat codes", systemImage: "keyboard") }
+                        if let found { Text(found).font(.footnote) }
+                    } footer: { Text("From the community cheat database on GitHub, for your exact version. Codes are plain text, not checked by anyone in particular.") }
                 }
             }
         }
@@ -93,6 +101,11 @@ struct StrataModsPage: View {
             }
         }
         .sheet(isPresented: $typing) { editor }
+        .sheet(isPresented: $online) {
+            StrataModWebView(game: target.name, title: target.titleID) { file in
+                work({ defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }; return try StrataMods.open(file, for: target) }) { incoming = $0 }
+            }
+        }
         .sheet(item: $shared) { StrataShareSheet(items: [$0.file]) }
     }
 
@@ -107,6 +120,14 @@ struct StrataModsPage: View {
         }.navigationViewStyle(.stack)
     }
 
+    private func findCheats() {
+        busy = true; found = nil; failure = nil
+        Task { @MainActor in
+            do { found = try await StrataModFetch.findCheats(for: target) } catch { failure = error.localizedDescription }
+            busy = false
+            reload()
+        }
+    }
     private func reload() {
         mods = StrataMods.list(target)
         cheats = target.nx ? StrataMods.cheatFiles(target) : []
@@ -134,6 +155,21 @@ struct StrataModPreview: View {
     var body: some View {
         NavigationView {
             List {
+                Section {
+                    ForEach(package.checks) { check in
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(check.title)
+                                Text(check.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: check.level == .passed ? "checkmark.shield.fill" : check.level == .warning ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
+                                .foregroundStyle(check.level == .passed ? Color.green : check.level == .warning ? .orange : .red)
+                        }
+                    }
+                } header: { Text(package.blocked ? "Safety check: blocked" : "Safety check") } footer: {
+                    Text("Omni’s own checks of what is inside. They aren’t an antivirus.")
+                }
                 Section("Found") {
                     ForEach(Array(package.plan.parts.enumerated()), id: \.offset) { _, part in
                         Label {
@@ -152,7 +188,7 @@ struct StrataModPreview: View {
             .navigationTitle(game).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { answer(false) } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add") { answer(true) }.disabled(package.plan.parts.isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button("Add") { answer(true) }.disabled(package.plan.parts.isEmpty || package.blocked) }
             }
         }
         .navigationViewStyle(.stack)

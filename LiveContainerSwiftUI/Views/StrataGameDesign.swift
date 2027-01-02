@@ -143,7 +143,6 @@ struct StrataGameDesign: View {
     @ObservedObject private var sounds = StrataGameSounds.shared
     @ObservedObject private var customization = LiveBoardAppCustomization.shared
     @State private var confirmingReset = false
-    @State private var pad = "Off"
     private var key: String { liveBoardAppKey(app) }
     private var links: Int { StrataGameLink.all(key).count }
 
@@ -170,17 +169,19 @@ struct StrataGameDesign: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                         StrataDesignLink(title: "Background effect", detail: effectDetail, symbol: "drop.fill", tint: .cyan) { StrataLookEditor(app: app, artwork: artwork) }
                         StrataDesignLink(title: "Music", detail: sounds.detail(key), symbol: "music.note", tint: .pink) { StrataGameMusicView(app: app) }
-                        if StrataPads.supports(app) { StrataDesignLink(title: "Controller", detail: pad, symbol: "gamecontroller.fill", tint: .green) { StrataPadView(app: app, artwork: artwork) } }
                         StrataDesignLink(title: "Name", detail: customization.name(app), symbol: "character.cursor.ibeam", tint: .orange) { StrataNameView(app: app) }
                         StrataDesignLink(title: "Discord & forums", detail: links == 0 ? "None" : links == 1 ? "1 link" : "\(links) links", symbol: "bubble.left.and.bubble.right.fill", tint: .indigo) { StrataCommunityView(app: app) }
                     }
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    heading("Library")
+                    StrataGameLibrarySection(app: app)
                 }
                 resetButton
             }.padding(18).frame(maxWidth: 760).frame(maxWidth: .infinity)
         }
         .background(Color(white: 0.07).ignoresSafeArea())
-        .navigationTitle("Game Design")
-        .onAppear { pad = StrataPads.detail(key) }
+        .navigationTitle("Game Config")
     }
     private var effectDetail: String {
         guard let own = looks.own(key) else { return "Same as other games" }
@@ -393,24 +394,56 @@ private struct StrataShuffleCard: View {
 
 /// The game menu, the same everywhere: the long press and the "..." button show exactly this.
 enum StrataGameMenu {
-    @MainActor static func items(_ app: LCAppModel, favorite: Bool, launch: @escaping () -> Void, performance: @escaping () -> Void,
-                                 nx: (() -> Void)? = nil, design: @escaping () -> Void,
-                                 toggleFavorite: @escaping () -> Void, category: @escaping () -> Void, settings: @escaping () -> Void) -> [StrataMenuPanel.Item] {
+    @MainActor static func items(_ app: LCAppModel, launch: @escaping () -> Void, performance: @escaping () -> Void,
+                                 controller: @escaping () -> Void, design: @escaping () -> Void) -> [StrataMenuPanel.Item] {
         var items: [StrataMenuPanel.Item] = [
             .init(title: StrataRunningGames.isOpen(app) ? "Resume" : "Launch", symbol: "play.fill", action: launch)]
         if StrataPerformance.supports(app) { items.append(.init(title: "Performance", symbol: "speedometer", action: performance)) }
-        // An NX2Apple game: its landing screen settings, one tap from the menu.
-        if let nx, StrataNXLanding.find(app) != nil { items.append(.init(title: "NX2Apple Settings", symbol: "slider.horizontal.3", action: nx)) }
-        items.append(.init(title: "Mods", symbol: "wand.and.stars") { StrataModsPresenter.show(app) })
+        if StrataPads.supports(app) { items.append(.init(title: "Controller", symbol: "gamecontroller.fill", action: controller)) }
         items += [
-            .init(title: "Game Design", symbol: "paintpalette.fill", action: design),
-            .init(title: favorite ? "Remove Favorite" : "Add Favorite", symbol: favorite ? "star.slash" : "star", action: toggleFavorite),
-            .init(title: "Category", symbol: "tag", action: category)]
+            // Favorite, category and app settings are inside.
+            .init(title: "Game Config", symbol: "paintpalette.fill", action: design),
+            .init(title: "Mods", symbol: "wand.and.stars") { StrataModsPresenter.show(app) }]
         if StrataGameFolder.url(app) != nil { items.append(.init(title: "Open Game Folder", symbol: "folder") { StrataGameFolder.open(app) }) }
-        items.append(.init(title: "App Settings", symbol: "gearshape", action: settings))
         // Only while the game is still open behind Omni.
         if StrataRunningGames.isOpen(app) { items.append(.init(title: "Close Game", symbol: "xmark.circle") { StrataRunningGames.close(app) }) }
         return items
+    }
+}
+
+/// Game Config's own part: favorite, category and the app's settings.
+private struct StrataGameLibrarySection: View {
+    let app: LCAppModel
+    @AppStorage("LiveBoardFavorites", store: LCUtils.appGroupUserDefault) private var favorites = "[]"
+    private var key: String { liveBoardAppKey(app) }
+    private var keys: [String] { (try? JSONDecoder().decode([String].self, from: Data(favorites.utf8))) ?? [] }
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+            let on = keys.contains(key)
+            Button {
+                let next = on ? keys.filter { $0 != key } : keys + [key]
+                if let data = try? JSONEncoder().encode(next), let text = String(data: data, encoding: .utf8) { favorites = text }
+            } label: { card("Favorite", on ? "Yes" : "No", on ? "star.fill" : "star", .yellow) }.buttonStyle(.strataPlain)
+            StrataDesignLink(title: "Category", detail: "Where it is filed", symbol: "tag.fill", tint: .mint) { StrataCategoryPicker(app: app) }
+            if app.appInfo is StrataPhoneAppInfo {
+                StrataDesignLink(title: "App Settings", detail: "iPhone app", symbol: "gearshape.fill", tint: .gray) { StrataPhoneAppsView() }
+            } else if !(app.appInfo is BuiltInSideStoreAppInfo) && !(app.appInfo is StrataSettingsAppInfo) {
+                StrataDesignLink(title: "App Settings", detail: "Data, JIT, language", symbol: "gearshape.fill", tint: .gray) { LCAppSettingsView(model: app).environmentObject(DataManager.shared.model) }
+            }
+        }
+    }
+    private func card(_ title: String, _ detail: String, _ symbol: String, _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 38, height: 38).background(tint.gradientOrPlain, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(14)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(Rectangle())
     }
 }
 

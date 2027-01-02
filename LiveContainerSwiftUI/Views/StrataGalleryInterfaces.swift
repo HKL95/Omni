@@ -611,6 +611,7 @@ struct StrataGalleryScreen: View {
         let x = room.width * block.x - edge.leading + size.width / 2, y = room.height * block.y - edge.top + size.height / 2
         let side: Alignment = !block.kind.aligns || block.align == .left ? .leading : block.align == .right ? .trailing : .center
         return ownContent(block, size, edge, side)
+            .foregroundStyle(block.color == .usual || block.kind == .shape ? Color.white : block.color.paint)
             .frame(width: size.width, height: size.height, alignment: side)
             .opacity(block.strength)
             .allowsHitTesting(!editor.active && block.kind != .panel)
@@ -625,7 +626,7 @@ struct StrataGalleryScreen: View {
         case .picture: if let app = selected { let width = max(24, min(size.width, size.height)); tileImage(app, side: width, radius: width * 0.18).shadow(color: .black.opacity(0.4), radius: 16, y: 6) }
         case .title:
             if let app = selected {
-                Text(verbatim: customization.name(app)).font(.system(size: min(64, max(14, size.height * (size.height > 90 ? 0.42 : 0.72))), weight: .bold)).lineLimit(size.height > 90 ? 2 : 1).minimumScaleFactor(0.4)
+                Text(verbatim: customization.name(app)).font(.system(size: min(64, max(14, size.height * (size.height > 90 ? 0.42 : 0.72))), weight: .bold, design: block.face.design)).lineLimit(size.height > 90 ? 2 : 1).minimumScaleFactor(0.4)
                     .multilineTextAlignment(block.align == .center ? .center : block.align == .right ? .trailing : .leading)
                     .shadow(color: .black.opacity(0.5), radius: 10).accessibilityIdentifier("gallery.selected.title")
             }
@@ -641,20 +642,84 @@ struct StrataGalleryScreen: View {
         case .status: StrataStatusPill()
         case .clock: ownClock(block, size)
         case .text:
-            Text(block.text).font(.system(size: min(60, max(11, size.height * 0.62)), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.4).shadow(color: .black.opacity(0.4), radius: 6)
+            Text(block.text).font(.system(size: min(60, max(11, size.height * 0.62)), weight: .semibold, design: block.face.design)).lineLimit(1).minimumScaleFactor(0.4).shadow(color: .black.opacity(0.4), radius: 6)
         case .panel: ownPanel(block, edge)
+        case .favorites: ownStrip(size, filtered.filter { favoriteKeys.contains(liveBoardAppKey($0)) }, empty: "Mark a game as favorite")
+        case .recent:
+            let last = StrataPlaytime.shared.log.last
+            ownStrip(size, Array(filtered.filter { last[liveBoardAppKey($0)] != nil }.sorted { (last[liveBoardAppKey($0)] ?? 0) > (last[liveBoardAppKey($1)] ?? 0) }.prefix(12)), empty: "Play a game first")
+        case .week: ownWeek(size)
+        case .date:
+            TimelineView(.periodic(from: Date(), by: 60)) { context in
+                VStack(spacing: 0) {
+                    Text(context.date, format: .dateTime.weekday(.abbreviated)).font(.system(size: max(9, size.height * 0.2), weight: .bold, design: block.face.design)).opacity(0.75)
+                    Text(context.date, format: .dateTime.day()).font(.system(size: max(14, size.height * 0.52), weight: .bold, design: block.face.design))
+                }.lineLimit(1).minimumScaleFactor(0.4).shadow(color: .black.opacity(0.4), radius: 6)
+            }
+        case .battery:
+            TimelineView(.periodic(from: Date(), by: 60)) { _ in
+                let level = ownBattery
+                ownRing(size, level, symbol: "battery.100", label: "Battery")
+            }
+        case .storage: ownRing(size, ownStorage, symbol: "internaldrive.fill", label: "Storage used")
+        case .shape: StrataOwnShape(block: block)
+        case .sticker: Text(verbatim: block.text).font(.system(size: max(12, min(size.width, size.height) * 0.78))).lineLimit(1).minimumScaleFactor(0.3)
+        }
+    }
+    private var ownBattery: Double {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        return Double(max(0, UIDevice.current.batteryLevel))
+    }
+    private var ownStorage: Double {
+        let values = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+        guard let total = values?.volumeTotalCapacity, total > 0, let free = values?.volumeAvailableCapacityForImportantUsage else { return 0 }
+        return min(1, max(0, 1 - Double(free) / Double(total)))
+    }
+    private func ownRing(_ size: CGSize, _ part: Double, symbol: String, label: String) -> some View {
+        let side = max(20, min(size.width, size.height) - 6), line = max(3, side * 0.09)
+        return ZStack {
+            Circle().stroke(.white.opacity(0.22), lineWidth: line)
+            Circle().trim(from: 0, to: CGFloat(part)).stroke(style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
+            VStack(spacing: 1) {
+                Image(systemName: symbol).font(.system(size: side * 0.2))
+                Text("\(Int((part * 100).rounded()))%").font(.system(size: side * 0.2, weight: .bold, design: .rounded))
+            }
+        }
+        .frame(width: side, height: side).accessibilityElement(children: .ignore).accessibilityLabel(label + " \(Int((part * 100).rounded())) percent")
+    }
+    private func ownWeek(_ size: CGSize) -> some View {
+        let days = StrataPlaytime.shared.log.week(), most = max(1, days.map(\.seconds).max() ?? 1)
+        return HStack(alignment: .bottom, spacing: max(2, size.width * 0.025)) {
+            ForEach(days, id: \.date) { day in
+                VStack(spacing: 3) {
+                    Capsule().frame(height: max(3, (size.height - 18) * CGFloat(day.seconds / most))).opacity(day.seconds > 0 ? 1 : 0.3)
+                    Text(day.date, format: .dateTime.weekday(.narrow)).font(.system(size: 10, weight: .semibold)).opacity(0.75)
+                }.frame(maxWidth: .infinity)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .bottom)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Playtime this week")
+    }
+    /// A strip of a few games.
+    @ViewBuilder private func ownStrip(_ size: CGSize, _ items: [LCAppModel], empty: String) -> some View {
+        if items.isEmpty { Text(empty).font(.caption).opacity(0.6).frame(width: size.width, height: size.height) }
+        else {
+            let side = max(28, size.height - 12), state = library
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: max(8, side * 0.12)) { ForEach(items, id: \.self) { app in ownTile(app, side: side, items: items, state: state) } }.padding(.horizontal, 10)
+            }.frame(width: size.width, height: size.height)
         }
     }
     private func ownClock(_ block: StrataOwnDesign.Block, _ size: CGSize) -> some View {
         TimelineView(.periodic(from: Date(), by: 10)) { context in
             VStack(alignment: block.align == .left ? .leading : block.align == .right ? .trailing : .center, spacing: 0) {
-                Text(context.date, style: .time).font(.system(size: max(14, min(size.height * 0.62, size.width * 0.3)), weight: .light)).monospacedDigit()
+                Text(context.date, style: .time).font(.system(size: max(14, min(size.height * 0.62, size.width * 0.3)), weight: .light, design: block.face.design)).monospacedDigit()
                 if size.height > 54 { Text(context.date, format: .dateTime.weekday(.wide).day().month()).font(.system(size: max(11, min(18, size.height * 0.17)), weight: .medium)).opacity(0.75) }
             }.lineLimit(1).minimumScaleFactor(0.4).shadow(color: .black.opacity(0.4), radius: 8)
         }
     }
     private func ownPanel(_ block: StrataOwnDesign.Block, _ edge: EdgeInsets) -> some View {
-        let round: CGFloat = edge.leading + edge.trailing + edge.top + edge.bottom > 0 ? 0 : 22
+        let round: CGFloat = edge.leading + edge.trailing + edge.top + edge.bottom > 0 ? 0 : CGFloat(44 * block.round)
         let shape = RoundedRectangle(cornerRadius: round, style: .continuous)
         return ZStack {
             switch block.tone {
@@ -710,12 +775,9 @@ struct StrataGalleryScreen: View {
     // MARK: Options panel (shared)
     private func actions(_ app: LCAppModel) -> [StrataMenuPanel.Item] {
         let key = liveBoardAppKey(app)
-        return StrataGameMenu.items(app, favorite: favoriteKeys.contains(key), launch: { details = false; activate(app) },
-                                    performance: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, nx: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .nx) },
-                                    design: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app) },
-                                    toggleFavorite: { details = false; toggleFavorite(key) },
-                                    category: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .category) },
-                                    settings: { details = false; controller.stop(); manage(app) })
+        return StrataGameMenu.items(app, launch: { details = false; activate(app) },
+                                    performance: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .performance) }, controller: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app, page: .controller) },
+                                    design: { details = false; controller.stop(); gameSheet = StrataGameSheet(app: app) })
     }
     private func detailsPanel(_ app: LCAppModel, height: CGFloat) -> some View {
         let list = actions(app)

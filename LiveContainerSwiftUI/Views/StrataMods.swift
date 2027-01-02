@@ -121,6 +121,20 @@ enum StrataMods {
         var folder: URL
         var name: String
         var plan: StrataModLogic.Plan
+        var checks: [StrataModScan.Check] = []
+        var blocked: Bool { StrataModScan.level(checks) == .blocked }
+    }
+    /// What the scan reads: every file's name, size and first bytes.
+    private static func scan(_ folder: URL, packed: Int64) -> [StrataModScan.Check] {
+        let items = walk(folder).map { path -> StrataModScan.Item in
+            let url = folder.appendingPathComponent(path)
+            let handle = try? FileHandle(forReadingFrom: url)
+            defer { try? handle?.close() }
+            let head = [UInt8](handle?.readData(ofLength: 4) ?? Data())
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            return StrataModScan.Item(path: path, size: Int64(size), head: head)
+        }
+        return StrataModScan.scan(items, packed: packed)
     }
 
     /// `file` is an archive, a folder or a single file the person picked.
@@ -157,7 +171,8 @@ enum StrataMods {
             plan.notes.insert("This build of the game can’t read mods. Build it again with a newer NX2Apple, then add the mod.", at: 0)
             plan.parts.removeAll { $0.kind == .gameFiles }
         }
-        return Incoming(folder: work, name: name, plan: plan)
+        let packed = archive ? Int64((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) : 0
+        return Incoming(folder: work, name: name, plan: plan, checks: scan(unpacked, packed: packed))
     }
 
     private static func free(_ folder: URL, _ name: String) -> String {
@@ -175,6 +190,7 @@ enum StrataMods {
 
     static func install(_ incoming: Incoming, into target: StrataModTarget) throws {
         defer { try? fm.removeItem(at: incoming.folder) }
+        guard !incoming.blocked else { throw StrataModError("The safety check didn’t pass, so nothing was added.") }
         guard target.container != nil else { throw StrataModError("Open the game once first, so it has its own folder.") }
         guard !running(target) else { throw StrataModError("Close " + target.name + " first.") }
         let files = incoming.folder.appendingPathComponent("files", isDirectory: true)
