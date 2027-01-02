@@ -8,7 +8,7 @@
 
 ## What makes Omni different
 
-These are the things we built that you won't usually find together, and most not at all, in an iPhone app launcher.
+These are the parts that set it apart from a plain app container.
 
 <p align="center"><img src="screenshots/highlights.jpg" width="900" alt="Illustration: co-op from a second iPhone, one floating controller, skipping NX2Apple landing screens, keyboard and mouse on iPad, a performance badge and game music"></p>
 
