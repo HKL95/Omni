@@ -186,9 +186,9 @@ struct StrataSettingsApp: View {
                 Button("Edit") { open("quick") }.buttonStyle(.strataPlain).font(.subheadline.weight(.semibold)).foregroundStyle(.blue).accessibilityIdentifier("settings.quick.edit")
             }.textCase(nil)
         }
-        tiles("Look & sound", ["interface", "themes", "sound", "language"])
-        tiles("My games", ["livecontainer", "iphone", "pergame", "mods", "share", "manage"])
-        tiles("Controllers & friends", ["controllers", "coop", "return"])
+        tiles("Interface UI", ["interface", "themes", "sound", "language", "return"])
+        tiles("My games", ["livecontainer", "iphone", "pergame", "mods", "manage"])
+        tiles("Controllers & friends", ["controllers", "coop", "share"])
         tiles("Play & performance", ["windows", "framegen", "memory", "jit"])
         tiles("Data & system", ["storage", "refresh", "runtime", "advanced", "about"])
     }
