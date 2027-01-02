@@ -3,7 +3,7 @@ import SwiftUI
 /// The version shown everywhere. Change it here only: it never follows the build number.
 enum StrataVersion {
     /// Four numbers. Each release raises the last one (1.4.0.0, 1.4.0.1 …); the third only when asked for.
-    static let marketing = "1.0.3.5"
+    static let marketing = "1.0.3.6"
     static let channel = "Release"
     static var display: String { marketing }
     static var full: String { display + " • " + channel }
@@ -88,14 +88,15 @@ struct StrataSettingsApp: View {
             Entry(id: "together", title: "Play Together", symbol: "envelope.fill", tint: .orange, section: "Controller", keywords: "") { friends(.each) },
             Entry(id: "windows", title: "Multitask Mode", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "multitask mode windows and guide floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "themes", title: "Theme", symbol: "paintbrush.fill", tint: .orange, section: "Customize", keywords: "theme themes background icons buttons home name customize homepage scene animated spaceship stars orbs shinobi ninja dinosaur eggs donuts glass material ocean synthwave sakura arcade") { AnyView(StrataThemeHub(app: sharedModel.apps.first { liveBoardAppKey($0) == StrataLastSelection.key }, artwork: artwork, arrange: arranges ? openCustomize : nil, close: close)) },
+            Entry(id: "pergame", title: "Per Game Settings", symbol: "tablecells.fill", tint: .blue, section: "Apps", keywords: "per game settings table overview all games performance controller wallpaper music mods at a glance categories hidden") { AnyView(StrataPerGamePage(apps: sharedModel.apps, artwork: artwork)) },
             Entry(id: "artwork", title: "Game Artwork", symbol: "photo.stack.fill", tint: .indigo, section: "Apps", keywords: "artwork covers backgrounds icons steamgriddb pictures automatic") { AnyView(StrataArtworkFillPage(apps: sharedModel.apps)) },
             Entry(id: "mods", title: "Game Mods", symbol: "wand.and.stars", tint: .pink, section: "Apps", keywords: "mods mod cheats cheat codes graphics texture skin romfs patch nx2apple") { AnyView(StrataModsList(apps: sharedModel.apps)) },
             Entry(id: "share", title: "Share", symbol: "square.and.arrow.up.fill", tint: .teal, section: "Apps", keywords: "share send receive friend community controller interface save cheat airdrop file omnipad omnilayout omnisave") { AnyView(StrataShareView(apps: sharedModel.apps)) },
             Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
-            Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView()) },
-            Entry(id: "tweaks", title: "Tweaks", symbol: "wrench.and.screwdriver", tint: .pink, section: "Apps", keywords: "tweaks dylib inject") { AnyView(LCTweaksView()) },
+            Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView(embedded: true)) },
+            Entry(id: "tweaks", title: "Tweaks", symbol: "wrench.and.screwdriver", tint: .pink, section: "Apps", keywords: "tweaks dylib inject") { AnyView(LCTweaksView(embedded: true)) },
             Entry(id: "runtime", title: "Runtime Manager", symbol: "shippingbox.fill", tint: .brown, section: "System", keywords: "runtime guests files backups restore containers hostjit") { if #available(iOS 16.0, *) { return AnyView(runtimeCenter) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
             Entry(id: "refresh", title: "Refresh", symbol: "arrow.triangle.2.circlepath", tint: .cyan, section: "System", keywords: "refresh auto background wireguard localdevvpn connect sidestore expiry certificate vpn shortcut automation") { AnyView(StrataAutoRefreshSettings()) },
             Entry(id: "identity", title: "Signing Identity", symbol: "signature", tint: .mint, section: "System", keywords: "signing identity certificate localsigner keychain") { if #available(iOS 16.0, *) { return AnyView(StrataIdentitySettings()) } else { return AnyView(Text("Requires iOS 16 or later.")) } },
@@ -184,7 +185,7 @@ struct StrataSettingsApp: View {
             }.textCase(nil)
         }
         tiles("Look & sound", ["interface", "themes", "sound", "language"])
-        tiles("My games", ["manage", "artwork", "mods", "share", "categories", "iphone", "sources", "tweaks", "extensions", "nxlanding"])
+        tiles("My games", ["manage", "pergame", "mods", "share", "iphone", "nxlanding"])
         tiles("Controllers & friends", ["controllers", "coop", "return"])
         tiles("Play & performance", ["windows", "framegen", "memory", "jit", "playtime"])
         tiles("Data & system", ["saves", "storage", "refresh", "identity", "runtime", "advanced", "about"])

@@ -84,6 +84,13 @@ struct LCSettingsView: View {
     
     private var form: some View {
             Form {
+                if embedded {
+                    Section("Apps and tweaks") {
+                        NavigationLink { LCSourcesView(embedded: true) } label: { Label("Sources", systemImage: "books.vertical") }
+                        NavigationLink { LCTweaksView(embedded: true) } label: { Label("Tweaks", systemImage: "wrench.and.screwdriver") }
+                        NavigationLink { StrataExtensionsView(apps: sharedModel.apps) } label: { Label("App Extensions", systemImage: "puzzlepiece.extension") }
+                    }
+                }
                 if sharedModel.multiLCStatus != 2 {
                     Section{
                         if !certificateDataFound {

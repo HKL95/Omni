@@ -1,5 +1,12 @@
 # What's new in Omni
 
+## 1.0.3.6
+
+- **GameBanana “didn’t answer” when tapping a mod, fixed:** the preview asked for the mod in a way GameBanana refuses. It now uses the mod’s full page, and falls back to the files alone.
+- **Per Game Settings** (Settings › My games): every game in one table, with performance, controller, keys, macros, wallpaper, effect, music, icon, mods, NX setup and category. Tap a cell to change it.
+- **My games is shorter:** Game Artwork is under **Theme**; Categories & visibility is in Per Game Settings; Sources, Tweaks and App Extensions are in **Advanced**. Search still finds all of them.
+- The doubled top bar on Sources and Tweaks is gone.
+
 ## 1.0.3.5
 
 - **Each button** is now a set of cards: sticks, D-pad, shoulders and triggers, stick clicks, ABXY, Menu and Options, macro buttons. Tap a button to change it alone, or **Edit together** to change the whole card.

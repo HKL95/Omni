@@ -392,7 +392,12 @@ struct LCTweakFolderView : View {
 }
 
 struct LCTweaksView: View {
+    /// Inside Omni's Settings, which has the navigation already.
+    var embedded = false
     var body: some View {
+        if embedded { LCTweakFolderView(baseUrl: LCPath.tweakPath, isRoot: true) } else { own }
+    }
+    private var own: some View {
         NavigationView {
             LCTweakFolderView(baseUrl: LCPath.tweakPath, isRoot: true)
         }

@@ -492,8 +492,10 @@ struct LCSourcesView: View {
     
     @State private var isViewAppeared = false
     
-    var body: some View {
-        NavigationView {
+    /// Inside Omni's Settings, which has the navigation already.
+    var embedded = false
+
+    private var content: some View {
             Group {
                 if viewModel.sources.isEmpty {
                     VStack(spacing: 12) {
@@ -557,8 +559,11 @@ struct LCSourcesView: View {
                     }
                 }
             }
+    }
+    var body: some View {
+        Group {
+            if embedded { content } else { NavigationView { content }.navigationViewStyle(StackNavigationViewStyle()) }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
         .alert("lc.common.error".loc, isPresented: Binding<Bool>(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } })

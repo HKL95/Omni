@@ -31,7 +31,10 @@ enum StrataModWebLogic {
         if text.utf8.count >= 2 { return URL(string: "\(api)/Util/Search/Results?_sModelName=Mod&_sOrder=best_match&_idGameRow=\(game)&_sSearchString=\(encoded(String(text.prefix(60))))&_nPage=\(page)") }
         return URL(string: "\(api)/Mod/Index?_nPage=\(page)&_nPerpage=30&_aFilters%5BGeneric_Game%5D=\(game)&_sSort=Generic_MostDownloaded")
     }
-    static func files(mod: Int) -> URL? { URL(string: "\(api)/Mod/\(mod)?_csvProperties=_sName,_sText,_sDescription,_sVersion,_aSubmitter,_aPreviewMedia,_nLikeCount,_nDownloadCount,_bHasContentRatings,_aFiles,_bIsWithheld,_bIsTrashed,_bIsPrivate") }
+    /// Everything about one mod: its files, pictures and description.
+    static func files(mod: Int) -> URL? { URL(string: "\(api)/Mod/\(mod)/ProfilePage") }
+    /// Only the files, asked for when the whole page can't be had.
+    static func filesOnly(mod: Int) -> URL? { URL(string: "\(api)/Mod/\(mod)?_csvProperties=_sName,_aFiles,_bIsWithheld,_bIsTrashed,_bIsPrivate") }
 
     /// What a mod's page says about it, to look at before downloading.
     struct Details: Equatable {
@@ -52,7 +55,8 @@ enum StrataModWebLogic {
         details.likes = item["_nLikeCount"] as? Int ?? 0
         details.downloads = item["_nDownloadCount"] as? Int ?? 0
         // Pictures of anything rated for adults are left out.
-        if item["_bHasContentRatings"] as? Bool != true {
+        let rated = (item["_aContentRatings"] as? [String: Any])?.isEmpty == false || (item["_aContentRatings"] as? [Any])?.isEmpty == false
+        if !rated {
             for image in ((item["_aPreviewMedia"] as? [String: Any])?["_aImages"] as? [[String: Any]] ?? []).prefix(10) {
                 if let base = image["_sBaseUrl"] as? String, let file = (image["_sFile800"] ?? image["_sFile530"] ?? image["_sFile"]) as? String,
                    let url = URL(string: base + "/" + file), url.scheme == "https", url.host == "images.gamebanana.com" { details.pictures.append(url) }

@@ -19,7 +19,9 @@ enum StrataModFetch {
         var request = URLRequest(url: url, timeoutInterval: 25)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, reply) = try await URLSession.shared.data(for: request, delegate: Guard(true))
-        guard (reply as? HTTPURLResponse)?.statusCode == 200, data.count < 5_000_000 else { throw StrataModError("GameBanana didn’t answer. Try again later.") }
+        let status = (reply as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw StrataModError("GameBanana didn’t answer (error \(status)). Try again later.") }
+        guard data.count < 5_000_000 else { throw StrataModError("GameBanana’s answer was too large to read.") }
         return data
     }
     static var sources: [StrataModSource] {
@@ -277,7 +279,14 @@ struct StrataModWebView: View {
     private func choose(_ id: Int) {
         guard let url = StrataModWebLogic.files(mod: id) else { return }
         run {
-            let details = StrataModWebLogic.details(try await StrataModFetch.data(url))
+            let data: Data
+            do { data = try await StrataModFetch.data(url) }
+            catch {
+                // Without the pictures and text, the files can still be had.
+                guard let short = StrataModWebLogic.filesOnly(mod: id) else { throw error }
+                data = try await StrataModFetch.data(short)
+            }
+            let details = StrataModWebLogic.details(data)
             preview = Preview(details: details)
         }
     }

@@ -336,6 +336,8 @@ struct StrataThemeHub: View {
                     StrataPageLink { StrataCustomizePageView(page: page, app: app, artwork: artwork, close: close) } label: { Label(page.title, systemImage: page.symbol) }
                         .accessibilityIdentifier("theme." + page.rawValue)
                 }
+                StrataPageLink { StrataArtworkFillPage(apps: DataManager.shared.model.apps) } label: { Label("Game Artwork", systemImage: "photo.stack.fill") }
+                    .accessibilityIdentifier("theme.artwork")
                 if let arrange {
                     Button(action: arrange) { Label("Customize Homepage", systemImage: "hand.draw.fill").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                         .buttonStyle(.strataPlain).accessibilityIdentifier("theme.customize")

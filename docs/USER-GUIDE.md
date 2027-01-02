@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.3.5. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.3.6. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -281,6 +281,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
 
+## Per Game Settings
+
+Settings › My games › **Per Game Settings** shows every game in a table. Swipe sideways for more columns and tap a cell to change it. **Game Artwork** is under Theme; **Sources**, **Tweaks** and **App Extensions** are under Advanced.
+
 ## Several devices
 
 Choose the same main folder on each. Saves in **Games** are shared; each device's settings, pictures and layouts are in **Devices**. **Copy settings from another device** is in Backup & Saves. With both "Back up saves after playing" and "Get newer saves from my other devices" on, you are asked only when a save changed on both.
@@ -319,7 +323,7 @@ A game’s menu › **Mods** › **Get mods online**. Omni finds the game on Gam
 
 ## Game Artwork
 
-Settings › **Game Artwork**: paste your free [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api), then **Get missing artwork**. Your own pictures are never replaced. Omni sends your games’ names to SteamGridDB.
+Settings › Theme › **Game Artwork**: paste your free [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api), then **Get missing artwork**. Your own pictures are never replaced. Omni sends your games’ names to SteamGridDB.
 
 ## Play with Friends
 
