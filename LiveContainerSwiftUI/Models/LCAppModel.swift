@@ -281,6 +281,8 @@ class LCAppModel: ObservableObject, Hashable {
         if let target, let problem = StrataNXLanding.prepare(app: self, documents: target.containerURL.appendingPathComponent("Documents")) { throw problem }
         // Switched-on mods of a single NX2Apple game.
         await MainActor.run {
+            // The keys made for this game, where it can read them.
+            if #available(iOS 16.0, *) { StrataKeyboardInput.publish(liveBoardAppKey(self)) }
             for var one in StrataMods.targets([self]) where one.nx && !one.shell {
                 one.container = target?.containerURL ?? one.container
                 StrataMods.prepare(one)

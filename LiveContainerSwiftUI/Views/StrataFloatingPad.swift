@@ -169,7 +169,7 @@ import UIKit
     private var keyboardPid: Int32 = 0
     private var keyboardSeat = false
     /// From the keyboard and mouse: the game in front plays them, whether or not the bubble is open.
-    func keyboard(_ buttons: UInt32) {
+    func keyboard(_ buttons: UInt32, left: CGPoint, right: CGPoint) {
         guard let front = MultitaskDockManager.shared.gameInFront, front.appSceneVC?.isAppRunning == true else { return }
         let pid = front.appSceneVC.pid
         let seat = Self.second("StrataKeyboardPlayer", usually: 1)
@@ -178,6 +178,7 @@ import UIKit
         keyboardSeat = seat
         var state = StrataFloatingPadState()
         state.buttons = buttons | StrataSharedActive
+        state.left = left; state.right = right
         push(pid, state, seat: seat)
     }
     /// Turns co-op on or off, from the bubble or the handle, and says what happens next.

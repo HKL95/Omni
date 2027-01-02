@@ -6,6 +6,8 @@ enum StrataKeyboardMap {
     /// The bits of a controller state (StrataSharedA ... StrataSharedRight), as the shared pad reads them.
     enum Bit: UInt32 {
         case a = 0, b = 1, x = 2, y = 3, l1 = 4, r1 = 5, l2 = 6, r2 = 7, l3 = 8, r3 = 9, menu = 10, options = 11, up = 12, down = 13, left = 14, right = 15
+        // The two sticks' ways. They aren't buttons of the state: `sticks` turns them into stick positions.
+        case moveUp = 16, moveDown = 17, moveLeft = 18, moveRight = 19, lookUp = 20, lookDown = 21, lookLeft = 22, lookRight = 23
         var mask: UInt32 { 1 << rawValue }
     }
 
@@ -26,7 +28,7 @@ enum StrataKeyboardMap {
     /// The usual keys. Arrows and WASD steer; Z X C V and J K U I press the four buttons; Return and Escape press Start (+).
     static let keys: [String: Bit] = [
         "upArrow": .up, "downArrow": .down, "leftArrow": .left, "rightArrow": .right,
-        "w": .up, "s": .down, "a": .left, "d": .right,
+        "w": .moveUp, "s": .moveDown, "a": .moveLeft, "d": .moveRight,
         "z": .a, "j": .a, "x": .b, "k": .b, "c": .x, "u": .x, "v": .y, "i": .y,
         "q": .l1, "e": .r1, "tab": .l2, "r": .r2,
         "returnOrEnter": .menu, "keypadEnter": .menu, "escape": .menu, "delete": .options, "spacebar": .a,
@@ -57,11 +59,29 @@ enum StrataKeyboardMap {
     static let mouse: [String: Bit] = ["left": .a, "right": .b]
 
     /// The controller bits for the keys and mouse buttons held now.
-    static func buttons(keys held: Set<String>, mouse buttons: Set<String>, map: [String: Bit] = keys) -> UInt32 {
+    static func buttons(keys held: Set<String>, mouse buttons: Set<String>, map: [String: Bit] = keys, clicks: [String: Bit] = mouse) -> UInt32 {
         var bits: UInt32 = 0
         for name in held { if let bit = map[name] { bits |= bit.mask } }
-        for name in buttons { if let bit = mouse[name] { bits |= bit.mask } }
+        for name in buttons { if let bit = clicks[name] { bits |= bit.mask } }
         return bits
+    }
+    /// Where the held stick keys push: -1 to 1, up is negative. Two ways at once stay within the circle.
+    static func sticks(_ bits: UInt32) -> (left: (x: Double, y: Double), right: (x: Double, y: Double)) {
+        func way(_ first: Bit) -> (x: Double, y: Double) {
+            func on(_ offset: UInt32) -> Double { bits & (1 << (first.rawValue + offset)) != 0 ? 1 : 0 }
+            let x = on(3) - on(2), y = on(1) - on(0), length = max(1, (x * x + y * y).squareRoot())
+            return (x / length, y / length)
+        }
+        return (way(.moveUp), way(.lookUp))
+    }
+    /// How far the stick goes for this much mouse movement in one sixtieth of a second. Games ignore the middle of a
+    /// stick, so the slightest movement already starts beyond it.
+    static func aim(dx: Double, dy: Double, speed: Double) -> (x: Double, y: Double) {
+        let length = (dx * dx + dy * dy).squareRoot()
+        guard length > 0.01 else { return (0, 0) }
+        let push = min(1, 0.18 + length * speed / 22)
+        // The mouse moved away from the person counts up, which on a stick is negative.
+        return (dx / length * push, -dy / length * push)
     }
 }
 

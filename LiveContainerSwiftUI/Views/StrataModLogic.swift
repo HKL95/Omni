@@ -54,6 +54,9 @@ enum StrataModLogic {
         let rest = paths.filter { !tweaks.contains($0) }
         if game.nx { nx(rest, name: safeName(name), game: game, into: &plan) }
         else { replace(rest, name: safeName(name), game: game, into: &plan) }
+        if !game.nx, paths.contains(where: { $0.lowercased().split(separator: "/").contains("romfs") }) {
+            plan.notes.insert("This download is made for a Switch game. If this game was made with NX2Apple, tap “It is an NX2Apple game” on its Mods page and add the mod again.", at: 0)
+        }
         if plan.isEmpty && !game.nx {
             plan.notes.append("This isn’t an NX2Apple game, so Omni can only swap files that have the same names as the game’s. Mods made for PC or Switch usually don’t.")
         }
@@ -138,6 +141,11 @@ enum StrataModLogic {
         for file in game.files where !protected(file) { byName[(file as NSString).lastPathComponent.lowercased(), default: []].append(file) }
         var copies: [Copy] = [], unsure = 0, unknown = 0, taken = Set<String>()
         for path in paths {
+            // A mod laid out as the iPhone or iPad keeps the game says exactly where each file goes, new ones too.
+            if let place = device(path) {
+                if !protected(place), taken.insert(place).inserted { copies.append(Copy(source: path, destination: place)) }
+                continue
+            }
             let parts = path.lowercased().split(separator: "/").map(String.init)
             var found = byName[parts.last ?? ""] ?? []
             if found.isEmpty { unknown += 1; continue }
@@ -155,6 +163,16 @@ enum StrataModLogic {
         if !copies.isEmpty { plan.parts.append(Part(kind: .replace, name: name, copies: copies)) }
         if unsure > 0 { plan.notes.append("\(unsure) file\(unsure == 1 ? "" : "s") could go in more than one place and \(unsure == 1 ? "was" : "were") left out.") }
         if unknown > 0 && !copies.isEmpty { plan.notes.append("\(unknown) file\(unknown == 1 ? "" : "s") with no match in the game \(unknown == 1 ? "was" : "were") left out.") }
+    }
+
+    /// "Payload/Game.app/…" or "Game.app/…" lies in the app; "Documents/…" and "Library/…" in its data folder.
+    static func device(_ path: String) -> String? {
+        let parts = path.split(separator: "/").map(String.init)
+        if let at = parts.firstIndex(where: { $0.lowercased().hasSuffix(".app") }), at + 1 < parts.count { return "app/" + parts[(at + 1)...].joined(separator: "/") }
+        if let at = parts.firstIndex(where: { ["documents", "library"].contains($0.lowercased()) }), at + 1 < parts.count {
+            return "data/" + parts[at].capitalized + "/" + parts[(at + 1)...].joined(separator: "/")
+        }
+        return nil
     }
 
     // MARK: Cheats

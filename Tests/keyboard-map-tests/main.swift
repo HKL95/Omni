@@ -3,7 +3,12 @@ import Foundation
 func check(_ ok: Bool, _ what: String, line: Int = #line) { if !ok { print("FAIL line \(line): \(what)"); exit(1) } }
 
 check(StrataKeyboardMap.buttons(keys: ["upArrow"], mouse: []) == StrataKeyboardMap.Bit.up.mask, "up arrow is up")
-check(StrataKeyboardMap.buttons(keys: ["w"], mouse: []) == StrataKeyboardMap.Bit.up.mask, "W is up")
+check(StrataKeyboardMap.buttons(keys: ["w"], mouse: []) == StrataKeyboardMap.Bit.moveUp.mask, "W walks up")
+check(StrataKeyboardMap.sticks(StrataKeyboardMap.Bit.moveUp.mask).left.y == -1 && StrataKeyboardMap.sticks(StrataKeyboardMap.Bit.lookRight.mask).right.x == 1, "stick ways")
+let slant = StrataKeyboardMap.sticks(StrataKeyboardMap.Bit.moveUp.mask | StrataKeyboardMap.Bit.moveRight.mask).left
+check(abs(slant.x * slant.x + slant.y * slant.y - 1) < 1e-9, "a slant stays in the circle")
+check(StrataKeyboardMap.aim(dx: 0, dy: 0, speed: 1) == (0, 0), "a still mouse aims nowhere")
+check(StrataKeyboardMap.aim(dx: 100, dy: 0, speed: 1) == (1, 0) && StrataKeyboardMap.aim(dx: 0, dy: 1, speed: 1).y < -0.18, "mouse to stick")
 check(StrataKeyboardMap.buttons(keys: ["z", "j"], mouse: []) == StrataKeyboardMap.Bit.a.mask, "two keys for A are one bit")
 check(StrataKeyboardMap.buttons(keys: ["x"], mouse: []) == StrataKeyboardMap.Bit.b.mask, "X is B")
 check(StrataKeyboardMap.buttons(keys: ["returnOrEnter"], mouse: []) == StrataKeyboardMap.Bit.menu.mask, "return is Start")
@@ -29,4 +34,15 @@ check(StrataKeyboardMap.buttons(keys: ["p"], mouse: [], map: own) == StrataKeybo
 check(StrataKeyboardMap.map(saved: [:]) == StrataKeyboardMap.keys, "nothing saved is the usual keys")
 check(StrataKeyboardMap.map(saved: own.mapValues { Int($0.rawValue) }) == own, "saved keys come back")
 check(StrataKeyboardMap.map(saved: ["p": 99, "o": -1]).isEmpty, "bad saved values are dropped")
+typealias P = StrataKeyProfiles
+for profile in P.all {
+    check(profile.keys.keys.allSatisfy { StrataKeyboardMap.codes[$0] != nil }, "\(profile.id) uses readable keys")
+    check(profile.keys.values.contains(.menu), "\(profile.id) can pause")
+}
+for (name, kind) in [("Call of Duty®: Mobile", "shooter"), ("Grand Theft Auto: San Andreas", "action"), ("ELDEN RING", "souls"), ("Minecraft", "sandbox"), ("Hollow Knight", "platformer"),
+                     ("Street Fighter 6", "fighting"), ("Mario Kart 8 Deluxe", "racing"), ("EA SPORTS FC 26", "sports"), ("Persona 5 Royal", "rpg"), ("Sid Meier's Civilization VI", "strategy"),
+                     ("The Legend of Zelda: Tears of the Kingdom", "zelda"), ("Super Mario Odyssey", "mario"), ("Pokémon Scarlet", "pokemon"), ("Paper Mario", "rpg")] {
+    check(P.detect(name)?.profile.id == kind, "\(name) is \(kind), not \(P.detect(name)?.profile.id ?? "unknown")")
+}
+check(P.detect("Notes") == nil && P.detect("Calculator") == nil, "not every app is a game")
 print("PASS: keyboard map.")

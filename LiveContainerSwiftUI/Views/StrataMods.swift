@@ -20,7 +20,8 @@ struct StrataModTarget: Identifiable, Sendable {
     var shell = false
 
     var documents: URL? { container?.appendingPathComponent("Documents", isDirectory: true) }
-    var gameFolder: URL? { documents?.appendingPathComponent("games/" + titleID, isDirectory: true) }
+    // Without a known ID a single game still finds its mods: env.txt names the folders.
+    var gameFolder: URL? { documents?.appendingPathComponent("games/" + (titleID.isEmpty ? "omni" : titleID), isDirectory: true) }
     var mods: URL? { gameFolder?.appendingPathComponent("mods", isDirectory: true) }
     var cheats: URL? { gameFolder?.appendingPathComponent("cheats", isDirectory: true) }
 }
@@ -57,33 +58,56 @@ enum StrataMods {
             let bundle = URL(fileURLWithPath: path, isDirectory: true)
             let container = app.uiSelectedContainer ?? app.uiContainers.first
             var target = StrataModTarget(id: app.bundleIdentifier, name: app.appInfo.displayName(), bundleID: app.bundleIdentifier, bundle: bundle, container: container?.containerURL, folder: container?.folderName)
-            // NX2Apple's multi-game app carries each game as a framework with a manifest.
+            // NX2Apple keeps games inside the app, and ones sent from a Mac in Documents/Frameworks or Documents/Games.
             var inside: [StrataModTarget] = []
-            let frameworks = bundle.appendingPathComponent("Frameworks", isDirectory: true)
-            for name in (try? fm.contentsOfDirectory(atPath: frameworks.path)) ?? [] where name.hasSuffix(".framework") {
-                let folder = frameworks.appendingPathComponent(name)
-                guard let data = fm.contents(atPath: folder.appendingPathComponent("game.manifest.json").path),
-                      let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let title = manifest["title_id"] as? String, StrataModLogic.isHex16(title) else { continue }
-                var one = target
-                one.id = app.bundleIdentifier + "/" + title
-                one.name = (manifest["title"] as? String) ?? String(name.dropLast(".framework".count))
-                one.nx = true; one.shell = true; one.titleID = title.uppercased(); one.buildID = buildID(folder)
-                inside.append(one)
+            var places = [bundle.appendingPathComponent("Frameworks", isDirectory: true), bundle.appendingPathComponent("Games", isDirectory: true)]
+            if let documents = target.documents { places += [documents.appendingPathComponent("Frameworks", isDirectory: true), documents.appendingPathComponent("Games", isDirectory: true)] }
+            for place in places {
+                for name in ((try? fm.contentsOfDirectory(atPath: place.path)) ?? []).sorted() where !name.hasPrefix(".") {
+                    let folder = place.appendingPathComponent(name)
+                    guard let data = fm.contents(atPath: folder.appendingPathComponent("game.manifest.json").path),
+                          let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let title = manifest["title_id"] as? String, StrataModLogic.isHex16(title),
+                          !inside.contains(where: { $0.titleID == title.uppercased() }) else { continue }
+                    var one = target
+                    one.id = app.bundleIdentifier + "/" + title.uppercased()
+                    one.name = (manifest["title"] as? String) ?? (manifest["name"] as? String) ?? app.appInfo.displayName()
+                    one.nx = true; one.shell = true; one.titleID = title.uppercased()
+                    let code = folder.appendingPathComponent((manifest["framework"] as? String) ?? "")
+                    one.buildID = buildID(folder).isEmpty ? buildID(code) : buildID(folder)
+                    inside.append(one)
+                }
             }
             if !inside.isEmpty { result += inside; continue }
-            let info = NSDictionary(contentsOf: bundle.appendingPathComponent("Info.plist")) as? [String: Any]
-            if let title = info?["DMTitleID"] as? String, StrataModLogic.isHex16(title) {
-                target.nx = true; target.titleID = title.uppercased(); target.buildID = buildID(bundle)
-            }
-            // An older build without the ID still names its folder in Documents/games after it.
-            if !target.nx, let games = target.documents?.appendingPathComponent("games", isDirectory: true) {
-                let titles = ((try? fm.contentsOfDirectory(atPath: games.path)) ?? []).filter(StrataModLogic.isHex16)
-                if titles.count == 1 { target.nx = true; target.titleID = titles[0].uppercased(); target.buildID = buildID(bundle) }
-            }
+            detect(&target)
             result.append(target)
         }
         return result.sorted { ($0.nx ? 0 : 1, $0.name.lowercased()) < ($1.nx ? 0 : 1, $1.name.lowercased()) }
+    }
+
+    /// The IDs of the folders NX2Apple made for its games in Documents/games.
+    private static func titleFolders(_ documents: URL?) -> [String] {
+        guard let games = documents?.appendingPathComponent("games", isDirectory: true) else { return [] }
+        return ((try? fm.contentsOfDirectory(atPath: games.path)) ?? []).filter(StrataModLogic.isHex16).sorted()
+    }
+    /// A single game: by its ID, its engine's files, its bundle ID, its folders, or because the person says so.
+    private static func detect(_ target: inout StrataModTarget) {
+        let info = NSDictionary(contentsOf: target.bundle.appendingPathComponent("Info.plist")) as? [String: Any]
+        let titles = titleFolders(target.documents)
+        let launcher = (fm.contents(atPath: target.bundle.appendingPathComponent("dm/launcher.json").path))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let known = [info?["DMTitleID"] as? String, launcher?["game"] as? String].compactMap { $0 }.first(where: StrataModLogic.isHex16)
+        let engine = fm.fileExists(atPath: target.bundle.appendingPathComponent("dm").path) || target.bundleID.hasPrefix("org.nxnative.")
+        let said = told[target.bundleID]
+        guard known != nil || engine || !titles.isEmpty || said != nil else { return }
+        target.nx = true
+        target.titleID = (said.flatMap { StrataModLogic.isHex16($0) ? $0 : nil } ?? known ?? (titles.count == 1 ? titles[0] : "")).uppercased()
+        target.buildID = buildID(target.bundle)
+    }
+    /// Games the person marked as made with NX2Apple: bundle ID to title ID, which may be empty.
+    static var told: [String: String] {
+        get { LCUtils.appGroupUserDefault.dictionary(forKey: "StrataNXGames") as? [String: String] ?? [:] }
+        set { LCUtils.appGroupUserDefault.set(newValue, forKey: "StrataNXGames") }
     }
 
     /// Whether the game's program knows how to read replacement files from a mods folder.
@@ -249,7 +273,7 @@ enum StrataMods {
                 var entries: [String] = []
                 for item in part.copies where StrataModLogic.inside(item.destination) && !StrataModLogic.protected(item.destination) {
                     let source = files.appendingPathComponent(item.source)
-                    guard !isProgram(source), let real = real(item.destination, target), !isProgram(real) else { continue }
+                    guard !isProgram(source), let real = real(item.destination, target), !isProgram(real), target.container != nil else { continue }
                     try copy(source, to: home.appendingPathComponent("files/" + item.destination))
                     entries.append(item.destination)
                 }
@@ -318,9 +342,10 @@ enum StrataMods {
             record.on = true
             try save(record, home)
             for entry in record.entries {
-                guard let real = real(entry, target), fm.fileExists(atPath: real.path) else { continue }
+                guard let real = real(entry, target) else { continue }
                 let original = home.appendingPathComponent("originals/" + entry)
-                if !fm.fileExists(atPath: original.path) { try copy(real, to: original) }
+                // A file the game didn't have is simply added, and taken away again later.
+                if fm.fileExists(atPath: real.path), !fm.fileExists(atPath: original.path) { try copy(real, to: original) }
                 try copy(home.appendingPathComponent("files/" + entry), to: real)
             }
         } else {
@@ -328,8 +353,8 @@ enum StrataMods {
                 guard let real = real(entry, target) else { continue }
                 let original = home.appendingPathComponent("originals/" + entry), mine = home.appendingPathComponent("files/" + entry)
                 // A file the game has since updated is newer than the original kept here, so it stays.
-                guard fm.fileExists(atPath: original.path), fm.contentsEqual(atPath: real.path, andPath: mine.path) else { continue }
-                try copy(original, to: real)
+                guard fm.contentsEqual(atPath: real.path, andPath: mine.path) else { continue }
+                if fm.fileExists(atPath: original.path) { try copy(original, to: real) } else { try fm.removeItem(at: real) }
             }
             try? fm.removeItem(at: home.appendingPathComponent("originals"))
         }

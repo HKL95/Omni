@@ -11,7 +11,13 @@ import SwiftUI
     @Published private(set) var mouseConnected = false
     private var held: Set<String> = []
     private var mouse: Set<String> = []
-    private var last: UInt32 = 0
+    private var last: [Double] = []
+    /// Mouse movement since the last step, for aiming.
+    private var moved = (x: 0.0, y: 0.0)
+    private var aiming: Timer?
+    private var still = 0
+    /// What each game plays with, so that it isn't worked out at every press.
+    private var cache: [String: Resolved] = [:]
     private var started = false
     /// When the keyboard, mouse or a controller was last used: Automatic plays whichever was used last.
     private var keyboardAt = Date.distantPast
@@ -71,8 +77,11 @@ import SwiftUI
             input.rightButton?.valueChangedHandler = { [weak self] _, _, pressed in
                 MainActor.assumeIsolated { self?.mouseChanged("right", pressed) }
             }
-            // Moving or scrolling the mouse counts as using it.
-            input.mouseMovedHandler = { [weak self] _, _, _ in MainActor.assumeIsolated { self?.keyboardAt = Date() } }
+            input.middleButton?.valueChangedHandler = { [weak self] _, _, pressed in
+                MainActor.assumeIsolated { self?.mouseChanged("middle", pressed) }
+            }
+            // Moving the mouse aims, in games whose layout says so.
+            input.mouseMovedHandler = { [weak self] _, x, y in MainActor.assumeIsolated { self?.mouseMoved(Double(x), Double(y)) } }
             input.scroll.valueChangedHandler = { [weak self] _, _, _ in MainActor.assumeIsolated { self?.keyboardAt = Date() } }
         }
     }
@@ -91,17 +100,50 @@ import SwiftUI
         send()
     }
 
+    private func mouseMoved(_ x: Double, _ y: Double) {
+        keyboardAt = Date()
+        guard resolved().aims else { return }
+        moved = (moved.x + x, moved.y + y)
+        guard aiming == nil else { return }
+        still = 0
+        aiming = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.aimStep() }
+        }
+    }
+    private func aimStep() {
+        still = moved.x == 0 && moved.y == 0 ? still + 1 : 0
+        send()
+        moved = (0, 0)
+        // The stick has gone back to the middle: nothing more to do until the mouse moves.
+        if still > 3 { aiming?.invalidate(); aiming = nil }
+    }
+    private func resolved() -> Resolved {
+        let game = MultitaskDockManager.shared.frontKey()
+        if let known = cache[game ?? ""] { return known }
+        let found = Self.resolve(game)
+        cache[game ?? ""] = found
+        return found
+    }
+    /// After a setting changed.
+    func forget() { cache = [:] }
+
     /// Sends what is held now, once a change is made. Nothing is sent while the keyboard is not the one playing.
     private func send() {
         let controller = GCController.controllers().contains { !$0.isSnapshot && $0.vendorName != "Apple Touch Controller" }
         let plays = Self.choice.keyboardPlays(controllerConnected: controller, keyboardUsedLast: keyboardAt >= controllerAt)
         let mode = plays ? "Keyboard & mouse" : "Controller"
         if mode != activeMode { activeMode = mode }
-        let own = Self.saved(for: MultitaskDockManager.shared.frontKey())
-        let bits = plays ? StrataKeyboardMap.buttons(keys: held, mouse: mouse, map: StrataKeyboardMap.map(saved: own)) : 0
-        guard bits != last else { return }
-        last = bits
-        StrataFloatingPad.shared.keyboard(bits)
+        let use = resolved()
+        let bits = plays ? StrataKeyboardMap.buttons(keys: held, mouse: mouse, map: use.keys, clicks: use.mouse) : 0
+        var (left, right) = StrataKeyboardMap.sticks(bits)
+        if plays, use.aims {
+            let aim = StrataKeyboardMap.aim(dx: moved.x, dy: moved.y, speed: use.speed)
+            if aim.x != 0 || aim.y != 0 { right = aim }
+        }
+        let next = [Double(bits & 0xffff), left.x, left.y, right.x, right.y]
+        guard next != last else { return }
+        last = next
+        StrataFloatingPad.shared.keyboard(bits & 0xffff, left: CGPoint(x: left.x, y: left.y), right: CGPoint(x: right.x, y: right.y))
     }
 
     /// The name of a key, as StrataKeyboardMap reads it.
@@ -118,6 +160,7 @@ import SwiftUI
     /// `keys` nil: back to the usual ones, or for a game, to the keys of all games.
     static func save(_ keys: [String: Int]?, for game: String?) {
         let store = LCUtils.appGroupUserDefault
+        defer { if let game { publish(game) } else { shared.forget() } }
         if let game {
             var all = gameKeys
             all[game] = keys
@@ -128,5 +171,78 @@ import SwiftUI
             store.removeObject(forKey: keysKey)
         }
     }
-}
 
+    // MARK: Smart layouts
+    static let smartKey = "StrataKeySmart", profileKey = "StrataKeyProfile", mouseKey = "StrataMouseSettings", resolvedKey = "StrataKeyboardResolved"
+    struct Resolved: Equatable {
+        var keys: [String: StrataKeyboardMap.Bit] = StrataKeyboardMap.keys
+        var mouse: [String: StrataKeyboardMap.Bit] = StrataKeyboardMap.mouse
+        var aims = false
+        var speed = 1.0
+        /// The layout in use, when it is one for a kind of game.
+        var profile: StrataKeyProfiles.Profile?
+    }
+    static var smart: Bool {
+        get { LCUtils.appGroupUserDefault.object(forKey: smartKey) as? Bool ?? true }
+        set { LCUtils.appGroupUserDefault.set(newValue, forKey: smartKey) }
+    }
+    /// "" chooses by the game's name, "common" keeps the keys of all games, else a profile's id.
+    static func choice(for game: String) -> String { (LCUtils.appGroupUserDefault.dictionary(forKey: profileKey) as? [String: String])?[game] ?? "" }
+    static func choose(_ id: String, for game: String) {
+        var all = LCUtils.appGroupUserDefault.dictionary(forKey: profileKey) as? [String: String] ?? [:]
+        all[game] = id.isEmpty ? nil : id
+        LCUtils.appGroupUserDefault.set(all, forKey: profileKey)
+        // A newly chosen layout replaces keys changed by hand before.
+        save(nil, for: game)
+        publish(game)
+    }
+    private static func app(_ game: String) -> LCAppModel? { DataManager.shared.model.apps.first { liveBoardAppKey($0) == game } }
+    /// The layout made for this game's name, or for Switch games in general.
+    static func detected(_ game: String) -> StrataKeyProfiles.Profile? {
+        guard let app = app(game) else { return nil }
+        if let found = StrataKeyProfiles.detect(app.appInfo.displayName()) { return found.profile }
+        let path: String? = app.appInfo.bundlePath()
+        let info = path.flatMap { NSDictionary(contentsOfFile: $0 + "/Info.plist") }
+        return info?["DMTitleID"] != nil || app.bundleIdentifier.hasPrefix("org.nxnative.") ? StrataKeyProfiles.profile("switch") : nil
+    }
+    static func mouseSettings(_ game: String?) -> [String: Any] {
+        (LCUtils.appGroupUserDefault.dictionary(forKey: mouseKey) as? [String: [String: Any]])?[game ?? ""] ?? [:]
+    }
+    static func saveMouse(_ settings: [String: Any]?, for game: String?) {
+        var all = LCUtils.appGroupUserDefault.dictionary(forKey: mouseKey) as? [String: [String: Any]] ?? [:]
+        all[game ?? ""] = settings
+        LCUtils.appGroupUserDefault.set(all, forKey: mouseKey)
+        if let game { publish(game) } else { shared.forget() }
+    }
+    static func resolve(_ game: String?) -> Resolved {
+        var result = Resolved()
+        if let game {
+            let chosen = choice(for: game)
+            result.profile = chosen.isEmpty ? (smart ? detected(game) : nil) : StrataKeyProfiles.profile(chosen)
+        }
+        let own = game.flatMap { gameKeys[$0] } ?? [:]
+        if !own.isEmpty { result.keys = StrataKeyboardMap.map(saved: own) }
+        else if let profile = result.profile { result.keys = profile.keys }
+        else { result.keys = StrataKeyboardMap.map(saved: saved(for: nil)) }
+        if let profile = result.profile { result.mouse = profile.mouse; result.aims = profile.aims }
+        // The mouse as set for all games, then as set for this one.
+        var layers = [mouseSettings(game)]
+        if result.profile == nil { layers.insert(mouseSettings(nil), at: 0) }
+        for settings in layers {
+            for button in ["left", "right", "middle"] {
+                if let raw = settings[button] as? Int { result.mouse[button] = raw >= 0 ? StrataKeyboardMap.Bit(rawValue: UInt32(raw)) : nil }
+            }
+            if let aims = settings["aims"] as? Bool { result.aims = aims }
+            if let speed = settings["speed"] as? Double { result.speed = min(4, max(0.25, speed)) }
+        }
+        return result
+    }
+    /// Written where a game that runs by itself reads it.
+    static func publish(_ game: String) {
+        let use = resolve(game)
+        var all = LCUtils.appGroupUserDefault.dictionary(forKey: resolvedKey) ?? [:]
+        all[game] = ["keys": use.keys.mapValues { Int($0.rawValue) }, "mouse": use.mouse.mapValues { Int($0.rawValue) }, "aims": use.aims, "speed": use.speed] as [String: Any]
+        LCUtils.appGroupUserDefault.set(all, forKey: resolvedKey)
+        shared.forget()
+    }
+}

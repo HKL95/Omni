@@ -110,7 +110,7 @@ struct StrataModWebView: View {
                         TextField("Paste a mod link", text: $link).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(open)
                         Button("Get", action: open).disabled(link.isEmpty || busy)
                     }
-                    if !nx { Text("This isn’t an NX2Apple game: only mods that swap files with the same names work, and most GameBanana mods don’t.").font(.footnote).foregroundStyle(.secondary) }
+                    if !nx { Text("Omni didn’t recognise this as an NX2Apple game. If it is one, say so on its Mods page first.").font(.footnote).foregroundStyle(.secondary) }
                     if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
                     if let note { Label(note, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
                 }

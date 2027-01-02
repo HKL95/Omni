@@ -1,5 +1,12 @@
 # What's new in Omni
 
+## 1.0.3.2
+
+- **Mods recognise your game:** NX2Apple games are now found also when they were sent from a Mac (Documents/Frameworks or Games) or lack their ID. If one still isn't, tap **It is an NX2Apple game** on its Mods page.
+- **Mods for iPhone and iPad games:** a download laid out as `Game.app`, `Documents` or `Library` folders goes exactly there, new files included. Switching off removes them again.
+- **Smart keyboard and mouse:** a game known by name gets the layout for its kind (shooter, action, souls-like, survival, platformer, fighting, racing, sports, role-playing, strategy, Zelda, Mario-style, Pokémon, other Switch games). Change the kind or any key in the game's Controller page.
+- **WASD now moves the left stick**, and moving the mouse aims with the right stick where the layout calls for it. Wheel click can be set too.
+
 ## 1.0.3.1
 
 - **Mods that added nothing:** archives inside the download are now opened; the screen says why something can't be added and lists what's inside; an NX2Apple game missing its ID is still recognised; a mod isn't dropped just because Omni can't see mod support; the Switch version of a game is chosen on GameBanana; game folders such as UI or Message are no longer cut from file paths.

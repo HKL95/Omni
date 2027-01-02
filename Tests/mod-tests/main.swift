@@ -37,6 +37,8 @@ let swap = StrataModLogic.plan(["m/tex/hero.png", "m/one.bin", "m/hero.png", "m/
 check(swap.parts.first?.copies.map(\.destination).sorted() == ["app/Data/one.bin", "app/Data/tex/hero.png"], "replace: \(swap.parts.first?.copies.map(\.destination) ?? [])")
 check(swap.notes.count == 3, "replace notes: \(swap.notes)")
 
+let laid = StrataModLogic.plan(["Mod/Payload/Game.app/Data/new.pak", "Mod/documents/save/extra.bin", "Mod/Game.app/Info.plist"], name: "iOS", game: app)
+check(laid.parts.first?.copies.map(\.destination) == ["app/Data/new.pak", "data/Documents/save/extra.bin"], "the iPhone's own layout: \(laid.parts.first?.copies.map(\.destination) ?? [])")
 let text = "{Master}\n04000000 00000000 00000000\n[Max money]\n04000000 00000000 0000FFFF\n[Label only]\n[Max money]\n08000000 00000000 00000000\n"
 check(StrataModLogic.cheats(text).map(\.id) == ["Max money", "Max money #2"], "cheats: \(StrataModLogic.cheats(text).map(\.id))")
 

@@ -8,6 +8,9 @@ struct StrataKeyMapView: View {
     @ObservedObject private var keyboard = StrataKeyboardInput.shared
     @State private var map: [String: StrataKeyboardMap.Bit] = [:]
     @State private var chosen = StrataKeyboardMap.Bit.a
+    @State private var smart = StrataKeyboardInput.smart
+    @State private var profile = ""
+    @State private var mouse = StrataKeyboardInput.Resolved()
 
     private struct Target: Identifiable {
         let bit: StrataKeyboardMap.Bit
@@ -19,15 +22,25 @@ struct StrataKeyMapView: View {
     private struct ButtonGroup: Identifiable { let id: String; let targets: [Target] }
     /// The buttons, grouped as on a controller.
     private static let groups: [ButtonGroup] = [
-        ButtonGroup(id: "Move", targets: [Target(bit: .up, sign: "▲", color: arrows), Target(bit: .down, sign: "▼", color: arrows),
+        ButtonGroup(id: "D-pad", targets: [Target(bit: .up, sign: "▲", color: arrows), Target(bit: .down, sign: "▼", color: arrows),
                   Target(bit: .left, sign: "◀", color: arrows), Target(bit: .right, sign: "▶", color: arrows)]),
         ButtonGroup(id: "Buttons", targets: [Target(bit: .a, sign: "A", color: .green), Target(bit: .b, sign: "B", color: .red),
                      Target(bit: .x, sign: "X", color: .blue), Target(bit: .y, sign: "Y", color: .orange)]),
         ButtonGroup(id: "Shoulders", targets: [Target(bit: .l1, sign: "L1", color: shoulders), Target(bit: .r1, sign: "R1", color: shoulders),
                        Target(bit: .l2, sign: "L2", color: shoulders), Target(bit: .r2, sign: "R2", color: shoulders)]),
+        ButtonGroup(id: "Left stick", targets: [Target(bit: .moveUp, sign: "▲", color: .mint), Target(bit: .moveDown, sign: "▼", color: .mint),
+                  Target(bit: .moveLeft, sign: "◀", color: .mint), Target(bit: .moveRight, sign: "▶", color: .mint)]),
+        ButtonGroup(id: "Right stick", targets: [Target(bit: .lookUp, sign: "▲", color: .pink), Target(bit: .lookDown, sign: "▼", color: .pink),
+                  Target(bit: .lookLeft, sign: "◀", color: .pink), Target(bit: .lookRight, sign: "▶", color: .pink)]),
         ButtonGroup(id: "Menu", targets: [Target(bit: .options, sign: "−", color: system), Target(bit: .menu, sign: "+", color: system),
                   Target(bit: .l3, sign: "L3", color: system), Target(bit: .r3, sign: "R3", color: system)]),
     ]
+    /// Everything a mouse button can press.
+    private static let choices: [(bit: Int, name: String)] = groups.flatMap { group -> [(bit: Int, name: String)] in
+        group.targets.map { target in
+            (bit: Int(target.bit.rawValue), name: ["Buttons", "Shoulders", "Menu"].contains(group.id) ? target.sign : group.id + " " + target.sign)
+        }
+    }
     private static func target(_ bit: StrataKeyboardMap.Bit?) -> Target? {
         groups.flatMap { $0.targets }.first { $0.bit == bit }
     }
@@ -47,7 +60,8 @@ struct StrataKeyMapView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                HStack(alignment: .top, spacing: 8) {
+                kind
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 8, alignment: .top)], spacing: 10) {
                     ForEach(Self.groups) { group in buttons(group.id, group.targets) }
                 }
                 Label(hint, systemImage: keyboard.keyboardConnected ? "keyboard" : "hand.tap")
@@ -57,17 +71,72 @@ struct StrataKeyMapView: View {
                 HStack(spacing: 10) {
                     Button("Clear \(Self.target(chosen)?.sign ?? "")") { save(StrataKeyboardMap.clear(chosen, in: map)) }.buttonStyle(.bordered)
                     if let game, StrataKeyboardInput.gameKeys[game] != nil {
-                        Button("Use the keys of all games") { reset() }.buttonStyle(.bordered)
+                        Button("Undo my changes") { reset() }.buttonStyle(.bordered)
                     } else if game == nil {
                         Button("Usual keys", role: .destructive) { reset() }.buttonStyle(.bordered)
                     }
                 }
-                if let game, StrataKeyboardInput.gameKeys[game] == nil { Text("Same as all games until you change one.").font(.footnote).foregroundStyle(.secondary) }
+                mouseCard
             }.padding(14).frame(maxWidth: 700).frame(maxWidth: .infinity)
         }
         .navigationTitle(game == nil ? "Keyboard keys" : "Keys for this game").navigationBarTitleDisplayMode(.inline)
-        .onAppear { map = StrataKeyboardMap.map(saved: StrataKeyboardInput.saved(for: game)); listen() }
+        .onAppear { reload(); listen() }
         .onDisappear { keyboard.capture = nil }
+    }
+
+    private func reload() {
+        profile = game.map(StrataKeyboardInput.choice(for:)) ?? ""
+        mouse = StrataKeyboardInput.resolve(game)
+        map = mouse.keys
+    }
+    /// Which layout this game starts from.
+    @ViewBuilder private var kind: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let game {
+                HStack {
+                    Label("Kind of game", systemImage: "wand.and.stars").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Picker("Kind of game", selection: Binding(get: { profile }, set: { StrataKeyboardInput.choose($0, for: game); reload() })) {
+                        Text("Automatic").tag("")
+                        Text("Same as all games").tag("common")
+                        ForEach(StrataKeyProfiles.all) { Text($0.title).tag($0.id) }
+                    }.pickerStyle(.menu)
+                }
+                Text(StrataKeyboardInput.gameKeys[game] != nil ? "Changed by you for this game." : mouse.profile.map { "Using the \($0.title) layout." } ?? "Not a game Omni knows: using the keys of all games.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Toggle("Smart layouts", isOn: Binding(get: { smart }, set: { smart = $0; StrataKeyboardInput.smart = $0; StrataKeyboardInput.shared.forget() }))
+                Text("A game Omni knows by name gets the layout for its kind. The keys below are for every other game.").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+    private var mouseCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Mouse", systemImage: "computermouse").font(.subheadline.weight(.semibold))
+            Toggle("Moving it aims (right stick)", isOn: Binding(get: { mouse.aims }, set: { set("aims", $0) }))
+            if mouse.aims {
+                HStack { Text("Aim speed"); Slider(value: Binding(get: { mouse.speed }, set: { set("speed", $0) }), in: 0.25...4) }
+            }
+            ForEach(["left", "middle", "right"], id: \.self) { button in
+                let title = button == "middle" ? "Wheel click" : button.capitalized + " click"
+                HStack {
+                    Text(title)
+                    Spacer()
+                    Picker(title, selection: Binding(get: { mouse.mouse[button].map { Int($0.rawValue) } ?? -1 }, set: { set(button, $0) })) {
+                        Text("Nothing").tag(-1)
+                        ForEach(Self.choices, id: \.bit) { choice in Text(choice.name).tag(choice.bit) }
+                    }.pickerStyle(.menu)
+                }
+            }
+        }
+        .padding(12).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+    private func set(_ name: String, _ value: Any) {
+        var settings = StrataKeyboardInput.mouseSettings(game)
+        settings[name] = value
+        StrataKeyboardInput.saveMouse(settings, for: game)
+        mouse = StrataKeyboardInput.resolve(game)
     }
 
     private var hint: String {
@@ -139,7 +208,8 @@ struct StrataKeyMapView: View {
     }
     private func reset() {
         StrataKeyboardInput.save(nil, for: game)
-        map = StrataKeyboardMap.map(saved: StrataKeyboardInput.saved(for: game))
+        StrataKeyboardInput.saveMouse(nil, for: game)
+        reload()
     }
     /// A key pressed on a real keyboard is added to the chosen button.
     private func listen() {

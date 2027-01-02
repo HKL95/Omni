@@ -1228,7 +1228,11 @@ static dispatch_source_t StrataKeysTimer;
 static NSDictionary<NSString *, NSNumber *> *StrataKeysMap;
 static NSString *StrataKeysChoice;
 static BOOL StrataKeysSecond;
-static uint32_t StrataKeysLast;
+static StrataSharedInput StrataKeysLast;
+/// What the mouse buttons press, whether moving it aims, how fast, and the movement since the last step.
+static NSDictionary<NSString *, NSNumber *> *StrataKeysMouse;
+static BOOL StrataKeysAims;
+static double StrataKeysSpeed = 1, StrataMouseX, StrataMouseY;
 static CFAbsoluteTime StrataKeysAt, StrataRealPadAt;
 
 static id StrataClassValue(NSString *name, NSString *selector) {
@@ -1263,12 +1267,35 @@ static void StrataKeysTick(void) {
         for (NSString *name in StrataKeysMap) {
             NSNumber *code = codes[name];
             int bit = StrataKeysMap[name].intValue;
-            if (code && bit >= 0 && bit < 16 && StrataDown(button(input, byCode, code.integerValue))) bits |= 1u << bit;
+            if (code && bit >= 0 && bit < 24 && StrataDown(button(input, byCode, code.integerValue))) bits |= 1u << bit;
         }
     }
     id mouse = [StrataClassValue(@"GCMouse", @"current") valueForKey:@"mouseInput"];
-    if (StrataDown([mouse valueForKey:@"leftButton"])) bits |= 1u << StrataSharedA;
-    if (StrataDown([mouse valueForKey:@"rightButton"])) bits |= 1u << StrataSharedB;
+    for (NSString *name in StrataKeysMouse) {
+        int bit = StrataKeysMouse[name].intValue;
+        if (bit >= 0 && bit < 24 && StrataDown([mouse valueForKey:[name stringByAppendingString:@"Button"]])) bits |= 1u << bit;
+    }
+    // Moving the mouse aims. A game that listens to the mouse itself is left alone.
+    static __weak id heard;
+    if (StrataKeysAims && mouse && mouse != heard && ![mouse valueForKey:@"mouseMovedHandler"]) {
+        heard = mouse;
+        void (^moved)(id, float, float) = ^(id from, float x, float y) { StrataMouseX += x; StrataMouseY += y; StrataKeysAt = CFAbsoluteTimeGetCurrent(); };
+        [mouse setValue:[moved copy] forKey:@"mouseMovedHandler"];
+    }
+    // The ways of the two sticks, and the mouse, as in StrataKeyboardMap.swift.
+    double ways[4] = {0, 0, 0, 0};
+    for (int stick = 0; stick < 2; stick++) {
+        unsigned first = 16 + stick * 4;
+        double x = (double)((bits >> (first + 3)) & 1) - (double)((bits >> (first + 2)) & 1), y = (double)((bits >> (first + 1)) & 1) - (double)((bits >> first) & 1);
+        double length = MAX(1, hypot(x, y));
+        ways[stick * 2] = x / length; ways[stick * 2 + 1] = y / length;
+    }
+    double dx = StrataMouseX, dy = StrataMouseY, moved = hypot(dx, dy);
+    StrataMouseX = StrataMouseY = 0;
+    if (StrataKeysAims && moved > 0.01) {
+        double push = MIN(1, 0.18 + moved * StrataKeysSpeed / 22);
+        ways[2] = dx / moved * push; ways[3] = -dy / moved * push;
+    }
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (bits) StrataKeysAt = now;
     NSArray *real = StrataOnlyPhysical(StrataClassValue(@"GCController", @"controllers") ?: @[]);
@@ -1278,17 +1305,18 @@ static void StrataKeysTick(void) {
             if (StrataDown([gamepad valueForKey:name])) StrataRealPadAt = now;
     }
     BOOL plays = [StrataKeysChoice isEqualToString:@"keyboard"] || !real.count || StrataKeysAt > StrataRealPadAt;
-    uint32_t send = plays ? bits : 0;
-    if (send == StrataKeysLast) return;
+    StrataSharedInput send = {0, 0, 0, 0, 0};
+    if (plays) send = (StrataSharedInput){bits & 0xffff, (int8_t)(ways[0] * 127), (int8_t)(ways[1] * 127), (int8_t)(ways[2] * 127), (int8_t)(ways[3] * 127)};
+    if (send.buttons == StrataKeysLast.buttons && send.lx == StrataKeysLast.lx && send.ly == StrataKeysLast.ly && send.rx == StrataKeysLast.rx && send.ry == StrataKeysLast.ry) return;
     StrataKeysLast = send;
     if (StrataKeysSecond) {
-        if (send) StrataSeatConnect(YES);
-        if (StrataSeatTwoOn) StrataSeatApply((StrataSharedInput){send, 0, 0, 0, 0});
+        if (send.buttons || send.lx || send.ly || send.rx || send.ry) StrataSeatConnect(YES);
+        if (StrataSeatTwoOn) StrataSeatApply(send);
     } else {
         StrataKeysPlaying = plays;
         StrataHook();
         StrataSharedConnect(YES);
-        StrataSharedApply((StrataSharedInput){send, 0, 0, 0, 0});
+        StrataSharedApply(send);
     }
 }
 
@@ -1301,8 +1329,17 @@ void StrataStartKeys(NSString *group, NSString *key) {
     // This game's own keys when it has them, else the keys for all games.
     id own = key ? [shared dictionaryForKey:@"StrataKeyboardGameKeys"][key] : nil;
     NSDictionary *saved = [own isKindOfClass:NSDictionary.class] && [own count] ? own : [shared dictionaryForKey:@"StrataKeyboardKeys"];
-    StrataKeysMap = saved.count ? saved : @{@"upArrow": @12, @"downArrow": @13, @"leftArrow": @14, @"rightArrow": @15, @"w": @12, @"s": @13, @"a": @14, @"d": @15,
+    StrataKeysMap = saved.count ? saved : @{@"upArrow": @12, @"downArrow": @13, @"leftArrow": @14, @"rightArrow": @15, @"w": @16, @"s": @17, @"a": @18, @"d": @19,
         @"z": @0, @"j": @0, @"x": @1, @"k": @1, @"c": @2, @"u": @2, @"v": @3, @"i": @3, @"q": @4, @"e": @5, @"tab": @6, @"r": @7, @"returnOrEnter": @10, @"keypadEnter": @10, @"escape": @10, @"delete": @11, @"spacebar": @0};
+    StrataKeysMouse = @{@"left": @0, @"right": @1};
+    // The layout Omni worked out for this game, when it did.
+    NSDictionary *use = key ? [shared dictionaryForKey:@"StrataKeyboardResolved"][key] : nil;
+    if ([use isKindOfClass:NSDictionary.class]) {
+        if ([use[@"keys"] isKindOfClass:NSDictionary.class] && [use[@"keys"] count]) StrataKeysMap = use[@"keys"];
+        if ([use[@"mouse"] isKindOfClass:NSDictionary.class]) StrataKeysMouse = use[@"mouse"];
+        StrataKeysAims = [use[@"aims"] boolValue];
+        StrataKeysSpeed = [use[@"speed"] doubleValue] ?: 1;
+    }
     StrataKeysSecond = [shared integerForKey:@"StrataKeyboardPlayer"] == 2;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!StrataLoadPads()) return;

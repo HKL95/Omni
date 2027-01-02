@@ -31,7 +31,8 @@ struct StrataModsList: View {
 }
 
 struct StrataModsPage: View {
-    let target: StrataModTarget
+    @State var target: StrataModTarget
+    @State private var titleID = ""
     @State private var mods: [StrataMod] = []
     @State private var cheats: [StrataMods.CheatFile] = []
     @State private var importing = false
@@ -53,7 +54,19 @@ struct StrataModsPage: View {
                 if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
                 if let failure { Label(failure, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
             } footer: {
-                Text(target.nx ? "Pick a .zip, .7z, folder or cheat .txt. Omni sorts it out." : "Pick a .zip or folder whose file names match the game’s. Originals are kept, so switching off undoes it.")
+                Text(target.nx ? "Pick a .zip, .7z, folder or cheat .txt. Omni sorts it out." : "Pick a .zip or folder. Files go where their names match, or as laid out in Documents, Library or Game.app folders. Switching off undoes it.")
+            }
+            Section {
+                if target.nx {
+                    HStack { Text("NX2Apple game"); Spacer(); Text(target.titleID.isEmpty ? "ID unknown" : target.titleID).font(.footnote.monospaced()).foregroundStyle(.secondary) }
+                } else {
+                    Text("Omni didn’t recognise this as a game made with NX2Apple.").font(.footnote)
+                }
+                if !target.shell, !target.nx || target.titleID.isEmpty {
+                    TextField("Title ID (optional, 16 characters)", text: $titleID).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    Button(target.nx ? "Save the ID" : "It is an NX2Apple game") { mark(titleID) }
+                }
+                if !target.shell, StrataMods.told[target.bundleID] != nil { Button("Detect it automatically again", role: .destructive) { mark(nil) } }
             }
             if !mods.isEmpty {
                 Section("Mods") {
@@ -120,6 +133,13 @@ struct StrataModsPage: View {
         }.navigationViewStyle(.stack)
     }
 
+    private func mark(_ id: String?) {
+        var all = StrataMods.told
+        all[target.bundleID] = id.map { StrataModLogic.isHex16($0) ? $0.uppercased() : "" }
+        StrataMods.told = all
+        if let app = DataManager.shared.model.apps.first(where: { $0.bundleIdentifier == target.bundleID }), let next = StrataMods.targets([app]).first { target = next }
+        reload()
+    }
     private func findCheats() {
         busy = true; found = nil; failure = nil
         Task { @MainActor in

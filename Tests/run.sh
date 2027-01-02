@@ -65,7 +65,7 @@ check mods             swiftc $V/StrataModLogic.swift $V/StrataModScan.swift Tes
 check mod-web          swiftc $V/StrataModLogic.swift $V/StrataModWebLogic.swift $V/StrataModSources.swift Tests/mod-web-tests/main.swift
 check gyro             swiftc $V/StrataGyro.swift Tests/gyro-tests/main.swift
 check save-share       swiftc $V/StrataSaveStore.swift $V/StrataSaveShare.swift Tests/save-share-tests/main.swift
-check keyboard-map     swiftc $V/StrataKeyboardMap.swift Tests/keyboard-map-tests/main.swift
+check keyboard-map     swiftc $V/StrataKeyboardMap.swift $V/StrataKeyProfiles.swift Tests/keyboard-map-tests/main.swift
 check controller-order swiftc $V/StrataControllerOrder.swift Tests/controller-order-tests/main.swift
 wait
 [ ! -e "$out/failed" ]

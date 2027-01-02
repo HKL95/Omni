@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.3.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.3.2. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -280,6 +280,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - Tap a button: its shape, width, height, and nudges are on the panel; **Look & job** has colour, see-through, picture, stick style and macros.
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
+
+## Keyboard and mouse
+
+A game Omni knows by name (series from 2000 on) gets a layout for its kind. Game › **Controller** › **Keys and mouse**: choose the kind, change keys, set what the mouse buttons press, and whether moving it aims. Not every game is known; choose the kind yourself. Turn **Smart layouts** off on the keys page of all games. A game running by itself takes changes after you reopen it.
 
 ## Home name
 
