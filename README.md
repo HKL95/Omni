@@ -101,10 +101,11 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Game Mode**: iOS cuts background activity and speeds up Bluetooth controllers while you play.
 - **Performance page for each game**: switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
 - **Extra memory** also works for games in windows.
-- **Memory overlay and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games.
-- **Themes** (1.0.1.2): twelve animated scenes with their own accent colour.
+- **Memory overlay** (detailed: what holds each Omni process’s memory) **and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games.
+- **Theme page:** twelve animated scenes with speed, darkness and colour controls, plus background, icons, buttons, home name and homepage.
+- **Controller shaping** (1.0.2.2): button shapes, sizes and colours, five stick styles, fitted pictures and free shoulder buttons.
 - **Interface builder** (1.0.1.2): favorites, playtime chart, date, battery, storage, shapes and stickers, with colours and lettering.
-- **Mods from the web** (1.0.1.2): virus-scanned GameBanana downloads, cheats for your exact game version, your own sources, and a safety check before anything is added.
+- **Mods from the web** (1.0.1.2): GameBanana (safe) downloads, cheats for your exact game version, your own sources, and a safety check before anything is added.
 - **Gyro aim** (1.0.1.2): tilt to aim, in both controllers.
 - **Game Artwork** (1.0.1.2): fill missing icons and backgrounds from SteamGridDB.
 - **Omni refreshes itself** (1.0.1.1, beta): sign in with your Apple ID and pair once, and no SideStore or BariStore is needed.
