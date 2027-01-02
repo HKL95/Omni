@@ -99,7 +99,14 @@ enum StrataModWebLogic {
         return (text, count)
     }
 
-    static func allowed(_ url: URL) -> Bool { url.scheme == "https" && hosts.contains(url.host?.lowercased() ?? "") && url.user == nil }
+    static func allowed(_ url: URL) -> Bool { url.scheme == "https" && isGameBanana(url.host?.lowercased() ?? "") && url.user == nil }
+    /// GameBanana passes downloads on to its numbered mirrors, filecache1.gamebanana.com and so on.
+    static func isGameBanana(_ host: String) -> Bool {
+        if hosts.contains(host) { return true }
+        guard host.hasPrefix("filecache"), host.hasSuffix(".gamebanana.com") else { return false }
+        let number = host.dropFirst("filecache".count).dropLast(".gamebanana.com".count)
+        return (1...3).contains(number.count) && number.allSatisfy(\.isNumber)
+    }
 
     enum Link: Equatable { case mod(Int), direct(URL), refused }
     /// What a pasted address is.

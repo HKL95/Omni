@@ -5,10 +5,13 @@ import SwiftUI
 enum StrataModFetch {
     private final class Guard: NSObject, URLSessionTaskDelegate {
         let onlyGameBanana: Bool
+        /// Where a redirect that was turned down wanted to go.
+        private(set) var refused: String?
         init(_ only: Bool) { onlyGameBanana = only }
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
             let url = request.url
             let fine = onlyGameBanana ? url.map(StrataModWebLogic.allowed) ?? false : url?.scheme == "https"
+            if !fine { refused = url?.host }
             completionHandler(fine ? request : nil)
         }
     }
@@ -49,9 +52,16 @@ enum StrataModFetch {
     }
     /// Downloads into a folder of its own. `md5` empty: nothing to compare with.
     static func file(_ url: URL, named name: String, md5: String, fromGameBanana: Bool) async throws -> URL {
-        let (temporary, reply) = try await URLSession.shared.download(for: URLRequest(url: url, timeoutInterval: 60), delegate: Guard(fromGameBanana))
+        var request = URLRequest(url: url, timeoutInterval: 60)
+        request.setValue("Omni/" + StrataVersion.marketing + " (iOS)", forHTTPHeaderField: "User-Agent")
+        let watch = Guard(fromGameBanana)
+        let (temporary, reply) = try await URLSession.shared.download(for: request, delegate: watch)
         defer { try? FileManager.default.removeItem(at: temporary) }
-        guard (reply as? HTTPURLResponse)?.statusCode == 200 else { throw StrataModError("The download didn’t work.") }
+        let status = (reply as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else {
+            if let host = watch.refused { throw StrataModError("The download was passed on to \(host), which Omni doesn’t trust, so it stopped.") }
+            throw StrataModError("The download didn’t work: \(url.host ?? "the server") answered \(status).")
+        }
         let size = (try? temporary.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
         guard size > 0, Int64(size) <= StrataModWebLogic.mostBytes else { throw StrataModError("The file is empty or too large.") }
         if md5.count == 32 {

@@ -58,6 +58,16 @@ check(Layout.fileName("shared:com.a.b_1.app/é") == "shared_com.a.b_1.app__.plis
 // Older files, and everything new
 var full = mine; full.style = .playstation; full.tell = false; full.colors = true; full.linked = false; full.sense = 1.5; full.turbo = 20; full.sends = [.a: .b]; full.modes = [.x: .turbo]; full.pictures = [.y: "a.png"]; full.cross = .separate; full.labels = [.a: "#bolt.fill", .b: "JUMP"]; full.preset = .xbox; full.also = [.r1: .a]; full.floating = true; full.dead = 0.2; full.diagonals = false; full.fades = true; full.apart = false
 check(Layout(try! full.data(defaults: .automatic(all))) == full, "round trip of everything")
+// Shapes, sizes and sticks
+var shaped = Layout.automatic(all); shaped.outlines = [.a: .square, .l1: .circle]; shaped.widths = [.l2: 1.5, .a: 2]; shaped.heights = [.l2: 0.6]; shaped.alphas = [.b: 0.4]; shaped.hues = [.x: "red"]
+shaped.stickLooks = [.leftStick: .knob]; shaped.knobs = [.leftStick: 0.7]; shaped.wholePicture = [.rightStick]; shaped.linkedShoulders = true; shaped.on = true; shaped.custom = true
+check(Layout(try! shaped.data(defaults: .automatic(all))) == shaped, "shapes round trip")
+check(shaped.size(.a).width == 108 && shaped.size(.a).height == 108 && shaped.size(.l1).width == 40 && shaped.size(.l2).width == 102 && shaped.size(.l2).height == 24 && shaped.size(.leftStick).width == 124, "sizes")
+var apartness = Layout.automatic(all); let stays = apartness.landscape[.l2]!
+apartness.move(.l1, x: 0.3, y: 0.5, wide: true, room: (width: 844, height: 390)); check(apartness.landscape[.l2]! == stays, "shoulders are free")
+apartness.arrangeShoulders(stacked: true, wide: true, room: (width: 844, height: 390))
+check(abs(apartness.landscape[.l1]!.x - apartness.landscape[.l2]!.x) < 1e-9 && apartness.landscape[.l2]!.y < apartness.landscape[.l1]!.y, "stacked")
+apartness.plain(.l1); check(apartness.outlines[.l1] == nil, "plain again")
 // Arranging
 let room: Layout.Room = (width: 844, height: 390)
 func gap(_ layout: Layout, _ one: Layout.Part, _ two: Layout.Part) -> (Double, Double) { ((layout.landscape[one]!.x - layout.landscape[two]!.x) * room.width, (layout.landscape[one]!.y - layout.landscape[two]!.y) * room.height) }

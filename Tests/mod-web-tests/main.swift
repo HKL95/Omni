@@ -11,6 +11,8 @@ let files = Data(#"{"_aFiles":[{"_sFile":"ok.zip","_nFilesize":10,"_sDownloadUrl
 check(W.cleanFiles(files).map(\.name) == ["ok.zip"], "clean files only: \(W.cleanFiles(files).map(\.name))")
 check(W.cleanFiles(Data(#"{"_bIsTrashed":true,"_aFiles":[]}"#.utf8)).isEmpty, "trashed")
 
+for good in ["gamebanana.com", "files.gamebanana.com", "filecache1.gamebanana.com", "filecache07.gamebanana.com"] { check(W.allowed(URL(string: "https://\(good)/x.zip")!), "mirror \(good)") }
+for bad in ["filecache.gamebanana.com", "filecache07x.gamebanana.com", "filecache1234.gamebanana.com", "gamebanana.com.evil.net", "evilgamebanana.com"] { check(!W.allowed(URL(string: "https://\(bad)/x.zip")!), "not \(bad)") }
 check(W.link("gamebanana.com/mods/12345") == .mod(12345), "page link")
 check(W.link("https://example.org/a.zip") == .direct(URL(string: "https://example.org/a.zip")!), "direct")
 check(W.link("http://example.org/a.zip") == .refused && W.link("https://example.org/page") == .refused, "refused")

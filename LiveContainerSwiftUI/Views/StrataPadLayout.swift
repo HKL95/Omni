@@ -50,6 +50,25 @@ struct StrataPadLayout: Equatable {
         }
     }
     /// The middle of the part, as a share of the screen.
+    /// A button's outline. `auto` is the usual one: round, or a pill when it is wide.
+    enum Outline: String, CaseIterable {
+        case auto, circle, pill, rounded, square
+        var title: String { self == .auto ? "Usual" : rawValue.capitalized }
+    }
+    /// How a stick is drawn.
+    enum StickLook: String, CaseIterable {
+        case classic, ring, knob, cross, dish
+        var title: String {
+            switch self {
+            case .classic: return "Classic"
+            case .ring: return "Ring"
+            case .knob: return "Middle only"
+            case .cross: return "Crosshair"
+            case .dish: return "Glass dish"
+            }
+        }
+    }
+    static let colorNames = ["white", "black", "red", "orange", "yellow", "green", "blue", "purple", "pink"]
     struct Place: Equatable { var x: Double; var y: Double; var scale = 1.0; var hidden = false }
     /// Whose buttons it looks like. The game can be told the same, so that it shows them too.
     enum Style: String, CaseIterable {
@@ -133,6 +152,60 @@ struct StrataPadLayout: Equatable {
     var colors = false
     /// A, B, X and Y move as one, and so do the shoulder buttons of each side.
     var linked = true
+    /// L1 moves with L2, and R1 with R2. Off, each goes anywhere.
+    var linkedShoulders = false
+    /// Each button's own outline, width and height against the usual, see-through and colour.
+    var outlines: [Part: Outline] = [:]
+    var widths: [Part: Double] = [:]
+    var heights: [Part: Double] = [:]
+    var alphas: [Part: Double] = [:]
+    var hues: [Part: String] = [:]
+    var stickLooks: [Part: StickLook] = [:]
+    /// The middle of a stick against the whole of it.
+    var knobs: [Part: Double] = [:]
+    /// Sticks whose own picture covers the whole stick, not just its middle.
+    var wholePicture: Set<Part> = []
+    static let stretchRange = 0.6...2.0, knobRange = 0.25...0.8
+
+    /// In points before scaling, as this person shaped it. The same in StrataTouchPad.m.
+    func size(_ part: Part) -> (width: Double, height: Double) {
+        let usual = part.size
+        guard part.isButton else { return usual }
+        var width = usual.width * (widths[part] ?? 1), height = usual.height * (heights[part] ?? 1)
+        // A circle and a square are as high as they are wide.
+        if outlines[part] == .circle || outlines[part] == .square { let side = min(usual.width, usual.height) * (widths[part] ?? 1); width = side; height = side }
+        return (width, height)
+    }
+    /// Back to the usual for one button.
+    mutating func plain(_ part: Part) {
+        outlines[part] = nil; widths[part] = nil; heights[part] = nil; alphas[part] = nil; hues[part] = nil; stickLooks[part] = nil; knobs[part] = nil
+        wholePicture.remove(part); labels[part] = nil; custom = true
+    }
+    /// One button's shape, size and look, given to every button.
+    mutating func shapeAll(like part: Part) {
+        for other in Part.allCases where other.isButton && other != part {
+            outlines[other] = outlines[part]; widths[other] = widths[part]; heights[other] = heights[part]; alphas[other] = alphas[part]; hues[other] = hues[part]
+        }
+        custom = true
+    }
+    /// L1/L2 and R1/R2: side by side, or one above the other, around where they are now.
+    mutating func arrangeShoulders(stacked: Bool, wide: Bool, room: Room) {
+        guard room.width > 0, room.height > 0 else { return }
+        for (one, two, outer) in [(Part.l1, Part.l2, -1.0), (.r1, .r2, 1.0)] {
+            guard let first = places(wide)[one], let second = places(wide)[two] else { continue }
+            let x = (first.x + second.x) / 2, y = (first.y + second.y) / 2
+            if stacked {
+                let apart = (size(one).height * first.scale + size(two).height * second.scale) / 2 + 8
+                change(wide, two) { $0.x = x; $0.y = y - apart / 2 / room.height }
+                change(wide, one) { $0.x = x; $0.y = y + apart / 2 / room.height }
+            } else {
+                let apart = (size(one).width * first.scale + size(two).width * second.scale) / 2 + 8
+                // The trigger stays on the outside.
+                change(wide, two) { $0.x = x + outer * apart / 2 / room.width; $0.y = y }
+                change(wide, one) { $0.x = x - outer * apart / 2 / room.width; $0.y = y }
+            }
+        }
+    }
     var sense = 1.0
     var turbo = 10.0
     /// Tilting the iPhone moves the right stick: 0 off, 1 while L2 is held, 2 always.
@@ -276,14 +349,17 @@ struct StrataPadLayout: Equatable {
     private static let groups: [[Part]] = [faces, [.l1, .l2], [.r1, .r2]]
     private static let twins: [(Part, Part)] = [(.l1, .r1), (.l2, .r2), (.l3, .r3), (.options, .menu), (.leftStick, .rightStick)]
     typealias Room = (width: Double, height: Double)
-    func mates(_ part: Part) -> [Part] { linked ? Self.groups.first { $0.contains(part) } ?? [part] : [part] }
+    func mates(_ part: Part) -> [Part] {
+        guard let group = Self.groups.first(where: { $0.contains(part) }), Self.faces.contains(part) ? linked : linkedShoulders else { return [part] }
+        return group
+    }
     static func twin(_ part: Part) -> Part? { twins.first { $0.0 == part }?.1 ?? twins.first { $0.1 == part }?.0 }
     /// What the controller covers on a screen of this size, with its own "…" button. StrataTouchPad.m keeps parts clear of the edges in the same way.
     func covered(width: Double, height: Double, top: Double, left: Double, right: Double, bottom: Double) -> [CGRect] {
         guard on, width > 1, height > 1 else { return [] }
         let parts = places(width > height).compactMap { part, place -> CGRect? in
             guard !place.hidden else { return nil }
-            let scale = min(2, max(0.5, place.scale)), wide = part.size.width * scale, high = part.size.height * scale
+            let scale = min(2, max(0.5, place.scale)), wide = size(part).width * scale, high = size(part).height * scale
             let x = min(max(place.x * width, max(4, left * 0.6) + wide / 2), width - max(4, right * 0.6) - wide / 2)
             let y = min(max(place.y * height, 4 + high / 2), height - max(4, bottom * 0.5) - high / 2)
             return CGRect(x: x - wide / 2, y: y - high / 2, width: wide, height: high)
@@ -316,7 +392,7 @@ struct StrataPadLayout: Equatable {
         let mates = mates(part)
         for mate in mates {
             guard let place = places(wide)[mate], !place.hidden || mate == part else { continue }
-            let halfX = mate.size.width * place.scale / 2 / room.width, halfY = mate.size.height * place.scale / 2 / room.height
+            let halfX = size(mate).width * place.scale / 2 / room.width, halfY = size(mate).height * place.scale / 2 / room.height
             dx = min(max(dx, halfX - place.x), 1 - halfX - place.x); dy = min(max(dy, halfY - place.y), 1 - halfY - place.y)
         }
         for mate in mates { change(wide, mate) { $0.x += dx; $0.y += dy } }
@@ -352,7 +428,7 @@ struct StrataPadLayout: Equatable {
     }
     /// Buttons that lie on each other; round ones may come close at their corners.
     func overlaps(wide: Bool, room: Room) -> Set<Part> {
-        let all = places(wide).filter { !$0.value.hidden }.map { (part: $0.key, x: $0.value.x * room.width, y: $0.value.y * room.height, w: $0.key.size.width * $0.value.scale, h: $0.key.size.height * $0.value.scale) }
+        let all = places(wide).filter { !$0.value.hidden }.map { (part: $0.key, x: $0.value.x * room.width, y: $0.value.y * room.height, w: size($0.key).width * $0.value.scale, h: size($0.key).height * $0.value.scale) }
         var result: Set<Part> = []
         for (index, one) in all.enumerated() {
             for two in all.dropFirst(index + 1) {
@@ -416,7 +492,7 @@ struct StrataPadLayout: Equatable {
     }
     /// `defaults` is what "Reset" inside the game goes back to.
     func data(defaults: StrataPadLayout) throws -> Data {
-        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades, "apart": apart, "gyro": gyro, "gyroSpeed": gyroSpeed, "gyroFlip": gyroFlip]
+        var values: [String: Any] = ["on": on, "custom": custom, "opacity": opacity, "haptics": haptics, "style": style.rawValue, "tell": tell, "colors": colors, "linked": linked, "sense": sense, "turbo": turbo, "cross": cross.rawValue, "floating": floating, "dead": dead, "diagonals": diagonals, "fades": fades, "apart": apart, "linkedShoulders": linkedShoulders, "gyro": gyro, "gyroSpeed": gyroSpeed, "gyroFlip": gyroFlip]
         if let preset { values["preset"] = preset.rawValue }
         values["follows"] = follows
         values["macros"] = Dictionary(uniqueKeysWithValues: macros.filter { !$0.value.isEmpty }.map { item in (item.key.rawValue, item.value.map { ["b": Int($0.mask), "t": $0.ms] }) })
@@ -425,6 +501,10 @@ struct StrataPadLayout: Equatable {
             if let preset = tall.preset { look["preset"] = preset.rawValue }
             values["tall"] = look
         }
+        func named<Value>(_ map: [Part: Value]) -> [String: Value] { Dictionary(uniqueKeysWithValues: map.map { ($0.key.rawValue, $0.value) }) }
+        values["outlines"] = named(outlines.mapValues(\.rawValue)); values["widths"] = named(widths); values["heights"] = named(heights)
+        values["alphas"] = named(alphas); values["hues"] = named(hues); values["sticks"] = named(stickLooks.mapValues(\.rawValue)); values["knobs"] = named(knobs)
+        values["wholePicture"] = wholePicture.map(\.rawValue).sorted()
         values["labels"] = Dictionary(uniqueKeysWithValues: labels.map { ($0.key.rawValue, $0.value) })
         values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
         values["also"] = Dictionary(uniqueKeysWithValues: also.map { ($0.key.rawValue, $0.value.rawValue) })
@@ -466,6 +546,16 @@ struct StrataPadLayout: Equatable {
         dead = min(0.4, max(0, values["dead"] as? Double ?? 0.08))
         gyro = min(2, max(0, values["gyro"] as? Int ?? 0)); gyroSpeed = min(3, max(0.25, values["gyroSpeed"] as? Double ?? 1))
         gyroFlip = values["gyroFlip"] as? Bool ?? false
+        linkedShoulders = values["linkedShoulders"] as? Bool ?? false
+        func read<Value>(_ key: String, _ turn: (Any) -> Value?) -> [Part: Value] {
+            (values[key] as? [String: Any] ?? [:]).reduce(into: [:]) { result, item in if let part = Part(rawValue: item.key), let value = turn(item.value) { result[part] = value } }
+        }
+        func within(_ range: ClosedRange<Double>) -> (Any) -> Double? { { ($0 as? NSNumber).map { min(range.upperBound, max(range.lowerBound, $0.doubleValue)) } } }
+        outlines = read("outlines") { ($0 as? String).flatMap(Outline.init(rawValue:)) }
+        widths = read("widths", within(Self.stretchRange)); heights = read("heights", within(Self.stretchRange))
+        alphas = read("alphas", within(0.15...1)); hues = read("hues") { ($0 as? String).flatMap { Self.colorNames.contains($0) ? $0 : nil } }
+        stickLooks = read("sticks") { ($0 as? String).flatMap(StickLook.init(rawValue:)) }; knobs = read("knobs", within(Self.knobRange))
+        wholePicture = Set((values["wholePicture"] as? [String] ?? []).compactMap(Part.init(rawValue:)))
         for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
         for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }
         landscape = Self.unpack(values["landscape"]); portrait = Self.unpack(values["portrait"])
