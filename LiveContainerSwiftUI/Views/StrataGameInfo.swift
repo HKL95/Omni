@@ -138,6 +138,12 @@ struct StrataCategoriesView: View {
     @ObservedObject private var names = LiveBoardAppCustomization.shared
     @AppStorage("LiveBoardModeLibraries", store: LCUtils.appGroupUserDefault) private var saved = "{}"
     @State private var newCategory = ""
+    @State private var search = ""
+    /// The category whose games are listed; nil shows all, "" those without one.
+    @State private var shown: String?
+    @State private var naming = false
+    @State private var renaming: String?
+    @State private var typed = ""
     // Any interface gives the same shared library.
     private static let mode = "cinematic"
     private var library: LiveBoardModeLibrary { LiveBoardSharedCategories.library(LiveBoardLibraryCache.decode(saved), mode: Self.mode) }
@@ -148,36 +154,63 @@ struct StrataCategoriesView: View {
     }
     var body: some View {
         let state = library
-        Form {
-            Section("Categories") {
-                HStack {
-                    TextField("New category", text: $newCategory).submitLabel(.done).accessibilityIdentifier("categories.name")
-                    Button("Add") { update { _ = $0.addCategory(newCategory) }; newCategory = "" }
-                        .disabled(newCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("categories.add")
+        let listed = apps.filter { app in
+            let key = liveBoardAppKey(app), wanted = search.trimmingCharacters(in: .whitespaces)
+            return (shown == nil || (state.assignments[key] ?? "") == shown) && (wanted.isEmpty || names.name(app).localizedCaseInsensitiveContains(wanted))
+        }.sorted { names.name($0).localizedStandardCompare(names.name($1)) == .orderedAscending }
+        return List {
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chip("All", apps.count, on: shown == nil) { shown = nil }
+                        ForEach(state.categories, id: \.self) { name in
+                            chip(name, apps.filter { state.assignments[liveBoardAppKey($0)] == name }.count, on: shown == name) { shown = shown == name ? nil : name }
+                                .contextMenu {
+                                    Button { typed = name; renaming = name; naming = true } label: { Label("Rename", systemImage: "pencil") }
+                                    Button(role: .destructive) { update { $0.removeCategory(name) }; if shown == name { shown = nil } } label: { Label("Delete", systemImage: "trash") }
+                                }
+                        }
+                        chip("None", apps.filter { state.assignments[liveBoardAppKey($0)] == nil }.count, on: shown == "") { shown = shown == "" ? nil : "" }
+                        Button { typed = ""; renaming = nil; naming = true } label: { Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(width: 36, height: 32).background(Color(.tertiarySystemFill), in: Capsule()) }
+                            .buttonStyle(.plain).accessibilityLabel("New category").accessibilityIdentifier("categories.add")
+                    }.padding(.vertical, 4)
                 }
-                ForEach(state.categories, id: \.self) { name in
-                    HStack {
-                        Text(name)
-                        Spacer(minLength: 8)
-                        Button(role: .destructive) { update { $0.removeCategory(name) } } label: { Image(systemName: "trash").foregroundStyle(.red) }
-                            .buttonStyle(.strataPlain).accessibilityLabel(("Remove " + name).ui)
-                    }
-                }
-            }
-            Section("Games") { ForEach(apps, id: \.self) { app in row(app, state) } }
-        }.navigationTitle("Categories & visibility").navigationBarTitleDisplayMode(.inline)
+            } footer: { Text("Tap a category to see its games. Hold it to rename or delete.") }
+            Section {
+                ForEach(listed, id: \.self) { app in row(app, state) }
+                if listed.isEmpty { Text("No games here.").foregroundStyle(.secondary) }
+            } header: { Text("\(listed.count) game\(listed.count == 1 ? "" : "s") · eye shows or hides") }
+        }
+        .searchable(text: $search, prompt: "Search games")
+        .navigationTitle("Categories & visibility").navigationBarTitleDisplayMode(.inline)
+        .alert(renaming == nil ? "New category" : "Rename category", isPresented: $naming) {
+            TextField("Name", text: $typed)
+            Button("Save") { update { if let old = renaming { if $0.renameCategory(old, to: typed), shown == old { shown = typed } } else { _ = $0.addCategory(typed) } } }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+    private func chip(_ title: String, _ count: Int, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("\(title) \(count)").font(.subheadline.weight(.semibold)).foregroundStyle(on ? Color.white : Color.primary)
+                .padding(.horizontal, 12).frame(height: 32).background(on ? Color.blue : Color(.tertiarySystemFill), in: Capsule())
+        }.buttonStyle(.plain)
     }
     private func row(_ app: LCAppModel, _ state: LiveBoardModeLibrary) -> some View {
-        let key = liveBoardAppKey(app)
-        return VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: Binding(get: { !state.hidden.contains(key) }, set: { show in update { if show { $0.hidden.remove(key) } else { $0.hidden.insert(key) } } })) {
-                HStack(spacing: 10) {
-                    LiveBoardIconImage(app: app, dark: false).frame(width: 30, height: 30).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    Text(verbatim: names.name(app)).lineLimit(1)
-                }
+        let key = liveBoardAppKey(app), visible = !state.hidden.contains(key)
+        return HStack(spacing: 10) {
+            LiveBoardIconImage(app: app, dark: false).frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)).opacity(visible ? 1 : 0.4)
+            Text(verbatim: names.name(app)).lineLimit(1).foregroundStyle(visible ? Color.primary : Color.secondary)
+            Spacer(minLength: 6)
+            Menu {
+                Button("None") { update { $0.assignments[key] = nil } }
+                ForEach(state.categories, id: \.self) { name in Button(name) { update { $0.assignments[key] = name } } }
+            } label: {
+                Text(state.assignments[key] ?? "None").font(.footnote.weight(.semibold)).lineLimit(1)
+                    .padding(.horizontal, 10).frame(height: 28).background(Color(.tertiarySystemFill), in: Capsule())
             }
-            StrataPicker("Category", selection: Binding(get: { state.assignments[key] ?? "" }, set: { name in update { $0.assignments[key] = name.isEmpty ? nil : name } }),
-                         options: [""] + state.categories) { $0.isEmpty ? "None" : $0 }
+            Button { update { if visible { $0.hidden.insert(key) } else { $0.hidden.remove(key) } } } label: {
+                Image(systemName: visible ? "eye.fill" : "eye.slash").foregroundStyle(visible ? Color.blue : Color.secondary).frame(width: 36, height: 36).contentShape(Rectangle())
+            }.buttonStyle(.borderless).accessibilityLabel((visible ? "Hide " : "Show ") + names.name(app))
         }
     }
 }

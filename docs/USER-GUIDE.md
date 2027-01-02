@@ -209,7 +209,7 @@ It works in games that support controllers. Touch buttons a game draws itself ca
 
 ## Backup & Saves
 
-Settings › **Backup & Saves** › **Choose main folder**: pick or make one folder in iCloud Drive. Omni makes two folders in it:
+Settings › Profile › **Backup & Saves** › **Choose main folder**: pick or make one folder in iCloud Drive. Omni makes two folders in it:
 
 | Folder | Holds |
 | --- | --- |
@@ -286,13 +286,17 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
 
+## Profile
+
+At the top of Settings: **Apple ID & signing**, **Signing identity**, **Game Artwork** (your SteamGridDB key), **Backup & Saves** and **Playtime**.
+
 ## Play journal
 
 Game › **Game Config** › Library: status, stars and a note for each game. Sort by **Highest rated**, or choose the **Journey** interface to see games by when you last played them.
 
 ## Per Game Settings
 
-Settings › My games › **Per Game Settings** shows every game in a table. Swipe sideways for more columns and tap a cell to change it. **Game Artwork** is under Theme; **Sources**, **Tweaks** and **App Extensions** are under Advanced.
+Settings › My games › **Per Game Settings** shows every game in a table. Swipe sideways for more columns and tap a cell to change it. **Game Artwork** is under Profile; **Sources**, **Tweaks** and **App Extensions** are under Advanced.
 
 ## Several devices
 
@@ -332,7 +336,7 @@ A game’s menu › **Mods** › **Get mods online**. Omni finds the game on Gam
 
 ## Game Artwork
 
-Settings › Theme › **Game Artwork**: paste your free [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api), then **Get missing artwork**. Your own pictures are never replaced. Omni sends your games’ names to SteamGridDB.
+Settings › **Profile** › **Game Artwork**: paste your free [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api), then **Get missing artwork**. Your own pictures are never replaced. Omni sends your games’ names to SteamGridDB.
 
 ## Play with Friends
 
@@ -368,7 +372,7 @@ Games made by NX2Apple (nxnative) show a landing screen before each start. In Se
 
 Playtime also shows the battery each game used, and a rate per hour after half an hour off the charger. iOS reports the battery in 5% steps, so treat it as a rough figure.
 
-Omni counts how long each game is on screen. See it in Settings › **Playtime**, beside the game's name, in the Playtime widget, or sort games by **Most played**. Swipe a game to reset it. Games opened outside Omni, such as iPhone apps, can't be counted.
+Omni counts how long each game is on screen. See it in Settings › Profile › **Playtime**, beside the game's name, in the Playtime widget, or sort games by **Most played**. Swipe a game to reset it. Games opened outside Omni, such as iPhone apps, can't be counted.
 
 ## Play with Friends: each their own
 

@@ -12,6 +12,14 @@ struct LiveBoardModeLibrary: Codable, Equatable {
               !(["Library", "Favorites", "All"] + categories).contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return false }
         categories.append(name); return true
     }
+    /// A new name; its games stay in it.
+    mutating func renameCategory(_ old: String, to value: String) -> Bool {
+        let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let at = categories.firstIndex(of: old), !name.isEmpty, name.count <= 30,
+              !(["Library", "Favorites", "All"] + categories.filter { $0 != old }).contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return false }
+        categories[at] = name; assignments = assignments.mapValues { $0 == old ? name : $0 }
+        return true
+    }
     mutating func removeCategory(_ name: String) {
         categories.removeAll { $0 == name }; assignments = assignments.filter { $0.value != name }
     }

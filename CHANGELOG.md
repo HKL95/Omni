@@ -2,6 +2,8 @@
 
 ## 1.0.3.8
 
+- **Profile**, at the top of Settings: Apple ID and signing first, then your SteamGridDB key (Game Artwork), then your data (Backup & Saves, Playtime). These moved here from their old places; search still finds them.
+- **Categories & visibility**, rebuilt: category chips with counts (hold to rename or delete), a search box, and one row per game with its category and an eye to show or hide it.
 - **Five new interfaces:** **Orbit** (games circle the chosen one), **Card Deck** (flick through a hand of cards), **Bookshelf** (spines on wooden shelves, the chosen cover stands out), **Cartridge** (slot a cartridge into the console), **Journey** (your games by when you last played them). Choose them under Interface; each works in portrait, landscape and with a controller.
 - **Play journal:** give each game a status (want to play, playing, finished, 100% done, paused, dropped), up to five stars and a note, in **Game Config › Library**. They show in Journey and Per Game Settings, and you can sort by **Highest rated**.
 

@@ -89,6 +89,7 @@ struct StrataSettingsApp: View {
             Entry(id: "windows", title: "Multitask Mode", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "multitask mode windows and guide floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "themes", title: "Theme", symbol: "paintbrush.fill", tint: .orange, section: "Customize", keywords: "theme themes background icons buttons home name customize homepage scene animated spaceship stars orbs shinobi ninja dinosaur eggs donuts glass material ocean synthwave sakura arcade") { AnyView(StrataThemeHub(app: sharedModel.apps.first { liveBoardAppKey($0) == StrataLastSelection.key }, artwork: artwork, arrange: arranges ? openCustomize : nil, close: close)) },
             Entry(id: "pergame", title: "Per Game Settings", symbol: "tablecells.fill", tint: .blue, section: "Apps", keywords: "per game settings table overview all games performance controller wallpaper music mods at a glance categories hidden") { AnyView(StrataPerGamePage(apps: sharedModel.apps, artwork: artwork)) },
+            Entry(id: "profile", title: "Profile", symbol: "person.crop.circle.fill", tint: .blue, section: "System", keywords: "profile apple id account sign in login password key api steamgriddb signing identity personal data backup playtime") { AnyView(StrataProfilePage(apps: sharedModel.apps)) },
             Entry(id: "artwork", title: "Game Artwork", symbol: "photo.stack.fill", tint: .indigo, section: "Apps", keywords: "artwork covers backgrounds icons steamgriddb pictures automatic") { AnyView(StrataArtworkFillPage(apps: sharedModel.apps)) },
             Entry(id: "mods", title: "Game Mods", symbol: "wand.and.stars", tint: .pink, section: "Apps", keywords: "mods mod cheats cheat codes graphics texture skin romfs patch nx2apple") { AnyView(StrataModsList(apps: sharedModel.apps)) },
             Entry(id: "share", title: "Share", symbol: "square.and.arrow.up.fill", tint: .teal, section: "Apps", keywords: "share send receive friend community controller interface save cheat airdrop file omnipad omnilayout omnisave") { AnyView(StrataShareView(apps: sharedModel.apps)) },
@@ -160,6 +161,7 @@ struct StrataSettingsApp: View {
                             .accessibilityIdentifier("settings.version")
                     }
                 }.padding(.vertical, 4)
+                actionRow("Profile", symbol: "person.crop.circle.fill", tint: .blue, id: "settings.row.profile", note: "Apple ID, keys and your data") { openProfile() }
                 HStack { Image(systemName: "magnifyingglass").foregroundStyle(.secondary); TextField("Search settings", text: $query).autocapitalization(.none).disableAutocorrection(true).submitLabel(.search).accessibilityIdentifier("settings.search") }
             }
             if query.isEmpty { mainSections } else {
@@ -169,6 +171,7 @@ struct StrataSettingsApp: View {
                 }
             }
         }
+        .sheet(isPresented: $profile) { NavigationView { StrataProfilePage(apps: sharedModel.apps) }.navigationViewStyle(.stack) }
         .navigationTitle("Settings")
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("settings.done") } }
         .alert("Launch", isPresented: Binding(get: { errorInfo != nil }, set: { if !$0 { errorInfo = nil } })) { Button("OK") { errorInfo = nil } } message: { Text(errorInfo ?? "") }
@@ -187,8 +190,8 @@ struct StrataSettingsApp: View {
         tiles("Look & sound", ["interface", "themes", "sound", "language"])
         tiles("My games", ["manage", "pergame", "mods", "share", "iphone", "nxlanding"])
         tiles("Controllers & friends", ["controllers", "coop", "return"])
-        tiles("Play & performance", ["windows", "framegen", "memory", "jit", "playtime"])
-        tiles("Data & system", ["saves", "storage", "refresh", "identity", "runtime", "advanced", "about"])
+        tiles("Play & performance", ["windows", "framegen", "memory", "jit"])
+        tiles("Data & system", ["storage", "refresh", "runtime", "advanced", "about"])
     }
 
     /// A group of pages as a grid of icons, so that everything is seen at a glance.
@@ -247,6 +250,8 @@ struct StrataSettingsApp: View {
         }
     }
     private func open(_ id: String) { path.append(id) }
+    @State private var profile = false
+    private func openProfile() { if #available(iOS 16.0, *) { open("profile") } else { profile = true } }
 
     private func playTogether(_ app: LCAppModel) {
         let key = liveBoardAppKey(app)
