@@ -50,6 +50,8 @@ struct StrataAmbientName: View {
         let rect: CGRect
         let start: Date
         var leave: Date
+        /// Seconds to fade in and, later, out.
+        var fade = 2.6
     }
     private static let entering = 2.6, leaving = 2.8
     private struct Trigger: Equatable { let name: StrataHomeName; let playing: Bool }
@@ -58,7 +60,7 @@ struct StrataAmbientName: View {
         ZStack {
             StrataProbeView(probe: probe)
             if playing, !shown.isEmpty {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                TimelineView(.animation(minimumInterval: name.motion.mood ? 1 / 20 : 1 / 30)) { context in
                     ZStack { ForEach(shown) { item in ZStack { letters(item, now: context.date) }.position(item.center) } }
                 }
             }
@@ -71,16 +73,19 @@ struct StrataAmbientName: View {
     private func run() async {
         shown = []; recent = []
         guard playing, !name.text.isEmpty else { return }
-        await pause(avoidsControls ? 1.2 : 0.2)
-        let most = avoidsControls ? name.frequency.most : min(4, name.frequency.most)
-        let gap = avoidsControls ? name.frequency.gap : 0.5...1.4
+        let mood = name.motion.mood
+        await pause(avoidsControls && !mood ? 1.2 : 0.2)
+        let most = mood ? (name.motion == .breathe ? 1 : 2) : avoidsControls ? name.frequency.most : min(4, name.frequency.most)
+        let gap = mood ? 7.0...12.0 : avoidsControls ? name.frequency.gap : 0.5...1.4
         var next = Date()
         while !Task.isCancelled {
-            let now = Date(), blocked = occupied()
+            // A mood name is part of the scenery: it stays where it is, behind whatever comes.
+            let now = Date(), blocked = mood ? [] : occupied()
             for index in shown.indices where now < shown[index].leave && blocked.contains(where: { $0.intersects(shown[index].rect) }) { shown[index].leave = now }
-            if shown.contains(where: { now > $0.leave.addingTimeInterval(Self.leaving) }) { shown.removeAll { now > $0.leave.addingTimeInterval(Self.leaving) } }
+            func over(_ item: Appearance) -> Bool { now > item.leave.addingTimeInterval(max(Self.leaving, item.fade)) }
+            if shown.contains(where: over) { shown.removeAll(where: over) }
             if shown.count < most, now >= next {
-                if let item = make(blocked) {
+                if let item = mood ? makeMood() : make(blocked) {
                     shown.append(item)
                     recent = Array((recent + [item.center]).suffix(6))
                 }
@@ -129,6 +134,36 @@ struct StrataAmbientName: View {
         }
         return nil
     }
+    /// Large, slow and few. It may run past the edges: the feeling matters, not reading it.
+    private func makeMood() -> Appearance? {
+        guard let view = probe.view, view.window != nil, view.bounds.width > 40 else { return nil }
+        let bounds = view.bounds, short = min(bounds.width, bounds.height), start = Date(), scale = CGFloat(name.size)
+        // The second name takes the other half of the screen.
+        let upper = shown.last.map { $0.center.y > bounds.midY } ?? Bool.random()
+        var size: CGFloat, center: CGPoint, drift = CGSize.zero, life: Double, angle = 0.0, near = 0.9, fade = 6.0
+        func fitting(_ share: CGFloat) -> CGFloat { bounds.width * share / max(1, name.width(100) / 100 + spacing(1) * CGFloat(name.pieces.count)) }
+        switch name.motion {
+        case .drift:
+            size = min(340, short * CGFloat.random(in: 0.34...0.6) * scale)
+            life = Double.random(in: 24...36); near = 0.45; angle = randomAngle() * 0.4
+            let speed = reduceMotion ? 0 : Double.random(in: 5...9) * (Bool.random() ? 1 : -1)
+            drift = CGSize(width: speed, height: reduceMotion ? 0 : Double.random(in: -1...1))
+            // Passes its chosen spot half way through.
+            center = CGPoint(x: bounds.width * CGFloat.random(in: 0.3...0.7) - drift.width * life / 2, y: bounds.height * CGFloat.random(in: upper ? 0.14...0.4 : 0.6...0.86))
+        case .mist:
+            size = min(150, max(28, fitting(CGFloat.random(in: 0.7...1.05)) * scale))
+            life = Double.random(in: 18...26); angle = randomAngle() * 0.5
+            drift = CGSize(width: 0, height: reduceMotion ? 0 : -1.6)
+            center = CGPoint(x: bounds.width * CGFloat.random(in: 0.4...0.6), y: bounds.height * CGFloat.random(in: upper ? 0.2...0.4 : 0.6...0.8))
+        default:
+            size = min(130, max(28, fitting(0.72) * scale))
+            life = Double.random(in: 32...48); fade = 5
+            center = CGPoint(x: bounds.width / 2, y: bounds.height * CGFloat.random(in: 0.36...0.64))
+        }
+        let rect = CGRect(x: center.x - name.width(size) / 2, y: center.y - size * 0.8, width: name.width(size), height: size * 1.6)
+        return Appearance(center: center, size: size, angle: angle, drift: drift, near: near, entrance: .bloom, rect: rect,
+                          start: start, leave: start.addingTimeInterval(life - fade), fade: fade)
+    }
     /// Of many free spots, the one furthest from every name that is, or just was, on screen.
     private func emptiest(_ need: CGSize, area: CGRect, taken: [CGRect]) -> CGRect? {
         let others = shown.map(\.center) + recent
@@ -167,9 +202,13 @@ struct StrataAmbientName: View {
     }
     private var fill: LinearGradient { LinearGradient(colors: name.colors(tint), startPoint: .top, endPoint: .bottom) }
     private func place<Content: View>(_ content: Content, _ item: Appearance, _ time: Double, _ left: Double, opacity: Double) -> some View {
-        let come = smooth(time / Self.entering), go = smooth(left / Self.leaving)
-        let grow = item.entrance == .bloom ? 0.9 + 0.1 * come + 0.05 * go : 1
-        let pulse = name.motion == .glow && !reduceMotion ? 0.8 + 0.2 * sin(time * 1.3) : 1
+        let come = smooth(time / item.fade), go = smooth(left / max(Self.leaving, item.fade))
+        var grow = item.entrance == .bloom ? 0.9 + 0.1 * come + 0.05 * go : 1
+        var pulse = name.motion == .glow && !reduceMotion ? 0.8 + 0.2 * sin(time * 1.3) : 1
+        // About six slow breaths a minute.
+        if name.motion == .breathe, !reduceMotion { let breath = sin(time * 2 * Double.pi / 10); grow = 1 + 0.028 * breath; pulse = 0.82 + 0.18 * breath }
+        // Faint, so that something this large stays in the background.
+        if name.motion == .drift { pulse = 0.5; grow = 0.96 + 0.04 * come + 0.04 * go }
         return content
             .opacity(opacity * pulse)
             .scaleEffect(reduceMotion ? 1 : CGFloat(grow))
@@ -183,9 +222,12 @@ struct StrataAmbientName: View {
                 Text(pieces[index]).font(name.uiFont(item.size))
                     .opacity(opacity(item, index, count, time: time, left: left))
                     .offset(shift(item, index, count, time: time, left: left))
+                    .blur(radius: name.motion == .mist && !reduceMotion ? item.size * CGFloat(0.11 * (1 - surfaced(index, time))) : 0)
             }
         }.fixedSize()
     }
+    /// In mist each letter comes up and sinks again in its own time, from 0 to 1.
+    private func surfaced(_ index: Int, _ time: Double) -> Double { 0.5 + 0.5 * sin(time * 0.42 + Double(index) * 2.4) }
     /// When a letter takes its turn, from 0 to 1.
     private func moment(_ entrance: Entrance, _ index: Int, _ count: Int) -> Double {
         let place = Double(index) / Double(max(1, count - 1))
@@ -199,6 +241,10 @@ struct StrataAmbientName: View {
     private func arrived(_ item: Appearance, _ index: Int, _ count: Int, _ time: Double) -> Double { smooth((time - moment(item.entrance, index, count) * 1.2) / 1.4) }
     private func gone(_ item: Appearance, _ index: Int, _ count: Int, _ left: Double) -> Double { smooth((left - moment(item.entrance, index, count) * 1.2) / 1.6) }
     private func opacity(_ item: Appearance, _ index: Int, _ count: Int, time: Double, left: Double) -> Double {
+        if name.motion.mood {
+            let whole = smooth(time / item.fade) * (1 - smooth(left / item.fade))
+            return name.motion == .mist && !reduceMotion ? whole * (0.15 + 0.85 * surfaced(index, time)) : whole
+        }
         var strength = 1.0
         if name.motion == .shimmer, !reduceMotion {
             let sweep = (time / 5).truncatingRemainder(dividingBy: 1) * 1.8 - 0.4
@@ -208,7 +254,8 @@ struct StrataAmbientName: View {
         return strength * arrived(item, index, count, time) * (1 - gone(item, index, count, left))
     }
     private func shift(_ item: Appearance, _ index: Int, _ count: Int, time: Double, left: Double) -> CGSize {
-        guard !reduceMotion else { return .zero }
+        guard !reduceMotion, name.motion != .breathe else { return .zero }
+        if name.motion.mood { return CGSize(width: 0, height: item.size * CGFloat(0.035 * sin(time * 0.35 + Double(index) * 0.8))) }
         let coming = 1 - arrived(item, index, count, time), going = gone(item, index, count, left)
         var x = 0.0, y = name.motion == .wave ? sin(time * 1.1 - Double(index) * 0.55) * 0.07 : 0
         switch item.entrance {

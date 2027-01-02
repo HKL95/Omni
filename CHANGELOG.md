@@ -1,6 +1,6 @@
 # What's new in Omni
 
-## 1.0.2.2
+## 1.0.3.0
 
 - **GameBanana downloads fixed:** they failed because GameBanana passes them to numbered mirror servers, which Omni refused. Failures now say why. The source is called GameBanana (safe).
 - **Editing a layout turns the screen:** choose landscape while holding the iPhone upright and it says so and turns, or the other way round. A button in the editor switches.
@@ -10,6 +10,7 @@
 - **Fit your picture:** drag and size the part you want before it goes on a button.
 - **Your pictures now show on the floating controller too.**
 - **Detailed memory overlay** (Memory & Signing › Show what uses it): under Omni, each game and helper, what holds its memory, such as graphics, data, generated code and threads, and how much is compressed. Other apps can’t be seen; iOS doesn’t allow it.
+- **Peaceful home name animations:** Peaceful drift (a large, faint name passing slowly, past the edges), Mist (letters surfacing and sinking) and Breathing (one still name). Under Home name › Look › Animation, for floating styles.
 - **One Theme page** in Settings: themes, Background, Icons, Buttons, Home Name and Customize Homepage (was “On this interface”). A theme replaces game art; the page says so.
 - **Picking a theme no longer stutters** (only the chosen one animates), and it now shows even with “A new theme every day” on.
 - **Theme controls:** speed, amount, darkness, the game’s picture showing through, button colour, another theme sideways, or a new one each day.

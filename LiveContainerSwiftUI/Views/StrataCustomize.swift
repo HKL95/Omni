@@ -41,7 +41,17 @@ struct StrataHomeName: Codable, Equatable {
     enum Finish: String, Codable, CaseIterable { case match, white, black, gold, chrome, neon, sunset, ice
         var title: String { self == .match ? "Match background" : rawValue.capitalized }
     }
-    enum Motion: String, Codable, CaseIterable { case none, shimmer, glow, wave }
+    enum Motion: String, Codable, CaseIterable { case none, shimmer, glow, wave, drift, mist, breathe
+        var title: String {
+            switch self {
+            case .drift: return "Peaceful drift"
+            case .breathe: return "Breathing"
+            default: return rawValue.capitalized
+            }
+        }
+        /// Made for atmosphere: slow and few, and the whole name need not be on screen or complete.
+        var mood: Bool { self == .drift || self == .mist || self == .breathe }
+    }
     enum Tilt: String, Codable, CaseIterable { case straight, slight, free
         var title: String { rawValue.capitalized }
     }
@@ -227,7 +237,7 @@ struct StrataHomeNameEditor: View {
             if titled || name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
             slider("Strength", \.strength, 0.3...1.6)
             if floats { StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
-            StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.rawValue.capitalized } }
+            StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.title } }
         }
     }
     private func slider(_ title: String, _ path: WritableKeyPath<StrataHomeName, Double>, _ range: ClosedRange<Double>) -> some View {

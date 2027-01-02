@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.2.2. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.3.0. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -280,6 +280,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - Tap a button: its shape, width, height, and nudges are on the panel; **Look & job** has colour, see-through, picture, stick style and macros.
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
+
+## Home name atmosphere
+
+Theme › **Home name** › Look › Animation: **Peaceful drift**, **Mist** or **Breathing**. They are slow and few, and need a floating style.
 
 ## Memory overlay
 

@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with nine interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.0.2.2</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.0.3.0</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 <p align="center"><a href="https://buymeacoffee.com/ninnx"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy Me a Coffee"></a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
@@ -102,8 +102,9 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Performance page for each game**: switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
 - **Extra memory** also works for games in windows.
 - **Memory overlay** (detailed: what holds each Omni process’s memory) **and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games.
+- **Peaceful home name:** drift, mist and breathing animations for your name in the background.
 - **Theme page:** twelve animated scenes with speed, darkness and colour controls, plus background, icons, buttons, home name and homepage.
-- **Controller shaping** (1.0.2.2): button shapes, sizes and colours, five stick styles, fitted pictures and free shoulder buttons.
+- **Controller shaping** (1.0.3.0): button shapes, sizes and colours, five stick styles, fitted pictures and free shoulder buttons.
 - **Interface builder** (1.0.1.2): favorites, playtime chart, date, battery, storage, shapes and stickers, with colours and lettering.
 - **Mods from the web** (1.0.1.2): GameBanana (safe) downloads, cheats for your exact game version, your own sources, and a safety check before anything is added.
 - **Gyro aim** (1.0.1.2): tilt to aim, in both controllers.
