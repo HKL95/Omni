@@ -1,5 +1,9 @@
 # What's new in Omni
 
+## 1.0.2.0
+
+The same features as 1.0.1.2, as the next milestone number.
+
 ## 1.0.1.2
 
 - **Themes** (12): Spaceship, Blinking stars, Energy orbs, Shinobi night, Dino eggs, Donuts, Glass, Material, Deep sea, Synthwave, Sakura, Pixel arcade.
