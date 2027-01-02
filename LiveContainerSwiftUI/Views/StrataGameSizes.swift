@@ -65,9 +65,10 @@ extension StrataLauncherSort {
         guard self != .custom else { return apps }
         let starred = Set((try? JSONDecoder().decode([String].self, from: Data(favorites.utf8))) ?? [])
         let hours = self == .played ? StrataPlaytime.shared.log.totals : [:]
+        let journal = self == .rated ? StrataJournal.all() : [:]
         return sorted(apps) { app in
             let key = liveBoardAppKey(app)
-            return Facts(name: LiveBoardAppCustomization.shared.name(app), opened: app.appInfo.lastLaunched as Date?, added: app.appInfo.installationDate as Date?, size: sizes[key], played: hours[key], favorite: starred.contains(key))
+            return Facts(name: LiveBoardAppCustomization.shared.name(app), opened: app.appInfo.lastLaunched as Date?, added: app.appInfo.installationDate as Date?, size: sizes[key], played: hours[key], favorite: starred.contains(key), stars: journal[key].flatMap { $0.stars > 0 ? $0.stars : nil })
         }
     }
 }

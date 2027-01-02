@@ -1,5 +1,10 @@
 # What's new in Omni
 
+## 1.0.3.8
+
+- **Five new interfaces:** **Orbit** (games circle the chosen one), **Card Deck** (flick through a hand of cards), **Bookshelf** (spines on wooden shelves, the chosen cover stands out), **Cartridge** (slot a cartridge into the console), **Journey** (your games by when you last played them). Choose them under Interface; each works in portrait, landscape and with a controller.
+- **Play journal:** give each game a status (want to play, playing, finished, 100% done, paused, dropped), up to five stars and a note, in **Game Config › Library**. They show in Journey and Per Game Settings, and you can sort by **Highest rated**.
+
 ## 1.0.3.7
 
 Checked against 55 real GameBanana Switch mods.

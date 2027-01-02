@@ -175,6 +175,7 @@ struct StrataGameDesign: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     heading("Library")
+                    StrataJournalCard(game: key)
                     StrataGameLibrarySection(app: app)
                 }
                 resetButton

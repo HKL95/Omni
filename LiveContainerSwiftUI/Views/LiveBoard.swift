@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum LiveBoardMode: String, CaseIterable, Identifiable {
-    case ios, cinematic, bigPicture, switchboard, shelf, arcade, coverFlow, wheel, theater, mine
+    case ios, cinematic, bigPicture, switchboard, shelf, arcade, coverFlow, wheel, theater, orbit, deck, bookshelf, cartridge, journey, mine
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -14,6 +14,11 @@ enum LiveBoardMode: String, CaseIterable, Identifiable {
         case .coverFlow: return "Cover Flow"
         case .wheel: return "Wheel"
         case .theater: return "Theater"
+        case .orbit: return "Orbit"
+        case .deck: return "Card Deck"
+        case .bookshelf: return "Bookshelf"
+        case .cartridge: return "Cartridge"
+        case .journey: return "Journey"
         case .mine: return "My Interface"
         }
     }
@@ -28,6 +33,11 @@ enum LiveBoardMode: String, CaseIterable, Identifiable {
         case .coverFlow: return "square.stack.3d.forward.dottedline.fill"
         case .wheel: return "circle.dashed"
         case .theater: return "film.stack"
+        case .orbit: return "circle.hexagonpath"
+        case .deck: return "rectangle.stack.badge.play.fill"
+        case .bookshelf: return "books.vertical.fill"
+        case .cartridge: return "memorychip.fill"
+        case .journey: return "point.topleft.down.curvedto.point.bottomright.up"
         case .mine: return "wand.and.stars"
         }
     }

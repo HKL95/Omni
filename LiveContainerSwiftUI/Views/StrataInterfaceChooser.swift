@@ -254,6 +254,11 @@ struct StrataInterfacePicture: View {
         case .coverFlow: return [Color(white: 0.16), Color(white: 0.02)]
         case .wheel: return [Color(red: 0.55, green: 0.30, blue: 0.08), Color(red: 0.08, green: 0.04, blue: 0.02)]
         case .theater: return [Color(red: 0.45, green: 0.08, blue: 0.14), Color(red: 0.07, green: 0.01, blue: 0.03)]
+        case .orbit: return [Color(red: 0.10, green: 0.14, blue: 0.40), Color(red: 0.01, green: 0.01, blue: 0.06)]
+        case .deck: return [Color(red: 0.05, green: 0.36, blue: 0.22), Color(red: 0.01, green: 0.10, blue: 0.07)]
+        case .bookshelf: return [Color(red: 0.36, green: 0.22, blue: 0.12), Color(red: 0.08, green: 0.04, blue: 0.02)]
+        case .cartridge: return [Color(red: 0.30, green: 0.30, blue: 0.36), Color(red: 0.06, green: 0.06, blue: 0.09)]
+        case .journey: return [Color(red: 0.06, green: 0.30, blue: 0.42), Color(red: 0.02, green: 0.06, blue: 0.10)]
         case .mine: return [Color(red: 0.30, green: 0.22, blue: 0.62), Color(red: 0.05, green: 0.04, blue: 0.14)]
         }
     }
@@ -268,6 +273,11 @@ struct StrataInterfacePicture: View {
         case .coverFlow: coverFlow(size)
         case .wheel: wheel(size)
         case .theater: theater(size)
+        case .orbit: orbit(size)
+        case .deck: deck(size)
+        case .bookshelf: bookshelf(size)
+        case .cartridge: cartridge(size)
+        case .journey: journey(size)
         case .mine: StrataOwnPicture(design: StrataOwnEditor.all.current(wide), wide: wide, apps: apps)
         }
     }
@@ -278,6 +288,69 @@ struct StrataInterfacePicture: View {
     }
     private func bar(_ width: CGFloat, _ height: CGFloat, _ strength: Double = 0.8) -> some View {
         Capsule().fill(.white.opacity(strength)).frame(width: width, height: height)
+    }
+    private func orbit(_ size: CGSize) -> some View {
+        let big = min(size.width, size.height) * 0.38, small = big * 0.45, centre = CGPoint(x: size.width / 2, y: size.height / 2)
+        return ZStack {
+            Ellipse().strokeBorder(.white.opacity(0.18), lineWidth: 1).frame(width: size.width * 0.82, height: size.height * 0.62).position(centre)
+            ForEach(1..<7, id: \.self) { index in
+                let angle = Double(index) / 6 * 2 * Double.pi
+                icon(index, small, round: 0.5).position(x: centre.x + size.width * 0.41 * CGFloat(cos(angle)), y: centre.y + size.height * 0.31 * CGFloat(sin(angle)))
+            }
+            icon(0, big).position(centre)
+        }
+    }
+    private func deck(_ size: CGSize) -> some View {
+        let side = min(size.width, size.height) * 0.5
+        return ZStack {
+            ForEach((0..<4).reversed(), id: \.self) { depth in
+                icon(depth, side, round: 0.1).scaleEffect(1 - CGFloat(depth) * 0.08).rotationEffect(.degrees(Double(depth) * 4)).offset(x: CGFloat(depth) * side * 0.18, y: -CGFloat(depth) * side * 0.08)
+            }
+        }.frame(width: size.width, height: size.height)
+    }
+    private func bookshelf(_ size: CGSize) -> some View {
+        VStack(spacing: size.height * 0.06) {
+            ForEach(0..<3, id: \.self) { row in
+                VStack(spacing: 2) {
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach(0..<9, id: \.self) { column in
+                            RoundedRectangle(cornerRadius: 2).fill(Color(hue: Double((row * 9 + column) * 41 % 100) / 100, saturation: 0.55, brightness: 0.75))
+                                .frame(width: size.width * 0.07, height: size.height * (0.18 + Double((column * 7 + row) % 3) * 0.025))
+                        }
+                    }
+                    Rectangle().fill(Color(red: 0.55, green: 0.36, blue: 0.2)).frame(width: size.width * 0.84, height: size.height * 0.02)
+                }
+            }
+        }.frame(width: size.width, height: size.height)
+    }
+    private func cartridge(_ size: CGSize) -> some View {
+        let side = min(size.width, size.height) * 0.22
+        return VStack(spacing: size.height * 0.08) {
+            HStack(spacing: side * 0.2) {
+                ForEach(1..<5, id: \.self) { index in
+                    icon(index, side, round: 0.06).padding(side * 0.08).background(Color(white: 0.4), in: RoundedRectangle(cornerRadius: side * 0.12))
+                }
+            }
+            VStack(spacing: 0) {
+                icon(0, side * 1.6, round: 0.06).padding(side * 0.1).background(Color(white: 0.5), in: RoundedRectangle(cornerRadius: side * 0.15))
+                RoundedRectangle(cornerRadius: side * 0.2).fill(Color(white: 0.16)).frame(width: side * 2.8, height: side * 0.6)
+                    .overlay(alignment: .trailing) { Circle().fill(.green).frame(width: side * 0.14).padding(.trailing, side * 0.25) }
+            }
+        }.frame(width: size.width, height: size.height)
+    }
+    private func journey(_ size: CGSize) -> some View {
+        let side = min(size.width, size.height) * 0.16
+        return VStack(alignment: .leading, spacing: side * 0.5) {
+            ForEach(0..<4, id: \.self) { row in
+                HStack(spacing: side * 0.5) {
+                    Circle().fill(row == 0 ? Color.yellow : .white.opacity(0.7)).frame(width: side * 0.3, height: side * 0.3)
+                    icon(row, side)
+                    bar(size.width * (0.36 - Double(row) * 0.04), side * 0.18, 0.7)
+                }
+            }
+        }
+        .padding(side).frame(width: size.width, height: size.height, alignment: .topLeading)
+        .background(alignment: .leading) { Rectangle().fill(.white.opacity(0.25)).frame(width: 1.5).padding(.leading, side * 1.14).padding(.vertical, side) }
     }
     private func home(_ size: CGSize) -> some View {
         let side = size.width * 0.17, gap = size.width * 0.06

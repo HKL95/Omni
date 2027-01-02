@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.3.7. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.3.8. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -23,6 +23,11 @@ Open the Layout menu and pick **Choose Interface**.
 | Cover Flow (beta) | Posters turning in 3D; swipe through them |
 | Wheel (beta) | Icons on a turning wheel; swipe up and down |
 | Theater (beta) | A row of posters for each category |
+| Orbit | The chosen game in the middle, the others circling it |
+| Card Deck | A hand of cards, flicked through |
+| Bookshelf | Spines on shelves; the chosen one shows its cover |
+| Cartridge | Pick a cartridge and it sits in the console |
+| Journey | Your games by when you last played them |
 | My Interface | What you build yourself |
 
 Cover Flow and Theater use a game's portrait background as its poster, or its icon.
@@ -280,6 +285,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - Tap a button: its shape, width, height, and nudges are on the panel; **Look & job** has colour, see-through, picture, stick style and macros.
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
+
+## Play journal
+
+Game › **Game Config** › Library: status, stars and a note for each game. Sort by **Highest rated**, or choose the **Journey** interface to see games by when you last played them.
 
 ## Per Game Settings
 

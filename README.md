@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
-<p align="center">A launcher for your iPhone games, with nine interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.0.3.7</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center">A launcher for your iPhone games, with fourteen interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
+<p align="center"><b>1.0.3.8</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 <p align="center"><a href="https://buymeacoffee.com/ninnx"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy Me a Coffee"></a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
@@ -23,7 +23,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 
 ## Highlights
 
-- 🎮 **Six console-style interfaces**, or one you build yourself
+- 🎮 **Fourteen interfaces**, including one you build yourself
 - 🕹️ **In-game controller** for any game that supports controllers, plus a **floating floating controller** for games in windows
 - 🪟 **Several games at once** in windows: one tap to switch, a bar of game icons, and the game in front is the one you hear
 - 🎵 **Game music** that plays as you browse
@@ -57,7 +57,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 
 ### Interfaces and looks
 
-- **Nine interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade, plus Cover Flow, Wheel and Theater (beta). You can use one in portrait and another in landscape.
+- **Fourteen interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf, Arcade, Orbit, Card Deck, Bookshelf, Cartridge, Journey and your own, plus Cover Flow, Wheel and Theater (beta). You can use one in portrait and another in landscape.
 - **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and 34 kinds of widgets, from 1×1 switches to Game Hub.
 - **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
 - **Your look:** live and smart backgrounds, seven icon styles, your home name as Signature, Horizon, Gallery, Monogram or Aura.

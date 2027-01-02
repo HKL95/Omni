@@ -5,9 +5,11 @@ import SwiftUI
 /// Artwork is reused from the existing interfaces: backgrounds from Cinematic/Big Picture, posters from
 /// Big Picture, square covers from Switchboard.
 enum StrataGalleryStyle: String, CaseIterable {
-    case shelf, arcade, coverFlow, wheel, theater, mine
+    case shelf, arcade, coverFlow, wheel, theater, orbit, deck, bookshelf, cartridge, journey, mine
     /// Shows posters, not icons.
     var posters: Bool { self == .coverFlow || self == .theater }
+    /// One game after another: left and up go back, right and down go on.
+    var inLine: Bool { self == .orbit || self == .deck || self == .cartridge || self == .journey }
 }
 
 struct StrataGalleryScreen: View {
@@ -88,6 +90,11 @@ struct StrataGalleryScreen: View {
                 case .coverFlow: coverFlow(geo)
                 case .wheel: wheel(geo)
                 case .theater: theater(geo)
+                case .orbit: orbit(geo)
+                case .deck: deck(geo)
+                case .bookshelf: bookshelf(geo)
+                case .cartridge: cartridge(geo)
+                case .journey: journey(geo)
                 case .mine: own(geo)
                 }
                 if details, let app = selected { detailsPanel(app, height: geo.size.height).transition(.opacity) }
@@ -555,6 +562,239 @@ struct StrataGalleryScreen: View {
         }
     }
 
+    // MARK: Orbit — the chosen game in the middle, the others circling it
+    private func orbit(_ geo: GeometryProxy) -> some View {
+        showcase(geo, tabs: true) {
+            GeometryReader { room in
+                let big = min(room.size.width * 0.42, room.size.height * 0.46, 220), small = big * 0.38
+                let centre = CGPoint(x: room.size.width / 2, y: room.size.height / 2)
+                let across = max(big * 0.8, room.size.width / 2 - small * 0.8), down = max(big * 0.75, room.size.height / 2 - small * 0.8)
+                ZStack {
+                    Ellipse().strokeBorder(.white.opacity(0.16), style: StrokeStyle(lineWidth: 1, dash: [3, 7])).frame(width: across * 2, height: down * 2).position(centre).allowsHitTesting(false)
+                    ForEach(nearby(5), id: \.app) { item in
+                        let distance = item.distance, away = min(1, abs(distance))
+                        // The chosen one sits in the middle; the next ones start at the bottom and go round.
+                        let angle = Double.pi / 2 - Double(distance) * 0.55
+                        let x = centre.x + across * CGFloat(cos(angle)) * away, y = centre.y + down * CGFloat(sin(angle)) * away
+                        let side = big - (big - small) * away
+                        turnedButton(item.app) {
+                            tileImage(item.app, side: side, radius: side * 0.5)
+                                .overlay(Circle().strokeBorder(.white.opacity(Double(1 - away)), lineWidth: 3).padding(-6))
+                                .shadow(color: .black.opacity(0.55), radius: 10, y: 5)
+                        }
+                        .opacity(Double(max(0.25, 1 - 0.13 * abs(distance))))
+                        .position(x: x, y: y).zIndex(Double(10 - abs(distance)))
+                    }
+                    if filtered.isEmpty { nothingHere }
+                }
+                .animation(turning, value: selectedKey)
+                .contentShape(Rectangle())
+                .simultaneousGesture(flick(big * 0.5, vertical: false))
+            }
+        }
+    }
+    // MARK: Card deck — a hand of cards, flicked through one by one
+    private func deck(_ geo: GeometryProxy) -> some View {
+        showcase(geo, tabs: true) {
+            GeometryReader { room in
+                let height = min(room.size.height * 0.86, room.size.width * 0.9), width = height * 0.68
+                ZStack {
+                    ForEach(nearby(4).filter { $0.distance > -1.5 }, id: \.app) { item in
+                        let distance = item.distance, behind = max(0, distance), gone = max(0, -distance)
+                        turnedButton(item.app) {
+                            poster(item.app, width: width, height: height)
+                                .overlay(alignment: .bottom) {
+                                    Text(verbatim: customization.name(item.app)).font(.headline).lineLimit(2).multilineTextAlignment(.center)
+                                        .padding(10).frame(maxWidth: .infinity).background(LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.75), lineWidth: 3))
+                                .shadow(color: .black.opacity(0.5), radius: 12, y: 8)
+                        }
+                        .scaleEffect(1 - 0.07 * behind)
+                        .rotationEffect(.degrees(Double(behind * 5 - gone * 22)), anchor: .bottom)
+                        .offset(x: behind * width * 0.16 - gone * width * 1.25, y: -behind * 10)
+                        .brightness(Double(-0.12 * behind))
+                        .opacity(Double(1 - max(0, gone - 0.6) * 2))
+                        .zIndex(Double(20 - distance))
+                    }
+                    if filtered.isEmpty { nothingHere }
+                }
+                .frame(width: room.size.width, height: room.size.height)
+                .animation(turning, value: selectedKey)
+                .contentShape(Rectangle())
+                .simultaneousGesture(flick(width * 0.5, vertical: false))
+            }
+        }
+    }
+    // MARK: Bookshelf — spines on wooden shelves; the chosen one shows its cover
+    private func bookshelf(_ geo: GeometryProxy) -> some View {
+        showcase(geo, tabs: true) {
+            GeometryReader { room in
+                let height = min(150, max(92, room.size.height * 0.34)), spine = height * 0.3, cover = height * 0.68
+                let perShelf = max(3, Int((room.size.width - 32 - cover) / (spine + 3)))
+                let items = filtered
+                let shelves = stride(from: 0, to: items.count, by: perShelf).map { Array(items[$0..<min(items.count, $0 + perShelf)]) }
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: 22) {
+                            if items.isEmpty { nothingHere }
+                            ForEach(shelves.indices, id: \.self) { number in
+                                VStack(spacing: 0) {
+                                    HStack(alignment: .bottom, spacing: 3) {
+                                        ForEach(shelves[number], id: \.self) { app in book(app, height: height, spine: spine, cover: cover) }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(.horizontal, 16)
+                                    // The board they stand on.
+                                    LinearGradient(colors: [Color(red: 0.62, green: 0.42, blue: 0.24), Color(red: 0.33, green: 0.2, blue: 0.1)], startPoint: .top, endPoint: .bottom)
+                                        .frame(height: 13).shadow(color: .black.opacity(0.6), radius: 6, y: 6).padding(.horizontal, 6)
+                                }.id(number)
+                            }
+                        }.padding(.vertical, 14)
+                    }
+                    .onChange(of: selectedKey) { _ in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(selectedIndex / perShelf, anchor: .center) } }
+                }
+                .onAppear { gridColumns = perShelf }
+                .onChange(of: perShelf) { gridColumns = $0 }
+            }
+        }
+    }
+    private func book(_ app: LCAppModel, height: CGFloat, spine: CGFloat, cover: CGFloat) -> some View {
+        let chosen = liveBoardAppKey(app) == selected.map(liveBoardAppKey)
+        let colors = StrataGameColors.gradient(artwork, app: app) ?? [Color(white: 0.4), Color(white: 0.2)]
+        return turnedButton(app) {
+            if chosen {
+                poster(app, width: cover, height: height).shadow(color: .black.opacity(0.6), radius: 8, y: 4)
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white, lineWidth: 2.5))
+                    .offset(y: -8)
+            } else {
+                ZStack {
+                    LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [.white.opacity(0.28), .clear, .black.opacity(0.35)], startPoint: .leading, endPoint: .trailing)
+                    Text(verbatim: customization.name(app)).font(.system(size: spine * 0.34, weight: .bold)).lineLimit(1)
+                        .frame(width: height - spine - 14).rotationEffect(.degrees(-90)).fixedSize().frame(width: spine, height: height - spine - 14)
+                        .offset(y: -spine * 0.5).shadow(color: .black.opacity(0.7), radius: 1)
+                    LiveBoardIconImage(app: app, dark: false).frame(width: spine - 8, height: spine - 8).clipShape(RoundedRectangle(cornerRadius: 4))
+                        .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 5)
+                }
+                .frame(width: spine, height: height)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8), value: chosen)
+    }
+    // MARK: Cartridge — pick a cartridge, and it sits in the console
+    private func cartridge(_ geo: GeometryProxy) -> some View {
+        showcase(geo, tabs: true) {
+            GeometryReader { room in
+                let small = max(58, min(room.size.height * 0.2, 96)), large = max(90, min(room.size.height * 0.4, room.size.width * 0.4, 180))
+                VStack(spacing: 10) {
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 12) {
+                                ForEach(filtered, id: \.self) { app in
+                                    let chosen = liveBoardAppKey(app) == selected.map(liveBoardAppKey)
+                                    turnedButton(app) { cart(app, side: small).opacity(chosen ? 0.3 : 1) }.id(liveBoardAppKey(app))
+                                }
+                            }.padding(.horizontal, 16)
+                        }
+                        .frame(height: small * 1.35)
+                        .onChange(of: selectedKey) { key in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(key, anchor: .center) } }
+                    }
+                    Spacer(minLength: 0)
+                    if let app = selected {
+                        VStack(spacing: -large * 0.16) {
+                            cart(app, side: large).id(liveBoardAppKey(app))
+                                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LinearGradient(colors: [Color(white: 0.34), Color(white: 0.12)], startPoint: .top, endPoint: .bottom))
+                                Capsule().fill(Color.black.opacity(0.8)).frame(width: large * 1.25, height: 9).offset(y: -large * 0.13)
+                                HStack {
+                                    Circle().fill(busy ? Color.orange : .green).frame(width: 9, height: 9).shadow(color: busy ? .orange : .green, radius: 6)
+                                    Text(verbatim: customization.name(app)).font(.subheadline.weight(.bold)).lineLimit(1)
+                                    Spacer()
+                                    Button { activate(app) } label: { Image(systemName: "power").font(.title3.weight(.bold)).frame(width: 44, height: 36).contentShape(Rectangle()) }
+                                        .buttonStyle(.plain).accessibilityLabel("Play " + customization.name(app))
+                                }.padding(.horizontal, 18).offset(y: large * 0.08)
+                            }
+                            .frame(width: min(room.size.width - 24, large * 2.1), height: large * 0.55).zIndex(1)
+                        }
+                        .animation(turning, value: selectedKey)
+                    } else { nothingHere }
+                }.frame(width: room.size.width, height: room.size.height).padding(.bottom, 4)
+            }
+        }
+    }
+    private func cart(_ app: LCAppModel, side: CGFloat) -> some View {
+        VStack(spacing: side * 0.06) {
+            HStack(spacing: side * 0.05) { ForEach(0..<5, id: \.self) { _ in Capsule().fill(.black.opacity(0.28)).frame(width: side * 0.07, height: side * 0.1) } }
+            tileImage(app, side: side * 0.78, radius: side * 0.06)
+        }
+        .padding(side * 0.11)
+        .background(LinearGradient(colors: StrataGameColors.gradient(artwork, app: app) ?? [Color(white: 0.55), Color(white: 0.35)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: side * 0.13, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: side * 0.13, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 1.5))
+    }
+    // MARK: Journey — your games along the time you last played them
+    private var journeyStages: [(name: String, apps: [LCAppModel])] {
+        let now = Date(), calendar = Calendar.current
+        let items = filtered.sorted { ($0.appInfo.lastLaunched as Date? ?? .distantPast) > ($1.appInfo.lastLaunched as Date? ?? .distantPast) }
+        func stage(_ app: LCAppModel) -> String {
+            guard let date = app.appInfo.lastLaunched as Date? else { return "Not played yet" }
+            if calendar.isDateInToday(date) { return "Today" }
+            if now.timeIntervalSince(date) < 7 * 86_400 { return "This week" }
+            return now.timeIntervalSince(date) < 31 * 86_400 ? "This month" : "Earlier"
+        }
+        return ["Today", "This week", "This month", "Earlier", "Not played yet"].compactMap { name in
+            let inside = items.filter { stage($0) == name }
+            return inside.isEmpty ? nil : (name: name, apps: inside)
+        }
+    }
+    private func moveInJourney(_ step: Int) {
+        let line = journeyStages.flatMap { $0.apps }.map(liveBoardAppKey)
+        guard let at = line.firstIndex(of: selected.map(liveBoardAppKey) ?? "") else { if let first = line.first { selectedKey = first }; return }
+        if line.indices.contains(at + step) { selectedKey = line[at + step] }
+    }
+    private func journey(_ geo: GeometryProxy) -> some View {
+        let hours = StrataPlaytime.shared.log.totals
+        let stages = journeyStages
+        return showcase(geo, tabs: true) {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if stages.isEmpty { nothingHere }
+                        ForEach(stages, id: \.name) { stage in
+                            Text(stage.name).font(.headline).padding(.leading, 52).padding(.vertical, 8)
+                            ForEach(stage.apps, id: \.self) { app in
+                                let key = liveBoardAppKey(app), chosen = key == selected.map(liveBoardAppKey)
+                                turnedButton(app) {
+                                    HStack(spacing: 14) {
+                                        ZStack {
+                                            Rectangle().fill(.white.opacity(0.25)).frame(width: 2)
+                                            Circle().fill(chosen ? Color.yellow : .white.opacity(0.75)).frame(width: chosen ? 14 : 9, height: chosen ? 14 : 9)
+                                        }.frame(width: 20)
+                                        tileImage(app, side: chosen ? 58 : 44, radius: 11)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(verbatim: customization.name(app)).font(chosen ? .headline : .subheadline).lineLimit(1)
+                                            let time = hours[key] ?? 0
+                                            Text([time >= 60 ? StrataPlaytimeLog.text(time) + " played" : "", StrataJournal.entry(key).summary].filter { !$0.isEmpty }.joined(separator: " · "))
+                                                .font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(.horizontal, 16).frame(height: chosen ? 70 : 54)
+                                    .background(.white.opacity(chosen ? 0.14 : 0)).contentShape(Rectangle())
+                                }.id(key)
+                            }
+                        }
+                    }.padding(.bottom, 16)
+                }
+                .onChange(of: selectedKey) { key in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(key, anchor: .center) } }
+            }
+        }
+    }
+
     // MARK: My Interface — the parts the user placed
     private var ownDesign: StrataOwnDesign { editor.draft ?? StrataOwnEditor.saved(savedOwn).current(ownWide) }
     /// How far up and down go: a row of the first grid, or nowhere in a design with only rows.
@@ -850,6 +1090,11 @@ struct StrataGalleryScreen: View {
             }
             let index = selectedIndex
             let step = style == .mine ? ownStep : max(1, gridColumns)
+            if style.inLine, command == .left || command == .up || command == .right || command == .down {
+                let back = command == .left || command == .up
+                if style == .journey { moveInJourney(back ? -1 : 1) } else { select(index + (back ? -1 : 1)) }
+                return
+            }
             switch command {
             case .left: if style == .theater { moveInTheater(rows: 0, columns: -1) } else { select(index - 1) }
             case .right: if style == .theater { moveInTheater(rows: 0, columns: 1) } else { select(index + 1) }

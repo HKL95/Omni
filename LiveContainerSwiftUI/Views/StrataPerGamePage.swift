@@ -26,7 +26,7 @@ struct StrataPerGamePage: View {
     private static let columns: [(title: String, width: CGFloat)] = [
         ("Game Mode", 64), ("Frames", 60), ("JIT", 48), ("Memory", 64), ("HUD", 48),
         ("Controller", 72), ("Keys & mouse", 92), ("Macros", 60),
-        ("Wallpaper", 78), ("Effect", 78), ("Music", 88), ("Icon", 62), ("Mods", 56), ("NX setup", 66), ("Category", 84)]
+        ("Wallpaper", 78), ("Effect", 78), ("Music", 88), ("Icon", 62), ("Mods", 56), ("NX setup", 66), ("Category", 84), ("Status", 84), ("Rating", 62)]
     private static let line: CGFloat = 46, head: CGFloat = 34, nameWidth: CGFloat = 132
 
     private var games: [LCAppModel] {
@@ -71,6 +71,9 @@ struct StrataPerGamePage: View {
         cells.append(Cell(text: mods.isEmpty ? "–" : "\(on)/\(mods.count)", on: on > 0, open: .mods))
         cells.append(Cell(text: nx == nil ? "" : set ? "Set" : "Open", on: set, open: .performance))
         cells.append(Cell(text: category, on: category != "–", open: .category))
+        let journal = StrataJournal.entry(key)
+        cells.append(Cell(text: journal.status == .none ? "–" : journal.status.title, on: journal.status != .none, open: .design))
+        cells.append(Cell(text: journal.stars == 0 ? "–" : String(journal.stars) + " ★", on: journal.stars > 0, open: .design))
         return Row(id: key, app: app, cells: cells)
     }
     private var rows: [Row] {
