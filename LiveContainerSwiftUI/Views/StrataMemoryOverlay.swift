@@ -6,6 +6,8 @@ import UIKit
 @MainActor final class StrataMemoryOverlay {
     static let shared = StrataMemoryOverlay()
     static let key = "StrataMemoryOverlay"
+    /// Also lists what holds each process's memory.
+    static let detailKey = "StrataMemoryOverlayDetail"
     private var window: UIWindow?
     func apply() {
         let enabled = LCUtils.appGroupUserDefault.bool(forKey: Self.key)
@@ -29,6 +31,8 @@ private struct StrataMemorySample: Identifiable {
     let name: String
     let footprint: UInt64
     let available: UInt64
+    /// Bytes by kind, when the detailed overlay is on.
+    var parts: [String: UInt64] = [:]
     var id: Int { pid }
     var limit: UInt64 { footprint + available }
 }
@@ -49,6 +53,7 @@ struct StrataMemoryOverlayView: View {
                     Text("\(mb(sample.footprint)) / \(mb(sample.limit))").monospacedDigit()
                     Text("pk \(mb(peaks[sample.pid] ?? sample.footprint))").monospacedDigit().foregroundStyle(.white.opacity(0.6))
                 }
+                if !sample.parts.isEmpty { details(sample) }
             }
             Divider().overlay(Color.white.opacity(0.3))
             HStack {
@@ -62,7 +67,7 @@ struct StrataMemoryOverlayView: View {
         .font(.system(size: 10, weight: .medium, design: .rounded))
         .foregroundStyle(.white)
         .padding(8)
-        .frame(width: 250)
+        .frame(width: 270)
         .background(Color.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .padding(.top, 44).padding(.leading, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -81,12 +86,31 @@ struct StrataMemoryOverlayView: View {
                   let pid = value["pid"] as? Int, let time = value["time"] as? Double else { continue }
             if now - time > 4 { try? FileManager.default.removeItem(at: file); continue }   // process gone
             next.append(StrataMemorySample(pid: pid, role: value["role"] as? String ?? "process", name: value["name"] as? String ?? "",
-                                           footprint: (value["footprint"] as? NSNumber)?.uint64Value ?? 0, available: (value["available"] as? NSNumber)?.uint64Value ?? 0))
+                                           footprint: (value["footprint"] as? NSNumber)?.uint64Value ?? 0, available: (value["available"] as? NSNumber)?.uint64Value ?? 0,
+                                           parts: (value["parts"] as? [String: NSNumber] ?? [:]).mapValues(\.uint64Value)))
         }
         let order = ["Strata": 0, "Strata + app": 0, "app": 1, "helper": 2]
         samples = next.sorted { (order[$0.role] ?? 3, $0.pid) < (order[$1.role] ?? 3, $1.pid) }
         for sample in samples { peaks[sample.pid] = max(peaks[sample.pid] ?? 0, sample.footprint) }
         peakTotal = max(peakTotal, samples.reduce(0) { $0 + $1.footprint })
+    }
+    private static let kinds = ["graphics": "Graphics", "heap": "Game and app data", "blocks": "Large memory blocks", "jit": "Generated code (JIT)",
+                                "scripts": "Web scripts", "audio": "Sound", "files": "Changed files", "stacks": "Threads", "system": "System libraries"]
+    /// What holds a process's memory, biggest first.
+    @ViewBuilder private func details(_ sample: StrataMemorySample) -> some View {
+        let listed = sample.parts.compactMap { item in Self.kinds[item.key].map { (name: $0, bytes: item.value) } }.filter { $0.bytes >= 1 << 20 }.sorted { $0.bytes > $1.bytes }
+        let rest = sample.footprint > listed.reduce(0) { $0 + $1.bytes } ? sample.footprint - listed.reduce(0) { $0 + $1.bytes } : 0
+        ForEach(listed + (rest >= 1 << 20 ? [(name: "Held by iOS for it", bytes: rest)] : []), id: \.name) { part in
+            HStack(spacing: 6) {
+                Text(part.name).lineLimit(1)
+                Spacer(minLength: 6)
+                GeometryReader { geo in
+                    Capsule().fill(color(sample.role)).frame(width: max(2, geo.size.width * min(1, Double(part.bytes) / Double(max(1, sample.footprint)))))
+                }.frame(width: 46, height: 4)
+                Text(mb(part.bytes)).monospacedDigit().frame(width: 56, alignment: .trailing)
+            }.foregroundStyle(.white.opacity(0.85)).padding(.leading, 12)
+        }
+        if let packed = sample.parts["compressed"], packed >= 1 << 20 { Text("of which compressed \(mb(packed))").foregroundStyle(.white.opacity(0.55)).padding(.leading, 12) }
     }
     private func label(_ s: StrataMemorySample) -> String {
         switch s.role {

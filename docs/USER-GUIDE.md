@@ -281,6 +281,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
 
+## Memory overlay
+
+Memory & Signing › **Memory overlay**: each Omni process with its use, its limit and its peak. Turn on **Show what uses it** for the breakdown (updates every three seconds). Reopen a game that was already running.
+
 ## Gyro aim
 
 Controller › **Feel** › **Gyro aim**: Off, While L2 is held, or Always. Tilting the iPhone then moves the right stick. Reopen the game after changing it.

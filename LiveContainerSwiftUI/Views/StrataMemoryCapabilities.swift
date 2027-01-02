@@ -133,6 +133,7 @@ struct StrataMemorySettings: View {
     @StateObject private var capability = StrataMemoryCapabilities()
     @AppStorage("StrataAnisetteServer", store: LCUtils.appGroupUserDefault) private var server = ""
     @AppStorage(StrataMemoryOverlay.key, store: LCUtils.appGroupUserDefault) private var overlay = false
+    @AppStorage(StrataMemoryOverlay.detailKey, store: LCUtils.appGroupUserDefault) private var detail = false
     @State private var snapshot: [String: Any] = [:]
     private var signingTeam: String { snapshot["teamID"] as? String ?? "" }
     private var hostIdentity: String {
@@ -143,7 +144,12 @@ struct StrataMemorySettings: View {
     }
     var body: some View {
         Form {
-            Section { Toggle("Memory overlay", isOn: Binding(get: { overlay }, set: { overlay = $0; StrataMemoryOverlay.shared.apply() })) }
+            Section {
+                Toggle("Memory overlay", isOn: Binding(get: { overlay }, set: { overlay = $0; StrataMemoryOverlay.shared.apply() }))
+                if overlay { Toggle("Show what uses it", isOn: $detail) }
+            } footer: {
+                if overlay { Text("Lists Omni, each game and each helper. Games already open show it after you reopen them. iOS lets no app see other apps’ memory.") }
+            }
             Section("Installed memory permissions") {
                 Label(snapshot["hostMemory"] as? Bool == true ? "Omni: extra memory allowed" : "Omni: standard memory permission", systemImage: "memorychip")
                 Label(snapshot["guestMemory"] as? Bool == true ? "Guest process: extra memory requested in signature" : "Guest process: standard memory signature", systemImage: "app.connected.to.app.below.fill")
