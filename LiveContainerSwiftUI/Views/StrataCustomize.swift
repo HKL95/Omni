@@ -358,8 +358,6 @@ struct StrataCustomizePageView: View {
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
     @AppStorage(StrataAudio.silentKey, store: LCUtils.appGroupUserDefault) private var muted = false
-    @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkIcons = false
-    @ObservedObject private var icons = StrataIcons.shared
     var body: some View {
         switch page {
         case .interface: form {
@@ -370,7 +368,8 @@ struct StrataCustomizePageView: View {
             StrataOwnSection(apps: DataManager.shared.model.apps)
         }
         case .background: StrataLookEditor(app: nil, artwork: artwork)
-        case .icons: form { iconRows }
+        // Only Cinematic and Big Picture turn the icons at the sides.
+        case .icons: StrataIconEditor(app: app, turns: StrataInterfaceSplit.uses(.cinematic) || StrataInterfaceSplit.uses(.bigPicture))
         case .buttons: StrataDockEditor()
         case .sound: form { soundRows }
         case .name: StrataHomeNameEditor()
@@ -378,13 +377,6 @@ struct StrataCustomizePageView: View {
     }
     private func form<Rows: View>(@ViewBuilder rows: () -> Rows) -> some View {
         Form { rows() }.navigationTitle(page.title.ui).navigationBarTitleDisplayMode(.inline)
-    }
-    @ViewBuilder private var iconRows: some View {
-        // Only Cinematic and Big Picture turn the icons at the sides.
-        let turns = StrataInterfaceSplit.uses(.cinematic) || StrataInterfaceSplit.uses(.bigPicture)
-        StrataPicker("Icon style", selection: $icons.style.preset, options: StrataIconStyle.Preset.allCases) { $0.title }
-        StrataPageLink { StrataIconEditor(app: app, turns: turns) } label: { Text(turns ? "Depth, corners & 3D" : "Depth & corners") }
-        Toggle("Dark app icons", isOn: $darkIcons)
     }
     @ViewBuilder private var interfaceRows: some View {
         Button {

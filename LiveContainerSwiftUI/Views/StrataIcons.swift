@@ -190,6 +190,7 @@ struct StrataIconEditor: View {
     let app: LCAppModel?
     var turns = false
     @ObservedObject private var icons = StrataIcons.shared
+    @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkIcons = false
     var body: some View {
         Form {
             Section { preview.frame(maxWidth: .infinity).frame(height: 190).listRowInsets(EdgeInsets()) }
@@ -204,6 +205,7 @@ struct StrataIconEditor: View {
             Section {
                 StrataPicker("Corners", selection: $icons.style.corners, options: StrataIconStyle.Corners.allCases) { $0.title }
                 if turns { Toggle("Turn side icons in 3D", isOn: $icons.style.turned) }
+                Toggle("Dark app icons", isOn: $darkIcons)
             }
         }.navigationTitle("Icons").navigationBarTitleDisplayMode(.inline)
     }

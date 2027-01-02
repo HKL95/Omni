@@ -2,6 +2,7 @@
 
 ## 1.0.3.8
 
+- **Icons** is one page: preview, style, depth, corners, 3D turn and dark app icons together.
 - **Settings order:** My games is LiveContainer, iPhone Apps, Per Game Settings, Game Mods, then Add & Delete Apps. Share moved to Controllers & friends. “Look & sound” is now **Interface UI** and holds Return to Omni. In an interface’s Customize window, **Sizes & layout** is inside **Interface**.
 - **Per Game Settings:** tap an on/off cell (Game Mode, Frames, JIT, Memory, HUD, in-game controller, NX landing screen) to flip it on the spot; other cells still open their page.
 - **NX2Apple settings are in that table:** **NX mode** picks Cool, Balanced or Sharp (or All settings…), **NX landing** turns the game’s landing screen on or off; “-” for other games. The separate NX2Apple Games button is gone.
