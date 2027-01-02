@@ -1,5 +1,10 @@
 # What's new in Omni
 
+## 1.0.3.5
+
+- **Each button** is now a set of cards: sticks, D-pad, shoulders and triggers, stick clicks, ABXY, Menu and Options, macro buttons. Tap a button to change it alone, or **Edit together** to change the whole card.
+- **My presets** has a search box for **Copy from another game**, listed by name.
+
 ## 1.0.3.4
 
 - **Storage** (Settings › Storage) now has a **Mods** part: each game’s size, originals kept, delete all, and unused downloads.

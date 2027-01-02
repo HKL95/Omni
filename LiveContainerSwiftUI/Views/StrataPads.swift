@@ -386,23 +386,52 @@ struct StrataPadView: View {
             Section { Button("Standard feel") { layout.floating = false; layout.sense = 1; layout.dead = 0.08; layout.diagonals = true; layout.haptics = true; layout.turbo = 10; layout.gyro = 0; layout.gyroSpeed = 1; layout.gyroFlip = false; save() } }
         }.navigationTitle("Feel").navigationBarTitleDisplayMode(.inline)
     }
+    /// Buttons that belong together, shown as one card each.
+    private static let cards: [(title: String, parts: [StrataPadLayout.Part])] = [
+        ("Sticks", [.leftStick, .rightStick]), ("D-pad", [.dpad]), ("Shoulders and triggers", [.l1, .r1, .l2, .r2]), ("Stick clicks", [.l3, .r3]),
+        ("A B X Y", [.y, .x, .b, .a]), ("Menu and Options", [.options, .menu]), ("Macro buttons", StrataPadLayout.Part.macroButtons)]
     private var partList: some View {
-        Form {
-            ForEach(StrataPadLayout.Part.allCases, id: \.self) { part in
-                HStack(spacing: 12) {
-                    StrataPageLink { StrataPadPartPage(part: part, layout: $layout, pictures: $pictures, key: key, save: save) } label: {
-                        HStack(spacing: 12) {
-                            StrataPadPartView(part: part, layout: layout.oriented(wide), scale: 32 / max(layout.size(part).width, layout.size(part).height), picture: pictures[part]).frame(width: 36)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(StrataPadLayout.name(part, layout.style))
-                                if let job = layout.job(part) { Text(job).font(.caption).foregroundStyle(.secondary) }
-                            }
-                        }
+        ScrollView {
+            VStack(spacing: 12) {
+                ForEach(Self.cards, id: \.title) { card in partCard(card.title, card.parts) }
+                Text("Tap a button to change it alone. Edit together changes the whole card at once.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }.padding(14).frame(maxWidth: 700).frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("Each button").navigationBarTitleDisplayMode(.inline)
+    }
+    private func partCard(_ title: String, _ parts: [StrataPadLayout.Part]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title).font(.subheadline.weight(.semibold))
+                Spacer()
+                if parts.count > 1 {
+                    StrataPageLink { StrataPadGroupPage(title: title, parts: parts, layout: $layout, pictures: $pictures, save: save) } label: {
+                        Label("Edit together", systemImage: "square.on.square").font(.footnote.weight(.semibold)).foregroundStyle(.blue)
                     }
-                    Toggle("Show", isOn: Binding(get: { layout.shows(part) }, set: { layout.show(part, $0); save() })).labelsHidden()
                 }
             }
-        }.navigationTitle("Each button").navigationBarTitleDisplayMode(.inline)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 8, alignment: .top)], spacing: 8) {
+                ForEach(parts, id: \.self) { part in partTile(part) }
+            }
+        }
+        .padding(12).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+    private func partTile(_ part: StrataPadLayout.Part) -> some View {
+        let shown = layout.shows(part), size = layout.size(part)
+        return VStack(spacing: 4) {
+            StrataPageLink { StrataPadPartPage(part: part, layout: $layout, pictures: $pictures, key: key, save: save) } label: {
+                VStack(spacing: 4) {
+                    StrataPadPartView(part: part, layout: layout.oriented(wide), scale: 44 / max(size.width, size.height), picture: pictures[part])
+                        .frame(width: 52, height: 48).background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Text(StrataPadLayout.name(part, layout.style)).font(.caption).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                    if let job = layout.job(part) { Text(job).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                }.frame(maxWidth: .infinity).contentShape(Rectangle()).opacity(shown ? 1 : 0.45)
+            }
+            Button { layout.show(part, !shown); save() } label: {
+                Image(systemName: shown ? "eye.fill" : "eye.slash").font(.footnote).foregroundStyle(shown ? Color.blue : Color.secondary).frame(maxWidth: .infinity, minHeight: 24).contentShape(Rectangle())
+            }.buttonStyle(.borderless).accessibilityLabel((shown ? "Hide " : "Show ") + StrataPadLayout.name(part, layout.style))
+        }
     }
     /// NX2Apple's games are Switch games, with A at the right.
     private var natural: StrataPadLayout.Style { isSwitch ? .nintendo : .plain }

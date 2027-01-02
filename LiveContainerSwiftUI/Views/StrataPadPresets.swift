@@ -19,6 +19,11 @@ struct StrataPadPresetsPage: View {
     private struct Shared: Identifiable { let id = UUID(); let file: URL }
     private struct Other: Identifiable { let id: String; let name: String; let layout: StrataPadLayout }
     @State private var others: [Other] = []
+    @State private var search = ""
+    private var matching: [Other] {
+        let wanted = search.trimmingCharacters(in: .whitespaces)
+        return wanted.isEmpty ? others : others.filter { $0.name.localizedCaseInsensitiveContains(wanted) }
+    }
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -41,7 +46,15 @@ struct StrataPadPresetsPage: View {
             }
             if !others.isEmpty {
                 Section("Copy from another game") {
-                    ForEach(others) { item in
+                    if others.count > 4 {
+                        HStack {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            TextField("Search games", text: $search).autocorrectionDisabled().submitLabel(.search)
+                            if !search.isEmpty { Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.borderless).accessibilityLabel("Clear the search") }
+                        }
+                    }
+                    if matching.isEmpty { Text("No game by that name.").foregroundStyle(.secondary) }
+                    ForEach(matching) { item in
                         row(item.name, item.layout) { asked = nil; use(StrataPads.package(item.layout, name: item.name)); used = item.name }
                     }
                 }
@@ -66,7 +79,7 @@ struct StrataPadPresetsPage: View {
                 let other = liveBoardAppKey(app)
                 guard other != key, let found = StrataPads.load(other), found.on, !found.follows else { return nil }
                 return Other(id: other, name: app.appInfo.displayName(), layout: found)
-            }
+            }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
     }
     private func reload() { presets = StrataPads.presets; favorite = StrataPads.favorite }
