@@ -1,5 +1,12 @@
 # What's new in Omni
 
+## 1.0.3.3
+
+- **Controller editor:** **Close** asks to save or discard everything, pictures included. The crowded row of grouping buttons is gone: drag a button against another and tap **Move with…** to join them; double-tap to separate. Dragged buttons snap edge to edge into rows and stacks. Other tools fold into one **Tools** list with headings.
+- **Macro buttons M1–M6:** extra on-screen buttons (editor › Tools › Macro button). Tap an empty one to record what you play, tap again to stop; tap to replay, repeating until tapped. Hold to record anew. Keyboard keys can be set to them.
+- **Macro options** per game (Controller › Macro buttons): repeat, pause between, dim or black screen while repeating, and saved recordings to reuse. An iPhone can't sleep while a game runs, so the screen is darkened instead.
+- The old step-by-step macro on ordinary buttons is no longer offered; ones already made still play.
+
 ## 1.0.3.2
 
 - **Mods recognise your game:** NX2Apple games are now found also when they were sent from a Mac (Documents/Frameworks or Games) or lack their ID. If one still isn't, tap **It is an NX2Apple game** on its Mods page.

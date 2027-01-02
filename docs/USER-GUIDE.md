@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.3.2. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.3.3. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -280,6 +280,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - Tap a button: its shape, width, height, and nudges are on the panel; **Look & job** has colour, see-through, picture, stick style and macros.
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
+
+## Macro buttons
+
+Controller › **Edit & try** › **Tools** › **Macro button** adds one. In the game: tap an empty one to record, tap again to stop, tap to play, hold to record anew. Controller › **Macro buttons** sets repeat, pause, screen dimming, and saves recordings for reuse. Some online games forbid repeated automatic input.
 
 ## Keyboard and mouse
 

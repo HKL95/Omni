@@ -6,9 +6,9 @@ typealias Part = StrataPadLayout.Part
 // Detection
 check(Layout.detect(["viewDidLoad", "buttonA"]) == nil, "no controller support")
 check(Layout.detect(["extendedGamepad", "leftThumbstick", "buttonA", "buttonB", "buttonMenu"]) == [.leftStick, .a, .b, .menu], "only what the game reads")
-check(Layout.detect(["physicalInputProfile", "elements"]) == Set(Part.allCases).subtracting([.l3, .r3]), "a whole controller when it can't be told")
+check(Layout.detect(["physicalInputProfile", "elements"]) == Set(Part.allCases).subtracting([.l3, .r3] + Part.macroButtons), "a whole controller when it can't be told")
 // Nothing overlaps or leaves the screen, on small and large iPhones
-let all = Set(Part.allCases)
+let all = Set(Part.allCases).subtracting(Part.macroButtons)
 for (width, height, tall) in [(667.0, 375.0, false), (844, 390, false), (956, 440, false), (1180, 820, false), (375, 667, true), (390, 844, true), (440, 956, true)] {
     let layout = Layout.automatic(all.subtracting([.l3, .r3])), places = (tall ? layout.portrait : layout.landscape).filter { !$0.value.hidden }
     check(places.count == 13, "every part has a place")
@@ -34,10 +34,10 @@ for screen in [Screen(width: 320, height: 568, top: 20), Screen(width: 375, heig
         let layout = Layout.standard(style, all, screen), both = Layout.screens(screen)
         for (room, places) in [(both.wide, layout.landscape), (both.tall, layout.portrait)] {
             func box(_ part: Part) -> (x: Double, y: Double, w: Double, h: Double) { let p = places[part]!; return (p.x * room.width, p.y * room.height, part.size.width * p.scale, part.size.height * p.scale) }
-            for part in Part.allCases {
+            for part in Part.allCases where !part.isMacro {
                 let one = box(part), what = "\(style) \(part) on \(room.width)x\(room.height)"
                 check(one.x - one.w / 2 >= room.left && one.x + one.w / 2 <= room.width - room.right && one.y - one.h / 2 >= room.top && one.y + one.h / 2 <= room.height - room.bottom, what + " is covered")
-                for other in Part.allCases where other.rawValue > part.rawValue {
+                for other in Part.allCases where other.rawValue > part.rawValue && !other.isMacro {
                     let two = box(other), dx = abs(one.x - two.x), dy = abs(one.y - two.y)
                     let apart = round.contains(part) && round.contains(other) ? (dx * dx + dy * dy).squareRoot() >= (one.w + two.w) / 2 : dx >= (one.w + two.w) / 2 || dy >= (one.h + two.h) / 2
                     check(apart, what + " overlaps \(other)")
@@ -68,6 +68,13 @@ apartness.move(.l1, x: 0.3, y: 0.5, wide: true, room: (width: 844, height: 390))
 apartness.arrangeShoulders(stacked: true, wide: true, room: (width: 844, height: 390))
 check(abs(apartness.landscape[.l1]!.x - apartness.landscape[.l2]!.x) < 1e-9 && apartness.landscape[.l2]!.y < apartness.landscape[.l1]!.y, "stacked")
 apartness.plain(.l1); check(apartness.outlines[.l1] == nil, "plain again")
+// Macro buttons and groups
+var extra = Layout.automatic(all); check(Part.macroButtons.allSatisfy { extra.landscape[$0]?.hidden == true }, "macro buttons wait to be added")
+extra.show(.m1, true); extra.arrange(all); check(extra.shows(.m1) && !extra.shows(.m2), "an added one stays")
+check(Layout.bit(.m1) == 24 && Layout.bit(.m6) == 29, "macro bits")
+extra.join(.menu, .options); check(extra.mates(.menu) == [.menu, .options] && extra.mates(.a).count == 4, "joined")
+extra.leave(.a); check(extra.mates(.a) == [.a] && extra.mates(.b).count == 3, "left")
+extra.on = true; check(Layout(try! extra.data(defaults: .automatic(all))) == extra, "groups round trip")
 // Arranging
 let room: Layout.Room = (width: 844, height: 390)
 func gap(_ layout: Layout, _ one: Layout.Part, _ two: Layout.Part) -> (Double, Double) { ((layout.landscape[one]!.x - layout.landscape[two]!.x) * room.width, (layout.landscape[one]!.y - layout.landscape[two]!.y) * room.height) }

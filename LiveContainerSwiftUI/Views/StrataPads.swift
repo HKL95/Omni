@@ -16,7 +16,7 @@ import UIKit
     static func supports(_ app: LCAppModel) -> Bool { !(app.appInfo is StrataPhoneAppInfo) && !(app.appInfo is BuiltInSideStoreAppInfo) && !(app.appInfo is StrataSettingsAppInfo) }
     static let floatingKey = "builtin:floating", commonKey = "builtin:common", sameKey = "StrataPadSame"
     /// What the two controllers of all games show; L3 and R3 are rarely wanted.
-    static let commonParts = Set(StrataPadLayout.Part.allCases).subtracting([.l3, .r3])
+    static let commonParts = Set(StrataPadLayout.Part.allCases).subtracting([.l3, .r3] + StrataPadLayout.Part.macroButtons)
     static func isShared(_ key: String) -> Bool { key == floatingKey || key == commonKey }
     /// The floating controller and the common one are kept alike.
     static var same: Bool {
@@ -171,6 +171,18 @@ import UIKit
         layout.custom = true
         return made
     }
+    /// The picture files a layout shows, so that discarding an edit can bring them back.
+    static func pictureData(_ layout: StrataPadLayout) -> [String: Data] {
+        guard let folder else { return [:] }
+        return layout.pictures.values.reduce(into: [:]) { $0[$1] = try? Data(contentsOf: folder.appendingPathComponent("Pictures/" + ($1 as NSString).lastPathComponent)) }
+    }
+    static func restore(_ files: [String: Data]) {
+        guard let folder else { return }
+        for (name, data) in files {
+            let place = folder.appendingPathComponent("Pictures/" + (name as NSString).lastPathComponent)
+            if !FileManager.default.fileExists(atPath: place.path) { try? data.write(to: place, options: .atomic) }
+        }
+    }
     private static func prefix(_ key: String) -> String { String(StrataPadLayout.fileName(key).dropLast(6)) + "-" }
     private static func isOwn(_ name: String, _ key: String) -> Bool { name.hasPrefix(prefix(key)) }
     /// A picture another controller also shows is that one's to delete.
@@ -222,6 +234,7 @@ struct StrataPadView: View {
             }
             if app == nil || layout.on { designer }
             if app != nil {
+                if layout.on { Section { StrataPageLink { StrataMacroPage(game: key, layout: $layout, save: save) } label: { titled("Macro buttons", "Record and repeat") } } }
                 // The same game's keys for a keyboard, kept here beside its touch controller.
                 if #available(iOS 16.0, *) {
                     Section {
@@ -375,7 +388,7 @@ struct StrataPadView: View {
     }
     /// NX2Apple's games are Switch games, with A at the right.
     private var natural: StrataPadLayout.Style { isSwitch ? .nintendo : .plain }
-    private var shown: Set<StrataPadLayout.Part> { app == nil ? StrataPads.commonParts : parts ?? Set(StrataPadLayout.Part.allCases).subtracting([.l3, .r3]) }
+    private var shown: Set<StrataPadLayout.Part> { app == nil ? StrataPads.commonParts : parts ?? Set(StrataPadLayout.Part.allCases).subtracting([.l3, .r3] + StrataPadLayout.Part.macroButtons) }
     private func change<Value>(_ path: WritableKeyPath<StrataPadLayout, Value>) -> Binding<Value> {
         Binding(get: { layout[keyPath: path] }, set: { layout[keyPath: path] = $0; save() })
     }

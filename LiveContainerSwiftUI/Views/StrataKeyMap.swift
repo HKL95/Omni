@@ -32,13 +32,15 @@ struct StrataKeyMapView: View {
                   Target(bit: .moveLeft, sign: "◀", color: .mint), Target(bit: .moveRight, sign: "▶", color: .mint)]),
         ButtonGroup(id: "Right stick", targets: [Target(bit: .lookUp, sign: "▲", color: .pink), Target(bit: .lookDown, sign: "▼", color: .pink),
                   Target(bit: .lookLeft, sign: "◀", color: .pink), Target(bit: .lookRight, sign: "▶", color: .pink)]),
+        ButtonGroup(id: "Macros", targets: [Target(bit: .macro1, sign: "M1", color: .red), Target(bit: .macro2, sign: "M2", color: .red), Target(bit: .macro3, sign: "M3", color: .red),
+                  Target(bit: .macro4, sign: "M4", color: .red), Target(bit: .macro5, sign: "M5", color: .red), Target(bit: .macro6, sign: "M6", color: .red)]),
         ButtonGroup(id: "Menu", targets: [Target(bit: .options, sign: "−", color: system), Target(bit: .menu, sign: "+", color: system),
                   Target(bit: .l3, sign: "L3", color: system), Target(bit: .r3, sign: "R3", color: system)]),
     ]
     /// Everything a mouse button can press.
     private static let choices: [(bit: Int, name: String)] = groups.flatMap { group -> [(bit: Int, name: String)] in
         group.targets.map { target in
-            (bit: Int(target.bit.rawValue), name: ["Buttons", "Shoulders", "Menu"].contains(group.id) ? target.sign : group.id + " " + target.sign)
+            (bit: Int(target.bit.rawValue), name: ["Buttons", "Shoulders", "Menu", "Macros"].contains(group.id) ? target.sign : group.id + " " + target.sign)
         }
     }
     private static func target(_ bit: StrataKeyboardMap.Bit?) -> Target? {

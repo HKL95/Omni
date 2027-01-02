@@ -209,6 +209,7 @@ static void StrataCountPlaytime(NSString *group, NSString *key) {
 
 void StrataStartGuestControlsWithIdentity(NSString *group, NSString *appName, BOOL separateProcess, NSString *key) {
     // Off unless the person turned it on for this very game, or turned on the floating controller.
+    StrataMacroSetup(group, key);
     StrataStartTouchPad(group, key, !separateProcess);
     // Only a game in its own process can be played from Omni.
     if (separateProcess) StrataStartSharedPad(group);

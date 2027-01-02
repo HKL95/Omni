@@ -8,3 +8,5 @@ void StrataStartSharedPad(NSString *group);
 void StrataStartKeys(NSString *group, NSString *key);
 /// Lets a co-op controller join a game that runs inside Omni itself, where Omni's own listener is gone.
 void StrataStartCoop(NSString *group);
+/// Macro buttons record into, and play from, this game's slots in the app group.
+void StrataMacroSetup(NSString *group, NSString *key);

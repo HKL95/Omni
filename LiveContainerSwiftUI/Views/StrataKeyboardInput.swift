@@ -140,10 +140,10 @@ import SwiftUI
             let aim = StrataKeyboardMap.aim(dx: moved.x, dy: moved.y, speed: use.speed)
             if aim.x != 0 || aim.y != 0 { right = aim }
         }
-        let next = [Double(bits & 0xffff), left.x, left.y, right.x, right.y]
+        let next = [Double(bits & 0x3f00ffff), left.x, left.y, right.x, right.y]
         guard next != last else { return }
         last = next
-        StrataFloatingPad.shared.keyboard(bits & 0xffff, left: CGPoint(x: left.x, y: left.y), right: CGPoint(x: right.x, y: right.y))
+        StrataFloatingPad.shared.keyboard(bits & 0x3f00ffff, left: CGPoint(x: left.x, y: left.y), right: CGPoint(x: right.x, y: right.y))
     }
 
     /// The name of a key, as StrataKeyboardMap reads it.

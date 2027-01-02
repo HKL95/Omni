@@ -225,6 +225,13 @@ struct StrataPadEditor: View {
     @State private var start: StrataPadLayout.Place?
     @State private var guide: (x: Double?, y: Double?) = (nil, nil)
     @State private var details = false
+    /// As it was when the editor opened, with its pictures, for "Discard".
+    @State private var opened: StrataPadLayout?
+    @State private var kept: [String: Data] = [:]
+    @State private var leaving = false
+    @AppStorage("StrataPadToolbox") private var tools = false
+    /// A button just dropped against another, which it can join.
+    @State private var offer: (part: StrataPadLayout.Part, other: StrataPadLayout.Part)?
     var body: some View {
         GeometryReader { outer in
             let safe = outer.safeAreaInsets
@@ -232,7 +239,10 @@ struct StrataPadEditor: View {
         }
         .background(Color.black.ignoresSafeArea())
         .background(LiveBoardOrientationLock(mask: (side ?? wanted).map { $0 ? UIInterfaceOrientationMask.landscape : .portrait } ?? .allButUpsideDown))
-        .onAppear { if let wanted, wanted != screenIsWide { turning = true } }
+        .onAppear {
+            if let wanted, wanted != screenIsWide { turning = true }
+            if opened == nil { opened = layout; kept = StrataPads.pictureData(layout) }
+        }
         .alert(wanted == true ? "Editing the landscape layout" : "Editing the portrait layout", isPresented: $turning) {
             Button("OK", role: .cancel) {}
         } message: { Text(wanted == true ? "The screen turns sideways. Hold your iPhone that way to arrange it." : "The screen turns upright. Hold your iPhone that way to arrange it.") }
@@ -305,7 +315,8 @@ struct StrataPadEditor: View {
                 .opacity(place.hidden ? 0.22 : max(0.6, layout.look(wide).opacity))
                 .position(spot)
                 .gesture(drag(part, size: size, wide: wide))
-                .onTapGesture { chosen = part }
+                .onTapGesture(count: 2) { if layout.mates(part).count > 1 { change { layout.leave(part) }; UIImpactFeedbackGenerator(style: .medium).impactOccurred() } }
+                .onTapGesture { chosen = part; offer = nil }
                 .accessibilityLabel(name).accessibilityAddTraits(.isButton)
         }
     }
@@ -317,7 +328,7 @@ struct StrataPadEditor: View {
     private func drag(_ part: StrataPadLayout.Part, size: CGSize, wide: Bool) -> some Gesture {
         DragGesture(minimumDistance: 2, coordinateSpace: .global)
             .onChanged { value in
-                if start == nil { remember(); start = layout.places(wide)[part]; chosen = part }
+                if start == nil { remember(); start = layout.places(wide)[part]; chosen = part; offer = nil }
                 guard let start else { return }
                 let room = (width: Double(size.width), height: Double(size.height))
                 let x = start.x + Double(value.translation.width / size.width), y = start.y + Double(value.translation.height / size.height)
@@ -326,7 +337,10 @@ struct StrataPadEditor: View {
                 guide = line
                 layout.move(part, x: line.x ?? x, y: line.y ?? y, wide: wide, room: room)
             }
-            .onEnded { _ in start = nil; guide = (nil, nil); save() }
+            .onEnded { _ in
+                start = nil; guide = (nil, nil); save()
+                offer = layout.touching(part, wide: wide, room: (width: Double(size.width), height: Double(size.height))).map { (part: part, other: $0) }
+            }
     }
     private func remember() { past.append(layout); future = []; if past.count > 40 { past.removeFirst() } }
     private func change(_ work: () -> Void) { remember(); work(); save() }
@@ -345,41 +359,80 @@ struct StrataPadEditor: View {
                 .gesture(carry(size, wide: wide)).accessibilityLabel("Move this panel")
             if trying { trial } else {
                 HStack(spacing: 0) {
+                    tool("xmark", "Close") { if layout == opened { leave() } else { leaving = true } }
                     tool("arrow.uturn.backward", "Undo", off: past.isEmpty) { step(back: true) }
                     tool("arrow.uturn.forward", "Redo", off: future.isEmpty) { step(back: false) }
                     tool("play.fill", "Try") { chosen = nil; trying = true }
-                    tool("checkmark", "Done", tint: .yellow) { save(); if let close { close() } else { dismiss() } }
+                    tool("checkmark", "Save", tint: .yellow) { save(); leave() }
+                }
+                .confirmationDialog("Keep your changes?", isPresented: $leaving, titleVisibility: .visible) {
+                    Button("Save changes") { save(); leave() }
+                    Button("Discard changes", role: .destructive) { discard() }
+                    Button("Keep editing", role: .cancel) {}
+                }
+                if let offer {
+                    Button {
+                        change { layout.join(offer.part, offer.other) }
+                        self.offer = nil
+                    } label: {
+                        Label("Move with " + StrataPadLayout.name(offer.other, layout.style), systemImage: "link").font(.footnote.weight(.semibold)).frame(maxWidth: .infinity)
+                    }.buttonStyle(.borderedProminent)
                 }
                 if let chosen, let place = layout.places(wide)[chosen] { choice(chosen, place, size: size, wide: wide) }
                 else if looking { looks(wide) }
                 else {
-                    let room = (width: Double(size.width), height: Double(size.height))
-                    HStack(spacing: 0) {
-                        tool("circle.grid.cross.fill", "ABXY one", on: layout.linked) { change { layout.linked.toggle() } }
-                        tool("rectangle.grid.1x2.fill", "L1+L2 one", on: layout.linkedShoulders) { change { layout.linkedShoulders.toggle() } }
-                        tool("square.split.1x2", "Stack L/R") { change { layout.arrangeShoulders(stacked: true, wide: wide, room: room) } }
-                        tool("square.split.2x1", "Row L/R") { change { layout.arrangeShoulders(stacked: false, wide: wide, room: room) } }
-                    }
-                    HStack(spacing: 0) {
-                        tool("circle.grid.cross", "Align") { change { layout.align(wide: wide, room: room) } }
-                        tool("arrow.left.arrow.right", "Swap") { change { layout.flip(wide: wide) } }
-                        tool("arrow.counterclockwise", "Reset") { change { layout.reset(wide: wide, shown, StrataPads.screen) } }
-                        tool("paintpalette", "Style") { looking = true }
-                    }
-                    HStack(spacing: 0) {
-                        tool("square.stack", "Presets") { presets = true }
-                        tool("doc.on.doc", "Copy over") { copying = true }
-                        if close == nil { tool("rotate.right", wide ? "Portrait" : "Landscape") { side = !wide; shift = .zero } }
-                    }
-                    .confirmationDialog(wide ? "This replaces the portrait arrangement with this one." : "This replaces the landscape arrangement with this one.", isPresented: $copying, titleVisibility: .visible) {
-                        Button("Replace", role: .destructive) { change { layout.copy(fromWide: wide) } }
-                    }
-                    Text(crowded ? "Buttons marked orange overlap" : wide ? "Drag a button, or tap it" : "Drag or tap · turn for landscape").font(.caption).foregroundStyle(crowded ? Color.orange : Color.secondary)
+                    Button { tools.toggle() } label: {
+                        Label(tools ? "Hide tools" : "Tools", systemImage: tools ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 28).contentShape(Rectangle())
+                    }.buttonStyle(.strataPlain)
+                    if tools { toolbox(size, wide: wide) }
+                    Text(crowded ? "Buttons marked orange overlap" : "Drag to move · tap for one button · double-tap to separate").font(.caption2)
+                        .foregroundStyle(crowded ? Color.orange : Color.secondary).multilineTextAlignment(.center)
                 }
             }
         }
-        .padding(.horizontal, 10).padding(.bottom, 10).frame(width: min(290, size.width - 24))
+        .padding(.horizontal, 10).padding(.bottom, 10).frame(width: min(310, size.width - 24))
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+    private func toolbox(_ size: CGSize, wide: Bool) -> some View {
+        let room = (width: Double(size.width), height: Double(size.height))
+        let spare = StrataPadLayout.Part.macroButtons.first { layout.places(wide)[$0]?.hidden == true }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                heading("Buttons")
+                HStack(spacing: 0) {
+                    tool("plus.circle", "Macro button", off: spare == nil) { if let spare { change { layout.change(wide, spare) { $0.hidden = false } }; chosen = spare } }
+                    tool("circle.grid.cross", "Tidy ABXY") { change { layout.align(wide: wide, room: room) } }
+                    tool("link.badge.plus", "All separate", off: layout.teams.isEmpty) { change { layout.groups = [] } }
+                }
+                heading("Whole layout")
+                HStack(spacing: 0) {
+                    tool("arrow.left.arrow.right", "Swap hands") { change { layout.flip(wide: wide) } }
+                    tool("doc.on.doc", "Copy over") { copying = true }
+                    tool("arrow.counterclockwise", "Reset") { change { layout.reset(wide: wide, shown, StrataPads.screen) } }
+                }
+                .confirmationDialog(wide ? "This replaces the portrait arrangement with this one." : "This replaces the landscape arrangement with this one.", isPresented: $copying, titleVisibility: .visible) {
+                    Button("Replace", role: .destructive) { change { layout.copy(fromWide: wide) } }
+                }
+                heading("Looks")
+                HStack(spacing: 0) {
+                    tool("paintpalette", "Style") { looking = true }
+                    tool("square.stack", "Presets") { presets = true }
+                    if close == nil { tool("rotate.right", wide ? "Portrait" : "Landscape") { side = !wide; shift = .zero } }
+                }
+            }
+        }.frame(maxHeight: wide ? 150 : 230)
+    }
+    private func heading(_ text: String) -> some View { Text(text).font(.caption2.weight(.bold)).foregroundStyle(.secondary).textCase(.uppercase) }
+    private func leave() { if let close { close() } else { dismiss() } }
+    private func discard() {
+        if var old = opened {
+            old.on = layout.on
+            layout = old
+            StrataPads.restore(kept)
+            pictures = StrataPads.pictures(layout)
+            save()
+        }
+        leave()
     }
     /// Style and look of the way it is held now.
     private func looks(_ wide: Bool) -> some View {
@@ -548,7 +601,7 @@ struct StrataPadPartPage: View {
     private func keep() { layout.custom = true; save() }
     private var second: Binding<StrataPadLayout.Part?> { Binding(get: { layout.also[part] }, set: { layout.also[part] = $0; layout.custom = true; save() }) }
     private var seconds: [StrataPadLayout.Part?] { [nil] + buttons.filter { $0 != part }.map { Optional($0) } }
-    private var buttons: [StrataPadLayout.Part] { StrataPadLayout.Part.allCases.filter { $0.isButton } }
+    private var buttons: [StrataPadLayout.Part] { StrataPadLayout.Part.allCases.filter { $0.isButton && !$0.isMacro } }
     var body: some View {
         Form {
             Section {
@@ -564,8 +617,8 @@ struct StrataPadPartPage: View {
                 if pictures[part] != nil { Button(role: .destructive) { StrataPads.setPicture(nil, part, &layout, key); pictures[part] = nil; save() } label: { Label("Remove picture", systemImage: "trash") } }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
             }
-            if isButton { macroSection }
-            if isButton, layout.macros[part] == nil {
+            if part.isMacro { Section { Text("In the game: tap to record if it is empty, tap again to stop. Tap to play. Hold it to record anew.").font(.footnote) } }
+            if isButton, !part.isMacro {
                 Section {
                     StrataPicker("Works as", selection: Binding(get: { layout.sends[part] ?? part }, set: { layout.sends[part] = $0 == part ? nil : $0; layout.custom = true; save() }), options: buttons) { StrataPadLayout.name($0, layout.style) }
                     StrataPicker("Also presses", selection: second, options: seconds) { other in other.map { StrataPadLayout.name($0, layout.style) } ?? "Nothing" }
@@ -584,38 +637,6 @@ struct StrataPadPartPage: View {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             if let image = UIImage(contentsOfFile: url.path) { toCrop = Picked(image: image) } else { failure = "That picture can’t be read." }
-        }
-    }
-    private var steps: [StrataPadLayout.Step] { layout.macros[part] ?? [] }
-    private func keepSteps(_ next: [StrataPadLayout.Step]) { layout.macros[part] = next.isEmpty ? nil : next; layout.custom = true; save() }
-    /// Steps the button plays when pressed, such as ▼, then ▶ with B.
-    private var macroSection: some View {
-        Section {
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Step \(index + 1)").font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Button(role: .destructive) { var next = steps; next.remove(at: index); keepSteps(next) } label: { Image(systemName: "trash") }.buttonStyle(.borderless)
-                    }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 6)], spacing: 6) {
-                        ForEach(Array(StrataPadLayout.macroKeys.enumerated()), id: \.offset) { bit, name in
-                            let on = step.mask & (1 << bit) != 0
-                            Button { var next = steps; next[index].mask ^= 1 << bit; keepSteps(next) } label: {
-                                Text(name).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity).frame(height: 30)
-                                    .background(on ? Color.blue : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                    .foregroundStyle(on ? Color.white : Color.primary)
-                            }.buttonStyle(.borderless)
-                        }
-                    }
-                    Stepper("Held \(step.ms) ms", value: Binding(get: { step.ms }, set: { var next = steps; next[index].ms = $0; keepSteps(next) }), in: 30...2000, step: 10).font(.footnote)
-                }.padding(.vertical, 4)
-            }
-            if steps.count < StrataPadLayout.mostSteps {
-                Button { keepSteps(steps + [.init(mask: 0, ms: 100)]) } label: { Label(steps.isEmpty ? "Make it a macro" : "Add a step", systemImage: "plus.circle") }
-            }
-        } header: { Text("Macro") } footer: {
-            Text("Pressing the button plays the steps once, in order. A step with nothing chosen is a pause.")
         }
     }
     @ViewBuilder private var signs: some View {

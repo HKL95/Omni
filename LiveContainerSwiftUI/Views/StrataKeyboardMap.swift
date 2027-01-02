@@ -7,6 +7,8 @@ enum StrataKeyboardMap {
     enum Bit: UInt32 {
         case a = 0, b = 1, x = 2, y = 3, l1 = 4, r1 = 5, l2 = 6, r2 = 7, l3 = 8, r3 = 9, menu = 10, options = 11, up = 12, down = 13, left = 14, right = 15
         // The two sticks' ways. They aren't buttons of the state: `sticks` turns them into stick positions.
+        // Omni's six macro buttons.
+        case macro1 = 24, macro2 = 25, macro3 = 26, macro4 = 27, macro5 = 28, macro6 = 29
         case moveUp = 16, moveDown = 17, moveLeft = 18, moveRight = 19, lookUp = 20, lookDown = 21, lookLeft = 22, lookRight = 23
         var mask: UInt32 { 1 << rawValue }
     }

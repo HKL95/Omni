@@ -6,6 +6,7 @@
 #import <Network/Network.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <CoreMotion/CoreMotion.h>
 #import <unistd.h>
 
@@ -445,6 +446,8 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 /// Buttons that stay down until the next press, and those that repeat while held.
 @property(nonatomic) NSMutableSet<NSString *> *stuck, *firing;
 @property(nonatomic) NSTimer *turbo;
+/// When each macro button went down.
+@property(nonatomic) NSMutableDictionary<NSString *, NSDate *> *macroDown;
 /// Gyro aim: what tilting adds to the right stick, and what the thumb holds it at.
 @property(nonatomic) CMMotionManager *motion;
 @property(nonatomic) CGPoint tilt, thumb;
@@ -464,6 +467,204 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
 - (void)placeGame;
 - (void)measure;
 @end
+
+// MARK: - Macro buttons: record what is played, then play it again
+
+static void StrataSharedConnect(BOOL on);
+static BOOL StrataLoadPads(void);
+static NSUserDefaults *StrataMacroStore;
+static NSString *StrataMacroGame;
+/// The slot being recorded or played, 0 to 5; -1 for none.
+static int StrataMacroRecording = -1, StrataMacroPlaying = -1;
+static NSMutableArray<NSArray<NSNumber *> *> *StrataMacroTape;
+static NSDictionary *StrataMacroSlot;
+static CFAbsoluteTime StrataMacroBegan;
+static NSUInteger StrataMacroAt;
+static StrataSharedInput StrataMacroNow;
+static dispatch_source_t StrataMacroTimer;
+static UIButton *StrataMacroPill, *StrataMacroCover;
+static CGFloat StrataMacroBright = -1;
+static BOOL StrataMacroWasIdleOff;
+
+static NSArray<NSString *> *StrataMacroButtons(void) { return @[@"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"]; }
+/// What is held now: on Omni's controller (touch and keyboard play through it) and on real ones.
+static StrataSharedInput StrataMacroSample(void) {
+    StrataSharedInput out = {0, 0, 0, 0, 0};
+    NSMutableArray *pads = [NSMutableArray array];
+    if (StrataPadController) [pads addObject:StrataPadController];
+    NSArray *all = ((NSArray *(*)(id, SEL))objc_msgSend)(NSClassFromString(@"GCController"), @selector(controllers));
+    [pads addObjectsFromArray:StrataOnlyPhysical(all ?: @[])];
+    NSArray *real = @[@"buttonA", @"buttonB", @"buttonX", @"buttonY", @"leftShoulder", @"rightShoulder", @"leftTrigger", @"rightTrigger", @"leftThumbstickButton", @"rightThumbstickButton", @"buttonMenu", @"buttonOptions"];
+    double ways[4] = {0, 0, 0, 0};
+    for (id controller in pads) {
+        id gamepad = [controller valueForKey:@"extendedGamepad"];
+        if (!gamepad) continue;
+        for (NSUInteger i = 0; i < 12; i++) {
+            id key = controller == (id)StrataPadController ? (id)StrataKeyNamed(StrataMacroButtons()[i]) : [gamepad respondsToSelector:NSSelectorFromString(real[i])] ? [gamepad valueForKey:real[i]] : nil;
+            if ([[key valueForKey:@"pressed"] boolValue]) out.buttons |= 1u << i;
+        }
+        NSArray *arrows = @[@"up", @"down", @"left", @"right"];
+        for (NSUInteger i = 0; i < 4; i++) if ([[gamepad valueForKeyPath:[NSString stringWithFormat:@"dpad.%@.pressed", arrows[i]]] boolValue]) out.buttons |= 1u << (12 + i);
+        NSArray *axes = @[@"leftThumbstick.xAxis.value", @"leftThumbstick.yAxis.value", @"rightThumbstick.xAxis.value", @"rightThumbstick.yAxis.value"];
+        for (NSUInteger i = 0; i < 4; i++) {
+            double value = [[gamepad valueForKeyPath:axes[i]] doubleValue] * (i % 2 ? -1 : 1);
+            if (fabs(value) > fabs(ways[i]) && fabs(value) > 0.08) ways[i] = value;
+        }
+    }
+    out.lx = (int8_t)(ways[0] * 127); out.ly = (int8_t)(ways[1] * 127); out.rx = (int8_t)(ways[2] * 127); out.ry = (int8_t)(ways[3] * 127);
+    return out;
+}
+static void StrataMacroApply(StrataSharedInput next) {
+    uint32_t changed = next.buttons ^ StrataMacroNow.buttons;
+    for (NSUInteger i = 0; i < 12; i++) if (changed & (1u << i)) StrataSendKey(StrataKeyNamed(StrataMacroButtons()[i]), (next.buttons & (1u << i)) != 0);
+    id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
+    if (changed & (0xFu << 12)) StrataSendWay(pad.dpad, CGPointMake((int)((next.buttons >> 15) & 1) - (int)((next.buttons >> 14) & 1), (int)((next.buttons >> 13) & 1) - (int)((next.buttons >> 12) & 1)));
+    if (next.lx != StrataMacroNow.lx || next.ly != StrataMacroNow.ly) StrataSendWay(pad.leftThumbstick, CGPointMake(next.lx / 127.0, next.ly / 127.0));
+    if (next.rx != StrataMacroNow.rx || next.ry != StrataMacroNow.ry) StrataSendWay(pad.rightThumbstick, CGPointMake(next.rx / 127.0, next.ry / 127.0));
+    StrataMacroNow = next;
+}
+static UIWindow *StrataMacroWindow(void) {
+    for (UIWindow *window in UIApplication.sharedApplication.windows) if (window.isKeyWindow) return window;
+    return UIApplication.sharedApplication.windows.firstObject;
+}
+/// Takes away the dark cover and puts the brightness back. The macro goes on.
+static void StrataMacroLight(void) {
+    [StrataMacroCover removeFromSuperview]; StrataMacroCover = nil;
+    if (StrataMacroBright >= 0) { UIScreen.mainScreen.brightness = StrataMacroBright; StrataMacroBright = -1; }
+}
+static void StrataMacroStop(void);
+static void StrataMacroShow(NSString *text) {
+    [StrataMacroPill removeFromSuperview]; StrataMacroPill = nil;
+    UIWindow *window = StrataMacroWindow();
+    if (!text || !window) return;
+    UIButton *pill = [UIButton buttonWithType:UIButtonTypeSystem primaryAction:[UIAction actionWithHandler:^(UIAction *action) { StrataMacroStop(); }]];
+    [pill setTitle:text forState:UIControlStateNormal];
+    pill.tintColor = UIColor.whiteColor;
+    pill.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+    pill.backgroundColor = StrataMacroRecording >= 0 ? [UIColor colorWithRed:0.8 green:0.1 blue:0.1 alpha:0.85] : [UIColor colorWithWhite:0 alpha:0.7];
+    pill.layer.cornerRadius = 15;
+    CGFloat width = [pill sizeThatFits:CGSizeMake(320, 30)].width + 28;
+    pill.frame = CGRectMake((window.bounds.size.width - width) / 2, MAX(6, window.safeAreaInsets.top), width, 30);
+    pill.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [window addSubview:pill];
+    StrataMacroPill = pill;
+}
+static void StrataMacroSave(NSString *name, NSDictionary *slot) {
+    NSMutableDictionary *games = [([StrataMacroStore dictionaryForKey:@"StrataMacroSlots"] ?: @{}) mutableCopy];
+    NSMutableDictionary *slots = [([games[StrataMacroGame] isKindOfClass:NSDictionary.class] ? games[StrataMacroGame] : @{}) mutableCopy];
+    slots[name] = slot;
+    games[StrataMacroGame] = slots;
+    [StrataMacroStore setObject:games forKey:@"StrataMacroSlots"];
+}
+static NSDictionary *StrataMacroLoad(NSString *name) {
+    id games = [StrataMacroStore dictionaryForKey:@"StrataMacroSlots"][StrataMacroGame];
+    id slot = [games isKindOfClass:NSDictionary.class] ? games[name] : nil;
+    return [slot isKindOfClass:NSDictionary.class] ? slot : @{};
+}
+static void StrataMacroStop(void) {
+    if (StrataMacroTimer) { dispatch_source_cancel(StrataMacroTimer); StrataMacroTimer = nil; }
+    if (StrataMacroRecording >= 0 && StrataMacroTape.count > 1) {
+        NSString *name = [NSString stringWithFormat:@"m%d", StrataMacroRecording + 1];
+        NSMutableDictionary *slot = [StrataMacroLoad(name) mutableCopy];
+        slot[@"frames"] = [StrataMacroTape copy];
+        slot[@"length"] = @((NSInteger)((CFAbsoluteTimeGetCurrent() - StrataMacroBegan) * 1000));
+        StrataMacroSave(name, slot);
+    }
+    if (StrataMacroPlaying >= 0) {
+        StrataMacroApply((StrataSharedInput){0, 0, 0, 0, 0});
+        UIApplication.sharedApplication.idleTimerDisabled = StrataMacroWasIdleOff;
+    }
+    StrataMacroRecording = StrataMacroPlaying = -1;
+    StrataMacroTape = nil;
+    StrataMacroLight();
+    StrataMacroShow(nil);
+}
+static void StrataMacroTick(void) {
+    double passed = (CFAbsoluteTimeGetCurrent() - StrataMacroBegan) * 1000;
+    if (StrataMacroRecording >= 0) {
+        StrataSharedInput now = StrataMacroSample();
+        NSArray *last = StrataMacroTape.lastObject;
+        if (!last || [last[1] unsignedIntValue] != now.buttons || [last[2] intValue] != now.lx || [last[3] intValue] != now.ly || [last[4] intValue] != now.rx || [last[5] intValue] != now.ry)
+            [StrataMacroTape addObject:@[@((NSInteger)passed), @(now.buttons), @(now.lx), @(now.ly), @(now.rx), @(now.ry)]];
+        // Ten minutes is plenty, and keeps the saved settings small.
+        if (passed > 600000 || StrataMacroTape.count > 20000) StrataMacroStop();
+        return;
+    }
+    NSArray *frames = [StrataMacroSlot[@"frames"] isKindOfClass:NSArray.class] ? StrataMacroSlot[@"frames"] : @[];
+    while (StrataMacroAt < frames.count) {
+        NSArray *frame = frames[StrataMacroAt];
+        if (![frame isKindOfClass:NSArray.class] || frame.count < 6) { StrataMacroAt++; continue; }
+        if ([frame[0] doubleValue] > passed) break;
+        StrataMacroApply((StrataSharedInput){[frame[1] unsignedIntValue] & 0xffff, (int8_t)[frame[2] intValue], (int8_t)[frame[3] intValue], (int8_t)[frame[4] intValue], (int8_t)[frame[5] intValue]});
+        StrataMacroAt++;
+    }
+    double length = [StrataMacroSlot[@"length"] doubleValue];
+    if (StrataMacroAt < frames.count || passed < length) return;
+    StrataMacroApply((StrataSharedInput){0, 0, 0, 0, 0});
+    if (StrataMacroSlot[@"loop"] && ![StrataMacroSlot[@"loop"] boolValue]) { StrataMacroStop(); return; }
+    double delay = StrataMacroSlot[@"delay"] ? MIN(3600, MAX(0, [StrataMacroSlot[@"delay"] doubleValue])) : 0.5;
+    if (passed >= length + delay * 1000 + 20) { StrataMacroBegan = CFAbsoluteTimeGetCurrent(); StrataMacroAt = 0; }
+}
+static void StrataMacroRun(void) {
+    StrataMacroBegan = CFAbsoluteTimeGetCurrent();
+    StrataMacroAt = 0;
+    StrataMacroTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(StrataMacroTimer, DISPATCH_TIME_NOW, NSEC_PER_SEC / 60, NSEC_PER_MSEC);
+    dispatch_source_set_event_handler(StrataMacroTimer, ^{ StrataMacroTick(); });
+    dispatch_resume(StrataMacroTimer);
+}
+static void StrataMacroRecord(int slot) {
+    StrataMacroStop();
+    if (!StrataMacroStore) return;
+    StrataMacroRecording = slot;
+    StrataMacroTape = [NSMutableArray array];
+    StrataMacroShow([NSString stringWithFormat:@"● Recording M%d · tap to stop", slot + 1]);
+    StrataMacroRun();
+}
+/// A macro button or its key: records an empty slot, plays a filled one, and stops whichever is running.
+static void StrataMacroPressed(int slot) {
+    if (!StrataMacroStore || slot < 0 || slot > 5) return;
+    // The key can arrive both from Omni and from the game's own reading of it.
+    static CFAbsoluteTime last; static int lastSlot = -1;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (slot == lastSlot && now - last < 0.25) return;
+    last = now; lastSlot = slot;
+    if (StrataMacroRecording == slot || StrataMacroPlaying == slot) { StrataMacroStop(); return; }
+    if (StrataMacroRecording >= 0) return;
+    StrataMacroStop();
+    NSDictionary *saved = StrataMacroLoad([NSString stringWithFormat:@"m%d", slot + 1]);
+    if (![saved[@"frames"] isKindOfClass:NSArray.class] || ![saved[@"frames"] count]) { StrataMacroRecord(slot); return; }
+    if (!StrataLoadPads() || !StrataMakePad()) return;
+    StrataKeysPlaying = YES;
+    StrataSharedConnect(YES);
+    StrataMacroSlot = saved;
+    StrataMacroPlaying = slot;
+    StrataMacroNow = (StrataSharedInput){0, 0, 0, 0, 0};
+    StrataMacroWasIdleOff = UIApplication.sharedApplication.idleTimerDisabled;
+    UIApplication.sharedApplication.idleTimerDisabled = YES;
+    BOOL loops = !saved[@"loop"] || [saved[@"loop"] boolValue];
+    int screen = [saved[@"screen"] intValue];
+    UIWindow *window = StrataMacroWindow();
+    if (loops && screen > 0 && window) {
+        // An iPhone can't sleep while a game runs, so its screen is darkened instead. A touch lights it again.
+        UIButton *cover = [UIButton buttonWithType:UIButtonTypeCustom primaryAction:[UIAction actionWithHandler:^(UIAction *action) { StrataMacroLight(); }]];
+        cover.frame = window.bounds;
+        cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        cover.backgroundColor = [UIColor colorWithWhite:0 alpha:screen > 1 ? 1 : 0.7];
+        [window addSubview:cover];
+        StrataMacroCover = cover;
+        StrataMacroBright = UIScreen.mainScreen.brightness;
+        UIScreen.mainScreen.brightness = screen > 1 ? 0 : MIN(StrataMacroBright, 0.15);
+    }
+    StrataMacroShow([NSString stringWithFormat:@"▶ M%d%@ · tap to stop", slot + 1, loops ? @" repeating" : @""]);
+    StrataMacroRun();
+}
+void StrataMacroSetup(NSString *group, NSString *key) {
+    if (!group || !key || StrataMacroStore) return;
+    StrataMacroStore = [[NSUserDefaults alloc] initWithSuiteName:group];
+    StrataMacroGame = [key copy];
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { StrataMacroStop(); }];
+}
 
 @implementation StrataTouchPadView
 - (instancetype)initWithFile:(NSURL *)file settings:(NSDictionary *)settings {
@@ -489,7 +690,7 @@ static UIColor *StrataTint(NSString *name, NSString *style) {
     NSMutableDictionary *parts = [NSMutableDictionary dictionary];
     self.built = self.side;
     NSString *cross = [@[@"round", @"separate"] containsObject:[self look:@"cross"] ?: @""] ? [self look:@"cross"] : @"cross";
-    for (NSString *name in @[@"leftStick", @"rightStick", @"dpad", @"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options"]) {
+    for (NSString *name in @[@"leftStick", @"rightStick", @"dpad", @"a", @"b", @"x", @"y", @"l1", @"r1", @"l2", @"r2", @"l3", @"r3", @"menu", @"options", @"m1", @"m2", @"m3", @"m4", @"m5", @"m6"]) {
         NSDictionary *pictures = [self.settings[@"pictures"] isKindOfClass:NSDictionary.class] ? self.settings[@"pictures"] : nil;
         NSString *picture = [pictures[name] isKindOfClass:NSString.class] ? [pictures[name] lastPathComponent] : nil;
         UIImage *image = picture ? [UIImage imageWithContentsOfFile:[[self.file URLByDeletingLastPathComponent] URLByAppendingPathComponent:[@"Pictures/" stringByAppendingString:picture]].path] : nil;
@@ -561,6 +762,7 @@ static double StrataNumber(NSDictionary *map, NSString *key, double other) { id 
 static CGSize StrataPartSize(NSString *name) {
     if ([name hasSuffix:@"Stick"] || [name isEqualToString:@"dpad"]) return CGSizeMake(124, 124);
     if (name.length == 1) return CGSizeMake(54, 54);
+    if (name.length == 2 && [name hasPrefix:@"m"]) return CGSizeMake(46, 46);
     if ([name isEqualToString:@"menu"] || [name isEqualToString:@"options"]) return CGSizeMake(36, 36);
     return [name hasSuffix:@"3"] ? CGSizeMake(40, 40) : CGSizeMake(68, 40);
 }
@@ -702,6 +904,18 @@ static BOOL StrataIsHigh(NSString *name) { return [name isEqualToString:@"menu"]
 }
 /// A finger went down or up on a button.
 - (void)press:(NSString *)name down:(BOOL)down {
+    // A macro button acts when let go; held for a moment, it records anew.
+    if (name.length == 2 && [name hasPrefix:@"m"]) {
+        self.parts[name].lit = down;
+        if (!self.macroDown) self.macroDown = [NSMutableDictionary dictionary];
+        if (down) { [self feel]; self.macroDown[name] = [NSDate date]; return; }
+        NSDate *since = self.macroDown[name];
+        if (!since) return;
+        self.macroDown[name] = nil;
+        int slot = [[name substringFromIndex:1] intValue] - 1;
+        if (-since.timeIntervalSinceNow > 0.7) { [self feel]; StrataMacroRecord(slot); } else StrataMacroPressed(slot);
+        return;
+    }
     NSArray *steps = [self steps:name];
     if (steps) {
         self.parts[name].lit = down;
@@ -1079,6 +1293,7 @@ static void StrataSharedApply(StrataSharedInput next) {
     uint32_t changed = next.buttons ^ StrataSharedLast.buttons;
     for (NSUInteger i = 0; i < names.count; i++)
         if (changed & (1u << i)) StrataSendKey(StrataKeyNamed(names[i]), (next.buttons & (1u << i)) != 0);
+    for (int i = 0; i < 6; i++) if (changed & next.buttons & (1u << (24 + i))) StrataMacroPressed(i);
     id<StrataTouchGamepad> pad = StrataPadController.extendedGamepad;
     if (changed & (0xFu << StrataSharedUp)) {
         CGFloat x = ((next.buttons >> StrataSharedRight) & 1) - (CGFloat)((next.buttons >> StrataSharedLeft) & 1);
@@ -1267,7 +1482,7 @@ static void StrataKeysTick(void) {
         for (NSString *name in StrataKeysMap) {
             NSNumber *code = codes[name];
             int bit = StrataKeysMap[name].intValue;
-            if (code && bit >= 0 && bit < 24 && StrataDown(button(input, byCode, code.integerValue))) bits |= 1u << bit;
+            if (code && bit >= 0 && bit < 30 && StrataDown(button(input, byCode, code.integerValue))) bits |= 1u << bit;
         }
     }
     id mouse = [StrataClassValue(@"GCMouse", @"current") valueForKey:@"mouseInput"];
@@ -1304,6 +1519,10 @@ static void StrataKeysTick(void) {
         for (NSString *name in @[@"buttonA", @"buttonB", @"buttonX", @"buttonY", @"leftShoulder", @"rightShoulder"])
             if (StrataDown([gamepad valueForKey:name])) StrataRealPadAt = now;
     }
+    static uint32_t macroKeys;
+    uint32_t held = bits & (0x3Fu << 24);
+    for (int i = 0; i < 6; i++) if (held & ~macroKeys & (1u << (24 + i))) StrataMacroPressed(i);
+    macroKeys = held;
     BOOL plays = [StrataKeysChoice isEqualToString:@"keyboard"] || !real.count || StrataKeysAt > StrataRealPadAt;
     StrataSharedInput send = {0, 0, 0, 0, 0};
     if (plays) send = (StrataSharedInput){bits & 0xffff, (int8_t)(ways[0] * 127), (int8_t)(ways[1] * 127), (int8_t)(ways[2] * 127), (int8_t)(ways[3] * 127)};

@@ -5,6 +5,10 @@ import Foundation
 struct StrataPadLayout: Equatable {
     enum Part: String, CaseIterable {
         case leftStick, rightStick, dpad, a, b, x, y, l1, r1, l2, r2, l3, r3, menu, options
+        /// Extra buttons that record what is played and play it again.
+        case m1, m2, m3, m4, m5, m6
+        static let macroButtons: [Part] = [.m1, .m2, .m3, .m4, .m5, .m6]
+        var isMacro: Bool { Self.macroButtons.contains(self) }
         var title: String {
             switch self {
             case .leftStick: return "Left stick"
@@ -13,6 +17,7 @@ struct StrataPadLayout: Equatable {
             case .l3: return "L3"
             case .r3: return "R3"
             case .menu: return "Menu"
+            case .m1, .m2, .m3, .m4, .m5, .m6: return "Macro " + rawValue.dropFirst()
             case .options: return "Options"
             default: return rawValue.uppercased()
             }
@@ -26,6 +31,7 @@ struct StrataPadLayout: Equatable {
             case .l1, .r1, .l2, .r2: return (68, 40)
             case .l3, .r3: return (40, 40)
             case .menu, .options: return (36, 36)
+            case .m1, .m2, .m3, .m4, .m5, .m6: return (46, 46)
             }
         }
         /// The names a game's code uses when it reads this part.
@@ -46,6 +52,7 @@ struct StrataPadLayout: Equatable {
             case .r3: return ["rightThumbstickButton"]
             case .menu: return ["buttonMenu", "controllerPausedHandler", "setControllerPausedHandler:"]
             case .options: return ["buttonOptions"]
+            case .m1, .m2, .m3, .m4, .m5, .m6: return []
             }
         }
     }
@@ -132,7 +139,9 @@ struct StrataPadLayout: Equatable {
     static let mostSteps = 12
     /// A button's own bit in those.
     static func bit(_ part: Part) -> Int? {
-        [Part.a, .b, .x, .y, .l1, .r1, .l2, .r2, .l3, .r3, .menu, .options].firstIndex(of: part)
+        // Macro buttons have bits of their own, above the controller's.
+        if let macro = Part.macroButtons.firstIndex(of: part) { return 24 + macro }
+        return [Part.a, .b, .x, .y, .l1, .r1, .l2, .r2, .l3, .r3, .menu, .options].firstIndex(of: part)
     }
 
     var on = false
@@ -152,6 +161,8 @@ struct StrataPadLayout: Equatable {
     var colors = false
     /// A, B, X and Y move as one, and so do the shoulder buttons of each side.
     var linked = true
+    /// Buttons that move together, as the person joined them; nil: as `linked` and `linkedShoulders` say.
+    var groups: [[Part]]?
     /// L1 moves with L2, and R1 with R2. Off, each goes anywhere.
     var linkedShoulders = false
     /// Each button's own outline, width and height against the usual, see-through and colour.
@@ -266,10 +277,22 @@ struct StrataPadLayout: Equatable {
     mutating func arrange(_ parts: Set<Part>) {
         let wide: [Part: (Double, Double)] = [.l2: (0.10, 0.12), .l1: (0.10, 0.28), .r2: (0.90, 0.12), .r1: (0.90, 0.28), .leftStick: (0.15, 0.58), .dpad: (0.31, 0.80), .rightStick: (0.69, 0.80), .a: (0.86, 0.71), .b: (0.922, 0.57), .x: (0.798, 0.57), .y: (0.86, 0.43), .options: (0.41, 0.09), .menu: (0.59, 0.09), .l3: (0.26, 0.40), .r3: (0.70, 0.40)]
         let tall: [Part: (Double, Double)] = [.l2: (0.12, 0.465), .l1: (0.12, 0.535), .r2: (0.88, 0.465), .r1: (0.88, 0.535), .leftStick: (0.21, 0.69), .dpad: (0.21, 0.885), .rightStick: (0.78, 0.885), .a: (0.78, 0.745), .b: (0.905, 0.685), .x: (0.655, 0.685), .y: (0.78, 0.625), .options: (0.42, 0.535), .menu: (0.58, 0.535), .l3: (0.45, 0.80), .r3: (0.55, 0.88)]
+        // Macro buttons stay away until added, and stay once they are.
+        let added = Part.macroButtons.filter { shows($0) }
         landscape = wide.reduce(into: [:]) { $0[$1.key] = Place(x: $1.value.0, y: $1.value.1, hidden: !parts.contains($1.key)) }
         portrait = tall.reduce(into: [:]) { $0[$1.key] = Place(x: $1.value.0, y: $1.value.1, hidden: !parts.contains($1.key)) }
+        addMacroPlaces()
+        for part in added { show(part, true) }
         custom = false
     }
+    private mutating func addMacroPlaces() {
+        for (index, part) in Part.macroButtons.enumerated() {
+            let x = 0.32 + Double(index) * 0.072
+            if landscape[part] == nil { landscape[part] = Place(x: x, y: 0.24, hidden: true) }
+            if portrait[part] == nil { portrait[part] = Place(x: 0.15 + Double(index) * 0.14, y: 0.415, hidden: true) }
+        }
+    }
+
     // MARK: Standard layouts
     /// The screen in points with what covers it: the rounded corners, the camera and the home bar.
     struct Screen: Equatable { var width: Double; var height: Double; var left = 0.0; var right = 0.0; var top = 0.0; var bottom = 0.0 }
@@ -340,7 +363,7 @@ struct StrataPadLayout: Equatable {
         // Read by another name, so nothing can be told: show a whole controller.
         if parts.isDisjoint(with: [.leftStick, .rightStick, .dpad]) || parts.isDisjoint(with: [.a, .b, .x, .y]) { parts = Set(Part.allCases) }
         // Engines name every part. These two are rarely used, and in the way.
-        parts.subtract([.l3, .r3])
+        parts.subtract([.l3, .r3] + Part.macroButtons)
         return parts
     }
 
@@ -349,9 +372,31 @@ struct StrataPadLayout: Equatable {
     private static let groups: [[Part]] = [faces, [.l1, .l2], [.r1, .r2]]
     private static let twins: [(Part, Part)] = [(.l1, .r1), (.l2, .r2), (.l3, .r3), (.options, .menu), (.leftStick, .rightStick)]
     typealias Room = (width: Double, height: Double)
-    func mates(_ part: Part) -> [Part] {
-        guard let group = Self.groups.first(where: { $0.contains(part) }), Self.faces.contains(part) ? linked : linkedShoulders else { return [part] }
-        return group
+    var teams: [[Part]] { groups ?? ((linked ? [Self.faces] : []) + (linkedShoulders ? [[.l1, .l2], [.r1, .r2]] : [])) }
+    func mates(_ part: Part) -> [Part] { teams.first { $0.contains(part) } ?? [part] }
+    /// Both buttons, and whatever already moves with either, move together from now.
+    mutating func join(_ one: Part, _ two: Part) {
+        let both = Set(mates(one) + mates(two))
+        groups = teams.filter { Set($0).isDisjoint(with: both) } + [Part.allCases.filter { both.contains($0) }]
+        custom = true
+    }
+    /// One button goes its own way.
+    mutating func leave(_ part: Part) {
+        groups = teams.map { $0.filter { $0 != part } }.filter { $0.count > 1 }
+        custom = true
+    }
+    /// The button this one was dropped against, if they don't already move together.
+    func touching(_ part: Part, wide: Bool, room: Room) -> Part? {
+        guard let place = places(wide)[part] else { return nil }
+        let mine = size(part), team = mates(part)
+        var best: (part: Part, gap: Double)?
+        for (other, there) in places(wide) where !team.contains(other) && !there.hidden {
+            let dx = abs(place.x - there.x) * room.width - (mine.width * place.scale + size(other).width * there.scale) / 2
+            let dy = abs(place.y - there.y) * room.height - (mine.height * place.scale + size(other).height * there.scale) / 2
+            let gap = max(dx, dy)
+            if gap < 12, best.map({ gap < $0.gap }) ?? true { best = (other, gap) }
+        }
+        return best?.part
     }
     static func twin(_ part: Part) -> Part? { twins.first { $0.0 == part }?.1 ?? twins.first { $0.1 == part }?.0 }
     /// What the controller covers on a screen of this size, with its own "…" button. StrataTouchPad.m keeps parts clear of the edges in the same way.
@@ -378,7 +423,14 @@ struct StrataPadLayout: Equatable {
     func snap(_ part: Part, x: Double, y: Double, wide: Bool, room: Room, near: Double = 7) -> (x: Double?, y: Double?) {
         let mates = mates(part)
         var xs = [0.5], ys = [0.5]
-        for (other, place) in places(wide) where !mates.contains(other) && !place.hidden { xs += [place.x, 1 - place.x]; ys.append(place.y) }
+        for (other, place) in places(wide) where !mates.contains(other) && !place.hidden {
+            xs += [place.x, 1 - place.x]; ys.append(place.y)
+            // Edge to edge with a neighbour, so rows and stacks make themselves.
+            guard let mine = places(wide)[part] else { continue }
+            let across = (size(part).width * mine.scale + size(other).width * place.scale) / 2 + 6, down = (size(part).height * mine.scale + size(other).height * place.scale) / 2 + 6
+            if abs(y - place.y) * room.height < down - 6 { xs += [place.x - across / room.width, place.x + across / room.width] }
+            if abs(x - place.x) * room.width < across - 6 { ys += [place.y - down / room.height, place.y + down / room.height] }
+        }
         func nearest(_ all: [Double], _ value: Double, _ length: Double) -> Double? {
             guard let best = all.min(by: { abs($0 - value) < abs($1 - value) }), abs(best - value) * length < near else { return nil }
             return best
@@ -505,6 +557,7 @@ struct StrataPadLayout: Equatable {
         values["outlines"] = named(outlines.mapValues(\.rawValue)); values["widths"] = named(widths); values["heights"] = named(heights)
         values["alphas"] = named(alphas); values["hues"] = named(hues); values["sticks"] = named(stickLooks.mapValues(\.rawValue)); values["knobs"] = named(knobs)
         values["wholePicture"] = wholePicture.map(\.rawValue).sorted()
+        if let groups { values["groups"] = groups.map { $0.map(\.rawValue) } }
         values["labels"] = Dictionary(uniqueKeysWithValues: labels.map { ($0.key.rawValue, $0.value) })
         values["sends"] = Dictionary(uniqueKeysWithValues: sends.map { ($0.key.rawValue, $0.value.rawValue) })
         values["also"] = Dictionary(uniqueKeysWithValues: also.map { ($0.key.rawValue, $0.value.rawValue) })
@@ -556,10 +609,12 @@ struct StrataPadLayout: Equatable {
         alphas = read("alphas", within(0.15...1)); hues = read("hues") { ($0 as? String).flatMap { Self.colorNames.contains($0) ? $0 : nil } }
         stickLooks = read("sticks") { ($0 as? String).flatMap(StickLook.init(rawValue:)) }; knobs = read("knobs", within(Self.knobRange))
         wholePicture = Set((values["wholePicture"] as? [String] ?? []).compactMap(Part.init(rawValue:)))
+        groups = (values["groups"] as? [[String]]).map { all in all.map { $0.compactMap(Part.init(rawValue:)) }.filter { $0.count > 1 } }
         for (name, value) in values["modes"] as? [String: String] ?? [:] { if let part = Part(rawValue: name), let mode = Mode(rawValue: value) { modes[part] = mode } }
         for (name, value) in values["pictures"] as? [String: String] ?? [:] { if let part = Part(rawValue: name) { pictures[part] = value } }
         landscape = Self.unpack(values["landscape"]); portrait = Self.unpack(values["portrait"])
         guard !landscape.isEmpty, !portrait.isEmpty else { return nil }
+        addMacroPlaces()
     }
 }
 
