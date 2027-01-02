@@ -76,51 +76,6 @@ enum StrataNXLanding {
     }
 }
 
-/// Settings › NX2Apple Games: the games made by NX2Apple, each with its landing screen presets.
-struct StrataNXLandingList: View {
-    let apps: [LCAppModel]
-    @State private var games: [StrataNXLanding.Found] = []
-    @State private var showsAll = true
-    var body: some View {
-        Form {
-            // The first layer: one switch for every game. Each game below can still have its own settings.
-            if !games.isEmpty {
-                Section {
-                    Toggle("Landing screen for every game", isOn: Binding(get: { showsAll }, set: { setAll($0) }))
-                } footer: {
-                    Text("Off skips the landing screen for all of these games. Each game below keeps its own settings.")
-                }
-            }
-            Section {
-                if games.isEmpty { Text("No NX2Apple games are installed.").foregroundStyle(.secondary) }
-                ForEach(games) { game in
-                    NavigationLink { StrataNXGameLanding(game: game) } label: { Text(game.name) }
-                }
-            } footer: {
-                Text("Choose the settings each game starts with, and whether its landing screen still shows. Omni writes them into the game’s own folder before it starts.")
-            }
-        }
-        .navigationTitle("NX2Apple Games").navigationBarTitleDisplayMode(.inline)
-        .task {
-            games = apps.compactMap { StrataNXLanding.find($0) }
-            let all = StrataNXLanding.presets()
-            showsAll = games.allSatisfy { all[$0.id]?.show ?? true }
-        }
-    }
-
-    /// Sets every listed game at once. Each game keeps its own values; only whether its landing screen shows changes.
-    private func setAll(_ on: Bool) {
-        var all = StrataNXLanding.presets()
-        for game in games {
-            var preset = all[game.id] ?? StrataNXLanding.Preset()
-            preset.show = on
-            all[game.id] = preset
-        }
-        StrataNXLanding.save(all)
-        showsAll = on
-    }
-}
-
 /// One game's presets. The rows are the game's own, so the choices match its landing screen.
 struct StrataNXGameLanding: View {
     let game: StrataNXLanding.Found

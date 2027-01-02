@@ -370,7 +370,7 @@ Settings › Controller › **Controllers** › **Keys for all games**: choose a
 
 ## NX2Apple games (beta)
 
-Games made by NX2Apple (nxnative) show a landing screen before each start. In Settings › **NX2Apple Games**, choose a game and its settings, then turn **Show the landing screen** off. Omni writes the settings into the game’s `Documents/env.txt` before it starts, so the game starts at once. Turn the switch on again to bring the landing screen back; Omni keeps the old file. Only games with a `dm/launcher.json` are listed.
+Games made by NX2Apple (nxnative) show a landing screen before each start. In Settings › My games › **Per Game Settings**, **NX mode** picks Cool, Balanced or Sharp (or **All settings…** for each choice), and **NX landing** turns the landing screen on or off. Omni writes the settings into the game’s own folder before it starts.
 
 ## Playtime
 

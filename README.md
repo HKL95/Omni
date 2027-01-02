@@ -81,7 +81,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Game Mods** (1.0.1.0): add graphics mods and cheat codes to NX2Apple games, or swap files in other games, with undo.
 - **Share**: send controllers, interfaces, game saves and cheat files to friends; received files open in Omni.
 - **Play with Friends** (beta): with Omni on two nearby iPhones, Wi-Fi switched on (no router needed), another phone plays as player 2 next to your own controls and any Bluetooth controller. Pair once with a code, then tap **Play** for the controller screen, which shows the link’s status and reconnects by itself. Settings › **Play with Friends**.
-- **NX2Apple games** (beta): games made by NX2Apple (nxnative) can skip their landing screen. Settings › NX2Apple Games sets each game’s choices, which Omni writes into the game’s own folder before it starts.
+- **NX2Apple games** (beta): games made by NX2Apple (nxnative) can skip their landing screen. Set Cool, Balanced or Sharp and each game’s choices in **Per Game Settings**.
 - **Keyboard & mouse** (beta): a Magic Keyboard and mouse play the game in front, and take over from a controller as soon as you use them. Keys are set on a drawn keyboard, for all games or one game.
 - **Playtime** for every game.
 - **Play Together:** invite a nearby iPhone, and the same game opens on both.

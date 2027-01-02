@@ -94,7 +94,6 @@ struct StrataSettingsApp: View {
             Entry(id: "artwork", title: "Game Artwork", symbol: "photo.stack.fill", tint: .indigo, section: "Apps", keywords: "artwork covers backgrounds icons steamgriddb pictures automatic") { AnyView(StrataArtworkFillPage(apps: sharedModel.apps)) },
             Entry(id: "mods", title: "Game Mods", symbol: "wand.and.stars", tint: .pink, section: "Apps", keywords: "mods mod cheats cheat codes graphics texture skin romfs patch nx2apple") { AnyView(StrataModsList(apps: sharedModel.apps)) },
             Entry(id: "share", title: "Share", symbol: "square.and.arrow.up.fill", tint: .teal, section: "Apps", keywords: "share send receive friend community controller interface save cheat airdrop file omnipad omnilayout omnisave") { AnyView(StrataShareView(apps: sharedModel.apps)) },
-            Entry(id: "nxlanding", title: "NX2Apple Games", symbol: "gamecontroller.fill", tint: .purple, section: "Apps", keywords: "nx2apple nxnative landing screen presets env skip start settings") { AnyView(StrataNXLandingList(apps: sharedModel.apps)) },
             Entry(id: "iphone", title: "iPhone Apps", symbol: "iphone", tint: .blue, section: "Apps", keywords: "iphone native ios apps shortcut url add") { AnyView(StrataPhoneAppsView()) },
             Entry(id: "extensions", title: "App Extensions", symbol: "puzzlepiece.extension", tint: .teal, section: "Apps", keywords: "extensions share widgets plugins helper") { AnyView(StrataExtensionsView(apps: sharedModel.apps)) },
             Entry(id: "sources", title: "Sources", symbol: "books.vertical", tint: .orange, section: "Apps", keywords: "sources repositories install altstore") { AnyView(LCSourcesView(embedded: true)) },
@@ -188,7 +187,7 @@ struct StrataSettingsApp: View {
             }.textCase(nil)
         }
         tiles("Look & sound", ["interface", "themes", "sound", "language"])
-        tiles("My games", ["manage", "pergame", "mods", "share", "iphone", "nxlanding", "livecontainer"])
+        tiles("My games", ["manage", "pergame", "mods", "share", "iphone", "livecontainer"])
         tiles("Controllers & friends", ["controllers", "coop", "return"])
         tiles("Play & performance", ["windows", "framegen", "memory", "jit"])
         tiles("Data & system", ["storage", "refresh", "runtime", "advanced", "about"])
