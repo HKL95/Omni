@@ -55,14 +55,11 @@ check guest-gate       clang -fobjc-arc -fblocks -framework Foundation -I LivePr
 check process-memory   clang -fobjc-arc -framework Foundation -framework Security -include Tests/process-memory-tests/mac-shim.h LiveContainer/StrataProcessMemory.m Tests/process-memory-tests/main.m
 check ago              swiftc $V/StrataAgo.swift Tests/ago-tests/main.swift
 check play-places      swiftc $V/StrataPlayPlaces.swift Tests/play-places-tests/main.swift
-check name-layout      swiftc $V/StrataNameLayout.swift Tests/name-layout-tests/main.swift
-check name-field       swiftc $V/StrataNameField.swift Tests/name-field-tests/main.swift
 check launch-path      swiftc $V/StrataLaunchPath.swift Tests/launch-path-tests/main.swift
 check framegen         clang++ -std=c++17 -fobjc-arc -Wno-deprecated-declarations -I Tests/framegen-tests/stub -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics Vendor/MetalFG/Source/MetalFGWarper.mm Tests/framegen-tests/main.mm
 check turn             swiftc $V/StrataTurn.swift Tests/turn-tests/main.swift
 check language         swiftc $V/StrataLanguage.swift Tests/language-tests/main.swift
 check phone-apps       swiftc LiveContainerSwiftUI/Models/StrataPhoneAppPolicy.swift Tests/phone-app-tests/main.swift
-check name-ink         swiftc $V/StrataInkShader.swift Tests/name-ink-tests/main.swift
 check nx-landing       swiftc $V/StrataNXLandingLogic.swift Tests/nx-landing-tests/main.swift
 check mods             swiftc $V/StrataModLogic.swift $V/StrataModScan.swift Tests/mod-tests/main.swift
 check mod-web          swiftc $V/StrataModLogic.swift $V/StrataModWebLogic.swift $V/StrataModSources.swift Tests/mod-web-tests/main.swift

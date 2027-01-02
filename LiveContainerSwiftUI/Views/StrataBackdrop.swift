@@ -675,7 +675,7 @@ struct StrataGameBackdrop: View {
                         // The game's own picture over the theme, as strong as chosen.
                         let art = StrataThemeOptions.decode(themeOptions).art
                         if art > 0, let image = wanted?.image { Image(uiImage: image).resizable().scaledToFill().opacity(art) }
-                        if let name { StrataNameScene(name: name, tint: stage?.tint, picture: nil, pictureID: "", shade: 0, playing: moves && showsName) }
+                        if let name, showsName { StrataNameScene(name: name, tint: stage?.tint, playing: moves) }
                     } else if let stage {
                         if metal || stage.effect { effect(stage).opacity(stage.effect || stage.image != nil ? 1 : 0).transition(picture.image == nil ? .opacity : .identity) }
                         LiveBoardCrossfadeImage(image: picture.image, id: picture.id, animated: picture.fades && !reduceMotion)
@@ -686,11 +686,7 @@ struct StrataGameBackdrop: View {
                                 .transition(.asymmetric(insertion: .identity, removal: .opacity))
                         }
                         Color.black.opacity(stage.image == nil ? 0 : stage.effect ? shade * 0.6 : shade)
-                        if let name {
-                            // A video moves under the name, so it can't lend it a figure or a reflection.
-                            let still = !stage.effect && stage.video == nil && stage.iconApp == nil
-                            StrataNameScene(name: name, tint: stage.tint, picture: still ? picture.image : nil, pictureID: still ? picture.id : "", shade: stage.image == nil ? 0 : shade, playing: moves && showsName)
-                        }
+                        if let name, showsName { StrataNameScene(name: name, tint: stage.tint, playing: moves) }
                     }
                 }
             }

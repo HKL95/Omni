@@ -21,8 +21,14 @@ let code = StrataModLogic.plan(["mod/exefs/main.pchtxt"], name: "Code", game: nx
 check(code.isEmpty && code.notes.count == 1, "code only")
 
 let loose = StrataModLogic.plan(["Tex/UI/a.bntx", "Tex/UI/b.bntx", "Tex/preview.png"], name: "Tex", game: nx)
-check(loose.parts.first?.copies.map(\.destination) == ["a.bntx", "b.bntx"], "loose folder: \(loose.parts.first?.copies.map(\.destination) ?? [])")
+check(loose.parts.first?.copies.map(\.destination) == ["UI/a.bntx", "UI/b.bntx"], "loose folder: \(loose.parts.first?.copies.map(\.destination) ?? [])")
 
+let wrapped = StrataModLogic.plan(["My Mod v2/hero.szs", "My Mod v2/foe.szs"], name: "Mod", game: nx)
+check(wrapped.parts.first?.copies.map(\.destination) == ["foe.szs", "hero.szs"], "the download's own folder is dropped")
+let update = StrataModLogic.plan(["contents/0100000000000801/romfs/f"], name: "Update", game: nx)
+check(!update.isEmpty, "the game's update has an ID next to its own")
+let words = StrataModLogic.plan(["readme.txt", "shot.png"], name: "Docs", game: nx)
+check(words.isEmpty && !words.notes.isEmpty, "says why")
 check(StrataModLogic.plan(["../evil/romfs/x"], name: "Evil", game: nx).isEmpty, "path escape")
 
 var app = StrataModLogic.Game()

@@ -76,6 +76,11 @@ enum StrataMods {
             if let title = info?["DMTitleID"] as? String, StrataModLogic.isHex16(title) {
                 target.nx = true; target.titleID = title.uppercased(); target.buildID = buildID(bundle)
             }
+            // An older build without the ID still names its folder in Documents/games after it.
+            if !target.nx, let games = target.documents?.appendingPathComponent("games", isDirectory: true) {
+                let titles = ((try? fm.contentsOfDirectory(atPath: games.path)) ?? []).filter(StrataModLogic.isHex16)
+                if titles.count == 1 { target.nx = true; target.titleID = titles[0].uppercased(); target.buildID = buildID(bundle) }
+            }
             result.append(target)
         }
         return result.sorted { ($0.nx ? 0 : 1, $0.name.lowercased()) < ($1.nx ? 0 : 1, $1.name.lowercased()) }
@@ -122,6 +127,8 @@ enum StrataMods {
         var name: String
         var plan: StrataModLogic.Plan
         var checks: [StrataModScan.Check] = []
+        /// What was in the download, to show when little or nothing can be added.
+        var inside: [String] = []
         var blocked: Bool { StrataModScan.level(checks) == .blocked }
     }
     /// What the scan reads: every file's name, size and first bytes.
@@ -143,6 +150,9 @@ enum StrataMods {
         defer { if access { file.stopAccessingSecurityScopedResource() } }
         let work = fm.temporaryDirectory.appendingPathComponent("mod-" + UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        // Nothing stays behind when it can't be read.
+        var kept = false
+        defer { if !kept { try? fm.removeItem(at: work) } }
         var folder: ObjCBool = false
         guard fm.fileExists(atPath: file.path, isDirectory: &folder) else { throw StrataModError("Omni can’t read that file.") }
         let unpacked = work.appendingPathComponent("files", isDirectory: true)
@@ -157,6 +167,8 @@ enum StrataMods {
                 try fm.copyItem(at: file, to: unpacked.appendingPathComponent(file.lastPathComponent))
             }
         }
+        // Many downloads hold another archive, sometimes one per choice.
+        unpackWithin(unpacked)
         var game = StrataModLogic.Game()
         game.nx = target.nx; game.titleID = target.titleID; game.buildID = target.buildID
         if !target.nx {
@@ -168,11 +180,33 @@ enum StrataMods {
         let name = file.deletingPathExtension().lastPathComponent
         var plan = StrataModLogic.plan(walk(unpacked), name: name, game: game)
         if target.nx, plan.parts.contains(where: { $0.kind == .gameFiles }), !readsMods(target) {
-            plan.notes.insert("This build of the game can’t read mods. Build it again with a newer NX2Apple, then add the mod.", at: 0)
-            plan.parts.removeAll { $0.kind == .gameFiles }
+            plan.notes.insert("Omni couldn’t find mod support in this build of the game. If the mod changes nothing, build the game again with a newer NX2Apple.", at: 0)
         }
         let packed = archive ? Int64((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) : 0
-        return Incoming(folder: work, name: name, plan: plan, checks: scan(unpacked, packed: packed))
+        kept = true
+        let all = walk(unpacked)
+        return Incoming(folder: work, name: name, plan: plan, checks: scan(unpacked, packed: packed), inside: all.count > 12 ? Array(all.sorted().prefix(12)) + ["… and \(all.count - 12) more"] : all.sorted())
+    }
+
+    private static func unpackWithin(_ root: URL, depth: Int = 0) {
+        guard depth < 2 else { return }
+        var opened = false
+        for path in walk(root) where ["zip", "7z", "rar"].contains((path as NSString).pathExtension.lowercased()) {
+            let file = root.appendingPathComponent(path), folder = file.deletingPathExtension()
+            guard !fm.fileExists(atPath: folder.path), (try? fm.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { continue }
+            // One that won't open stays as it is, and the safety check says so.
+            if extractSafely(file.path, folder.path, mostBytes) == 0 { try? fm.removeItem(at: file); opened = true }
+            else { try? fm.removeItem(at: folder) }
+        }
+        if opened { unpackWithin(root, depth: depth + 1) }
+    }
+
+    /// Downloads and unpacked copies that were never added. Only call while none is being looked at.
+    static func cleanUp() {
+        let temporary = fm.temporaryDirectory
+        for name in (try? fm.contentsOfDirectory(atPath: temporary.path)) ?? [] where name.hasPrefix("mod-") || name.hasPrefix("web-") {
+            try? fm.removeItem(at: temporary.appendingPathComponent(name))
+        }
     }
 
     private static func free(_ folder: URL, _ name: String) -> String {

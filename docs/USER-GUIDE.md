@@ -1,6 +1,6 @@
 # Omni user guide
 
-For Omni 1.0.3.0. To install or update, follow the steps in the [README](../README.md#install).md#install).
+For Omni 1.0.3.1. To install or update, follow the steps in the [README](../README.md#install).md#install).
 
 ## Add games
 
@@ -88,7 +88,7 @@ In Game Config › **Music**, type your own words under **Online** to search App
 These pages are at the top of **Settings**; Customize in the Layout menu opens the same ones.
 
 - **Arrange on screen** and **Sizes & layout:** move and resize what you see.
-- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background. It is one large title drawn into the picture: **Depth**, **Glass**, **Metal**, **Neon**, **Carved** and **Painted**, each switched on or off, or all together. With a still game picture, Depth, Metal and Neon stand behind its figure (iOS 17 or later). **Floating** adds several names that come and go, with their own blend, angle and animation. Choose letters, size, colour and how often it appears.
+- **Background:** the effect, colours and movement for all games or just one. **Smart background** chooses for you. **Home name** is your own text in the background (see [Home name](#home-name)).
 - **Icons:** Flat, Soft 3D, Glossy, Crystal, Brushed metal, Matte or Thick block.
 - **Buttons:** which round buttons an interface shows, and their order, for all interfaces or one. An interface shows 5 at most, Cinematic and Big Picture 4.
 - **Interface:** the order of games and rotation.
@@ -281,9 +281,9 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
 
-## Home name atmosphere
+## Home name
 
-Theme › **Home name** › Look › Animation: **Peaceful drift**, **Mist** or **Breathing**. They are slow and few, and need a floating style.
+Theme › **Home name**. Type a name, then choose a design: **Signature**, **Horizon**, **Gallery**, **Monogram** or **Aura**. Set its place, colour, size and strength; **Gentle movement** off makes it a still picture.
 
 ## Memory overlay
 

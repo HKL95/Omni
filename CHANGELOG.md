@@ -1,5 +1,11 @@
 # What's new in Omni
 
+## 1.0.3.1
+
+- **Mods that added nothing:** archives inside the download are now opened; the screen says why something can't be added and lists what's inside; an NX2Apple game missing its ID is still recognised; a mod isn't dropped just because Omni can't see mod support; the Switch version of a game is chosen on GameBanana; game folders such as UI or Message are no longer cut from file paths.
+- **Storage:** downloads you don't add are deleted, also ones left from a failed or interrupted try.
+- **Home name rebuilt:** five designs (Signature, Horizon, Gallery, Monogram, Aura) with place, colour, size, strength and gentle movement. The old styles, floating names and animations are gone; your name is kept.
+
 ## 1.0.3.0
 
 - **GameBanana downloads fixed:** they failed because GameBanana passes them to numbered mirror servers, which Omni refused. Failures now say why. The source is called GameBanana (safe).

@@ -873,7 +873,7 @@ private struct StrataNameWidget: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
     var body: some View {
         let name = StrataHomeName.decode(saved), shown = StrataName.shown(saved)
-        StrataNameFitted(name: name, text: name.capitals ? shown.uppercased() : shown, corner: corner)
+        StrataNameArt(name: name, text: shown, moving: false)
             .padding(small ? 14 : 18).accessibilityElement().accessibilityLabel(shown.ui)
     }
 }

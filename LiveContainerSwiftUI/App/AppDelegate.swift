@@ -12,6 +12,8 @@ import AVFoundation
 
         
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
+        // Mods downloaded last time and never added take no room.
+        StrataMods.cleanUp()
         if LCUtils.appGroupUserDefault.object(forKey: "LCJITEnablerType") == nil {
             LCUtils.appGroupUserDefault.set(JITEnablerType.BuiltIn.rawValue, forKey: "LCJITEnablerType")
         }

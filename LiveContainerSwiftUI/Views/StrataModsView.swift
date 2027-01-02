@@ -88,7 +88,7 @@ struct StrataModsPage: View {
             }
         }
         .navigationTitle(target.name).navigationBarTitleDisplayMode(.inline)
-        .onAppear(perform: reload)
+        .onAppear { if !busy, incoming == nil { StrataMods.cleanUp() }; reload() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item, .folder]) { result in
             guard let url = try? result.get() else { return }
             work({ try StrataMods.open(url, for: target) }) { incoming = $0 }
@@ -102,7 +102,7 @@ struct StrataModsPage: View {
         }
         .sheet(isPresented: $typing) { editor }
         .sheet(isPresented: $online) {
-            StrataModWebView(game: target.name, title: target.titleID) { file in
+            StrataModWebView(game: target.name, title: target.titleID, nx: target.nx) { file in
                 work({ defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }; return try StrataMods.open(file, for: target) }) { incoming = $0 }
             }
         }
@@ -179,10 +179,13 @@ struct StrataModPreview: View {
                             }
                         } icon: { Image(systemName: symbol(part)) }
                     }
-                    if package.plan.parts.isEmpty { Text("Nothing Omni can add.").foregroundStyle(.secondary) }
+                    if package.plan.parts.isEmpty { Label("Nothing here can be added. The reason is below.", systemImage: "xmark.circle").foregroundStyle(.secondary) }
                 }
                 if !package.plan.notes.isEmpty {
                     Section { ForEach(package.plan.notes, id: \.self) { Label($0, systemImage: "info.circle").font(.footnote) } }
+                }
+                if !package.inside.isEmpty {
+                    Section { DisclosureGroup("What’s inside") { ForEach(package.inside, id: \.self) { Text(verbatim: $0).font(.caption2).foregroundStyle(.secondary) } } }
                 }
             }
             .navigationTitle(game).navigationBarTitleDisplayMode(.inline)

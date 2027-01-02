@@ -83,6 +83,7 @@ enum StrataModFetch {
 struct StrataModWebView: View {
     let game: String
     var title = ""
+    var nx = false
     /// The downloaded file, to be looked through before anything changes.
     let downloaded: (URL) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -109,6 +110,7 @@ struct StrataModWebView: View {
                         TextField("Paste a mod link", text: $link).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(open)
                         Button("Get", action: open).disabled(link.isEmpty || busy)
                     }
+                    if !nx { Text("This isn’t an NX2Apple game: only mods that swap files with the same names work, and most GameBanana mods don’t.").font(.footnote).foregroundStyle(.secondary) }
                     if busy { HStack(spacing: 10) { ProgressView(); Text("Working…").foregroundStyle(.secondary) } }
                     if let note { Label(note, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(.orange) }
                 }
@@ -199,7 +201,8 @@ struct StrataModWebView: View {
         do {
             games = StrataModWebLogic.games(try await StrataModFetch.data(url))
             if games.isEmpty { note = "GameBanana has no game by this name. Paste a mod link instead." }
-            else { chosen = games.first; load() }
+            // GameBanana lists each console's version apart; an NX2Apple game is the Switch one.
+            else { chosen = (nx ? games.first { $0.name.localizedCaseInsensitiveContains("switch") } : nil) ?? games.first; load() }
         } catch { note = error.localizedDescription }
     }
     private func load() {

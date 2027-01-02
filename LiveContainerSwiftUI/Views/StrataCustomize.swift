@@ -3,102 +3,53 @@ import CoreText
 
 // MARK: Home name
 
-/// A name that appears now and then in the background, with a finish and an animation.
+/// The user's own name as a small piece of art behind the launcher, in one of five finished designs.
 struct StrataHomeName: Codable, Equatable {
-    enum Font: String, Codable, CaseIterable {
-        case poster, marquee, tubes, royal, fashion, signature, retro, brush, gothic, arcade, tall
-        case modern, light, rounded, serif, mono, elegant, geometric, engraved, script, typewriter
+    enum Design: String, Codable, CaseIterable {
+        case signature, horizon, gallery, monogram, aura
         var title: String { rawValue.capitalized }
-        /// Letters that touch each other can't be spaced or moved apart.
-        var joined: Bool { self == .script || self == .signature || self == .retro }
-        /// The first row comes with Omni, the last five with iOS; the others are Apple's system designs.
-        var family: String? {
+        var note: String {
             switch self {
-            case .poster: return StrataFonts.named("Anton-Regular")
-            case .marquee: return StrataFonts.named("Limelight-Regular")
-            case .tubes: return StrataFonts.named("Monoton-Regular")
-            case .royal: return StrataFonts.named("CinzelDecorative-Bold")
-            case .fashion: return StrataFonts.named("AbrilFatface-Regular")
-            case .signature: return StrataFonts.named("AlexBrush-Regular")
-            case .retro: return StrataFonts.named("Pacifico-Regular")
-            case .brush: return StrataFonts.named("SedgwickAveDisplay-Regular")
-            case .gothic: return StrataFonts.named("UnifrakturCook-Bold")
-            case .arcade: return StrataFonts.named("Audiowide-Regular")
-            case .tall: return StrataFonts.named("BebasNeue-Regular")
-            case .elegant: return "Didot"
-            case .geometric: return "Futura-Medium"
-            case .engraved: return "Copperplate"
-            case .script: return "SnellRoundhand-Bold"
-            case .typewriter: return "AmericanTypewriter"
-            default: return nil
+            case .signature: return "Handwritten, with one flowing line, like an artist signing a work."
+            case .horizon: return "Thin, wide capitals resting on a fading line."
+            case .gallery: return "A quiet exhibition label with the year."
+            case .monogram: return "Your initial, large and faint, with your name across it."
+            case .aura: return "Soft lettering inside a slowly breathing glow."
             }
         }
     }
-    /// How the letters sit in the picture behind them.
-    enum Blend: String, Codable, CaseIterable { case natural, frosted, solid, glow
-        var title: String { rawValue.capitalized }
+    enum Place: String, Codable, CaseIterable {
+        case topLeft, top, middle, bottom, bottomRight
+        var title: String {
+            switch self {
+            case .topLeft: return "Top left"
+            case .bottomRight: return "Bottom right"
+            default: return rawValue.capitalized
+            }
+        }
+        /// Where its middle goes, as shares of the screen.
+        var spot: (x: Double, y: Double) {
+            switch self {
+            case .topLeft: return (0.28, 0.2)
+            case .top: return (0.5, 0.2)
+            case .middle: return (0.5, 0.5)
+            case .bottom: return (0.5, 0.78)
+            case .bottomRight: return (0.72, 0.8)
+            }
+        }
     }
     enum Finish: String, Codable, CaseIterable { case match, white, black, gold, chrome, neon, sunset, ice
         var title: String { self == .match ? "Match background" : rawValue.capitalized }
     }
-    enum Motion: String, Codable, CaseIterable { case none, shimmer, glow, wave, drift, mist, breathe
-        var title: String {
-            switch self {
-            case .drift: return "Peaceful drift"
-            case .breathe: return "Breathing"
-            default: return rawValue.capitalized
-            }
-        }
-        /// Made for atmosphere: slow and few, and the whole name need not be on screen or complete.
-        var mood: Bool { self == .drift || self == .mist || self == .breathe }
-    }
-    enum Tilt: String, Codable, CaseIterable { case straight, slight, free
-        var title: String { rawValue.capitalized }
-    }
-    /// How many names there are, and how quickly they follow each other.
-    enum Frequency: String, Codable, CaseIterable { case rarely, sometimes, often, always
-        var title: String {
-            switch self {
-            case .rarely: return "Rarely"
-            case .sometimes: return "Sometimes"
-            case .often: return "Often"
-            case .always: return "Almost always"
-            }
-        }
-        /// How many may show together.
-        var most: Int {
-            switch self {
-            case .rarely: return 1
-            case .sometimes: return 3
-            case .often: return 5
-            case .always: return 7
-            }
-        }
-        /// Seconds between two arrivals.
-        var gap: ClosedRange<Double> {
-            switch self {
-            case .rarely: return 25...50
-            case .sometimes: return 4...9
-            case .often: return 1.6...4
-            case .always: return 0.6...1.8
-            }
-        }
-    }
     var text = ""
-    var style: Style = .depth
-    /// The styles switched on together. Empty in what an earlier version saved: then `style` alone.
-    var styles: [Style] = []
-    var frequency: Frequency = .sometimes
-    var font: Font = .poster
-    var finish: Finish = .match
-    var motion: Motion = .none
-    var blend: Blend = .natural
-    var tilt: Tilt = .slight
+    var design: Design = .signature
+    var place: Place = .bottom
+    var finish: Finish = .white
     /// 1 is the usual size and strength.
     var size: Double = 1
     var strength: Double = 1
-    var spacing: Double = 0.07
-    var capitals = false
+    /// Gentle movement; off, it is a still picture.
+    var moves = true
     static let key = "StrataHomeName"
     static func decode(_ text: String) -> StrataHomeName { (try? JSONDecoder().decode(Self.self, from: Data(text.utf8))) ?? .init() }
     var encoded: String { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
@@ -114,32 +65,6 @@ struct StrataHomeName: Codable, Equatable {
         case .ice: return [Color(red: 0.88, green: 0.97, blue: 1), Color(red: 0.55, green: 0.80, blue: 1)]
         }
     }
-    var shownText: String { capitals ? text.uppercased() : text }
-    /// Letters, so each can move on its own. Scripts with joined letters stay whole.
-    var pieces: [String] {
-        let joined = font.joined || text.unicodeScalars.contains { (0x0590...0x10FF).contains($0.value) }
-        return joined ? [shownText] : shownText.map(String.init)
-    }
-    private func measuring(_ size: CGFloat) -> UIFont {
-        if let family = font.family, let named = UIFont(name: family, size: size) { return named }
-        let base = UIFont.systemFont(ofSize: size, weight: font == .light ? .light : .bold)
-        let design: UIFontDescriptor.SystemDesign = font == .serif ? .serif : font == .mono ? .monospaced : font == .rounded ? .rounded : .default
-        return base.fontDescriptor.withDesign(design).map { UIFont(descriptor: $0, size: size) } ?? base
-    }
-    func width(_ size: CGFloat) -> CGFloat {
-        let font = measuring(size)
-        return pieces.reduce(0) { $0 + ($1 as NSString).size(withAttributes: [.font: font]).width }
-    }
-    func uiFont(_ size: CGFloat) -> SwiftUI.Font {
-        if let family = font.family { return .custom(family, fixedSize: size) }
-        switch font {
-        case .light: return .system(size: size, weight: .light)
-        case .rounded: return .system(size: size, weight: .bold, design: .rounded)
-        case .serif: return .system(size: size, weight: .semibold, design: .serif)
-        case .mono: return .system(size: size, weight: .semibold, design: .monospaced)
-        default: return .system(size: size, weight: .semibold)
-        }
-    }
 }
 extension StrataHomeName {
     /// Anything an earlier version didn't save keeps its usual value.
@@ -147,10 +72,8 @@ extension StrataHomeName {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
         func read<Value: Decodable>(_ key: CodingKeys, _ usual: Value) -> Value { (try? values.decode(Value.self, forKey: key)) ?? usual }
-        text = read(.text, text); style = read(.style, style); styles = read(.styles, styles); frequency = read(.frequency, frequency); font = read(.font, font)
-        finish = read(.finish, finish); motion = read(.motion, motion); blend = read(.blend, blend); tilt = read(.tilt, tilt)
-        size = min(2, max(0.5, read(.size, size))); strength = min(1.6, max(0.3, read(.strength, strength)))
-        spacing = min(0.5, max(0, read(.spacing, spacing))); capitals = read(.capitals, capitals)
+        text = read(.text, text); design = read(.design, design); place = read(.place, place); finish = read(.finish, finish)
+        size = min(1.8, max(0.6, read(.size, size))); strength = min(1.4, max(0.3, read(.strength, strength))); moves = read(.moves, moves)
     }
 }
 /// The fonts that come with Omni, under the Open Font License.
@@ -164,18 +87,6 @@ enum StrataFonts {
     }()
     static func named(_ name: String) -> String { _ = ready; return name }
 }
-/// How often the name appears; also shown directly in Customize.
-struct StrataNameFrequencyPicker: View {
-    @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
-    var body: some View {
-        let name = StrataHomeName.decode(saved)
-        if !name.text.isEmpty {
-            StrataPicker("How often it appears", selection: Binding(get: { name.frequency }, set: { var next = name; next.frequency = $0; saved = next.encoded }),
-                         options: StrataHomeName.Frequency.allCases) { $0.title }
-        }
-    }
-}
-
 struct StrataHomeNameEditor: View {
     @AppStorage(StrataHomeName.key, store: LCUtils.appGroupUserDefault) private var saved = ""
     @StateObject private var artwork = LiveBoardArtworkStore()
@@ -188,72 +99,42 @@ struct StrataHomeNameEditor: View {
     var body: some View {
         Form {
             Section {
-                preview.frame(height: 210).clipped().listRowInsets(EdgeInsets())
+                preview.frame(height: 220).clipped().listRowInsets(EdgeInsets())
                 TextField("Your name, e.g. Alex’s Arcade", text: typed).submitLabel(.done)
-                StrataNameFrequencyPicker()
             }
-            if !name.text.isEmpty { styles; letters; look }
+            if !name.text.isEmpty {
+                Section {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                        ForEach(StrataHomeName.Design.allCases, id: \.self) { design in tile(design) }
+                    }.padding(.vertical, 6)
+                } header: { Text("Design") } footer: { Text(name.design.note) }
+                Section {
+                    StrataPicker("Place", selection: binding(\.place), options: StrataHomeName.Place.allCases) { $0.title }
+                    StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title }
+                    slider("Size", \.size, 0.6...1.8)
+                    slider("Strength", \.strength, 0.3...1.4)
+                    Toggle("Gentle movement", isOn: binding(\.moves))
+                }
+                Section { Button("Remove name", role: .destructive) { saved = "" } }
+            }
         }.navigationTitle("Home name").navigationBarTitleDisplayMode(.inline)
     }
-    private var styles: some View {
-        Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) { ForEach(StrataHomeName.Style.allCases, id: \.self) { style in styleTile(style) } }.padding(.vertical, 4)
-            }
-            Toggle("All styles", isOn: Binding(get: { name.on.count == StrataHomeName.Style.allCases.count },
-                                                set: { var next = name; next.use($0 ? StrataHomeName.Style.allCases : [name.on[0]]); saved = next.encoded }))
-        } header: { Text("Style") } footer: { Text(name.on.count == 1 ? name.on[0].note : "Switched-on styles work together") }
-    }
-    private func styleTile(_ style: StrataHomeName.Style) -> some View {
-        var sample = name; sample.use([style]); sample.size = 1
-        let chosen = name.on.contains(style), shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        let word = String(name.shownText.split(separator: " ").first.map(String.init)?.prefix(8) ?? "Omni")
-        return Button { var next = name; next.toggle(style); saved = next.encoded } label: {
+    private func tile(_ design: StrataHomeName.Design) -> some View {
+        var sample = name; sample.design = design; sample.size = 1; sample.strength = 1.2
+        let chosen = name.design == design, shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return Button { binding(\.design).wrappedValue = design } label: {
             VStack(spacing: 6) {
                 ZStack {
-                    if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() } }
-                    else { LinearGradient(colors: [.indigo, .purple, .orange], startPoint: .topLeading, endPoint: .bottomTrailing) }
-                    StrataNameFitted(name: sample, text: word, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture).strataUnturned().padding(14)
-                }.frame(width: 132, height: 82).clipShape(shape).overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2.5 : 0))
-                    .overlay(alignment: .topTrailing) { if chosen { Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(.white, .blue).padding(5) } }
-                Text(style.title).font(.caption.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? Color.primary : Color.secondary)
+                    LinearGradient(colors: [Color(red: 0.09, green: 0.12, blue: 0.22), Color(red: 0.24, green: 0.2, blue: 0.34)], startPoint: .top, endPoint: .bottom)
+                    StrataNameArt(name: sample, text: sample.text, tint: nil, moving: false).strataUnturned().padding(8)
+                }
+                .frame(height: 92).clipShape(shape).overlay(shape.strokeBorder(chosen ? Color.blue : .clear, lineWidth: 3))
+                Text(design.title).font(.caption.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? Color.primary : Color.secondary)
             }.contentShape(Rectangle())
-        }.buttonStyle(.strataPlain).accessibilityLabel(style.title.ui).accessibilityAddTraits(chosen ? .isSelected : [])
-    }
-    private var letters: some View {
-        Section("Letters") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) { ForEach(StrataHomeName.Font.allCases, id: \.self) { font in fontTile(font) } }.padding(.vertical, 4)
-            }
-            Toggle("Capitals", isOn: binding(\.capitals))
-            slider("Size", \.size, 0.5...2)
-            slider("Spacing", \.spacing, 0...0.5)
-        }
-    }
-    private var look: some View {
-        let floats = name.floats, titled = name.titled
-        return Section("Look") {
-            if floats { Picker("Blend", selection: binding(\.blend)) { ForEach(StrataHomeName.Blend.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented) }
-            if titled || name.blend != .frosted { StrataPicker("Colour", selection: binding(\.finish), options: StrataHomeName.Finish.allCases) { $0.title } }
-            slider("Strength", \.strength, 0.3...1.6)
-            if floats { StrataPicker("Angle", selection: binding(\.tilt), options: StrataHomeName.Tilt.allCases) { $0.title }
-            StrataPicker("Animation", selection: binding(\.motion), options: StrataHomeName.Motion.allCases) { $0.title } }
-        }
+        }.buttonStyle(.strataPlain).accessibilityLabel(design.title.ui).accessibilityAddTraits(chosen ? .isSelected : [])
     }
     private func slider(_ title: String, _ path: WritableKeyPath<StrataHomeName, Double>, _ range: ClosedRange<Double>) -> some View {
         HStack(spacing: 14) { Text(title).frame(width: 74, alignment: .leading); Slider(value: binding(path), in: range).accessibilityLabel(title.ui) }
-    }
-    private func fontTile(_ font: StrataHomeName.Font) -> some View {
-        var sample = name; sample.font = font
-        let chosen = name.font == font
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return Button { binding(\.font).wrappedValue = font } label: {
-            VStack(spacing: 4) {
-                Text(String(sample.shownText.prefix(6))).font(sample.uiFont(21)).lineLimit(1).minimumScaleFactor(0.5).frame(width: 82, height: 40)
-                Text(font.title).font(.caption2).foregroundStyle(.secondary)
-            }.padding(8).background(Color.white.opacity(0.07), in: shape)
-                .overlay(shape.strokeBorder(.white, lineWidth: chosen ? 2 : 0)).contentShape(Rectangle())
-        }.buttonStyle(.strataPlain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
     private var picture: UIImage? {
         let style = StrataLooks.shared.common.style
@@ -261,12 +142,11 @@ struct StrataHomeNameEditor: View {
     }
     /// Over the picture of the game last selected, so it looks as it will in the launcher.
     @ViewBuilder private var preview: some View {
-        let picture = self.picture
         ZStack {
             if let picture { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() }
             else { StrataBackdropView(look: previewLook, colors: previewLook.palette.colors) }
             if name.text.isEmpty { Text("Your name appears here").foregroundStyle(.white.opacity(0.7)) }
-            else { StrataNameScene(name: name, tint: StrataLooks.tint(previewLook.palette.colors), picture: picture, pictureID: picture.map { "preview:\(ObjectIdentifier($0).hashValue)" } ?? "", avoidsControls: false).strataUnturned() }
+            else { StrataNameScene(name: name, tint: StrataLooks.tint(previewLook.palette.colors)).strataUnturned() }
         }
     }
 }

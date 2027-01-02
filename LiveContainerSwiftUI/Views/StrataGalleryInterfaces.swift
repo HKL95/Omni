@@ -139,7 +139,7 @@ struct StrataGalleryScreen: View {
     private func tileButton<Label: View>(_ app: LCAppModel, side: CGFloat, radius: CGFloat, visible items: [LCAppModel], state: LiveBoardModeLibrary, @ViewBuilder label: () -> Label) -> some View {
         let key = liveBoardAppKey(app)
         return Button { if selectedKey == key { activate(app) } else { selectedKey = key } } label: { label() }
-            .buttonStyle(.plain).id(key).strataOccupied()
+            .buttonStyle(.plain).id(key)
             .accessibilityLabel(customization.name(app))
             .accessibilityIdentifier("gallery.tile." + key)
             .accessibilityAddTraits(key == selectedKey ? .isSelected : [])
@@ -223,7 +223,7 @@ struct StrataGalleryScreen: View {
         .onAppear { if let next = gradientColors { lastGradient = next } }
     }
     @ViewBuilder private func header(_ geo: GeometryProxy) -> some View {
-        if geo.size.height > geo.size.width { tallHeader.strataOccupied() } else { wideHeader.strataOccupied() }
+        if geo.size.height > geo.size.width { tallHeader } else { wideHeader }
     }
     private var tallHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -244,9 +244,9 @@ struct StrataGalleryScreen: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack { StrataStatusPill(); Spacer(minLength: 8); toolbarButtons }
                 categoryTabs(selectedStyle: true)
-            }.padding(.horizontal, 16).strataOccupied()
+            }.padding(.horizontal, 16)
         } else {
-            HStack(spacing: 14) { categoryTabs(selectedStyle: true); toolbarButtons; StrataStatusPill() }.strataOccupied()
+            HStack(spacing: 14) { categoryTabs(selectedStyle: true); toolbarButtons; StrataStatusPill() }
         }
     }
     private func arcadeBar(_ app: LCAppModel) -> some View {
@@ -347,7 +347,7 @@ struct StrataGalleryScreen: View {
                         .scaleEffect(isSelected ? 1.08 : 1)
                         .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: isSelected)
                 }
-                if let app = selected { arcadeBar(app).padding(.horizontal, 12).padding(.bottom, 6).strataOccupied() }
+                if let app = selected { arcadeBar(app).padding(.horizontal, 12).padding(.bottom, 6) }
             }
         }
     }
@@ -376,7 +376,7 @@ struct StrataGalleryScreen: View {
     private func turnedButton<Label: View>(_ app: LCAppModel, @ViewBuilder label: () -> Label) -> some View {
         let key = liveBoardAppKey(app)
         return Button { guard !flicking else { return }; if selectedKey == key { activate(app) } else { selectedKey = key } } label: { label() }
-            .buttonStyle(.plain).strataOccupied()
+            .buttonStyle(.plain)
             .accessibilityLabel(customization.name(app))
             .accessibilityIdentifier("gallery.tile." + key)
             .accessibilityAddTraits(key == selectedKey ? .isSelected : [])
@@ -410,7 +410,7 @@ struct StrataGalleryScreen: View {
             gameGradient()
             VStack(alignment: .leading, spacing: 6) {
                 header(geo).padding(.top, 8)
-                if tabs { categoryTabs(selectedStyle: true).padding(.horizontal, 16).strataOccupied() }
+                if tabs { categoryTabs(selectedStyle: true).padding(.horizontal, 16) }
                 content().frame(maxWidth: .infinity, maxHeight: .infinity)
                 if controller.connected { hints.padding(.bottom, 4) }
             }
@@ -615,7 +615,7 @@ struct StrataGalleryScreen: View {
             .frame(width: size.width, height: size.height, alignment: side)
             .opacity(block.strength)
             .allowsHitTesting(!editor.active && block.kind != .panel)
-            .background { if block.kind != .panel { Color.clear.strataOccupied() } }
+            .background { if block.kind != .panel { Color.clear } }
             .overlay { if editor.active { StrataOwnHandle(block: block, canvas: room, scale: fit.scale, editor: editor) } }
             .position(x: x, y: y)
     }

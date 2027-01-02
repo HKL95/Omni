@@ -69,7 +69,7 @@ struct StrataQuickFact {
             return .init(line: on ? "Game music on" : "Game music off", more: StrataNowPlaying.shared.title ?? "")
         case StrataCustomizePage.name.rawValue:
             let name = StrataHomeName.decode(store.string(forKey: StrataHomeName.key) ?? "")
-            return name.text.isEmpty ? .init(line: "Not set") : .init(line: name.text, more: name.on.count == 1 ? name.on[0].title + " style" : name.on.map(\.title).joined(separator: " + "))
+            return name.text.isEmpty ? .init(line: "Not set") : .init(line: name.text, more: name.design.title + " design")
         default: return .init()
         }
     }

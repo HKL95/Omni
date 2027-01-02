@@ -1,7 +1,7 @@
 <p align="center"><img src="screenshots/AppIcon1024.png" width="140" alt="Omni icon"></p>
 <h1 align="center">Omni</h1>
 <p align="center">A launcher for your iPhone games, with nine interfaces, controller support and TV output.<br>Built on <a href="https://github.com/LiveContainer/LiveContainer">LiveContainer</a>, with SideStore included.</p>
-<p align="center"><b>1.0.3.0</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
+<p align="center"><b>1.0.3.1</b> · <a href="docs/USER-GUIDE.md">User guide</a> · <a href="docs/BUILDING.md">Building</a> · <a href="CHANGELOG.md">What's new</a> · <a href="docs/README.md">All documentation</a></p>
 <p align="center"><a href="https://buymeacoffee.com/ninnx"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48" alt="Buy Me a Coffee"></a></p>
 
 Omni was previously called **Strata**. It is a modified version of [huzaifahshahid71-ops/Strata](https://github.com/huzaifahshahid71-ops/Strata) 4.0.
@@ -27,7 +27,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - 🕹️ **In-game controller** for any game that supports controllers, plus a **floating floating controller** for games in windows
 - 🪟 **Several games at once** in windows: one tap to switch, a bar of game icons, and the game in front is the one you hear
 - 🎵 **Game music** that plays as you browse
-- ✨ **Home name** drawn into the picture, with styles you can combine
+- ✨ **Home name** as a quiet piece of art, in five designs
 - 📺 **TV and monitor** output at the screen's own shape
 - ⚡ **JIT, Game Mode, frame generation up to 4×** and extra memory
 - 📦 **SideStore included**, with one-button refresh and updates
@@ -60,7 +60,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Nine interfaces:** iOS Home, Cinematic, Big Picture, Switchboard, Shelf and Arcade, plus Cover Flow, Wheel and Theater (beta). You can use one in portrait and another in landscape.
 - **iOS Home:** pages, folders, a dock, a left page, search, wallpapers and 34 kinds of widgets, from 1×1 switches to Game Hub.
 - **Game Design:** a game's icon, backgrounds, covers, music, controller and links are set once and used everywhere. Pictures can be GIFs or videos, found online, cropped and shuffled.
-- **Your look:** live and smart backgrounds, seven icon styles, a home name set into the game's picture (solid, glass, metal, neon, carved and painted letters that can be combined, plus floating names, with 11 fonts), and buttons and sizes you arrange on screen.
+- **Your look:** live and smart backgrounds, seven icon styles, your home name as Signature, Horizon, Gallery, Monogram or Aura.
 - **My Interface:** build your own from ready-made designs and 12 kinds of parts, for portrait and landscape.
 - **Library:** favorites, categories, hidden games, and sorting by last opened, most played, name, date added or size.
 - **External display:** Omni fills a TV or monitor at its own shape, one background fits both it and your iPhone, and the iPhone becomes a black touchpad. With a controller connected, games fill the TV at its shape too, by cable or AirPlay.
@@ -102,7 +102,7 @@ Omni is a full game launcher and app container in one. It keeps what LiveContain
 - **Performance page for each game**: switches for Game Mode, Frame Generation, JIT, extra memory and the Metal HUD, with icons for what is on.
 - **Extra memory** also works for games in windows.
 - **Memory overlay** (detailed: what holds each Omni process’s memory) **and Metal HUD** to see how a game is doing, and **Frame Generation** up to 4× for compatible Metal games.
-- **Peaceful home name:** drift, mist and breathing animations for your name in the background.
+- **Home name, rebuilt** (1.0.3.1): five designs, a place, a colour, size, strength and gentle movement.
 - **Theme page:** twelve animated scenes with speed, darkness and colour controls, plus background, icons, buttons, home name and homepage.
 - **Controller shaping** (1.0.3.0): button shapes, sizes and colours, five stick styles, fitted pictures and free shoulder buttons.
 - **Interface builder** (1.0.1.2): favorites, playtime chart, date, battery, storage, shapes and stickers, with colours and lettering.

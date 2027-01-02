@@ -57,7 +57,7 @@ struct StrataSwitchboard: View {
                     Group {
                         if tall { VStack(alignment: .leading, spacing: 10) { StrataStatusPill(); categoryStrip } }
                         else { HStack(spacing: 14) { categoryStrip; StrataStatusPill() } }
-                    }.strataOccupied().padding(.horizontal, margin).padding(.top, tall ? 10 : 6)
+                    }.padding(.horizontal, margin).padding(.top, tall ? 10 : 6)
                     Spacer(minLength: 4)
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -67,7 +67,7 @@ struct StrataSwitchboard: View {
                             .padding(.horizontal, margin)
                             .padding(.vertical, 8)
                         }
-                        .frame(height: tile + 26).strataOccupied()
+                        .frame(height: tile + 26)
                         .ignoresSafeArea(.container, edges: .horizontal)
                         .accessibilityIdentifier("switchboard.row")
                         .onChange(of: selectedKey) { key in
@@ -77,13 +77,13 @@ struct StrataSwitchboard: View {
                         }
                     }
                     if filtered.isEmpty { Text("No apps here. Add apps or change this category.").foregroundStyle(.secondary).padding(.horizontal, margin) }
-                    if let app = selected { about(app, tall: tall).strataOccupied().padding(.horizontal, margin).padding(.top, tall ? 14 : 2) }
+                    if let app = selected { about(app, tall: tall).padding(.horizontal, margin).padding(.top, tall ? 14 : 2) }
                     Spacer(minLength: 4)
-                    shortcutButtons.strataOccupied().frame(maxWidth: .infinity)
+                    shortcutButtons.frame(maxWidth: .infinity)
                     Spacer(minLength: 4)
                     if controller.connected {
                         HStack(spacing: 18) { Spacer(); Label("Options", systemImage: controller.detailsSymbol); Label("Open", systemImage: controller.confirmSymbol) }
-                            .font(.footnote).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, margin).padding(.bottom, 8).strataOccupied()
+                            .font(.footnote).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, margin).padding(.bottom, 8)
                     }
                 }
             }

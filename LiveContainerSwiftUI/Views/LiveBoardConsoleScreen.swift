@@ -109,12 +109,12 @@ struct LiveBoardConsoleScreen: View {
                         .transition(.opacity)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    header(landscape: landscape).strataOccupied().padding(.top, 4).opacity(editing ? 0.15 : 1).allowsHitTesting(!editing)
-                    categoryTabs.strataOccupied().padding(.bottom, 4).opacity(editing ? 0.15 : 1).allowsHitTesting(!editing)
+                    header(landscape: landscape).padding(.top, 4).opacity(editing ? 0.15 : 1).allowsHitTesting(!editing)
+                    categoryTabs.padding(.bottom, 4).opacity(editing ? 0.15 : 1).allowsHitTesting(!editing)
                     if !bigPicture { placedRail(geometry, landscape: landscape, scale: iconScale).padding(.top, 4).zIndex(1) }
                     hero(landscape: landscape, canvas: geometry.size).frame(maxHeight: .infinity, alignment: .bottomLeading).zIndex(2)
                     if bigPicture { placedRail(geometry, landscape: landscape, scale: iconScale).padding(.top, 8).zIndex(1) }
-                    footer.strataOccupied().padding(.top, landscape ? 8 : 22).padding(.bottom, 8)
+                    footer.padding(.top, landscape ? 8 : 22).padding(.bottom, 8)
                 }
                 .frame(width: max(0, geometry.size.width - 48), height: geometry.size.height)
                 .padding(.horizontal, 24)
@@ -421,7 +421,7 @@ struct LiveBoardConsoleScreen: View {
         .overlay(RoundedRectangle(cornerRadius: icons.style.radius(radius, size: size), style: .continuous).strokeBorder(.white, lineWidth: 2).opacity(selected ? 0.9 : 0))
     }
     private func placedRail(_ geometry: GeometryProxy, landscape: Bool, scale: CGFloat) -> some View {
-        carousel(landscape: landscape, scale: scale).strataOccupied()
+        carousel(landscape: landscape, scale: scale)
             .modifier(handle(.games, canvas: geometry.size, landscape: landscape))
             .padding(.leading, -24 - geometry.safeAreaInsets.leading).padding(.trailing, -24 - geometry.safeAreaInsets.trailing)
             .offset(y: geometry.size.height * layout(landscape).railY)
@@ -438,7 +438,7 @@ struct LiveBoardConsoleScreen: View {
             // In portrait the buttons sit under the title; their free position belongs to landscape.
             if !landscape, let app {
                 let place = layout(false), scale = min(CGFloat(place.launchScale), 1.4)
-                launchControls(app).frame(width: 240, height: 54, alignment: .leading).strataOccupied()
+                launchControls(app).frame(width: 240, height: 54, alignment: .leading)
                     .modifier(handle(.play, canvas: canvas, landscape: false))
                     .scaleEffect(scale, anchor: .leading).frame(width: 240 * scale, height: 54 * scale, alignment: .leading)
                     .offset(x: canvas.width * place.launchOffsetX, y: canvas.height * place.launchOffsetY)
@@ -449,7 +449,7 @@ struct LiveBoardConsoleScreen: View {
         if let app {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 8)
-                titleBlock(app, landscape: landscape).strataOccupied()
+                titleBlock(app, landscape: landscape)
                     .modifier(handle(.title, canvas: canvas, landscape: landscape))
                     .scaleEffect(layout(landscape).titleScale, anchor: .bottomLeading)
                     .offset(x: canvas.width * layout(landscape).titleX, y: canvas.height * layout(landscape).titleY)
@@ -508,7 +508,7 @@ struct LiveBoardConsoleScreen: View {
         let x = width / 2 + max(1, canvas.width - width) * place.launchX
         let y = height / 2 + max(1, canvas.height - height) * place.launchY
         return launchControls(app)
-            .frame(width: 240, height: 54).strataOccupied()
+            .frame(width: 240, height: 54)
             .modifier(handle(.play, canvas: canvas, landscape: true))
             .scaleEffect(scale)
             .frame(width: width, height: height)

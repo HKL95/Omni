@@ -54,17 +54,22 @@ enum StrataModLogic {
         let rest = paths.filter { !tweaks.contains($0) }
         if game.nx { nx(rest, name: safeName(name), game: game, into: &plan) }
         else { replace(rest, name: safeName(name), game: game, into: &plan) }
-        if plan.isEmpty && plan.notes.isEmpty { plan.notes.append("Nothing in this package matches the game.") }
+        if plan.isEmpty && !game.nx {
+            plan.notes.append("This isn’t an NX2Apple game, so Omni can only swap files that have the same names as the game’s. Mods made for PC or Switch usually don’t.")
+        }
         return plan
     }
 
     private static func nx(_ paths: [String], name: String, game: Game, into plan: inout Plan) {
         var cheats: [Copy] = [], roots: [String: [Copy]] = [:], loose: [String] = []
         var code = false, other = false
+        var others: Set<String> = []
+        // A game's update has its own ID, 0x800 above the game's.
+        let mine = game.titleID.uppercased(), update = UInt64(mine, radix: 16).map { String(format: "%016llX", $0 | 0x800) }
         for path in paths {
             let parts = path.split(separator: "/").map(String.init), lower = parts.map { $0.lowercased() }
             if let at = lower.firstIndex(of: "contents"), at + 1 < parts.count, isHex16(parts[at + 1]), !game.titleID.isEmpty,
-               parts[at + 1].uppercased() != game.titleID.uppercased() { other = true; continue }
+               parts[at + 1].uppercased() != mine, parts[at + 1].uppercased() != update { other = true; others.insert(parts[at + 1].uppercased()); continue }
             if let build = cheatBuild(parts[parts.count - 1]) {
                 cheats.append(Copy(source: path, destination: build + ".txt"))
                 if !game.buildID.isEmpty, build != game.buildID.uppercased() { plan.notes.append("The cheat file \(build) is for another version of the game.") }
@@ -81,7 +86,7 @@ enum StrataModLogic {
         if roots.isEmpty && cheats.isEmpty && !code {
             let data = loose.filter { !["txt", "md", "url", "html", "pdf"].contains(($0 as NSString).pathExtension.lowercased()) && !isPicture($0) }
             if !data.isEmpty {
-                let top = common(data)
+                let top = wrapper(data)
                 roots[""] = data.map { Copy(source: $0, destination: String($0.dropFirst(top.count))) }
             }
         }
@@ -93,10 +98,21 @@ enum StrataModLogic {
         }
         if !cheats.isEmpty { plan.parts.append(Part(kind: .cheats, name: name, copies: cheats)) }
         if code { plan.notes.append("Code patches (exefs, .ips, .pchtxt) can’t run on iPhone, so they were left out.") }
-        if other { plan.notes.append("Files made for another game were left out.") }
+        if other { plan.notes.append("Files made for another game (ID \(others.sorted().joined(separator: ", "))) were left out. Yours is \(game.titleID).") }
+        if plan.isEmpty && !code && !other {
+            plan.notes.append(paths.isEmpty ? "The download has no files Omni can read." : "It only has notes or pictures, no game files.")
+        }
         if roots.count > 1 { plan.notes.append("This download holds \(roots.count) choices. Switch on only the ones you want.") }
     }
 
+    /// Folder names games keep their files under, so they are part of the path and not just the download's own folder.
+    private static let gameFolders: Set<String> = ["actor", "aoc", "audio", "camera", "data", "effect", "event", "font", "layout", "layoutdata", "map", "message", "model", "movie", "pack", "physics", "region_common", "romfs", "shader", "sound", "stage", "stream", "streamingassets", "system", "terrain", "texture", "textures", "ui"]
+    /// What to cut from the front of loose files: the folders they all share, up to the first one a game would know.
+    static func wrapper(_ paths: [String]) -> String {
+        let shared = common(paths).split(separator: "/").map(String.init)
+        let kept = shared.firstIndex { gameFolders.contains($0.lowercased()) } ?? shared.count
+        return kept == 0 ? "" : shared[0..<kept].joined(separator: "/") + "/"
+    }
     static func isPicture(_ path: String) -> Bool { ["jpg", "jpeg", "png", "gif", "webp"].contains((path as NSString).pathExtension.lowercased()) }
 
     /// The folders every path shares, with the closing slash.
