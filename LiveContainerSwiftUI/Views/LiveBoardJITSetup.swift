@@ -2,6 +2,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct LiveBoardJITSetup: View {
+    /// Inside Omni's Settings, which has the navigation already; on its own it is a window with Done.
+    var embedded = false
     @Environment(\.dismiss) private var dismiss
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var provider = JITEnablerType.BuiltIn.rawValue
     @AppStorage("StrataJITDeviceAddress", store: LCUtils.appGroupUserDefault) private var deviceAddress = "10.7.0.1"
@@ -15,7 +17,9 @@ struct LiveBoardJITSetup: View {
     @State private var fromSideStore = LiveBoardBuiltInJIT.sideStorePairing
     private var builtIn: Bool { provider == JITEnablerType.BuiltIn.rawValue }
     var body: some View {
-        NavigationView {
+        if embedded { form } else { NavigationView { form }.navigationViewStyle(.stack) }
+    }
+    private var form: some View {
             Form {
                 Section {
                     Picker("Enable JIT using", selection: $provider) {
@@ -24,13 +28,12 @@ struct LiveBoardJITSetup: View {
                 } footer: { Text("Turn JIT on for a game in its menu, under Performance. It helps only games made for it, such as emulators.") }
                 if builtIn { setup } else { external }
             }.navigationTitle("JIT setup")
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { if !embedded { Button("Done") { dismiss() } } } }
                 .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
                     do { use(try result.get()) }
                     catch { session.message = error.localizedDescription }
                 }
                 .task { await vpn.look() }
-        }.navigationViewStyle(.stack)
     }
     @ViewBuilder private var setup: some View {
         Section("Ready to use") {
