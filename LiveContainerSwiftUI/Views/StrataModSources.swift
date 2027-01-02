@@ -15,7 +15,7 @@ struct StrataModSource: Codable, Equatable, Identifiable {
     var on = true
     var builtIn: Bool { kind == .gameBanana || kind == .cheatDatabase }
 
-    static let usual = [StrataModSource(id: "gamebanana", name: "GameBanana (virus-scanned)", kind: .gameBanana),
+    static let usual = [StrataModSource(id: "gamebanana", name: "GameBanana (safe)", kind: .gameBanana),
                         StrataModSource(id: "cheatdb", name: "Community cheat database", kind: .cheatDatabase, address: "https://raw.githubusercontent.com/HamletDuFromage/switch-cheats-db/HEAD/cheats/{TITLE_ID}.json")]
     static let mostOwn = 20
 
