@@ -2,6 +2,7 @@
 
 ## 1.0.3.4
 
+- **Storage** (Settings › Storage) now has a **Mods** part: each game’s size, originals kept, delete all, and unused downloads.
 - **Mod downloads** show a progress bar with size and a **Cancel** button, then say what happened.
 - **Mod preview:** tapping an online mod shows the creator's pictures, description and file sizes first. Nothing downloads until you tap **Download**.
 - **Matching looks:** L1/R1, L2/R2, L3/R3, the sticks, Menu/Options, ABXY and macro buttons can each be set to look the same, with the picture mirrored on the other side, or stay individual.

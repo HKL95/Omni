@@ -15,6 +15,7 @@ struct LCStorageManagementView: View {
                 errorInfo: model.errorInfo
             )
             if let breakdown = model.breakdown { StrataGamePartsSection(breakdown: breakdown) }
+            StrataModStorageSection(apps: sharedModel.apps)
             if model.isCalculating && model.scannedItems > 0 {
                 Section { Text("Scanned \(model.scannedItems.formatted()) items…").font(.caption).foregroundStyle(.secondary).monospacedDigit() }
             }
