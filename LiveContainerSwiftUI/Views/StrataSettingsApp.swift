@@ -187,7 +187,7 @@ struct StrataSettingsApp: View {
             }.textCase(nil)
         }
         tiles("Look & sound", ["interface", "themes", "sound", "language"])
-        tiles("My games", ["manage", "pergame", "mods", "share", "iphone", "livecontainer"])
+        tiles("My games", ["livecontainer", "iphone", "pergame", "mods", "share", "manage"])
         tiles("Controllers & friends", ["controllers", "coop", "return"])
         tiles("Play & performance", ["windows", "framegen", "memory", "jit"])
         tiles("Data & system", ["storage", "refresh", "runtime", "advanced", "about"])
