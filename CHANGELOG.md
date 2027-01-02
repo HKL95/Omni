@@ -1,5 +1,10 @@
 # What's new in Omni
 
+## 1.0.2.1
+
+- **Apple sign-in fixes** (from Strata 5.1.0): the sign-in data is renewed while you type the code, spaces in the Apple ID or code are ignored, and errors show Apple’s number.
+- **Crash and compatibility fixes** from LiveContainer: apps that wouldn’t open on iOS 27 because of how they were built, apps with older processor slices, hidden apps list, shared files, Liquid Glass detection.
+
 ## 1.0.2.0
 
 The same features as 1.0.1.2, as the next milestone number.

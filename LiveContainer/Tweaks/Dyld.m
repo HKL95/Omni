@@ -635,7 +635,7 @@ static void *machOChainedFixupsValidLinkedit;
 static void *machOHeaderValidLinkeditStructure;
 static void *machoErrorCtor;
 
-void bypass_seg_count_check(void (^block)(void)) {
+void bypass_linkedit_checks(void (^block)(void)) {
     void *validLinkedit = findDyldSymbolWithCache(@"__ZNK6mach_o13ChainedFixups13validLinkeditEybNSt3__14spanIKNS_13MappedSegmentELm18446744073709551615EEEb", &machOChainedFixupsValidLinkedit);
     void *validLinkeditStructure = findDyldSymbolWithCache(@"__ZNK6mach_o6Header22validStructureLinkeditERKNS_6PolicyEy", &machOHeaderValidLinkeditStructure);
     arm_debug_state64_t origValidLinkeditDebugState = {0};
