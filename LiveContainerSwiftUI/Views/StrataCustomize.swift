@@ -354,6 +354,7 @@ struct StrataCustomizePageView: View {
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
     let close: () -> Void
+    var sizes: (() -> AnyView)? = nil
     @AppStorage("LiveBoardConsoleSounds", store: LCUtils.appGroupUserDefault) private var sounds = true
     @AppStorage(StrataGameSounds.enabledKey, store: LCUtils.appGroupUserDefault) private var previews = true
     @AppStorage(StrataAudio.silentKey, store: LCUtils.appGroupUserDefault) private var muted = false
@@ -361,7 +362,13 @@ struct StrataCustomizePageView: View {
     @ObservedObject private var icons = StrataIcons.shared
     var body: some View {
         switch page {
-        case .interface: form { Section { interfaceRows }; StrataOwnSection(apps: DataManager.shared.model.apps) }
+        case .interface: form {
+            Section {
+                interfaceRows
+                if let sizes { StrataPageLink { sizes() } label: { Text("Sizes & layout") } }
+            }
+            StrataOwnSection(apps: DataManager.shared.model.apps)
+        }
         case .background: StrataLookEditor(app: nil, artwork: artwork)
         case .icons: form { iconRows }
         case .buttons: StrataDockEditor()
@@ -411,10 +418,12 @@ struct StrataCustomizeSections: View {
     let app: LCAppModel?
     let artwork: LiveBoardArtworkStore
     var home = false
+    /// The sizes of the interface on screen, shown inside its Interface page.
+    var sizes: (() -> AnyView)? = nil
     let close: () -> Void
     var body: some View {
         ForEach(StrataCustomizePage.allCases.filter { !home || $0.home }) { page in
-            StrataPageLink { StrataCustomizePageView(page: page, app: app, artwork: artwork, close: close) } label: { Label(page.title, systemImage: page.symbol) }
+            StrataPageLink { StrataCustomizePageView(page: page, app: app, artwork: artwork, close: close, sizes: sizes) } label: { Label(page.title, systemImage: page.symbol) }
                 .accessibilityIdentifier("customize." + page.rawValue)
         }
     }
@@ -439,14 +448,7 @@ struct StrataCustomizeView<Advanced: View>: View {
                         }.buttonStyle(.strataPlain).accessibilityIdentifier("customize.arrange")
                     }
                 }
-                if Advanced.self != EmptyView.self {
-                    Section {
-                        StrataPageLink {
-                            Form { advanced() }.navigationTitle("Sizes & layout").navigationBarTitleDisplayMode(.inline)
-                        } label: { Label("Sizes & layout", systemImage: "slider.horizontal.3") }
-                    }
-                }
-                Section { StrataCustomizeSections(app: app, artwork: artwork) { dismiss() } } footer: { Text("Also in Settings") }
+                Section { StrataCustomizeSections(app: app, artwork: artwork, sizes: Advanced.self == EmptyView.self ? nil : { AnyView(Form { advanced() }.navigationTitle("Sizes & layout").navigationBarTitleDisplayMode(.inline)) }) { dismiss() } } footer: { Text("Also in Settings") }
             }
             .navigationTitle("Customize").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
