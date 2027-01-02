@@ -268,7 +268,7 @@ struct StrataGalleryScreen: View {
         items.append(.init(title: "Add game", symbol: "plus.circle") { controller.stop(); addingGame = true })
         items.append(.init(title: "Customize", symbol: "paintbrush") { controller.stop(); customizing = true })
         items.append(.init(title: "Categories & visibility", symbol: "tag") { controller.stop(); editingLibrary = true })
-        items.append(.init(title: "Manage apps", symbol: "square.grid.2x2") { controller.stop(); openManagement() })
+        items.append(.init(title: "Add & delete apps", symbol: "square.grid.2x2") { controller.stop(); NotificationCenter.default.post(name: .strataOpenSettings, object: "manage") })
         items.append(.init(title: "Choose Interface", symbol: "square.grid.3x3.fill") { controller.stop(); openInterface() })
         items.append(.init(title: "Settings", symbol: "gearshape") { controller.stop(); NotificationCenter.default.post(name: .strataOpenSettings, object: nil) })
         items.append(.init(title: "JIT setup", symbol: "bolt.fill") { controller.stop(); jitSetup = true })

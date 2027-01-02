@@ -245,7 +245,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Button(manageLibrary ? "Back to launcher" : "Manage apps") {
+                    Button(manageLibrary ? "Back to launcher" : "LiveContainer") {
                         manageLibrary.toggle()
                     }
                     LazyVStack {
@@ -342,7 +342,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 StrataControlsLibrary.publish(launcherApps); consumeControlsLaunch()
             }
             .onChange(of: launcherApps.map(liveBoardAppKey)) { _ in StrataControlsLibrary.publish(launcherApps); consumeControlsLaunch(); consumeResumeLaunch() }
-            .navigationTitle(manageLibrary ? "Manage Apps" : "")
+            .navigationTitle(manageLibrary ? "LiveContainer" : "")
             .navigationBarTitleDisplayMode(manageLibrary ? .automatic : .inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -427,6 +427,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         } message: {
             Text(errorInfo)
         }
+        .modifier(StrataInstallWatch(visible: installprogressVisible, progress: installProgressPercentage))
         .betterFileImporter(isPresented: $choosingIPA, types: [.ipa, .tipa], multiple: false, callback: { fileUrls in
             Task { await startInstallApp(fileUrls[0]) }
         }, onDismiss: {

@@ -4,7 +4,7 @@ For Omni 1.0.3.8. To install or update, follow the steps in the [README](../READ
 
 ## Add games
 
-- **A game file (IPA):** open Settings › Manage Apps and add it there.
+- **A game file (IPA):** open Settings › Add & Delete Apps and add it there.
 - **A web game:** open the Layout menu, choose **Add game**, then type its name and address. It plays full screen inside Omni.
 - **A game already on the iPhone:** choose **Add game › Choose iPhone games**. This adds a shortcut; the game still opens normally in iOS. iOS doesn't always let one app open another directly, so some need a link or an Apple Shortcut.
 
@@ -285,6 +285,10 @@ Controller › **Edit & try**. The screen turns to the layout you are editing; t
 - Tap a button: its shape, width, height, and nudges are on the panel; **Look & job** has colour, see-through, picture, stick style and macros.
 - **ABXY one** and **L1+L2 one** decide what moves together. **Stack** and **Row** arrange the shoulders.
 - A picture is fitted to the button’s shape before it is used. On a stick it can cover the middle or the whole.
+
+## Add and delete apps
+
+Settings › My games › **Add & Delete Apps**: add an IPA from Files or a link, or delete an app. **LiveContainer** opens the original LiveContainer screen for containers, signing and other per-app options.
 
 ## Profile
 

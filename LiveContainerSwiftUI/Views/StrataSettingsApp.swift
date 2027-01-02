@@ -89,6 +89,7 @@ struct StrataSettingsApp: View {
             Entry(id: "windows", title: "Multitask Mode", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "multitask mode windows and guide floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
             Entry(id: "themes", title: "Theme", symbol: "paintbrush.fill", tint: .orange, section: "Customize", keywords: "theme themes background icons buttons home name customize homepage scene animated spaceship stars orbs shinobi ninja dinosaur eggs donuts glass material ocean synthwave sakura arcade") { AnyView(StrataThemeHub(app: sharedModel.apps.first { liveBoardAppKey($0) == StrataLastSelection.key }, artwork: artwork, arrange: arranges ? openCustomize : nil, close: close)) },
             Entry(id: "pergame", title: "Per Game Settings", symbol: "tablecells.fill", tint: .blue, section: "Apps", keywords: "per game settings table overview all games performance controller wallpaper music mods at a glance categories hidden") { AnyView(StrataPerGamePage(apps: sharedModel.apps, artwork: artwork)) },
+            Entry(id: "manage", title: "Add & Delete Apps", symbol: "square.and.arrow.down.on.square.fill", tint: .blue, section: "Apps", keywords: "install remove delete add ipa tipa apps manage uninstall link") { AnyView(StrataAppsPage(close: close)) },
             Entry(id: "profile", title: "Profile", symbol: "person.crop.circle.fill", tint: .blue, section: "System", keywords: "profile apple id account sign in login password key api steamgriddb signing identity personal data backup playtime") { AnyView(StrataProfilePage(apps: sharedModel.apps)) },
             Entry(id: "artwork", title: "Game Artwork", symbol: "photo.stack.fill", tint: .indigo, section: "Apps", keywords: "artwork covers backgrounds icons steamgriddb pictures automatic") { AnyView(StrataArtworkFillPage(apps: sharedModel.apps)) },
             Entry(id: "mods", title: "Game Mods", symbol: "wand.and.stars", tint: .pink, section: "Apps", keywords: "mods mod cheats cheat codes graphics texture skin romfs patch nx2apple") { AnyView(StrataModsList(apps: sharedModel.apps)) },
@@ -120,7 +121,6 @@ struct StrataSettingsApp: View {
         var pages = entries.map { entry in
             StrataQuickItem(id: entry.id, title: entry.title, symbol: entry.symbol, tint: entry.tint, fact: { StrataQuickFacts.fact(entry.id, apps: apps) }, kind: .page { if entry.id == "customize" { openCustomize() } else { open(entry.id) } })
         }
-        pages.append(StrataQuickItem(id: "manage", title: "Manage Apps", symbol: "square.stack.3d.up", tint: .blue, fact: { StrataQuickFacts.fact("manage", apps: apps) }, kind: .page { openManagement() }))
         return StrataQuickSettings(pages: pages, openInterface: {
             close()
             // The list can only open once this window is gone.
@@ -188,7 +188,7 @@ struct StrataSettingsApp: View {
             }.textCase(nil)
         }
         tiles("Look & sound", ["interface", "themes", "sound", "language"])
-        tiles("My games", ["manage", "pergame", "mods", "share", "iphone", "nxlanding"])
+        tiles("My games", ["manage", "pergame", "mods", "share", "iphone", "nxlanding", "livecontainer"])
         tiles("Controllers & friends", ["controllers", "coop", "return"])
         tiles("Play & performance", ["windows", "framegen", "memory", "jit"])
         tiles("Data & system", ["storage", "refresh", "runtime", "advanced", "about"])
@@ -205,8 +205,8 @@ struct StrataSettingsApp: View {
         } header: { Text(title).textCase(nil) }
     }
     @ViewBuilder private func gridTile(_ id: String) -> some View {
-        if id == "manage" {
-            face("Manage Apps", "square.stack.3d.up", .blue, warns: false, id: "settings.manage") { openManagement() }
+        if id == "livecontainer" {
+            face("LiveContainer", "square.stack.3d.up", .gray, warns: false, id: "settings.livecontainer") { openManagement() }
         } else if let entry = entries.first(where: { $0.id == id }) {
             let pick = { if id == "customize" { openCustomize() } else { open(id) } }
             if #available(iOS 16.0, *) {

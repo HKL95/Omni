@@ -475,8 +475,8 @@ struct LiveBoardConsoleScreen: View {
                 Spacer()
                 Text(favoritesOnly ? "Your favorites" : "Your library").font(.largeTitle.bold())
                 Text(favoritesOnly ? "Add favorites from an app’s options." : "Install your first app to get started.").foregroundStyle(.white.opacity(0.6))
-                Button(favoritesOnly ? "All apps" : "Manage apps") {
-                    if favoritesOnly { favoritesOnly = false } else { controller.stop(); openManagement() }
+                Button(favoritesOnly ? "All apps" : "Install an app") {
+                    if favoritesOnly { favoritesOnly = false } else { controller.stop(); NotificationCenter.default.post(name: .strataOpenSettings, object: "manage") }
                 }.buttonStyle(.bordered)
                 Spacer()
             }

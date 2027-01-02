@@ -2,6 +2,7 @@
 
 ## 1.0.3.8
 
+- **“Manage Apps” is now called LiveContainer**, since that is the screen it opens. A new **Add & Delete Apps** page does both on Omni’s own screen: add an IPA from Files or a link, add web and iPhone games, and delete apps (keeping or deleting their saves), with an install bar over the launcher.
 - **Profile**, at the top of Settings: Apple ID and signing first, then your SteamGridDB key (Game Artwork), then your data (Backup & Saves, Playtime). These moved here from their old places; search still finds them.
 - **Categories & visibility**, rebuilt: category chips with counts (hold to rename or delete), a search box, and one row per game with its category and an eye to show or hide it.
 - **Five new interfaces:** **Orbit** (games circle the chosen one), **Card Deck** (flick through a hand of cards), **Bookshelf** (spines on wooden shelves, the chosen cover stands out), **Cartridge** (slot a cartridge into the console), **Journey** (your games by when you last played them). Choose them under Interface; each works in portrait, landscape and with a controller.
