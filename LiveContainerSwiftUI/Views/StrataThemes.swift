@@ -310,6 +310,42 @@ private struct StrataThemePainter {
     }
 }
 
+/// Settings › Theme: everything about how Omni looks, in one place.
+struct StrataThemeHub: View {
+    let app: LCAppModel?
+    let artwork: LiveBoardArtworkStore
+    /// Starts arranging the home screen; nil where no interface in use has one to arrange.
+    let arrange: (() -> Void)?
+    let close: () -> Void
+    @AppStorage(StrataTheme.key, store: LCUtils.appGroupUserDefault) private var chosen = StrataTheme.none.rawValue
+    var body: some View {
+        Form {
+            Section {
+                StrataPageLink { StrataThemesPage() } label: {
+                    HStack {
+                        Label("Animated themes", systemImage: "paintbrush.fill")
+                        Spacer(minLength: 8)
+                        Text((StrataTheme(rawValue: chosen) ?? .none).title).foregroundStyle(.secondary)
+                    }
+                }.accessibilityIdentifier("theme.themes")
+            } footer: {
+                Text("While a theme is on, game art is not shown behind your games. Choose No theme to see it again, or raise Game picture under Animated themes.")
+            }
+            Section {
+                ForEach([StrataCustomizePage.background, .icons, .buttons, .name]) { page in
+                    StrataPageLink { StrataCustomizePageView(page: page, app: app, artwork: artwork, close: close) } label: { Label(page.title, systemImage: page.symbol) }
+                        .accessibilityIdentifier("theme." + page.rawValue)
+                }
+                if let arrange {
+                    Button(action: arrange) { Label("Customize Homepage", systemImage: "hand.draw.fill").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                        .buttonStyle(.strataPlain).accessibilityIdentifier("theme.customize")
+                }
+            }
+        }
+        .navigationTitle("Theme").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 /// Settings › Themes: every theme moving, tap one to use it.
 struct StrataThemesPage: View {
     @AppStorage(StrataTheme.key, store: LCUtils.appGroupUserDefault) private var chosen = StrataTheme.none.rawValue
@@ -319,6 +355,12 @@ struct StrataThemesPage: View {
                 ForEach(StrataTheme.allCases) { theme in tile(theme) }
             }.padding(16)
             if chosen != StrataTheme.none.rawValue { controls.padding(.horizontal, 16).padding(.bottom, 24) }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if chosen != StrataTheme.none.rawValue {
+                Text("A theme replaces game art. Tap No theme to see it again.").font(.footnote).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).padding(8).frame(maxWidth: .infinity).background(.bar)
+            }
         }
         .navigationTitle("Themes").navigationBarTitleDisplayMode(.inline)
     }
@@ -373,12 +415,16 @@ struct StrataThemesPage: View {
     }
     private func tile(_ theme: StrataTheme) -> some View {
         let on = chosen == theme.rawValue, shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return Button { chosen = theme.rawValue } label: {
+        return Button {
+            chosen = theme.rawValue
+            // "A new theme every day" would otherwise hide the one just chosen.
+            if StrataThemeOptions.decode(saved).daily { option(\.daily).wrappedValue = false }
+        } label: {
             VStack(spacing: 7) {
                 Color(.tertiarySystemFill).aspectRatio(0.62, contentMode: .fit)
                     .overlay {
                         if theme == .none { Image(systemName: "circle.slash").font(.largeTitle).foregroundStyle(.secondary) }
-                        else { StrataThemeScene(theme: theme, sample: true) }
+                        else { StrataThemeScene(theme: theme, playing: on, sample: true) }
                     }
                     .clipShape(shape)
                     .overlay(shape.strokeBorder(on ? theme.accent : Color.primary.opacity(0.12), lineWidth: on ? 3 : 1))

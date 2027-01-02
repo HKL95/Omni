@@ -269,7 +269,9 @@ For NX2Apple games: the game’s menu › **Performance** › **Environment Setu
 
 ## Themes
 
-Settings › **Themes**: twelve animated scenes with their own accent colour, behind every interface. Under **Make it yours**: speed, amount, darkness, the game’s picture showing through, button colour, another theme sideways, or a new theme every day. A theme stands in for the background while it is on; choose **No theme** to get yours back. With Reduce Motion it holds still.
+Settings › **Theme** holds Animated themes, Background, Icons, Buttons, Home Name and Customize Homepage.
+
+**Animated themes:** twelve scenes with their own accent colour, behind every interface. **While a theme is on, game art is not shown**: choose No theme, or raise **Game picture**. Under **Make it yours**: speed, amount, darkness, the game’s picture showing through, button colour, another theme sideways, or a new theme every day. A theme stands in for the background while it is on; choose **No theme** to get yours back. With Reduce Motion it holds still.
 
 ## Shaping the controller
 

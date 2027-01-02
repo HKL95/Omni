@@ -75,7 +75,7 @@ struct StrataSettingsApp: View {
             look(.sound, .red, "sound game music navigation sounds volume silent mode previews apple music"),
             look(.name, .indigo, "home name style depth glass light carved font animation"),
             Entry(id: "categories", title: "Categories & visibility", symbol: "tag.fill", tint: .green, section: "Customize", keywords: "categories hide hidden shown games visibility library") { AnyView(StrataCategoriesView(apps: launcherApps)) },
-            Entry(id: "customize", title: "On this interface", symbol: "paintbrush.fill", tint: .blue, section: "Customize", keywords: "customize arrange on screen layout sizes wallpaper edit home large icons") { AnyView(EmptyView()) },
+            Entry(id: "customize", title: "Customize Homepage", symbol: "paintbrush.fill", tint: .blue, section: "Customize", keywords: "customize arrange on screen layout sizes wallpaper edit home large icons") { AnyView(EmptyView()) },
             Entry(id: "jit", title: "JIT", symbol: "bolt.fill", tint: .yellow, section: "Performance", keywords: "jit enabler stikjit debugger script universal localdevvpn pairing sidejitserver jitstreamer address udid") { AnyView(LiveBoardJITSetup()) },
             Entry(id: "memory", title: "Memory & Signing", symbol: "memorychip", tint: .green, section: "Performance", keywords: "ram memory limit bypass entitlement increased capability apple id overlay") { AnyView(StrataMemorySettings()) },
             Entry(id: "framegen", title: "Game performance", symbol: "speedometer", tint: .purple, section: "Performance", keywords: "performance game mode fps frame generation metal hud 120hz jit helper memory") { AnyView(StrataPerformanceList(apps: sharedModel.apps)) },
@@ -87,7 +87,7 @@ struct StrataSettingsApp: View {
             Entry(id: "coop", title: "Play with Friends", symbol: "person.2.fill", tint: .green, section: "Controller", keywords: "play together co-op coop controller player 2 another phone friend pair code connect gamepad second phone nearby multiplayer invite") { friends(.share) },
             Entry(id: "together", title: "Play Together", symbol: "envelope.fill", tint: .orange, section: "Controller", keywords: "") { friends(.each) },
             Entry(id: "windows", title: "Multitask Mode", symbol: "macwindow.on.rectangle", tint: .teal, section: "Playing", keywords: "multitask mode windows and guide floating controller joystick gamepad drop guide notes walkthrough handle corner windows multitask window split half side by side picture in picture") { if #available(iOS 16.1, *) { return AnyView(LCMultitaskSettingView()) } else { return AnyView(Text("Requires iOS 16.1 or later.")) } },
-            Entry(id: "themes", title: "Themes", symbol: "paintbrush.fill", tint: .orange, section: "Customize", keywords: "theme themes scene animated spaceship stars orbs shinobi ninja dinosaur eggs donuts glass material ocean synthwave sakura arcade") { AnyView(StrataThemesPage()) },
+            Entry(id: "themes", title: "Theme", symbol: "paintbrush.fill", tint: .orange, section: "Customize", keywords: "theme themes background icons buttons home name customize homepage scene animated spaceship stars orbs shinobi ninja dinosaur eggs donuts glass material ocean synthwave sakura arcade") { AnyView(StrataThemeHub(app: sharedModel.apps.first { liveBoardAppKey($0) == StrataLastSelection.key }, artwork: artwork, arrange: arranges ? openCustomize : nil, close: close)) },
             Entry(id: "artwork", title: "Game Artwork", symbol: "photo.stack.fill", tint: .indigo, section: "Apps", keywords: "artwork covers backgrounds icons steamgriddb pictures automatic") { AnyView(StrataArtworkFillPage(apps: sharedModel.apps)) },
             Entry(id: "mods", title: "Game Mods", symbol: "wand.and.stars", tint: .pink, section: "Apps", keywords: "mods mod cheats cheat codes graphics texture skin romfs patch nx2apple") { AnyView(StrataModsList(apps: sharedModel.apps)) },
             Entry(id: "share", title: "Share", symbol: "square.and.arrow.up.fill", tint: .teal, section: "Apps", keywords: "share send receive friend community controller interface save cheat airdrop file omnipad omnilayout omnisave") { AnyView(StrataShareView(apps: sharedModel.apps)) },
@@ -183,7 +183,7 @@ struct StrataSettingsApp: View {
                 Button("Edit") { open("quick") }.buttonStyle(.strataPlain).font(.subheadline.weight(.semibold)).foregroundStyle(.blue).accessibilityIdentifier("settings.quick.edit")
             }.textCase(nil)
         }
-        tiles("Look & sound", ["themes"] + StrataCustomizePage.allCases.map(\.rawValue) + (arranges ? ["customize"] : []) + ["language"])
+        tiles("Look & sound", ["interface", "themes", "sound", "language"])
         tiles("My games", ["manage", "artwork", "mods", "share", "categories", "iphone", "sources", "tweaks", "extensions", "nxlanding"])
         tiles("Controllers & friends", ["controllers", "coop", "return"])
         tiles("Play & performance", ["windows", "framegen", "memory", "jit", "playtime"])

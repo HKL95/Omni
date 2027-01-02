@@ -9,7 +9,9 @@
 - **Sticks:** Classic, Ring, Middle only, Crosshair or Glass dish, with the size of the middle. Your picture can cover the middle or the whole stick.
 - **Fit your picture:** drag and size the part you want before it goes on a button.
 - **Your pictures now show on the floating controller too.**
-- **Themes:** speed, amount, darkness, the game’s picture showing through, button colour, another theme sideways, or a new one each day.
+- **One Theme page** in Settings: themes, Background, Icons, Buttons, Home Name and Customize Homepage (was “On this interface”). A theme replaces game art; the page says so.
+- **Picking a theme no longer stutters** (only the chosen one animates), and it now shows even with “A new theme every day” on.
+- **Theme controls:** speed, amount, darkness, the game’s picture showing through, button colour, another theme sideways, or a new one each day.
 
 ## 1.0.2.1
 
